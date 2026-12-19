@@ -518,7 +518,7 @@ impl AppearancePanel {
             let code = code.clone();
             return Some(
                 step_box(h_flex(), cx)
-                    .child("Is it one of your private themes?")
+                    .child("If it's one of your private themes, sign in to add it.")
                     .child(
                         Button::new("themespace-sign-in")
                             .label("Sign in")
@@ -552,7 +552,7 @@ impl AppearancePanel {
         Some(
             step_box(v_flex(), cx)
                 .child(format!(
-                    "Your browser should show this sign-in code, at {}. If they match, approve it there.",
+                    "Check that your browser shows this sign-in code, then approve it. If nothing opened, go to {}.",
                     asked.address()
                 ))
                 .child(
@@ -571,7 +571,7 @@ impl AppearancePanel {
                         .gap_2()
                         .child(
                             Button::new("themespace-open-page")
-                                .label("Open browser")
+                                .label("Open browser again")
                                 .primary()
                                 .small()
                                 .on_click(move |_, _, cx| cx.open_url(&page)),
@@ -874,11 +874,11 @@ impl AppearancePanel {
     }
 
     fn say(&self, cx: &App) -> Option<impl IntoElement + use<>> {
-        let (text, color) = match self.message.clone()? {
-            Message::Done(text) => (text, cx.theme().foreground),
-            Message::Problem(text) => (text, cx.theme().danger),
+        let (text, problem) = match self.message.clone()? {
+            Message::Done(text) => (text, false),
+            Message::Problem(text) => (text, true),
             #[cfg(feature = "online")]
-            Message::Locked(text, _) => (text, cx.theme().danger),
+            Message::Locked(text, _) => (text, true),
         };
         Some(
             div()
@@ -886,7 +886,10 @@ impl AppearancePanel {
                 .role(Kind::Status)
                 .aria_label(text.clone())
                 .text_sm()
-                .text_color(color)
+                // Many themes' error colour is too faint to read, so only the bar wears it.
+                .when(problem, |d| {
+                    d.pl_2().border_l_3().border_color(cx.theme().danger)
+                })
                 .child(text)
                 .test_support(),
         )

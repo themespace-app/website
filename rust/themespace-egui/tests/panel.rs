@@ -407,7 +407,10 @@ mod online {
         press(&mut h, "Add theme");
         type_in(&mut h, "Code", "kqmx-htzr");
         press(&mut h, "Add");
-        wait_for(&mut h, "Is it one of your private themes?");
+        wait_for(
+            &mut h,
+            "If it's one of your private themes, sign in to add it.",
+        );
         h.get_by_label("No shared theme has the code KQMX-HTZR.");
         press(&mut h, "Sign in");
         wait_for(&mut h, "Now using Shared one.");

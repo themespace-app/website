@@ -167,8 +167,10 @@
     font-size: 1.7em;
     letter-spacing: 0.04em;
   }
-  .tsp-problem {
-    color: var(--ts-error);
+  /* Many themes' error colour is too faint to read, so only the bar wears it. */
+  .tsp-panel .tsp-problem {
+    padding-inline-start: 8px;
+    border-inline-start: 3px solid var(--ts-error);
   }
 
   /* System, Light and Dark */

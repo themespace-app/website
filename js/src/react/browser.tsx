@@ -220,7 +220,11 @@ export function Browser({
       {message}
       {locked && (
         <div className="tsp-row tsp-step">
-          <span>Is it one of your private themes?</span>
+          <span>
+            {signsIn
+              ? "If it's one of your private themes, sign in to add it."
+              : "Is it one of your private themes?"}
+          </span>
           <button
             type="button"
             className="tsp-button tsp-primary"
@@ -239,8 +243,8 @@ export function Browser({
           {signingIn.shown && (
             <>
               <p>
-                Your browser should show this sign-in code, at {signingIn.shown.address}. If they
-                match, approve it there.
+                Check that your browser shows this sign-in code, then approve it. If nothing
+                opened, go to {signingIn.shown.address}.
               </p>
               <strong className="tsp-code">{signingIn.shown.code}</strong>
             </>
@@ -252,7 +256,7 @@ export function Browser({
                 className="tsp-button tsp-primary"
                 onClick={() => openPage(signingIn.shown!.page)}
               >
-                Open browser
+                Open browser again
               </button>
             )}
             <button type="button" className="tsp-button" onClick={signingIn.cancel}>

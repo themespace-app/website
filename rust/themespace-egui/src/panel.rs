@@ -260,7 +260,18 @@ impl AppearancePanel {
 
     fn say(&self, ui: &mut Ui) {
         let problem = |ui: &mut Ui, text: &str| {
-            ui.label(RichText::new(text).color(ui.visuals().error_fg_color));
+            // Many themes' error colour is too faint to read, so only the bar wears it.
+            let margin = egui::Margin {
+                left: 10,
+                ..egui::Margin::ZERO
+            };
+            let said = egui::Frame::new()
+                .inner_margin(margin)
+                .show(ui, |ui| ui.label(text));
+            let mut bar = said.response.rect;
+            bar.max.x = bar.min.x + 3.0;
+            let color = ui.visuals().error_fg_color;
+            ui.painter().rect_filled(bar, 0.0, color);
         };
         match &self.message {
             Some(Message::Done(text)) => {
@@ -721,7 +732,7 @@ impl AppearancePanel {
             let code = code.clone();
             step_box(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Is it one of your private themes?");
+                    ui.label("If it's one of your private themes, sign in to add it.");
                     if primary(ui, settings, "Sign in").clicked() {
                         let server = self.server.clone();
                         let step = Waiting::start(ui.ctx(), move || SignIn::start(&server));
@@ -747,14 +758,14 @@ impl AppearancePanel {
             }
             Step::Showing(asked, _) | Step::Asking(asked, _) => {
                 ui.label(format!(
-                    "Your browser should show this sign-in code, at {}. If they match, approve it there.",
+                    "Check that your browser shows this sign-in code, then approve it. If nothing opened, go to {}.",
                     asked.address()
                 ));
                 ui.add_space(4.0);
                 ui.label(RichText::new(asked.code()).monospace().size(24.0).strong());
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if primary(ui, settings, "Open browser").clicked() {
+                    if primary(ui, settings, "Open browser again").clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
                     }
                     cancel = ui.button("Cancel").clicked();

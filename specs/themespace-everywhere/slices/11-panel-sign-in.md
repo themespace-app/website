@@ -17,8 +17,10 @@ A website shouldn't: it would keep a token where its other scripts can read it.
 
 ## The panels, the same everywhere
 
-- A code that opens nothing asks "Is it one of your private themes?" with **Sign
-  in**. Once signed in, the panel tries that code again by itself, once.
+- A code that opens nothing says "If it's one of your private themes, sign in to add
+  it." with **Sign in**. Once signed in, the panel tries that code again by itself, once.
+- Errors are in the normal text colour with a bar in the error colour, because many
+  themes' error colour is too faint to read.
 - Signing in opens the browser at `/device`, and always shows the code and the address
   as text, because a browser may not open. **Cancel** stops it. Denied, run out
   and unreachable each say so.
