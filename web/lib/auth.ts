@@ -65,7 +65,8 @@ export async function getAuth() {
       deviceAuthorization({
         expiresIn: "10m",
         verificationUri: "/device",
-        validateClient: (id) => id === "themespace-cli",
+        validateClient: (id) =>
+          id === "themespace-cli" || id === "themespace-panel",
       }),
     ],
   });
@@ -85,7 +86,7 @@ const account = (user: {
   createdAt: user.createdAt.toISOString(),
 });
 
-/** The token the CLI sends, if this request carries one. */
+/** The token a signed-in device sends, if this request carries one. */
 export const bearerToken = (request: Request) =>
   /^Bearer ([\w-]{1,200})$/i.exec(
     request.headers.get("authorization") ?? "",

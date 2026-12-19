@@ -11,7 +11,7 @@ use crate::picture::{self, CIRCLE};
 #[cfg(feature = "online")]
 use crate::waiting::Waiting;
 #[cfg(feature = "online")]
-use themespace::online::{self, Found};
+use themespace::online::{self, Asked, Found, Login, Opened, SignIn};
 
 /// Cards shown before "Show more".
 const PAGE: usize = 24;
@@ -40,18 +40,47 @@ pub struct AppearancePanel {
     /// Where codes and Explore come from.
     #[cfg(feature = "online")]
     pub server: String,
+    /// Where the person's ThemeSpace sign-in is kept, for the codes of their
+    /// private themes. It starts as the file the `themespace` command and other apps
+    /// on this computer use. `None` never asks anyone to sign in.
+    #[cfg(feature = "online")]
+    pub login_file: Option<std::path::PathBuf>,
     page: Page,
     message: Option<Message>,
     #[cfg(feature = "online")]
     explore: Explore,
     #[cfg(feature = "online")]
-    lookup: Option<Waiting<Found>>,
+    lookup: Option<(String, Waiting<Opened>)>,
+    #[cfg(feature = "online")]
+    login: Option<Login>,
+    #[cfg(feature = "online")]
+    signing_in: Option<SigningIn>,
+}
+
+#[cfg(feature = "online")]
+#[derive(Clone, Debug)]
+struct SigningIn {
+    /// The code to try again afterwards.
+    code: String,
+    step: Step,
+}
+
+#[cfg(feature = "online")]
+#[derive(Clone, Debug)]
+enum Step {
+    Starting(Waiting<SignIn>),
+    /// Shown, until it's time to ask about it.
+    Showing(SignIn, f64),
+    Asking(SignIn, Waiting<Asked>),
 }
 
 #[derive(Clone, Debug)]
 enum Message {
     Done(String),
     Problem(String),
+    /// A code that opened nothing, which signing in may change.
+    #[cfg(feature = "online")]
+    Locked(String, String),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -104,12 +133,18 @@ impl Default for AppearancePanel {
             online: true,
             #[cfg(feature = "online")]
             server: online::SERVER.to_owned(),
+            #[cfg(feature = "online")]
+            login_file: Login::file(),
             page: Page::Main,
             message: None,
             #[cfg(feature = "online")]
             explore: Explore::default(),
             #[cfg(feature = "online")]
             lookup: None,
+            #[cfg(feature = "online")]
+            login: None,
+            #[cfg(feature = "online")]
+            signing_in: None,
         }
     }
 }
@@ -121,7 +156,10 @@ impl AppearancePanel {
         let before = settings.clone();
         ui.spacing_mut().item_spacing.y = ui.spacing().item_spacing.y.max(6.0);
         #[cfg(feature = "online")]
-        self.finish_lookup(settings);
+        {
+            self.finish_lookup(settings);
+            self.finish_sign_in(ui);
+        }
         match std::mem::take(&mut self.page) {
             Page::Main => self.main(ui, settings),
             Page::Browse {
@@ -202,6 +240,12 @@ impl AppearancePanel {
     }
 
     fn open_browser(&mut self) {
+        #[cfg(feature = "online")]
+        {
+            // Another app may have signed in or out since.
+            let file = self.login_file.as_deref().filter(|_| self.online);
+            self.login = file.and_then(|file| Login::load(file, &self.server));
+        }
         self.open(Page::Browse {
             tab: Tab::All,
             query: String::new(),
@@ -211,13 +255,18 @@ impl AppearancePanel {
     }
 
     fn say(&self, ui: &mut Ui) {
-        match &self.message {
-            Some(Message::Done(text)) => ui.label(text),
-            Some(Message::Problem(text)) => {
-                ui.label(RichText::new(text).color(ui.visuals().error_fg_color))
-            }
-            None => return,
+        let problem = |ui: &mut Ui, text: &str| {
+            ui.label(RichText::new(text).color(ui.visuals().error_fg_color));
         };
+        match &self.message {
+            Some(Message::Done(text)) => {
+                ui.label(text);
+            }
+            Some(Message::Problem(text)) => problem(ui, text),
+            #[cfg(feature = "online")]
+            Some(Message::Locked(text, _)) => problem(ui, text),
+            None => {}
+        }
     }
 
     /// Cards in as many columns as fit. Returns what was done to which one.
@@ -407,11 +456,21 @@ impl AppearancePanel {
         ui.horizontal(|ui| {
             back = ui.button("Back").clicked();
             heading(ui, "Add a theme");
+            #[cfg(feature = "online")]
+            if self.login.is_some() {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("Sign out").clicked() {
+                        self.sign_out();
+                    }
+                    ui.label(RichText::new("Signed in to ThemeSpace on this computer").weak());
+                });
+            }
         });
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             let label = ui.label("Code").id;
-            let waiting = self.is_looking_up();
+            let looking = self.is_looking_up();
+            let waiting = looking || self.is_signing_in();
             let field = ui
                 .add_enabled(
                     !waiting,
@@ -430,12 +489,14 @@ impl AppearancePanel {
             if ready && (add || entered) {
                 self.add(ui, settings, &entry);
             }
-            if waiting {
+            if looking {
                 ui.spinner();
                 ui.label("Looking it up…");
             }
         });
         self.say(ui);
+        #[cfg(feature = "online")]
+        self.sign_in(ui);
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             for other in Tab::EVERY {
@@ -501,6 +562,10 @@ impl AppearancePanel {
             };
         } else if back {
             self.message = None;
+            #[cfg(feature = "online")]
+            {
+                self.signing_in = None;
+            }
         }
         if let Some((i, act)) = picked {
             let theme = list[i].clone();
@@ -581,11 +646,7 @@ impl AppearancePanel {
         }
         #[cfg(feature = "online")]
         if self.online {
-            let server = self.server.clone();
-            self.message = None;
-            self.lookup = Some(Waiting::start(ui.ctx(), move || {
-                online::by_code(&server, &code)
-            }));
+            self.look_up(ui.ctx(), code);
             return;
         }
         let _ = ui;
@@ -596,22 +657,157 @@ impl AppearancePanel {
     }
 
     #[cfg(feature = "online")]
+    fn look_up(&mut self, ctx: &egui::Context, code: String) {
+        let (server, login, asked) = (self.server.clone(), self.login.clone(), code.clone());
+        self.message = None;
+        let answer = Waiting::start(ctx, move || {
+            online::by_code(&server, &asked, login.as_ref())
+        });
+        self.lookup = Some((code, answer));
+    }
+
+    #[cfg(feature = "online")]
     fn finish_lookup(&mut self, settings: &mut Settings) {
-        let Some(answer) = self.lookup.as_ref().and_then(Waiting::take) else {
+        let Some((code, answer)) = &self.lookup else {
+            return;
+        };
+        let (code, Some(answer)) = (code.clone(), answer.take()) else {
             return;
         };
         self.lookup = None;
         // Someone who left the page still gets the theme they asked for.
-        match answer {
-            Ok(found) => {
+        self.message = Some(match answer {
+            Ok(Opened::Theme(found)) => {
                 let id = settings.add(found.theme, Some(found.code));
-                self.message = Some(added(settings, &id));
                 if matches!(self.page, Page::Browse { .. }) {
                     self.page = Page::Main;
                 }
+                added(settings, &id)
             }
-            Err(error) => self.message = Some(Message::Problem(error.to_string())),
+            Ok(nothing) => {
+                let text = nothing.problem(&code).unwrap_or_default();
+                if nothing == Opened::SignInEnded {
+                    self.sign_out();
+                }
+                match self.login {
+                    None if self.login_file.is_some() => Message::Locked(text, code),
+                    _ => Message::Problem(text),
+                }
+            }
+            Err(error) => Message::Problem(error.to_string()),
+        });
+    }
+
+    #[cfg(feature = "online")]
+    fn sign_out(&mut self) {
+        if let (Some(login), Some(file)) = (self.login.take(), self.login_file.clone()) {
+            std::thread::spawn(move || login.sign_out(&file));
         }
+    }
+
+    /// Offers to sign in, or shows the code to approve.
+    #[cfg(feature = "online")]
+    fn sign_in(&mut self, ui: &mut Ui) {
+        if let Some(Message::Locked(_, code)) = &self.message {
+            let code = code.clone();
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label("Is it one of your private themes?");
+                if ui.button("Sign in").clicked() {
+                    let server = self.server.clone();
+                    let step = Waiting::start(ui.ctx(), move || SignIn::start(&server));
+                    let step = Step::Starting(step);
+                    self.signing_in = Some(SigningIn { code, step });
+                    self.message = None;
+                }
+            });
+            return;
+        }
+        let Some(SigningIn { step, .. }) = &self.signing_in else {
+            return;
+        };
+        let mut cancel = false;
+        match step {
+            Step::Starting(_) => {
+                ui.horizontal(|ui| {
+                    ui.add(egui::Spinner::new().size(14.0));
+                    ui.label("Getting a code from ThemeSpace…");
+                    cancel = ui.button("Cancel").clicked();
+                });
+            }
+            Step::Showing(asked, _) | Step::Asking(asked, _) => {
+                ui.add_space(4.0);
+                ui.label(format!(
+                    "To sign in, go to {} and approve this sign-in code:",
+                    asked.address()
+                ));
+                ui.add_space(4.0);
+                ui.label(RichText::new(asked.code()).monospace().size(24.0).strong());
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Open browser").clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
+                    }
+                    cancel = ui.button("Cancel").clicked();
+                    ui.add(egui::Spinner::new().size(14.0));
+                    ui.label(RichText::new("Waiting for you to approve it…").weak());
+                });
+            }
+        }
+        if cancel {
+            self.signing_in = None;
+        }
+    }
+
+    /// Takes in what happened to a sign-in, and asks again when it's time.
+    #[cfg(feature = "online")]
+    fn finish_sign_in(&mut self, ui: &Ui) {
+        let Some(SigningIn { code, step }) = self.signing_in.take() else {
+            return;
+        };
+        let now = ui.input(|i| i.time);
+        let later = |asked: SignIn| {
+            let next = now + asked.wait().as_secs_f64();
+            ui.ctx().request_repaint_after(asked.wait());
+            Step::Showing(asked, next)
+        };
+        let stopped = |error: themespace::Error| Some(Message::Problem(error.to_string()));
+        let step = match step {
+            Step::Starting(answer) => match answer.take() {
+                None => Step::Starting(answer),
+                Some(Ok(asked)) => {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
+                    later(asked)
+                }
+                Some(Err(error)) => return self.message = stopped(error),
+            },
+            Step::Showing(asked, next) => match &self.login_file {
+                Some(file) if now >= next => {
+                    let (file, again) = (file.clone(), asked.clone());
+                    Step::Asking(
+                        asked,
+                        Waiting::start(ui.ctx(), move || Ok(again.ask(&file))),
+                    )
+                }
+                _ => {
+                    let left = std::time::Duration::from_secs_f64((next - now).max(0.0));
+                    ui.ctx().request_repaint_after(left);
+                    Step::Showing(asked, next)
+                }
+            },
+            Step::Asking(asked, answer) => match answer.take() {
+                None => Step::Asking(asked, answer),
+                Some(Ok(Asked::NotYet(asked))) => later(asked),
+                Some(Ok(Asked::Approved(login))) => {
+                    self.login = Some(login);
+                    return self.look_up(ui.ctx(), code);
+                }
+                Some(Ok(Asked::Stopped(error)) | Err(error)) => {
+                    return self.message = stopped(error);
+                }
+            },
+        };
+        self.signing_in = Some(SigningIn { code, step });
     }
 
     /// Starts a search once typing rests, and takes in the answer.
@@ -654,6 +850,13 @@ impl AppearancePanel {
     fn is_online(&self) -> bool {
         #[cfg(feature = "online")]
         return self.online;
+        #[cfg(not(feature = "online"))]
+        false
+    }
+
+    fn is_signing_in(&self) -> bool {
+        #[cfg(feature = "online")]
+        return self.signing_in.is_some();
         #[cfg(not(feature = "online"))]
         false
     }

@@ -24,13 +24,13 @@ async function problem(response: Response) {
     error?: string;
   };
   if (response.status === 429)
-    return "Too many tries. Wait a few minutes, then start again in your terminal.";
+    return "Too many tries. Wait a few minutes, then start signing in again.";
   if (error === "expired_token")
-    return "That code has run out. Run the command again for a new one.";
+    return "That code has run out. Start signing in again for a new one.";
   if (error === "access_denied")
-    return "That code was opened from another account. Run the command again for a new one.";
+    return "That code was opened from another account. Start signing in again for a new one.";
   if (error === "unauthorized") return "Your sign-in ended. Reload this page.";
-  return "That code isn't right, or it was already used. Check your terminal, or run the command again for a new one.";
+  return "That code isn't right, or it was already used. Check it, or start signing in again for a new one.";
 }
 
 /** Asks the server about a code. Says what's wrong with it, or nothing. */
@@ -43,7 +43,7 @@ async function check(code: string) {
     const { status } = (await response.json()) as { status?: string };
     return status === "pending"
       ? ""
-      : "That code was already used. Run the command again for a new one.";
+      : "That code was already used. Start signing in again for a new one.";
   } catch {
     return "Couldn't reach ThemeSpace. Try again.";
   }
@@ -120,9 +120,9 @@ export function DeviceSignIn({
         {!name ? (
           <>
             <p>
-              The ThemeSpace command line wants to read your saved themes and
-              fonts. Sign in to ThemeSpace first, then check that this code
-              matches your terminal.
+              An app or terminal wants to read your saved themes and fonts. Sign
+              in to ThemeSpace first, then check that this code matches the one
+              it shows.
             </p>
             {code && <p className="device-code">{shown(code)}</p>}
             <div className="device-actions">
@@ -149,7 +149,7 @@ export function DeviceSignIn({
           </p>
         ) : step === "enter" ? (
           <form onSubmit={submit}>
-            <Label htmlFor="device-code">Code from your terminal</Label>
+            <Label htmlFor="device-code">Code from your app or terminal</Label>
             <Input
               id="device-code"
               className="device-input"
@@ -180,9 +180,9 @@ export function DeviceSignIn({
           <>
             <p className="device-code">{shown(code)}</p>
             <p>
-              Approve it only if your terminal shows the same code right now.
-              That terminal can then read your saved themes and fonts. It
-              can&apos;t change them or your account.
+              Approve it only if your app or terminal shows the same code right
+              now. It can then read all your saved themes and fonts, and see
+              your name. It can&apos;t change them or your account.
             </p>
             <p>
               You&apos;re signed in as <strong>{name}</strong>.
@@ -203,13 +203,13 @@ export function DeviceSignIn({
           </>
         ) : step === "approved" ? (
           <p className="device-wait">
-            <Check size={18} /> You can close this page and go back to your
-            terminal.
+            <Check size={18} /> You can close this page and go back to your app
+            or terminal.
           </p>
         ) : (
           <p>
-            That terminal wasn&apos;t signed in. If someone sent you the link,
-            don&apos;t open it again.
+            Nothing was signed in. If someone sent you the link, don&apos;t open
+            it again.
           </p>
         )}
       </CardContent>

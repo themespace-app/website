@@ -24,10 +24,20 @@ export type AppearancePanelProps = {
   online?: boolean;
   /** Where codes and Explore come from. */
   server?: string;
+  /**
+   * How someone opens their private themes. On a website, a ThemeSpace `window` sends
+   * just the one. Use `code` only in a desktop app: it signs the app in, and keeps a
+   * token in its storage.
+   */
+  signIn?: "window" | "code";
+  /** Opens a page in the person's browser, where `window.open` doesn't. */
+  openPage?: (address: string) => void;
   className?: string;
 };
 export type Message = { text: string; problem?: boolean };
 type Page = { at: "main" | "browse" } | { at: "edit"; draft: Draft };
+
+const openTab = (address: string) => void window.open(address, "_blank", "noopener");
 
 /** A settings page for themes. It needs a `ThemeSpaceProvider` around it. */
 export function AppearancePanel({
@@ -37,6 +47,8 @@ export function AppearancePanel({
   sliders = true,
   online = true,
   server = defaultServer,
+  signIn = "window",
+  openPage = openTab,
   className = "",
 }: AppearancePanelProps) {
   const { settings, setSettings } = useThemeSpace();
@@ -146,6 +158,8 @@ export function AppearancePanel({
         <Browser
           online={online}
           server={server}
+          signsIn={signIn === "code"}
+          openPage={openPage}
           message={said}
           menu={menu}
           onChange={update}

@@ -55,8 +55,8 @@ edits nobody else sees yet.
 `POST /api/themes` still publishes a theme, and makes it public.
 `GET /api/themes?q=<text>` searches names and authors; each entry has `code`.
 `/themes/<code>` opens the theme. The CLI takes a code anywhere it takes a
-theme, and sends its sign-in so your private codes work. The Rust panels have
-no sign-in yet, so they open shared codes only.
+theme, and sends its sign-in so your private codes work. So do the egui and GPUI
+panels (slice 11).
 
 ## Private themes in other sites' apps
 

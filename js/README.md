@@ -68,6 +68,17 @@ app that one theme. Your app never gets access to their account. If your pages
 send `Cross-Origin-Opener-Policy`, use `same-origin-allow-popups`; the stricter
 `same-origin` cuts the window off from your app.
 
+That window can't reach a desktop app made with Electron or Tauri. There, let
+people sign in with a code they approve in their browser:
+
+```tsx
+<AppearancePanel signIn="code" openPage={(address) => shell.openExternal(address)} />
+```
+
+This keeps a token in `localStorage` that can read their saved themes, fonts and
+name, but change nothing. Don't use it on a website, where other scripts on the
+page could read the token.
+
 ## Working on it
 
 Theme rules live in `web/lib` and are bundled in. `npm run check` builds, then

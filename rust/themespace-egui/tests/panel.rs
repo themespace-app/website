@@ -24,6 +24,8 @@ fn harness(mode: Mode, height: f32) -> Harness<'static, App> {
     #[cfg(feature = "online")]
     {
         app.panel.server = "http://127.0.0.1:1".to_owned();
+        // Nor touch this computer's own sign-in.
+        app.panel.login_file = None;
     }
     Harness::builder()
         .with_size(egui::vec2(760.0, height))
@@ -224,7 +226,7 @@ fn parts_can_be_left_out() {
 #[cfg(feature = "online")]
 mod online {
     use std::{
-        io::{BufRead as _, BufReader, Write as _},
+        io::{BufRead as _, BufReader, Read as _, Write as _},
         net::TcpListener,
         sync::{Arc, Mutex},
         thread,
@@ -233,7 +235,8 @@ mod online {
 
     use super::*;
 
-    /// A stand-in for themespace.app that knows one published theme.
+    /// A stand-in for themespace.app that knows one published theme, and a private
+    /// one. Someone approves a sign-in the second time it's asked about.
     pub fn server() -> (String, Arc<Mutex<Vec<String>>>) {
         let mut theme = shipped("nord").clone();
         theme.id = "shared".to_owned();
@@ -243,16 +246,42 @@ mod online {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         let asked = Arc::new(Mutex::new(Vec::new()));
-        let log = asked.clone();
+        let (log, here) = (asked.clone(), address.clone());
         thread::spawn(move || {
+            let mut answers = 0;
             for stream in listener.incoming() {
                 let mut stream = stream.unwrap();
-                let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
-                let first = lines.next().unwrap().unwrap();
-                while !lines.next().unwrap().unwrap().is_empty() {}
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut head = String::new();
+                while !head.ends_with("\r\n\r\n") {
+                    reader.read_line(&mut head).unwrap();
+                }
+                let first = head.lines().next().unwrap().to_owned();
+                let head = head.to_ascii_lowercase();
+                let length = head.split("content-length: ").nth(1);
+                let length = length.map_or(0, |l| l.lines().next().unwrap().parse().unwrap());
+                reader.read_exact(&mut vec![0; length]).unwrap();
+                let signed_in = head.contains("authorization: bearer secret");
                 let path = first.split(' ').nth(1).unwrap().to_owned();
                 let (status, body) = match path.as_str() {
                     "/api/codes/BBBBBBBC" => (200, entry.clone()),
+                    "/api/codes/KQMXHTZR" if signed_in => {
+                        (200, entry.replace("BBBBBBBC", "KQMXHTZR"))
+                    }
+                    "/api/auth/device/code" => (
+                        200,
+                        format!(
+                            r#"{{"device_code":"d","user_code":"ABCDEFGH","verification_uri_complete":"{here}/device?user_code=ABCDEFGH","expires_in":600,"interval":0}}"#
+                        ),
+                    ),
+                    "/api/auth/device/token" => {
+                        answers += 1;
+                        match answers {
+                            1 => (400, r#"{"error":"authorization_pending"}"#.to_owned()),
+                            _ => (200, r#"{"access_token":"secret"}"#.to_owned()),
+                        }
+                    }
+                    "/api/session" => (200, r#"{"user":null}"#.to_owned()),
                     "/api/themes" => (200, format!(r#"{{"themes":[{entry}]}}"#)),
                     path if path.starts_with("/api/themes?") => {
                         (200, r#"{"themes":[]}"#.to_owned())
@@ -269,6 +298,28 @@ mod online {
             }
         });
         (address, asked)
+    }
+
+    /// Gives out a code to approve, once.
+    pub fn waiting_server() -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let here = address.clone();
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            while !lines.next().unwrap().unwrap().is_empty() {}
+            let body = format!(
+                r#"{{"device_code":"d","user_code":"WDJBMJHT","verification_uri_complete":"{here}/device","expires_in":600,"interval":5}}"#
+            );
+            write!(
+                stream,
+                "HTTP/1.1 200 x\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+        });
+        address
     }
 
     /// Draws until the words are on screen; answers come from another thread.
@@ -336,6 +387,87 @@ mod online {
             *asked.lock().unwrap(),
             ["/api/codes/BBBBBBBD", "/api/codes/BBBBBBBC"]
         );
+    }
+
+    fn login_file(name: &str) -> std::path::PathBuf {
+        let name = format!("themespace-egui-{}-{name}.json", std::process::id());
+        let file = std::env::temp_dir().join(name);
+        let _ = std::fs::remove_file(&file);
+        file
+    }
+
+    #[test]
+    fn signing_in_opens_a_private_code() {
+        let (address, asked) = server();
+        let file = login_file("signs-in");
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.state_mut().panel.server = address.clone();
+        h.state_mut().panel.login_file = Some(file.clone());
+        h.run();
+        press(&mut h, "Add theme");
+        type_in(&mut h, "Code", "kqmx-htzr");
+        press(&mut h, "Add");
+        wait_for(&mut h, "Is it one of your private themes?");
+        h.get_by_label("No theme has the code KQMX-HTZR, or it's private.");
+        press(&mut h, "Sign in");
+        wait_for(&mut h, "Now using Shared one.");
+        assert_eq!(h.state().settings.code("shared"), Some("KQMXHTZR"));
+        assert!(h.state().saves > 0);
+        let expected = [
+            "/api/codes/KQMXHTZR",
+            "/api/auth/device/code",
+            "/api/auth/device/token",
+            "/api/auth/device/token",
+            "/api/codes/KQMXHTZR",
+        ];
+        assert_eq!(*asked.lock().unwrap(), expected);
+
+        // It's remembered, and a missing code doesn't ask to sign in again.
+        press(&mut h, "Add theme");
+        press(&mut h, "Sign out");
+        assert!(h.query_by_label("Sign out").is_none());
+        for _ in 0..100 {
+            if !file.exists() {
+                return;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        panic!("still signed in");
+    }
+
+    #[test]
+    fn a_sign_in_can_be_cancelled_or_have_ended() {
+        let (address, asked) = server();
+        let file = login_file("ended");
+        let saved = format!(r#"{{"server":"{address}","token":"old"}}"#);
+        std::fs::write(&file, saved).unwrap();
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.state_mut().panel.server = address;
+        h.state_mut().panel.login_file = Some(file);
+        h.run();
+        press(&mut h, "Add theme");
+        h.get_by_label("Signed in to ThemeSpace on this computer");
+        type_in(&mut h, "Code", "kqmx-htzr");
+        press(&mut h, "Add");
+        wait_for(&mut h, "Your ThemeSpace sign-in ended.");
+        h.state_mut().panel.server = "http://127.0.0.1:1".to_owned();
+        press(&mut h, "Sign in");
+        wait_for(
+            &mut h,
+            "Couldn't reach ThemeSpace. Check your connection and try again.",
+        );
+        // It takes the connection and never answers.
+        let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+        h.state_mut().panel.server = server().0;
+        type_in(&mut h, "Code", "kqmx-htzs");
+        press(&mut h, "Add");
+        wait_for(&mut h, "Sign in");
+        h.state_mut().panel.server = format!("http://{}", silent.local_addr().unwrap());
+        press(&mut h, "Sign in");
+        press(&mut h, "Cancel");
+        assert!(h.query_by_label("Cancel").is_none());
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked[..2], ["/api/codes/KQMXHTZR", "/api/session"]);
     }
 
     #[test]
@@ -422,5 +554,31 @@ fn pictures() {
         h.get_by_label("Try again").click();
         online::wait_for(&mut h, "Shared one");
         save(&mut h, "explore");
+        for (name, mode) in [("dark", Mode::Dark), ("light", Mode::Light)] {
+            let mut h = start(mode);
+            let address = online::server().0;
+            let file = dir.join(format!("login-{}.json", std::process::id()));
+            h.state_mut().panel.server = address.clone();
+            h.state_mut().panel.login_file = Some(file.clone());
+            click(&mut h, "Add theme");
+            click(&mut h, "Mine");
+            type_in(&mut h, "Code", "kqmx-htzr");
+            h.get_by_label("Add").click();
+            online::wait_for(&mut h, "Sign in");
+            save(&mut h, &format!("{name}-private"));
+            h.state_mut().panel.server = online::waiting_server();
+            h.get_by_label("Sign in").click();
+            online::wait_for(&mut h, "WDJB-MJHT");
+            save(&mut h, &format!("{name}-signing-in"));
+            h.get_by_label("Cancel").click();
+            h.run_steps(3);
+            h.state_mut().panel.server = address.clone();
+            let saved = format!(r#"{{"server":"{address}","token":"old"}}"#);
+            std::fs::write(&file, saved).unwrap();
+            click(&mut h, "Back");
+            click(&mut h, "Add theme");
+            save(&mut h, &format!("{name}-signed-in"));
+            std::fs::remove_file(&file).unwrap();
+        }
     }
 }

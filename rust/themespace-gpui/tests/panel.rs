@@ -45,6 +45,8 @@ fn open(mode: Mode, cx: &mut TestAppContext) -> App {
                 #[cfg(feature = "online")]
                 {
                     panel.server = "http://127.0.0.1:1".to_owned();
+                    // Nor touch this computer's own sign-in.
+                    panel.login_file = None;
                 }
                 panel
             });
@@ -280,7 +282,7 @@ fn fonts_are_used_only_when_installed() {
 #[cfg(feature = "online")]
 mod online {
     use std::{
-        io::{BufRead as _, BufReader, Write as _},
+        io::{BufRead as _, BufReader, Read as _, Write as _},
         net::TcpListener,
         thread,
         time::Duration,
@@ -363,6 +365,150 @@ mod online {
         app.click("Add", cx);
         assert!(app.shows("Now using Shared one.", cx));
         cx.update(|cx| assert!(settings(cx).uses("shared", Light)));
+        answering.join().unwrap();
+    }
+
+    /// Gives each path its answer once, in order, and checks the token sent with it.
+    fn script(
+        answers: Vec<(&'static str, Option<&'static str>, u16, String)>,
+    ) -> (String, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let here = address.clone();
+        let answering = thread::spawn(move || {
+            for (path, token, status, body) in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut head = String::new();
+                while !head.ends_with("\r\n\r\n") {
+                    reader.read_line(&mut head).unwrap();
+                }
+                let field = |name: &str| {
+                    let line = |l: &str| {
+                        l.split_once(": ")
+                            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                    };
+                    let mut fields = head.lines().filter_map(line);
+                    fields
+                        .find(|(k, _)| k.eq_ignore_ascii_case(name))
+                        .map(|f| f.1)
+                };
+                let length = field("content-length").map_or(0, |l| l.parse().unwrap());
+                reader.read_exact(&mut vec![0; length]).unwrap();
+                assert_eq!(head.split(' ').nth(1), Some(path));
+                let expected = token.map(|t| format!("Bearer {t}"));
+                assert_eq!(field("authorization"), expected, "{path}");
+                let body = body.replace("SERVER", &here);
+                write!(
+                    stream,
+                    "HTTP/1.1 {status} x\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            }
+        });
+        (address, answering)
+    }
+    const CODE: &str = r#"{"device_code":"d","user_code":"ABCDEFGH","verification_uri_complete":"SERVER/device?user_code=ABCDEFGH","expires_in":600,"interval":5}"#;
+
+    fn login_file(name: &str) -> std::path::PathBuf {
+        let name = format!("themespace-gpui-{}-{name}.json", std::process::id());
+        let file = std::env::temp_dir().join(name);
+        let _ = std::fs::remove_file(&file);
+        file
+    }
+
+    #[gpui_kit::test]
+    fn signing_in_opens_a_private_code(cx: &mut TestAppContext) {
+        let mut theme = shipped("nord").clone();
+        theme.id = "shared".to_owned();
+        theme.name = "Shared one".to_owned();
+        let entry = format!(r#"{{"code":"KQMXHTZR","theme":{}}}"#, theme.to_json());
+        let (private, token) = ("/api/codes/KQMXHTZR", "/api/auth/device/token");
+        let (address, answering) = script(vec![
+            (private, None, 404, "{}".to_owned()),
+            ("/api/auth/device/code", None, 200, CODE.to_owned()),
+            (
+                token,
+                None,
+                400,
+                r#"{"error":"authorization_pending"}"#.to_owned(),
+            ),
+            (token, None, 200, r#"{"access_token":"secret"}"#.to_owned()),
+            (private, Some("secret"), 200, entry),
+            (
+                "/api/session",
+                Some("secret"),
+                200,
+                r#"{"ok":true}"#.to_owned(),
+            ),
+        ]);
+        let app = open(Mode::Dark, cx);
+        connect(&app, address.clone(), cx);
+        let file = login_file("signs-in");
+        let kept = file.clone();
+        app.panel
+            .update(cx, |panel, _| panel.login_file = Some(kept));
+        app.click("Add theme", cx);
+        app.fill("Code", "kqmx-htzr", cx);
+        app.click("Add", cx);
+        app.click("Sign in", cx);
+        assert!(app.shows("ABCD-EFGH", cx));
+        let page = format!("{address}/device?user_code=ABCDEFGH");
+        assert_eq!(cx.opened_url(), Some(page));
+        for _ in 0..2 {
+            assert!(app.shows("ABCD-EFGH", cx), "until it's approved");
+            cx.executor().advance_clock(Duration::from_secs(5));
+            cx.run_until_parked();
+        }
+        assert!(app.shows("Now using Shared one.", cx));
+        cx.update(|cx| assert_eq!(settings(cx).code("shared"), Some("KQMXHTZR")));
+        assert!(file.exists());
+        app.click("Add theme", cx);
+        app.click("Sign out", cx);
+        assert!(!app.shows("Sign out", cx) && !file.exists());
+        answering.join().unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn a_sign_in_can_be_cancelled_or_have_ended(cx: &mut TestAppContext) {
+        let private = "/api/codes/KQMXHTZR";
+        let (address, answering) = script(vec![
+            (private, Some("old"), 404, "{}".to_owned()),
+            (
+                "/api/session",
+                Some("old"),
+                200,
+                r#"{"user":null}"#.to_owned(),
+            ),
+            // Forgetting it here tells the server too.
+            (
+                "/api/session",
+                Some("old"),
+                200,
+                r#"{"ok":true}"#.to_owned(),
+            ),
+            ("/api/auth/device/code", None, 200, CODE.to_owned()),
+        ]);
+        let file = login_file("ended");
+        let saved = format!(r#"{{"server":"{address}","token":"old"}}"#);
+        std::fs::write(&file, saved).unwrap();
+        let app = open(Mode::Dark, cx);
+        connect(&app, address, cx);
+        app.panel
+            .update(cx, |panel, _| panel.login_file = Some(file));
+        app.click("Add theme", cx);
+        assert!(app.shows("Sign out", cx));
+        app.fill("Code", "kqmx-htzr", cx);
+        app.click("Add", cx);
+        assert!(app.shows("Your ThemeSpace sign-in ended.", cx));
+        app.click("Sign in", cx);
+        assert!(app.shows("ABCD-EFGH", cx));
+        app.click("Cancel", cx);
+        // It would be asked about by now, and nobody would answer.
+        cx.executor().advance_clock(Duration::from_secs(6));
+        cx.run_until_parked();
+        assert!(!app.shows("ABCD-EFGH", cx));
         answering.join().unwrap();
     }
 

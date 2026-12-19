@@ -152,6 +152,21 @@ export function forAnySite(response: Response) {
   response.headers.set("Access-Control-Allow-Origin", "*");
   return response;
 }
+/**
+ * Tells a browser that an app may send this route these headers. Never do it for a
+ * route that writes: `requireLibraryOwner` depends on that.
+ */
+export const allowHeaders = (names: string, methods = "GET") =>
+  forAnySite(
+    new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Headers": names,
+        "Access-Control-Allow-Methods": methods,
+        "Access-Control-Max-Age": "600",
+      },
+    }),
+  );
 export function apiFailure(error: unknown) {
   if (error instanceof ApiError)
     return Response.json({ error: error.message }, { status: error.status });

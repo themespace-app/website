@@ -35,6 +35,11 @@ only the codes of the themes it ships. With it, `online::by_code` and
 `online::explore` ask themespace.app. They block, so call them off the UI
 thread.
 
+Private themes need their owner's sign-in: `online::SignIn` gets a code to approve
+in a browser, and `online::Login` is what comes of it. It's kept in a file the
+`themespace` command and other apps share, or one you name. Never put it in
+`Settings`.
+
 ## Where the themes come from
 
 The website's `web/lib/theme.ts` owns the format and the colour maths. The

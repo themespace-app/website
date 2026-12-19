@@ -4,7 +4,10 @@ use std::{
     thread,
 };
 
-use themespace::{Settings, Theme, online};
+use themespace::{
+    Settings, Theme,
+    online::{self, Opened},
+};
 
 /// A server that gives each answer once and returns what it was asked.
 fn server(answers: Vec<(u16, String)>) -> (String, thread::JoinHandle<Vec<String>>) {
@@ -45,17 +48,25 @@ fn a_code_brings_its_theme() {
         (302, String::new()),
         (200, "<html>".to_owned()),
     ]);
-    let found = online::by_code(&address, "shj-lk").unwrap();
-    assert_eq!((found.theme, found.code.as_str()), (nord.clone(), "SHJLK"));
-    let refused = || online::by_code(&address, "SHJLK").unwrap_err().to_string();
-    assert_eq!(refused(), "No theme has the code SHJLK, or it's private.");
+    let Opened::Theme(found) = online::by_code(&address, "shj-lk", None).unwrap() else {
+        panic!("there is one");
+    };
+    assert_eq!((&found.theme, found.code.as_str()), (nord, "SHJLK"));
+    let nothing = online::by_code(&address, "SHJLK", None).unwrap();
+    let says = "No theme has the code SHJLK, or it's private.";
+    assert_eq!(nothing.problem("SHJLK").as_deref(), Some(says));
+    let refused = || {
+        online::by_code(&address, "SHJLK", None)
+            .unwrap_err()
+            .to_string()
+    };
     assert!(refused().contains("couldn't answer"));
     assert!(
         refused().contains("couldn't answer"),
         "never follows a redirect"
     );
     assert!(refused().contains("can't read"));
-    assert!(online::by_code(&address, "not a code").is_err());
+    assert!(online::by_code(&address, "not a code", None).is_err());
     assert_eq!(
         asked.join().unwrap(),
         ["/api/codes/SHJLK"; 5],

@@ -1,4 +1,5 @@
 import type { Appearance } from "../../../web/lib/theme";
+import type { Login } from "./online";
 import { snapshot, snapshotKey, systemDark, wear } from "./css";
 import { defaultSettings, readSettings, type Settings } from "./settings";
 
@@ -20,6 +21,20 @@ export function createThemeStore({
   const inBrowser = typeof window !== "undefined";
   const listeners = new Set<() => void>();
   let settings = load() ?? initial;
+
+  const loginKey = `${storageKey}:login`;
+  let login: Login | undefined;
+  function loadLogin(): Login | undefined {
+    if (!inBrowser || storageKey === null) return login;
+    try {
+      const saved = JSON.parse(localStorage.getItem(loginKey) ?? "null");
+      return typeof saved?.server === "string" && /^[\w-]+$/.test(saved.token)
+        ? { server: saved.server, token: saved.token }
+        : undefined;
+    } catch {
+      return login;
+    }
+  }
 
   function load(): Settings | undefined {
     if (!inBrowser || storageKey === null) return undefined;
@@ -59,6 +74,19 @@ export function createThemeStore({
       settings = next;
       save(JSON.stringify(settings), JSON.stringify(show()));
       onChange?.(settings);
+    },
+    /** The person's ThemeSpace sign-in, in an app that isn't a website. */
+    login: loadLogin,
+    /** Keeps a sign-in apart from the settings, or forgets it. */
+    setLogin(next: Login | undefined) {
+      login = next;
+      if (storageKey === null) return;
+      try {
+        if (next) localStorage.setItem(loginKey, JSON.stringify(next));
+        else localStorage.removeItem(loginKey);
+      } catch {
+        // It lasts until the page closes.
+      }
     },
     subscribe(listener: () => void) {
       listeners.add(listener);

@@ -32,6 +32,12 @@ Codes and Explore ask themespace.app, and only when someone uses them. Set
 `online` to `false` to turn both off, or build without the crate's `online`
 feature to leave the network code out.
 
+The code of a private theme opens once its owner signs in to ThemeSpace in their
+browser. That sign-in is shared with the `themespace` command and every other app
+with this panel on the computer, and can only read their saved themes, fonts and
+name. Set `login_file` to another file to keep your app's sign-in apart, or to
+`None` to never ask.
+
 Most themes are from
 [Tinted Theming](https://github.com/tinted-theming/schemes), and the layout
 follows [T3 Code](https://github.com/pingdotgg/t3code). Include the `themespace`

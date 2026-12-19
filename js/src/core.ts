@@ -27,7 +27,11 @@ export {
   lookUp,
   NoTheme,
   openPrivate,
+  signIn,
+  signOut,
+  type Code,
   type Found,
+  type Login,
 } from "./core/online";
 export {
   add,

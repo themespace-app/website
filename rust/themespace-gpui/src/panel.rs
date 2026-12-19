@@ -19,7 +19,7 @@ use gpui_kit::{
     px, relative,
 };
 #[cfg(feature = "online")]
-use themespace::online::{self, Found};
+use themespace::online::{self, Asked, Found, Login, Opened, SignIn};
 use themespace::{
     Appearance, CONTROLS, Color, Control, Draft, Mode, ROLES, Role, Settings, Tab, Theme,
     read_code, show_code,
@@ -56,6 +56,11 @@ pub struct AppearancePanel {
     /// Where codes and Explore come from.
     #[cfg(feature = "online")]
     pub server: String,
+    /// Where the person's ThemeSpace sign-in is kept, for the codes of their
+    /// private themes. It starts as the file the `themespace` command and other apps
+    /// on this computer use. `None` never asks anyone to sign in.
+    #[cfg(feature = "online")]
+    pub login_file: Option<std::path::PathBuf>,
     page: Page,
     message: Option<Message>,
     controls: Vec<(Control, Entity<SliderState>)>,
@@ -67,13 +72,28 @@ pub struct AppearancePanel {
     lookup: Option<Task<()>>,
     #[cfg(feature = "online")]
     explore: Explore,
+    #[cfg(feature = "online")]
+    login: Option<Login>,
+    #[cfg(feature = "online")]
+    signing_in: Option<SigningIn>,
     _subscriptions: Vec<Subscription>,
+}
+
+#[cfg(feature = "online")]
+struct SigningIn {
+    /// What to approve, once the server has given a code.
+    shown: Option<SignIn>,
+    /// Dropping it stops asking.
+    _task: Task<()>,
 }
 
 #[derive(Clone)]
 enum Message {
     Done(SharedString),
     Problem(SharedString),
+    /// A code that opened nothing, which signing in may change.
+    #[cfg(feature = "online")]
+    Locked(SharedString, String),
 }
 
 enum Page {
@@ -146,18 +166,14 @@ impl AppearancePanel {
                 cx.notify();
             }
         }));
-        subscriptions.push(cx.subscribe_in(
-            &entry,
-            window,
-            |this, _, event, window, cx| match event {
-                InputEvent::Change => {
-                    this.message = None;
-                    cx.notify();
-                }
-                InputEvent::PressEnter { .. } => this.add(window, cx),
-                _ => {}
-            },
-        ));
+        subscriptions.push(cx.subscribe(&entry, |this, _, event, cx| match event {
+            InputEvent::Change => {
+                this.message = None;
+                cx.notify();
+            }
+            InputEvent::PressEnter { .. } => this.add(cx),
+            _ => {}
+        }));
         subscriptions.push(cx.subscribe(&name, |this, name, event, cx| {
             if let (Page::Edit(editor), InputEvent::Change) = (&mut this.page, event) {
                 editor.draft.name = name.read(cx).value().to_string();
@@ -172,6 +188,8 @@ impl AppearancePanel {
             online: true,
             #[cfg(feature = "online")]
             server: online::SERVER.to_owned(),
+            #[cfg(feature = "online")]
+            login_file: Login::file(),
             page: Page::Main,
             message: None,
             controls,
@@ -182,6 +200,10 @@ impl AppearancePanel {
             lookup: None,
             #[cfg(feature = "online")]
             explore: Explore::default(),
+            #[cfg(feature = "online")]
+            login: None,
+            #[cfg(feature = "online")]
+            signing_in: None,
             _subscriptions: subscriptions,
         }
     }
@@ -200,11 +222,21 @@ impl AppearancePanel {
     fn open(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
         self.message = None;
+        #[cfg(feature = "online")]
+        {
+            self.signing_in = None;
+        }
         self.circles.clear(cx);
         cx.notify();
     }
 
     fn open_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(feature = "online")]
+        {
+            // Another app may have signed in or out since.
+            let file = self.login_file.as_deref().filter(|_| self.online);
+            self.login = file.and_then(|file| Login::load(file, &self.server));
+        }
         for input in [&self.search, &self.entry] {
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
@@ -321,16 +353,16 @@ impl AppearancePanel {
     }
 
     /// Adds what was typed: a code, or a theme's JSON.
-    fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn add(&mut self, cx: &mut Context<Self>) {
         let text = self.entry.read(cx).value();
         let text = text.trim();
-        if text.is_empty() || self.lookup.is_some() {
+        if text.is_empty() || self.lookup.is_some() || self.is_signing_in() {
             return;
         }
         if let Some(code) = read_code(text) {
             return match Theme::by_code(&code) {
                 Some(theme) => self.added(theme.clone(), None, cx),
-                None => self.look_up(code, window, cx),
+                None => self.look_up(code, cx),
             };
         }
         let problem = if text.starts_with('{') {
@@ -361,14 +393,14 @@ impl AppearancePanel {
     }
 
     #[cfg(feature = "online")]
-    fn look_up(&mut self, code: String, _: &mut Window, cx: &mut Context<Self>) {
+    fn look_up(&mut self, code: String, cx: &mut Context<Self>) {
         if !self.online {
             return self.unknown(&code, cx);
         }
-        let server = self.server.clone();
+        let (server, login, wanted) = (self.server.clone(), self.login.clone(), code.clone());
         let asked = cx
             .background_executor()
-            .spawn(async move { online::by_code(&server, &code) });
+            .spawn(async move { online::by_code(&server, &wanted, login.as_ref()) });
         self.message = None;
         self.lookup = Some(cx.spawn(async move |this, cx| {
             let answer = asked.await;
@@ -376,19 +408,207 @@ impl AppearancePanel {
             let _ = this.update(cx, |this, cx| {
                 this.lookup = None;
                 match answer {
-                    Ok(found) => this.added(found.theme, Some(found.code), cx),
-                    Err(error) => {
-                        this.message = Some(Message::Problem(error.to_string().into()));
-                        cx.notify();
+                    Ok(Opened::Theme(found)) => {
+                        return this.added(found.theme, Some(found.code), cx);
                     }
+                    Ok(nothing) => {
+                        let text = nothing.problem(&code).unwrap_or_default().into();
+                        if nothing == Opened::SignInEnded {
+                            this.sign_out(cx);
+                        }
+                        this.message = Some(match this.login {
+                            None if this.login_file.is_some() => Message::Locked(text, code),
+                            _ => Message::Problem(text),
+                        });
+                    }
+                    Err(error) => this.message = Some(Message::Problem(error.to_string().into())),
                 }
+                cx.notify();
             });
         }));
         cx.notify();
     }
     #[cfg(not(feature = "online"))]
-    fn look_up(&mut self, code: String, _: &mut Window, cx: &mut Context<Self>) {
+    fn look_up(&mut self, code: String, cx: &mut Context<Self>) {
         self.unknown(&code, cx);
+    }
+
+    /// Asks for a code to approve, shows it, and tries `code` again once it's approved.
+    #[cfg(feature = "online")]
+    fn sign_in(&mut self, code: String, cx: &mut Context<Self>) {
+        let Some(file) = self.login_file.clone() else {
+            return;
+        };
+        let server = self.server.clone();
+        let task = cx.spawn(async move |this, cx| {
+            let work = cx.background_executor().clone();
+            let mut answer = match work.spawn(async move { SignIn::start(&server) }).await {
+                Ok(asked) => Asked::NotYet(asked),
+                Err(error) => Asked::Stopped(error),
+            };
+            let mut opened = false;
+            while let Asked::NotYet(asked) = answer {
+                let shown = asked.clone();
+                let showing = this.update(cx, |this, cx| {
+                    if !opened {
+                        cx.open_url(shown.page());
+                    }
+                    if let Some(signing_in) = &mut this.signing_in {
+                        signing_in.shown = Some(shown);
+                    }
+                    cx.notify();
+                });
+                if showing.is_err() {
+                    return;
+                }
+                opened = true;
+                work.timer(asked.wait()).await;
+                let file = file.clone();
+                answer = work.spawn(async move { asked.ask(&file) }).await;
+            }
+            let _ = this.update(cx, |this, cx| {
+                match answer {
+                    Asked::Approved(login) => {
+                        this.login = Some(login);
+                        this.look_up(code, cx);
+                    }
+                    Asked::Stopped(error) => {
+                        this.message = Some(Message::Problem(error.to_string().into()));
+                    }
+                    Asked::NotYet(_) => {}
+                }
+                cx.notify();
+                // Last, because it drops this task.
+                this.signing_in = None;
+            });
+        });
+        self.message = None;
+        self.signing_in = Some(SigningIn {
+            shown: None,
+            _task: task,
+        });
+        cx.notify();
+    }
+
+    #[cfg(feature = "online")]
+    fn sign_out(&mut self, cx: &mut Context<Self>) {
+        if let (Some(login), Some(file)) = (self.login.take(), self.login_file.clone()) {
+            let forget = async move { login.sign_out(&file) };
+            cx.background_executor().spawn(forget).detach();
+        }
+        cx.notify();
+    }
+
+    fn is_signing_in(&self) -> bool {
+        #[cfg(feature = "online")]
+        return self.signing_in.is_some();
+        #[cfg(not(feature = "online"))]
+        false
+    }
+
+    /// Offers to sign in, or shows the code to approve.
+    #[cfg(feature = "online")]
+    fn sign_in_rows(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let button =
+            |id: &'static str, label: &'static str| Button::new(id).label(label).outline().small();
+        let muted = cx.theme().muted_foreground;
+        if let Some(Message::Locked(_, code)) = &self.message {
+            let code = code.clone();
+            return Some(
+                h_flex()
+                    .gap_2()
+                    .text_sm()
+                    .child("Is it one of your private themes?")
+                    .child(button("themespace-sign-in", "Sign in").on_click(
+                        cx.listener(move |this, _, _, cx| this.sign_in(code.clone(), cx)),
+                    )),
+            );
+        }
+        let signing_in = self.signing_in.as_ref()?;
+        let cancel = button("themespace-cancel-sign-in", "Cancel").on_click(cx.listener(
+            |this, _, _, cx| {
+                this.signing_in = None;
+                cx.notify();
+            },
+        ));
+        let spinner = Spinner::new().icon(picture::loader()).small();
+        let Some(asked) = &signing_in.shown else {
+            return Some(
+                h_flex()
+                    .gap_2()
+                    .text_sm()
+                    .child(spinner)
+                    .child("Getting a code from ThemeSpace…")
+                    .child(cancel),
+            );
+        };
+        let (code, page) = (asked.code(), asked.page().to_owned());
+        Some(
+            v_flex()
+                .gap_2()
+                .pb_2()
+                .text_sm()
+                .child(format!(
+                    "To sign in, go to {} and approve this sign-in code:",
+                    asked.address()
+                ))
+                .child(
+                    div()
+                        .id("themespace-sign-in-code")
+                        .role(Kind::Status)
+                        .aria_label(code.clone())
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_2xl()
+                        .child(code)
+                        .test_support(),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            button("themespace-open-page", "Open browser")
+                                .on_click(move |_, _, cx| cx.open_url(&page)),
+                        )
+                        .child(cancel)
+                        .child(spinner)
+                        .child(
+                            div()
+                                .text_color(muted)
+                                .child("Waiting for you to approve it…"),
+                        ),
+                ),
+        )
+    }
+    #[cfg(not(feature = "online"))]
+    fn sign_in_rows(&self, _: &mut Context<Self>) -> Option<Div> {
+        None
+    }
+
+    #[cfg(feature = "online")]
+    fn signed_in(&self, cx: &mut Context<Self>) -> Option<Div> {
+        self.login.as_ref()?;
+        Some(
+            h_flex()
+                .gap_3()
+                .text_sm()
+                .child(
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child("Signed in to ThemeSpace on this computer"),
+                )
+                .child(
+                    Button::new("themespace-sign-out")
+                        .label("Sign out")
+                        .outline()
+                        .small()
+                        .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
+                ),
+        )
+    }
+    #[cfg(not(feature = "online"))]
+    fn signed_in(&self, _: &mut Context<Self>) -> Option<Div> {
+        None
     }
 
     fn unknown(&mut self, code: &str, cx: &mut Context<Self>) {
@@ -639,6 +859,8 @@ impl AppearancePanel {
         let (text, color) = match self.message.clone()? {
             Message::Done(text) => (text, cx.theme().foreground),
             Message::Problem(text) => (text, cx.theme().danger),
+            #[cfg(feature = "online")]
+            Message::Locked(text, _) => (text, cx.theme().danger),
         };
         Some(
             div()
@@ -821,7 +1043,8 @@ impl AppearancePanel {
 
     fn browse(&mut self, tab: Tab, shown: usize, cx: &mut Context<Self>) -> Div {
         let empty = self.entry.read(cx).value().trim().is_empty();
-        let waiting = self.lookup.is_some();
+        let looking = self.lookup.is_some();
+        let waiting = looking || self.is_signing_in();
         let tabs = Tab::EVERY
             .into_iter()
             .filter(|tab| *tab != Tab::Explore || self.is_online())
@@ -859,7 +1082,9 @@ impl AppearancePanel {
                             .small()
                             .on_click(cx.listener(|this, _, _, cx| this.open(Page::Main, cx))),
                     )
-                    .child(heading("Add a theme")),
+                    .child(heading("Add a theme"))
+                    .child(div().flex_1())
+                    .children(self.signed_in(cx)),
             )
             .child(
                 h_flex()
@@ -878,14 +1103,15 @@ impl AppearancePanel {
                             .outline()
                             .small()
                             .disabled(empty || waiting)
-                            .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
+                            .on_click(cx.listener(|this, _, _, cx| this.add(cx))),
                     )
-                    .when(waiting, |d| {
+                    .when(looking, |d| {
                         d.child(Spinner::new().icon(picture::loader()).small())
                             .child(div().text_sm().child("Looking it up…"))
                     }),
             )
             .children(self.say(cx))
+            .children(self.sign_in_rows(cx))
             .child(
                 h_flex()
                     .justify_between()

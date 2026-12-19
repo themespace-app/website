@@ -1,0 +1,211 @@
+use std::{
+    fs,
+    io::{BufRead as _, BufReader, Read as _, Write as _},
+    net::TcpListener,
+    path::PathBuf,
+    thread,
+};
+
+use themespace::{
+    Theme,
+    online::{self, Asked, Login, Opened, SignIn},
+};
+
+/// What was asked: the method and path, and the token if one came along.
+type Asks = Vec<(String, Option<String>)>;
+
+/// Gives each answer once. `SERVER` in one becomes this server's address.
+fn server(answers: Vec<(u16, String)>) -> (String, thread::JoinHandle<Asks>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let here = address.clone();
+    let asked = thread::spawn(move || {
+        let mut asks = Vec::new();
+        for (status, body) in answers {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let (mut first, mut token, mut length) = (String::new(), None, 0);
+            reader.read_line(&mut first).unwrap();
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                let Some((name, value)) = line.trim().split_once(": ") else {
+                    break;
+                };
+                match name.to_ascii_lowercase().as_str() {
+                    "authorization" => token = Some(value.to_owned()),
+                    "content-length" => length = value.parse().unwrap(),
+                    _ => {}
+                }
+            }
+            reader.read_exact(&mut vec![0; length]).unwrap();
+            asks.push((first.rsplit_once(' ').unwrap().0.to_owned(), token));
+            let body = body.replace("SERVER", &here);
+            write!(
+                stream,
+                "HTTP/1.1 {status} x\r\nContent-Length: {}\r\nConnection: close\r\nLocation: http://127.0.0.1:1/\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+        }
+        asks
+    });
+    (address, asked)
+}
+
+fn code(page: &str) -> (u16, String) {
+    let body = format!(
+        r#"{{"device_code":"d","user_code":"ABCDEFGH","verification_uri_complete":"{page}","expires_in":600,"interval":0}}"#
+    );
+    (200, body)
+}
+fn no(error: &str) -> (u16, String) {
+    (400, format!(r#"{{"error":"{error}"}}"#))
+}
+fn yes(token: &str) -> (u16, String) {
+    (200, format!(r#"{{"access_token":"{token}"}}"#))
+}
+fn file(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("themespace-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    folder.join("config").join("auth.json")
+}
+/// Asks until there's an answer.
+fn finish(mut waiting: SignIn, file: &std::path::Path) -> Result<Login, String> {
+    loop {
+        match waiting.ask(file) {
+            Asked::NotYet(next) => waiting = next,
+            Asked::Approved(login) => return Ok(login),
+            Asked::Stopped(error) => return Err(error.to_string()),
+        }
+    }
+}
+
+#[test]
+fn approving_signs_in_and_the_token_opens_a_private_code() {
+    let nord = &Theme::built_in()[10];
+    let theme = format!(r#"{{"code":"KQMXHTZR","theme":{}}}"#, nord.to_json());
+    let (address, asked) = server(vec![
+        code("SERVER/device?user_code=ABCDEFGH"),
+        no("authorization_pending"),
+        (502, "<html>".to_owned()),
+        yes("first-Token_1"),
+        (200, theme),
+        code("SERVER/device?user_code=ABCDEFGH"),
+        yes("second"),
+        (200, r#"{"ok":true}"#.to_owned()),
+        (200, r#"{"ok":true}"#.to_owned()),
+    ]);
+    let file = file("approved");
+    assert_eq!(Login::load(&file, &address), None);
+
+    let waiting = SignIn::start(&format!("{address}/")).unwrap();
+    assert_eq!(waiting.code(), "ABCD-EFGH");
+    assert_eq!(
+        waiting.page(),
+        format!("{address}/device?user_code=ABCDEFGH")
+    );
+    assert_eq!(
+        format!("http://{}", waiting.address()),
+        format!("{address}/device")
+    );
+    let login = finish(waiting, &file).unwrap();
+    assert_eq!(Login::load(&file, &address), Some(login.clone()));
+    assert!(!format!("{login:?}").contains("Token"), "never printed");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode =
+            |path: &std::path::Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(&file), mode(file.parent().unwrap())), (0o600, 0o700));
+    }
+    assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
+
+    let opened = online::by_code(&address, "kqmx-htzr", Some(&login)).unwrap();
+    assert!(matches!(opened, Opened::Theme(found) if found.theme == *nord));
+
+    // Signing in again ends the earlier sign-in, and signing out the new one.
+    let login = finish(SignIn::start(&address).unwrap(), &file).unwrap();
+    login.sign_out(&file);
+    assert!(!file.exists());
+
+    let token = |name: &str| Some(format!("Bearer {name}"));
+    let (ask, wait) = ("POST /api/auth/device/code", "POST /api/auth/device/token");
+    let expected = [
+        (ask, None),
+        (wait, None),
+        (wait, None),
+        (wait, None),
+        ("GET /api/codes/KQMXHTZR", token("first-Token_1")),
+        (ask, None),
+        (wait, None),
+        ("DELETE /api/session", token("first-Token_1")),
+        ("DELETE /api/session", token("second")),
+    ];
+    assert_eq!(
+        asked.join().unwrap(),
+        expected.map(|(a, t)| (a.to_owned(), t))
+    );
+}
+
+#[test]
+fn it_says_why_a_sign_in_stopped() {
+    for (error, says) in [
+        ("access_denied", "turned the sign-in down"),
+        ("expired_token", "run out"),
+        ("invalid_grant", "run out"),
+    ] {
+        let (address, asked) = server(vec![code("SERVER/device"), no(error)]);
+        let file = file(error);
+        let stopped = finish(SignIn::start(&address).unwrap(), &file).unwrap_err();
+        assert!(stopped.contains(says), "{stopped}");
+        assert!(!file.exists());
+        asked.join().unwrap();
+    }
+    let refused = |answer| {
+        SignIn::start(&server(vec![answer]).0)
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(refused((503, "{}".to_owned())).contains("couldn't answer"));
+    assert!(refused((302, String::new())).contains("couldn't answer"));
+    for page in [
+        "https://evil.example/device",
+        "SERVER.evil.example/device",
+        "SERVER@evil.example/",
+    ] {
+        assert!(refused(code(page)).contains("can't read"), "{page}");
+    }
+    let nobody = SignIn::start("http://127.0.0.1:1").unwrap_err().to_string();
+    assert!(nobody.contains("Couldn't reach"));
+}
+
+#[test]
+fn an_ended_sign_in_is_told_apart_from_a_missing_theme() {
+    let missing = || (404, "{}".to_owned());
+    let (address, asked) = server(vec![
+        missing(),
+        (200, r#"{"user":null}"#.to_owned()),
+        missing(),
+        (200, r#"{"user":{"id":"a"}}"#.to_owned()),
+        missing(),
+    ]);
+    let file = file("ended");
+    let keep = |server: &str| {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, format!(r#"{{"server":"{server}","token":"t"}}"#)).unwrap();
+    };
+    // The command line writes the same file.
+    keep(&address);
+    let login = Login::load(&file, &address).unwrap();
+    let open = |login| online::by_code(&address, "KQMXHTZR", login).unwrap();
+    assert_eq!(open(Some(&login)), Opened::SignInEnded);
+    assert_eq!(open(Some(&login)), Opened::Nothing);
+    // A sign-in for another server stays home.
+    keep("https://themespace.app");
+    assert_eq!(Login::load(&file, &address), None);
+    let other = Login::load(&file, online::SERVER).unwrap();
+    assert_eq!(open(Some(&other)), Opened::Nothing);
+    let asks = asked.join().unwrap();
+    assert_eq!(asks[4], ("GET /api/codes/KQMXHTZR".to_owned(), None));
+}

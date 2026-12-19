@@ -1,12 +1,22 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { readCode, showCode } from "../../../web/lib/codes";
 import { parseTheme, presets, type Theme } from "../../../web/lib/theme";
-import { canOpenPrivate, explore, lookUp, NoTheme, openPrivate, type Found } from "../core/online";
+import {
+  canOpenPrivate,
+  explore,
+  lookUp,
+  NoTheme,
+  openPrivate,
+  signIn,
+  signOut,
+  type Code,
+  type Found,
+} from "../core/online";
 import { add, builtIn, loadThemes, search, type Settings } from "../core/settings";
 import { Cards, type Card } from "./cards";
 import type { MenuItem } from "./menu";
 import type { Message } from "./panel";
-import { useThemeSpace } from "./provider";
+import { useStore, useThemeSpace } from "./provider";
 
 const pageSize = 24;
 const tabs = { all: "All", mine: "Mine", explore: "Explore" } as const;
@@ -16,6 +26,8 @@ type Tab = keyof typeof tabs;
 export function Browser({
   online,
   server,
+  signsIn,
+  openPage,
   message,
   menu,
   onChange,
@@ -24,6 +36,8 @@ export function Browser({
 }: {
   online: boolean;
   server: string;
+  signsIn: boolean;
+  openPage: (address: string) => void;
   message: ReactNode;
   menu: (theme: Theme) => MenuItem[];
   onChange: (next: Settings) => void;
@@ -55,6 +69,45 @@ export function Browser({
     leaving.current = new AbortController();
     return () => leaving.current?.abort();
   }, []);
+  const store = useStore();
+  const [login, setLogin] = useState(() => {
+    const kept = signsIn && online ? store.login() : undefined;
+    return kept?.server === server.replace(/\/+$/, "") ? kept : undefined;
+  });
+  const [signingIn, setSigningIn] = useState<{ shown?: Code; cancel: () => void }>();
+  function keep(next: typeof login) {
+    setLogin(next);
+    store.setLogin(next);
+    return next;
+  }
+  function leave() {
+    if (login) void signOut(login);
+    keep(undefined);
+  }
+  /** Signs in, then tries the code again. */
+  async function enter(code: string) {
+    const stop = new AbortController(),
+      here = AbortSignal.any([stop.signal, leaving.current!.signal]);
+    const cancel = () => stop.abort();
+    onMessage(undefined);
+    setLocked(undefined);
+    setSigningIn({ cancel });
+    try {
+      const next = await signIn(
+        server,
+        (shown) => {
+          setSigningIn({ shown, cancel });
+          openPage(shown.page);
+        },
+        here,
+      );
+      keep(next);
+      void use(lookUp(code, server, next));
+    } catch (error) {
+      if (!here.aborted) onMessage({ text: (error as Error).message, problem: true });
+    }
+    if (!leaving.current!.signal.aborted) setSigningIn(undefined);
+  }
   const published = useExplore(tab === "explore", query, server);
 
   /** Adds what was typed: a code, or a theme's JSON. */
@@ -65,7 +118,7 @@ export function Browser({
     if (code) {
       const theme = await builtIn(code);
       if (theme) return { theme };
-      if (online) return lookUp(code, server);
+      if (online) return lookUp(code, server, login);
       throw new Error(`This app has no theme with the code ${showCode(code)}.`);
     }
     if (text.startsWith("{")) return { theme: readFile(text) };
@@ -90,11 +143,16 @@ export function Browser({
     } catch (error) {
       if (here.aborted) return;
       onMessage({ text: (error as Error).message, problem: true });
-      if (error instanceof NoTheme && canOpenPrivate()) setLocked(error.code);
+      if (!(error instanceof NoTheme)) return setWaiting(false);
+      if (error.ended) leave();
+      // Someone signed in has had their own themes looked through.
+      const again = signsIn ? error.ended || !store.login() : canOpenPrivate();
+      if (again) setLocked(error.code);
     }
     setWaiting(false);
   }
 
+  const busy = waiting || !!signingIn;
   const mine = settings.added.map((a) => a.theme);
   const list: Card[] =
     tab === "explore"
@@ -115,12 +173,20 @@ export function Browser({
         <h3 tabIndex={-1} data-tsp-start>
           Add a theme
         </h3>
+        {login && (
+          <div className="tsp-row tsp-account">
+            <span>Signed in to ThemeSpace</span>
+            <button type="button" className="tsp-button" onClick={leave}>
+              Sign out
+            </button>
+          </div>
+        )}
       </div>
       <form
         className="tsp-row tsp-entry"
         onSubmit={(event) => {
           event.preventDefault();
-          if (entry.trim() && !waiting) void use(find());
+          if (entry.trim() && !busy) void use(find());
         }}
       >
         <label htmlFor={id}>Code</label>
@@ -128,7 +194,7 @@ export function Browser({
           id={id}
           className="tsp-input"
           value={entry}
-          readOnly={waiting}
+          readOnly={busy}
           placeholder="SHJLK, or a theme's JSON"
           autoComplete="off"
           spellCheck={false}
@@ -138,7 +204,7 @@ export function Browser({
             onMessage(undefined);
           }}
         />
-        <button className="tsp-button" disabled={!entry.trim() || waiting}>
+        <button className="tsp-button" disabled={!entry.trim() || busy}>
           {waiting ? "Adding…" : "Add"}
         </button>
       </form>
@@ -149,10 +215,45 @@ export function Browser({
           <button
             type="button"
             className="tsp-button"
-            onClick={() => void use(openPrivate(locked, server, leaving.current!.signal))}
+            onClick={() =>
+              signsIn
+                ? void enter(locked)
+                : void use(openPrivate(locked, server, leaving.current!.signal))
+            }
           >
-            Get it from ThemeSpace
+            {signsIn ? "Sign in" : "Get it from ThemeSpace"}
           </button>
+        </div>
+      )}
+      {signingIn && (
+        <div className="tsp-section" role="status">
+          {signingIn.shown && (
+            <>
+              <p>
+                To sign in, go to {signingIn.shown.address} and approve this sign-in code:
+              </p>
+              <strong className="tsp-code">{signingIn.shown.code}</strong>
+            </>
+          )}
+          <div className="tsp-row">
+            {signingIn.shown && (
+              <button
+                type="button"
+                className="tsp-button"
+                onClick={() => openPage(signingIn.shown!.page)}
+              >
+                Open browser
+              </button>
+            )}
+            <button type="button" className="tsp-button" onClick={signingIn.cancel}>
+              Cancel
+            </button>
+            <span className="tsp-hint tsp-waiting">
+              {signingIn.shown
+                ? "Waiting for you to approve it…"
+                : "Getting a code from ThemeSpace…"}
+            </span>
+          </div>
         </div>
       )}
       <div className="tsp-heading">

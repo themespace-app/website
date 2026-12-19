@@ -15,7 +15,9 @@ const published = ["Harbour", "Lantern"].map((name, i) => ({
   code: ["KQMXHTZR", "KQMXHTZS"][i],
   theme: { ...structuredClone(presets[i ? 11 : 7]), id: name.toLowerCase(), name, author: "Ada" },
 }));
-let broken = false;
+let broken = false,
+  approve = false,
+  asks = 0;
 const asked = [];
 const site = createServer((request, response) => {
   asked.push(request.url);
@@ -33,6 +35,18 @@ const site = createServer((request, response) => {
       .writeHead(200, { "Content-Type": "text/html" })
       .end(`<button onclick='${give("BCDFGHJK")}'>Send</button><button onclick="window.close()">Cancel</button>`);
   }
+  // Signing in with a code, for desktop apps. The second ask is answered yes.
+  const apps = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET, POST, DELETE" };
+  if (request.method === "OPTIONS") return response.writeHead(204, apps).end();
+  if (url.pathname === "/api/auth/device/code") {
+    asks = 0;
+    return send(200, { device_code: "d", user_code: "WDJBMJHT", verification_uri_complete: `http://${request.headers.host}/device?user_code=WDJBMJHT`, expires_in: 600, interval: 1 });
+  }
+  if (url.pathname === "/api/auth/device/token")
+    return approve && ++asks > 1 ? send(200, { access_token: "secret" }) : send(400, { error: "authorization_pending" });
+  if (url.pathname === "/api/session") return send(200, { user: null, ok: true });
+  if (url.pathname === "/api/codes/BCDFGHJK" && request.headers.authorization === "Bearer secret")
+    return send(200, { code: "BCDFGHJK", theme: { ...structuredClone(presets[8]), id: "secret", name: "Secret", author: "Ada" } });
   const found = published.find((p) => url.pathname.endsWith(p.code));
   if (url.pathname === "/api/themes")
     return setTimeout(() => send(200, { themes: published.filter((p) => p.theme.name.toLowerCase().includes(url.searchParams.get("q") ?? "")) }), 400);
@@ -49,7 +63,7 @@ try {
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    page.on("console", (m) => m.type() === "error" && !/503|404/.test(m.text()) && errors.push(m.text()));
+    page.on("console", (m) => m.type() === "error" && !/503|40[04]/.test(m.text()) && errors.push(m.text()));
     const shot = async (name) => {
       await page.waitForTimeout(200);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${name} is too wide`);
@@ -170,6 +184,38 @@ try {
     await page.getByRole("menuitem", { name: "Copy code KQMX-HTZR" }).waitFor();
     await page.getByRole("menuitem", { name: "Remove" }).click();
     await says("Removed Harbour.");
+
+    // In a desktop app, someone signs in instead.
+    await page.goto(`${address}/?server=http://127.0.0.1:${site.address().port}&signIn=code`);
+    const enter = async () => {
+      await button("Add theme").click();
+      await page.getByLabel("Code", { exact: true }).fill("bcdf-ghjk");
+      await button("Add").click();
+      await button("Sign in").waitFor();
+    };
+    await enter();
+    await shot("12private");
+    approve = false;
+    const [opened] = await Promise.all([context.waitForEvent("page"), button("Sign in").click()]);
+    assert.match(opened.url(), /\/device\?user_code=WDJBMJHT$/);
+    await opened.close();
+    await page.getByText("WDJB-MJHT").waitFor();
+    await shot("13signing-in");
+    await button("Cancel").click();
+    assert.equal(await page.getByText("WDJB-MJHT").count(), 0);
+    await button("Back").click();
+    approve = true;
+    await enter();
+    await button("Sign in").click();
+    await says("Now using Secret.");
+    await page.reload();
+    await button("Add theme").click();
+    await shot("14signed-in");
+    assert.ok(!(await page.evaluate(() => localStorage.themespace)).includes("token"));
+    assert.match(await page.evaluate(() => localStorage["themespace:login"]), /"token":"secret"/);
+    await button("Sign out").click();
+    assert.equal(await page.evaluate(() => localStorage["themespace:login"]), undefined);
+    assert.equal(await button("Sign out").count(), 0);
     assert.deepEqual(errors, []);
     console.log(`${scheme} ${width}: passed`);
     await context.close();

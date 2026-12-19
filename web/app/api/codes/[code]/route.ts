@@ -1,5 +1,5 @@
 import { bearerToken, getAccountUser, getTokenUser } from "@/lib/auth";
-import { apiFailure, forAnySite } from "@/lib/store";
+import { allowHeaders, apiFailure, forAnySite } from "@/lib/store";
 import { themeByCode } from "@/lib/theme-codes";
 export const dynamic = "force-dynamic";
 export async function GET(
@@ -27,3 +27,4 @@ export async function GET(
     return forAnySite(apiFailure(error));
   }
 }
+export const OPTIONS = () => allowHeaders("Authorization");

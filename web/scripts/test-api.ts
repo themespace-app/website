@@ -501,6 +501,7 @@ try {
       headers: { Cookie: with_ },
     });
   assert.equal((await askToSignIn("someone-else")).status, 400);
+  assert.equal((await askToSignIn("themespace-panel")).status, 200);
   response = await askToSignIn();
   assert.equal(response.status, 200, await response.clone().text());
   const code = (await json(response)) as Code & { verification_uri: string };
@@ -532,7 +533,11 @@ try {
   assert.equal((await collect(code)).status, 400, "A code works once");
   const device = { Authorization: `Bearer ${token}` };
   response = await fetch(origin + "/api/session", { headers: device });
-  assert.equal(((await json(response)).user as { id: string }).id, account.id);
+  assert.deepEqual(
+    Object.keys((await json(response)).user as object),
+    ["id", "displayName"],
+    "A device isn't told the email address",
+  );
   response = await fetch(origin + "/api/library", { headers: device });
   assert.equal(response.status, 200);
   assert.equal(((await json(response)).items as unknown[]).length, 1);
@@ -637,6 +642,36 @@ try {
     assert.equal(r.headers.get("Access-Control-Allow-Origin"), allowed, path);
     assert.equal(r.headers.get("Access-Control-Allow-Credentials"), null);
   }
+  // A desktop app's page may sign in and use its token, and nothing else.
+  if (production)
+    for (const [path, method, allowed] of [
+      ["/api/auth/device/code", "POST", true],
+      ["/api/auth/device/token", "POST", true],
+      ["/api/session", "DELETE", true],
+      ["/api/codes/" + myCode, "GET", true],
+      ["/api/auth/device/approve", "POST", false],
+      ["/api/auth/sign-in/email", "POST", false],
+      ["/api/library", "GET", false],
+      ["/api/library/theme/" + mine.id, "PUT", false],
+      ["/api/sharing/" + mine.id, "PUT", false],
+      ["/api/draft", "PUT", false],
+    ] as const) {
+      const r: Response = await fetch(origin + path, {
+        method: "OPTIONS",
+        headers: {
+          Origin: "tauri://localhost",
+          "Access-Control-Request-Method": method,
+          "Access-Control-Request-Headers": "authorization",
+        },
+      });
+      const names = r.headers.get("Access-Control-Allow-Headers") ?? "";
+      assert.equal(
+        r.headers.get("Access-Control-Allow-Origin"),
+        allowed ? "*" : null,
+        path,
+      );
+      assert.doesNotMatch(names, /x-themespace|\*/i, path);
+    }
   assert.equal(await pageStatus("/themes/" + myCode, { Cookie: cookie }), 200);
   assert.equal(await pageStatus("/themes/" + myCode), 404);
   // An app's window shows a private theme to its owner only, and always says

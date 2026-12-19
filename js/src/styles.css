@@ -120,6 +120,33 @@
   .tsp-message:empty {
     display: none;
   }
+  .tsp-account,
+  .tsp-hint {
+    color: var(--ts-muted);
+  }
+  .tsp-account {
+    margin-inline-start: auto;
+  }
+  .tsp-panel .tsp-input:read-only {
+    opacity: 0.5;
+  }
+  .tsp-waiting::before {
+    content: "";
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-inline-end: 0.5em;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.1em;
+    animation: tsp-spin 1s linear infinite;
+  }
+  .tsp-code {
+    font-family: var(--ts-font-mono, ui-monospace, monospace);
+    font-size: 1.7em;
+    letter-spacing: 0.04em;
+  }
   .tsp-problem {
     color: var(--ts-error);
   }
@@ -513,6 +540,14 @@
   @media (prefers-reduced-motion: reduce) {
     .tsp-panel .tsp-circle {
       transition: none;
+    }
+    .tsp-waiting::before {
+      animation: none;
+    }
+  }
+  @keyframes tsp-spin {
+    to {
+      rotate: 1turn;
     }
   }
 }

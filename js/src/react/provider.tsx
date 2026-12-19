@@ -26,15 +26,20 @@ export function ThemeSpaceProvider({ children, ...options }: ThemeSpaceProviderP
   return <Store.Provider value={store}>{children}</Store.Provider>;
 }
 
+export function useStore(): ThemeStore {
+  const store = useContext(Store);
+  if (!store)
+    throw new Error("Put <ThemeSpaceProvider> around the part of the app that uses ThemeSpace.");
+  return store;
+}
+
 /** The person's settings, the appearance on screen, and a way to change them. */
 export function useThemeSpace(): {
   settings: Settings;
   appearance: Appearance;
   setSettings: (next: Settings) => void;
 } {
-  const store = useContext(Store);
-  if (!store)
-    throw new Error("Put <ThemeSpaceProvider> around the part of the app that uses ThemeSpace.");
+  const store = useStore();
   return {
     settings: useSyncExternalStore(store.subscribe, store.get, () => store.initial),
     appearance: useSyncExternalStore(store.subscribe, store.appearance, () =>

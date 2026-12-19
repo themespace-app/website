@@ -1,0 +1,259 @@
+use std::{
+    env, fmt, fs,
+    io::Write as _,
+    path::{Path, PathBuf},
+    time::{Duration, Instant, SystemTime},
+};
+
+use serde_json::{Value, json};
+
+use super::{address, agent, read, unreadable};
+use crate::{Error, show_code};
+
+const CLIENT: &str = "themespace-panel";
+
+/// A person's sign-in to ThemeSpace. It can read their saved themes, so keep it
+/// out of settings and logs.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Login {
+    server: String,
+    token: String,
+}
+
+impl fmt::Debug for Login {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Login")
+            .field("server", &self.server)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Login {
+    /// Where the sign-in for this computer is kept. The `themespace` command and
+    /// every app with a panel share it.
+    pub fn file() -> Option<PathBuf> {
+        let folder = match env::var_os("XDG_CONFIG_HOME") {
+            Some(folder) if !folder.is_empty() => PathBuf::from(folder),
+            _ => env::home_dir()?.join(".config"),
+        };
+        Some(folder.join("themespace").join("auth.json"))
+    }
+
+    /// The sign-in kept in a file, if it's for this server.
+    pub fn load(file: &Path, server: &str) -> Option<Self> {
+        Self::read(file).filter(|login| login.is_for(server))
+    }
+
+    fn read(file: &Path) -> Option<Self> {
+        let saved: Value = serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
+        let token = saved["token"].as_str()?;
+        // Anything else couldn't be sent in a header.
+        let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+        (!token.is_empty() && token.chars().all(plain)).then(|| Self {
+            server: saved["server"].as_str().unwrap_or_default().to_owned(),
+            token: token.to_owned(),
+        })
+    }
+
+    /// Keeps it in a file only this person can read, and ends the one before.
+    fn keep(&self, file: &Path) -> Result<(), Error> {
+        let before = Self::read(file);
+        let body = json!({ "server": self.server, "token": self.token });
+        if write_private(file, &format!("{body}\n")).is_err() {
+            let _ = self.end();
+            return Err(Error(
+                "Couldn't save the sign-in on this computer.".to_owned(),
+            ));
+        }
+        if let Some(before) = before.filter(|before| before != self) {
+            let _ = before.end();
+        }
+        Ok(())
+    }
+
+    /// Forgets the sign-in on this computer, then ends it on the server if that
+    /// can be reached.
+    pub fn sign_out(&self, file: &Path) {
+        if Self::read(file).as_ref() == Some(self) {
+            let _ = fs::remove_file(file);
+        }
+        let _ = self.end();
+    }
+
+    pub(super) fn is_for(&self, server: &str) -> bool {
+        self.server.trim_end_matches('/') == server.trim_end_matches('/')
+    }
+
+    pub(super) fn header(&self) -> String {
+        format!("Bearer {}", self.token)
+    }
+
+    /// Whether the server still accepts it.
+    pub(super) fn works(&self) -> Result<bool, Error> {
+        let answer = super::get(&self.server, "/api/session", &[], Some(self))?;
+        Ok(answer.is_some_and(|answer| answer["user"].is_object()))
+    }
+
+    fn end(&self) -> Result<Value, Error> {
+        read(
+            agent()
+                .delete(address(&self.server, "/api/session"))
+                .header("Authorization", self.header())
+                .call(),
+        )
+    }
+}
+
+fn write_private(file: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(folder) = file.parent() {
+        let mut make = fs::DirBuilder::new();
+        make.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut make, 0o700);
+        make.create(folder)?;
+    }
+    let stamp = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let mut name = file.as_os_str().to_owned();
+    name.push(format!(".{}-{stamp}", std::process::id()));
+    let mut open = fs::OpenOptions::new();
+    open.write(true).create_new(true);
+    // Never readable by anyone else, not even for a moment.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+    let written = open
+        .open(&name)
+        .and_then(|mut out| out.write_all(text.as_bytes()))
+        .and_then(|()| fs::rename(&name, file));
+    if written.is_err() {
+        let _ = fs::remove_file(&name);
+    }
+    written
+}
+
+/// A sign-in waiting for someone to approve it on the website.
+#[derive(Clone)]
+pub struct SignIn {
+    server: String,
+    device_code: String,
+    code: String,
+    page: String,
+    wait: Duration,
+    ends: Instant,
+}
+
+impl fmt::Debug for SignIn {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SignIn")
+            .field("server", &self.server)
+            .finish_non_exhaustive()
+    }
+}
+
+/// What came of asking.
+#[derive(Clone, Debug)]
+pub enum Asked {
+    /// Nobody has answered. Ask again after [`SignIn::wait`].
+    NotYet(SignIn),
+    /// It's signed in, and kept in the file.
+    Approved(Login),
+    Stopped(Error),
+}
+
+impl SignIn {
+    /// Asks the server for a code.
+    pub fn start(server: &str) -> Result<Self, Error> {
+        let server = server.trim_end_matches('/').to_owned();
+        let answer = read(
+            agent()
+                .post(address(&server, "/api/auth/device/code"))
+                .send_json(json!({ "client_id": CLIENT })),
+        )?;
+        let text = |key: &str| answer[key].as_str().map(str::to_owned);
+        let seconds = |key: &str| answer[key].as_u64().map(Duration::from_secs);
+        let made = || {
+            Some(Self {
+                device_code: text("device_code")?,
+                code: text("user_code")?,
+                page: text("verification_uri_complete")?,
+                wait: seconds("interval")?.max(Duration::from_millis(100)),
+                ends: Instant::now() + seconds("expires_in")?.min(Duration::from_secs(3600)),
+                server: server.clone(),
+            })
+        };
+        let made = made().ok_or_else(unreadable)?;
+        // It's about to be opened, so it must be this server's.
+        match made.page.strip_prefix(&made.server) {
+            Some(path) if path.starts_with('/') => Ok(made),
+            _ => Err(unreadable()),
+        }
+    }
+
+    /// The code to show, as the website shows it.
+    pub fn code(&self) -> String {
+        show_code(&self.code)
+    }
+
+    /// The page to open, with the code filled in.
+    pub fn page(&self) -> &str {
+        &self.page
+    }
+
+    /// Where to type the code when no browser opens.
+    pub fn address(&self) -> String {
+        let host = self.server.split_once("://").map_or("", |(_, host)| host);
+        format!("{host}/device")
+    }
+
+    /// How long to leave before asking.
+    pub fn wait(&self) -> Duration {
+        self.wait
+    }
+
+    /// Asks once whether someone approved it. If so, keeps the sign-in in `file`.
+    pub fn ask(mut self, file: &Path) -> Asked {
+        if Instant::now() >= self.ends {
+            return Asked::Stopped(Error("That code has run out. Sign in again.".to_owned()));
+        }
+        let answer = agent()
+            .post(address(&self.server, "/api/auth/device/token"))
+            .config()
+            .http_status_as_error(false)
+            .build()
+            .send_json(json!({
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                "device_code": self.device_code,
+                "client_id": CLIENT,
+            }));
+        // A dropped connection isn't an answer; keep asking until the code ends.
+        let answer: Value = answer
+            .ok()
+            .and_then(|mut answer| answer.body_mut().read_to_string().ok())
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        if let Some(token) = answer["access_token"].as_str() {
+            let login = Login {
+                server: self.server,
+                token: token.to_owned(),
+            };
+            return match login.keep(file) {
+                Ok(()) => Asked::Approved(login),
+                Err(error) => Asked::Stopped(error),
+            };
+        }
+        match answer["error"].as_str() {
+            Some("slow_down") => self.wait += Duration::from_secs(5),
+            Some("access_denied") => {
+                return Asked::Stopped(Error(
+                    "You turned the sign-in down on ThemeSpace.".to_owned(),
+                ));
+            }
+            Some("expired_token" | "invalid_grant") => {
+                return Asked::Stopped(Error("That code has run out. Sign in again.".to_owned()));
+            }
+            _ => {}
+        }
+        Asked::NotYet(self)
+    }
+}

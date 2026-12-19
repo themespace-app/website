@@ -163,6 +163,38 @@ mod linux {
         format!("http://{address}")
     }
 
+    /// Knows no codes, and gives out one to approve that nobody does.
+    fn refusing_server() -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let here = address.clone();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut head = String::new();
+                while !head.ends_with("\r\n\r\n") {
+                    reader.read_line(&mut head).unwrap();
+                }
+                let (status, body) = if head.contains("device/code") {
+                    let body = format!(
+                        r#"{{"device_code":"d","user_code":"WDJBMJHT","verification_uri_complete":"{here}/device","expires_in":600,"interval":5}}"#
+                    );
+                    (200, body)
+                } else {
+                    (404, "{}".to_owned())
+                };
+                write!(
+                    stream,
+                    "HTTP/1.1 {status} x\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            }
+        });
+        address
+    }
+
     pub fn run() {
         let folder = PathBuf::from(std::env::args().nth(1).expect("a folder"));
         let mut cx = HeadlessAppContext::with_platform(
@@ -207,6 +239,28 @@ mod linux {
             picture.save(&format!("{name}-explore-loading"));
             picture.settle();
             picture.save(&format!("{name}-explore"));
+            let address = refusing_server();
+            let file = folder.join(format!("login-{}.json", std::process::id()));
+            let saved = format!(r#"{{"server":"{address}","token":"old"}}"#);
+            let kept = file.clone();
+            picture.panel.update(&mut picture.cx, |panel, _| {
+                panel.server = address;
+                panel.login_file = Some(kept);
+            });
+            picture.choose("Back");
+            picture.choose("Add theme");
+            picture.choose("Mine");
+            picture.fill("Code", "kqmx-htzr");
+            picture.choose("Add");
+            picture.save(&format!("{name}-private"));
+            picture.choose("Sign in");
+            picture.save(&format!("{name}-signing-in"));
+            picture.choose("Cancel");
+            std::fs::write(&file, saved).unwrap();
+            picture.choose("Back");
+            picture.choose("Add theme");
+            picture.save(&format!("{name}-signed-in"));
+            std::fs::remove_file(&file).unwrap();
             picture.choose("Back");
             picture.choose("Create theme");
             picture.save(&format!("{name}-create"));
