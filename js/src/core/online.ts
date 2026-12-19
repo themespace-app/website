@@ -5,7 +5,12 @@ export const defaultServer = "https://themespace.app";
 /** A theme and the code that stands for it. */
 export type Found = { theme: Theme; code: string };
 /** A person's sign-in. It can read their saved themes, so keep it out of settings and logs. */
-export type Login = { server: string; token: string };
+export type Login = {
+  server: string;
+  token: string;
+  /** Whose account it is, if that was known when they signed in. */
+  name?: string;
+};
 
 const base = (server: string) => server.replace(/\/+$/, "");
 const unreached = () =>
@@ -84,7 +89,7 @@ export async function lookUp(
   const own = login && base(login.server) === base(server) ? login : undefined;
   const answer = await get(server, `/api/codes/${code}`, undefined, own);
   // The answer is the same for an ended sign-in, so ask about that.
-  if (!answer) throw new NoTheme(code, !!own && !(await works(own)));
+  if (!answer) throw new NoTheme(code, !!own && !(await account(own)));
   const theme = found(answer);
   if (!theme) throw unreadable();
   return theme;
@@ -154,9 +159,9 @@ export function openPrivate(
   });
 }
 
-async function works(login: Login): Promise<boolean> {
+async function account(login: Login): Promise<{ displayName?: unknown } | null> {
   const answer = await get(login.server, "/api/session", undefined, login);
-  return !!(answer as { user?: unknown } | null)?.user;
+  return (answer as { user?: object } | null)?.user ?? null;
 }
 
 /** What to show someone who's signing in. */
@@ -221,7 +226,10 @@ export async function signIn(
       .then((response) => response.json())
       .catch(() => null);
     if (typeof answer?.access_token === "string") {
-      const login = { server: base(server), token: answer.access_token };
+      const login: Login = { server: base(server), token: answer.access_token };
+      // Signing in works without it.
+      const name = (await account(login).catch(() => null))?.displayName;
+      if (typeof name === "string") login.name = name;
       if (signal?.aborted) {
         void signOut(login);
         break;

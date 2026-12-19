@@ -81,6 +81,7 @@ test("signing in waits for approval, keeps the token private, and signs out", as
   assert.match(login.out, /\/device\?user_code=ABCDEFGH/);
   assert.match(login.out, /Signed in as Ada\./);
   assert.equal((await stat(file)).mode & 0o777, 0o600);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).name, "Ada");
   assert.equal((await run("whoami")).out, "Ada\n");
   assert.match((await run("logout")).out, /^Signed out\./);
   assert.equal(live.size, 0, "it ended on the server too");

@@ -21,6 +21,10 @@ const CARD_HEIGHT: f32 = 122.0;
 #[cfg(feature = "online")]
 const REST: f64 = 0.35;
 
+#[cfg(feature = "online")]
+const SIGN_OUT_HINT: &str =
+    "Also signs out the themespace command and other apps that share this sign-in";
+
 /// The appearance settings for an app: light or dark, the themes, a browser
 /// and an editor for more, and the sliders. Keep one between frames.
 #[derive(Clone, Debug)]
@@ -457,12 +461,17 @@ impl AppearancePanel {
             back = ui.button("Back").clicked();
             heading(ui, "Add a theme");
             #[cfg(feature = "online")]
-            if self.login.is_some() {
+            if let Some(login) = &self.login {
+                let who = match login.name() {
+                    Some(name) => format!("Signed in as {name}"),
+                    None => "Signed in to ThemeSpace".to_owned(),
+                };
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Sign out").clicked() {
+                    let out = ui.button("Sign out").on_hover_text(SIGN_OUT_HINT);
+                    ui.add(egui::Label::new(RichText::new(who).weak()).truncate());
+                    if out.clicked() {
                         self.sign_out();
                     }
-                    ui.label(RichText::new("Signed in to ThemeSpace on this computer").weak());
                 });
             }
         });
@@ -476,7 +485,7 @@ impl AppearancePanel {
                     !waiting,
                     TextEdit::singleline(&mut entry)
                         .id_salt("themespace-entry")
-                        .hint_text("SHJLK, or a theme's JSON")
+                        .hint_text("KQMX-HTZR, or a theme's JSON")
                         .desired_width(220.0),
                 )
                 .labelled_by(label);
@@ -496,7 +505,7 @@ impl AppearancePanel {
         });
         self.say(ui);
         #[cfg(feature = "online")]
-        self.sign_in(ui);
+        self.sign_in(ui, settings);
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             for other in Tab::EVERY {
@@ -707,19 +716,20 @@ impl AppearancePanel {
 
     /// Offers to sign in, or shows the code to approve.
     #[cfg(feature = "online")]
-    fn sign_in(&mut self, ui: &mut Ui) {
+    fn sign_in(&mut self, ui: &mut Ui, settings: &Settings) {
         if let Some(Message::Locked(_, code)) = &self.message {
             let code = code.clone();
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                ui.label("Is it one of your private themes?");
-                if ui.button("Sign in").clicked() {
-                    let server = self.server.clone();
-                    let step = Waiting::start(ui.ctx(), move || SignIn::start(&server));
-                    let step = Step::Starting(step);
-                    self.signing_in = Some(SigningIn { code, step });
-                    self.message = None;
-                }
+            step_box(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Is it one of your private themes?");
+                    if primary(ui, settings, "Sign in").clicked() {
+                        let server = self.server.clone();
+                        let step = Waiting::start(ui.ctx(), move || SignIn::start(&server));
+                        let step = Step::Starting(step);
+                        self.signing_in = Some(SigningIn { code, step });
+                        self.message = None;
+                    }
+                });
             });
             return;
         }
@@ -727,7 +737,7 @@ impl AppearancePanel {
             return;
         };
         let mut cancel = false;
-        match step {
+        step_box(ui, |ui| match step {
             Step::Starting(_) => {
                 ui.horizontal(|ui| {
                     ui.add(egui::Spinner::new().size(14.0));
@@ -736,7 +746,6 @@ impl AppearancePanel {
                 });
             }
             Step::Showing(asked, _) | Step::Asking(asked, _) => {
-                ui.add_space(4.0);
                 ui.label(format!(
                     "Your browser should show this sign-in code, at {}. If they match, approve it there.",
                     asked.address()
@@ -745,7 +754,7 @@ impl AppearancePanel {
                 ui.label(RichText::new(asked.code()).monospace().size(24.0).strong());
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Open browser").clicked() {
+                    if primary(ui, settings, "Open browser").clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
                     }
                     cancel = ui.button("Cancel").clicked();
@@ -753,7 +762,7 @@ impl AppearancePanel {
                     ui.label(RichText::new("Waiting for you to approve it…").weak());
                 });
             }
-        }
+        });
         if cancel {
             self.signing_in = None;
         }
@@ -885,14 +894,7 @@ impl AppearancePanel {
             };
             heading(ui, title);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let colors = settings.colors(match ui.visuals().dark_mode {
-                    true => Appearance::Dark,
-                    false => Appearance::Light,
-                });
-                let text =
-                    RichText::new("Save theme").color(crate::color32(colors.accent_foreground));
-                let button = egui::Button::new(text).fill(crate::color32(colors.accent_fill));
-                save = ui.add(button).clicked();
+                save = primary(ui, settings, "Save theme").clicked();
                 cancel = ui.button("Cancel").clicked();
             });
         });
@@ -1072,6 +1074,28 @@ fn card_menu(ui: &mut Ui, settings: &Settings, theme: &Theme) -> Option<Act> {
 
 fn heading(ui: &mut Ui, text: &str) {
     ui.label(RichText::new(text).strong());
+}
+
+/// The button that goes on with what someone started.
+fn primary(ui: &mut Ui, settings: &Settings, text: &str) -> Response {
+    let colors = settings.colors(match ui.visuals().dark_mode {
+        true => Appearance::Dark,
+        false => Appearance::Light,
+    });
+    let text = RichText::new(text).color(crate::color32(colors.accent_foreground));
+    ui.add(Button::new(text).fill(crate::color32(colors.accent_fill)))
+}
+
+/// Sets signing in apart from the themes below it.
+#[cfg(feature = "online")]
+fn step_box(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
+    ui.add_space(4.0);
+    egui::Frame::group(ui.style())
+        .inner_margin(12.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            content(ui);
+        });
 }
 
 /// System, light and dark, each a picture of the themes chosen for it.

@@ -4,7 +4,12 @@ import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { System } from "./apps";
 
-export type Login = { server: string; token: string };
+export type Login = {
+  server: string;
+  token: string;
+  /** Whose account it is, for the apps that share this sign-in. */
+  name?: string;
+};
 /** Sends a request; the one place that reaches the network is in main.ts. */
 export type Send = (url: URL, init?: RequestInit) => Promise<Response>;
 
@@ -15,7 +20,11 @@ export async function savedLogin(s: System): Promise<Login | null> {
   try {
     const saved = JSON.parse(await readFile(file(s), "utf8")) as Partial<Login>;
     return typeof saved.server === "string" && typeof saved.token === "string"
-      ? { server: saved.server, token: saved.token }
+      ? {
+          server: saved.server,
+          token: saved.token,
+          ...(typeof saved.name === "string" && { name: saved.name }),
+        }
       : null;
   } catch {
     return null;
@@ -109,7 +118,9 @@ export async function logIn(
     } | null;
     if (body?.access_token) {
       const before = await savedLogin(s);
-      await save(s, { server, token: body.access_token });
+      const login: Login = { server, token: body.access_token };
+      const name = await accountName(login, send).catch(() => null);
+      await save(s, name ? { ...login, name } : login);
       if (before) await revoke(before, send);
       return "approved";
     }

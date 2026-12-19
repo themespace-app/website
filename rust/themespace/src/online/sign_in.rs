@@ -18,6 +18,7 @@ const CLIENT: &str = "themespace-panel";
 pub struct Login {
     server: String,
     token: String,
+    name: Option<String>,
 }
 
 impl fmt::Debug for Login {
@@ -52,13 +53,17 @@ impl Login {
         (!token.is_empty() && token.chars().all(plain)).then(|| Self {
             server: saved["server"].as_str().unwrap_or_default().to_owned(),
             token: token.to_owned(),
+            name: saved["name"].as_str().map(str::to_owned),
         })
     }
 
     /// Keeps it in a file only this person can read, and ends the one before.
     fn keep(&self, file: &Path) -> Result<(), Error> {
         let before = Self::read(file);
-        let body = json!({ "server": self.server, "token": self.token });
+        let mut body = json!({ "server": self.server, "token": self.token });
+        if let Some(name) = &self.name {
+            body["name"] = json!(name);
+        }
         if write_private(file, &format!("{body}\n")).is_err() {
             let _ = self.end();
             return Err(Error(
@@ -80,6 +85,11 @@ impl Login {
         let _ = self.end();
     }
 
+    /// Whose account it is, if that was known when they signed in.
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
     pub(super) fn is_for(&self, server: &str) -> bool {
         self.server.trim_end_matches('/') == server.trim_end_matches('/')
     }
@@ -90,8 +100,12 @@ impl Login {
 
     /// Whether the server still accepts it.
     pub(super) fn works(&self) -> Result<bool, Error> {
+        Ok(self.user()?.is_object())
+    }
+
+    fn user(&self) -> Result<Value, Error> {
         let answer = super::get(&self.server, "/api/session", &[], Some(self))?;
-        Ok(answer.is_some_and(|answer| answer["user"].is_object()))
+        Ok(answer.unwrap_or_default()["user"].take())
     }
 
     fn end(&self) -> Result<Value, Error> {
@@ -233,10 +247,16 @@ impl SignIn {
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         if let Some(token) = answer["access_token"].as_str() {
-            let login = Login {
+            let mut login = Login {
                 server: self.server,
                 token: token.to_owned(),
+                name: None,
             };
+            // Signing in works without it.
+            login.name = login
+                .user()
+                .ok()
+                .and_then(|user| user["displayName"].as_str().map(str::to_owned));
             return match login.keep(file) {
                 Ok(()) => Asked::Approved(login),
                 Err(error) => Asked::Stopped(error),

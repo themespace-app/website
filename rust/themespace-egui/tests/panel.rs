@@ -281,6 +281,9 @@ mod online {
                             _ => (200, r#"{"access_token":"secret"}"#.to_owned()),
                         }
                     }
+                    "/api/session" if signed_in => {
+                        (200, r#"{"user":{"id":"a","displayName":"Ada"}}"#.to_owned())
+                    }
                     "/api/session" => (200, r#"{"user":null}"#.to_owned()),
                     "/api/themes" => (200, format!(r#"{{"themes":[{entry}]}}"#)),
                     path if path.starts_with("/api/themes?") => {
@@ -415,12 +418,14 @@ mod online {
             "/api/auth/device/code",
             "/api/auth/device/token",
             "/api/auth/device/token",
+            "/api/session",
             "/api/codes/KQMXHTZR",
         ];
         assert_eq!(*asked.lock().unwrap(), expected);
 
         // It's remembered, and a missing code doesn't ask to sign in again.
         press(&mut h, "Add theme");
+        h.get_by_label("Signed in as Ada");
         press(&mut h, "Sign out");
         assert!(h.query_by_label("Sign out").is_none());
         for _ in 0..100 {
@@ -443,7 +448,7 @@ mod online {
         h.state_mut().panel.login_file = Some(file);
         h.run();
         press(&mut h, "Add theme");
-        h.get_by_label("Signed in to ThemeSpace on this computer");
+        h.get_by_label("Signed in to ThemeSpace");
         type_in(&mut h, "Code", "kqmx-htzr");
         press(&mut h, "Add");
         wait_for(&mut h, "Your ThemeSpace sign-in ended.");
@@ -570,7 +575,7 @@ fn pictures() {
             h.get_by_label("Cancel").click();
             h.run_steps(3);
             h.state_mut().panel.server = address.clone();
-            let saved = format!(r#"{{"server":"{address}","token":"old"}}"#);
+            let saved = format!(r#"{{"server":"{address}","token":"old","name":"Ada"}}"#);
             std::fs::write(&file, saved).unwrap();
             click(&mut h, "Back");
             click(&mut h, "Add theme");

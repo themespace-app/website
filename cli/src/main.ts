@@ -221,7 +221,7 @@ async function main() {
         if (process.stdout.isTTY) openPage(code.url);
       });
       const login = outcome === "approved" ? await savedLogin(system) : null;
-      const name = login && (await accountName(login, send).catch(() => null));
+      const name = login?.name;
       if (json) line({ outcome, ...(name ? { name } : {}) });
       else if (login) say(name ? `Signed in as ${name}.` : "Signed in.");
       else if (outcome === "denied") throw new Problem("That sign-in was turned down.");

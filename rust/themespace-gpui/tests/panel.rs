@@ -435,6 +435,12 @@ mod online {
                 r#"{"error":"authorization_pending"}"#.to_owned(),
             ),
             (token, None, 200, r#"{"access_token":"secret"}"#.to_owned()),
+            (
+                "/api/session",
+                Some("secret"),
+                200,
+                r#"{"user":{"id":"a","displayName":"Ada"}}"#.to_owned(),
+            ),
             (private, Some("secret"), 200, entry),
             (
                 "/api/session",
@@ -465,6 +471,7 @@ mod online {
         cx.update(|cx| assert_eq!(settings(cx).code("shared"), Some("KQMXHTZR")));
         assert!(file.exists());
         app.click("Add theme", cx);
+        assert!(app.shows("Signed in as Ada", cx));
         app.click("Sign out", cx);
         assert!(!app.shows("Sign out", cx) && !file.exists());
         answering.join().unwrap();

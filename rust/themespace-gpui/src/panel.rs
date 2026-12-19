@@ -38,6 +38,10 @@ const PAGE: usize = 24;
 /// [`settings`](crate::settings).
 pub struct Changed;
 
+#[cfg(feature = "online")]
+const SIGN_OUT_HINT: &str =
+    "Also signs out the themespace command and other apps that share this sign-in";
+
 /// The appearance settings for an app: light or dark, the themes, a browser
 /// and an editor for more, and the sliders.
 pub struct AppearancePanel {
@@ -155,7 +159,7 @@ impl AppearancePanel {
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
         let search = input("Search names and authors");
-        let entry = input("SHJLK, or a theme's JSON");
+        let entry = input("KQMX-HTZR, or a theme's JSON");
         let name = input("Name");
         subscriptions.push(cx.subscribe(&search, |this, _, event, cx| {
             if matches!(event, InputEvent::Change) {
@@ -509,34 +513,36 @@ impl AppearancePanel {
     /// Offers to sign in, or shows the code to approve.
     #[cfg(feature = "online")]
     fn sign_in_rows(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let button =
-            |id: &'static str, label: &'static str| Button::new(id).label(label).outline().small();
         let muted = cx.theme().muted_foreground;
         if let Some(Message::Locked(_, code)) = &self.message {
             let code = code.clone();
             return Some(
-                h_flex()
-                    .gap_2()
-                    .text_sm()
+                step_box(h_flex(), cx)
                     .child("Is it one of your private themes?")
-                    .child(button("themespace-sign-in", "Sign in").on_click(
-                        cx.listener(move |this, _, _, cx| this.sign_in(code.clone(), cx)),
-                    )),
+                    .child(
+                        Button::new("themespace-sign-in")
+                            .label("Sign in")
+                            .primary()
+                            .small()
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.sign_in(code.clone(), cx)),
+                            ),
+                    ),
             );
         }
         let signing_in = self.signing_in.as_ref()?;
-        let cancel = button("themespace-cancel-sign-in", "Cancel").on_click(cx.listener(
-            |this, _, _, cx| {
+        let cancel = Button::new("themespace-cancel-sign-in")
+            .label("Cancel")
+            .outline()
+            .small()
+            .on_click(cx.listener(|this, _, _, cx| {
                 this.signing_in = None;
                 cx.notify();
-            },
-        ));
+            }));
         let spinner = Spinner::new().icon(picture::loader()).small();
         let Some(asked) = &signing_in.shown else {
             return Some(
-                h_flex()
-                    .gap_2()
-                    .text_sm()
+                step_box(h_flex(), cx)
                     .child(spinner)
                     .child("Getting a code from ThemeSpace…")
                     .child(cancel),
@@ -544,10 +550,7 @@ impl AppearancePanel {
         };
         let (code, page) = (asked.code(), asked.page().to_owned());
         Some(
-            v_flex()
-                .gap_2()
-                .pb_2()
-                .text_sm()
+            step_box(v_flex(), cx)
                 .child(format!(
                     "Your browser should show this sign-in code, at {}. If they match, approve it there.",
                     asked.address()
@@ -567,7 +570,10 @@ impl AppearancePanel {
                     h_flex()
                         .gap_2()
                         .child(
-                            button("themespace-open-page", "Open browser")
+                            Button::new("themespace-open-page")
+                                .label("Open browser")
+                                .primary()
+                                .small()
                                 .on_click(move |_, _, cx| cx.open_url(&page)),
                         )
                         .child(cancel)
@@ -587,19 +593,31 @@ impl AppearancePanel {
 
     #[cfg(feature = "online")]
     fn signed_in(&self, cx: &mut Context<Self>) -> Option<Div> {
-        self.login.as_ref()?;
+        let who = match self.login.as_ref()?.name() {
+            Some(name) => format!("Signed in as {name}"),
+            None => "Signed in to ThemeSpace".to_owned(),
+        };
+        let who = SharedString::from(who);
         Some(
             h_flex()
+                .min_w_0()
                 .gap_3()
                 .text_sm()
                 .child(
                     div()
+                        .id("themespace-account")
+                        .role(Kind::Status)
+                        .aria_label(who.clone())
+                        .min_w_0()
+                        .truncate()
                         .text_color(cx.theme().muted_foreground)
-                        .child("Signed in to ThemeSpace on this computer"),
+                        .child(who)
+                        .test_support(),
                 )
                 .child(
                     Button::new("themespace-sign-out")
                         .label("Sign out")
+                        .tooltip(SIGN_OUT_HINT)
                         .outline()
                         .small()
                         .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
@@ -1380,6 +1398,18 @@ fn solid(color: Hsla) -> Color {
 
 fn heading(text: &'static str) -> Div {
     div().text_sm().font_weight(FontWeight::MEDIUM).child(text)
+}
+
+/// Sets signing in apart from the themes below it.
+#[cfg(feature = "online")]
+fn step_box(content: Div, cx: &App) -> Div {
+    content
+        .gap_2()
+        .p_3()
+        .border_1()
+        .border_color(cx.theme().border)
+        .rounded(cx.theme().radius)
+        .text_sm()
 }
 
 /// A label and its explanation on the left, the control on the right.

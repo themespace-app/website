@@ -22,8 +22,11 @@ A website shouldn't: it would keep a token where its other scripts can read it.
 - Signing in opens the browser at `/device`, and always shows the code and the address
   as text, because a browser may not open. **Cancel** stops it. Denied, run out
   and unreachable each say so.
-- While signed in, the page says so, with **Sign out**. The Rust panels add "on this
-  computer", as signing out there ends it for the CLI and other apps too.
+- While signed in, the page says "Signed in as <name>" with **Sign out**, on one line
+  at every width. The name is asked for once, on signing in, and kept with the token.
+  Pointing at **Sign out** in the Rust panels says it ends the CLI's and other apps'
+  sign-in too.
+- The steps sit in a box of their own, apart from the themes.
 - A sign-in that has ended says "Your ThemeSpace sign-in ended." with **Sign in**.
 - With `online` off, none of it shows and nothing is requested.
 

@@ -29,7 +29,11 @@ export function createThemeStore({
     try {
       const saved = JSON.parse(localStorage.getItem(loginKey) ?? "null");
       return typeof saved?.server === "string" && /^[\w-]+$/.test(saved.token)
-        ? { server: saved.server, token: saved.token }
+        ? {
+            server: saved.server,
+            token: saved.token,
+            ...(typeof saved.name === "string" && { name: saved.name }),
+          }
         : undefined;
     } catch {
       return login;

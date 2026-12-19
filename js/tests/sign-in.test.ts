@@ -39,6 +39,7 @@ test("approving signs in, and the sign-in opens a private code", async () => {
     [400, { error: "authorization_pending" }],
     [502, {}],
     [200, { access_token: "secret" }],
+    [200, { user: { id: "a", displayName: "Ada" } }],
     [200, { code: "KQMXHTZR", theme: nord }],
     [200, { ok: true }],
   );
@@ -49,7 +50,7 @@ test("approving signs in, and the sign-in opens a private code", async () => {
     page: `${address}/device?user_code=ABCDEFGH`,
     address: `${new URL(address).host}/device`,
   });
-  assert.deepEqual(login, { server: address, token: "secret" });
+  assert.deepEqual(login, { server: address, token: "secret", name: "Ada" });
   assert.equal((await lookUp("KQMXHTZR", address, login)).theme.id, nord.id);
   await signOut(login);
   assert.deepEqual(asked, [
@@ -57,6 +58,7 @@ test("approving signs in, and the sign-in opens a private code", async () => {
     wait,
     wait,
     wait,
+    "GET /api/session Bearer secret",
     "GET /api/codes/KQMXHTZR Bearer secret",
     "DELETE /api/session Bearer secret",
   ]);

@@ -44,7 +44,7 @@ const site = createServer((request, response) => {
   }
   if (url.pathname === "/api/auth/device/token")
     return approve && ++asks > 1 ? send(200, { access_token: "secret" }) : send(400, { error: "authorization_pending" });
-  if (url.pathname === "/api/session") return send(200, { user: null, ok: true });
+  if (url.pathname === "/api/session") return send(200, { user: { id: "a", displayName: "Ada Lovelace" }, ok: true });
   if (url.pathname === "/api/codes/BCDFGHJK" && request.headers.authorization === "Bearer secret")
     return send(200, { code: "BCDFGHJK", theme: { ...structuredClone(presets[8]), id: "secret", name: "Secret", author: "Ada" } });
   const found = published.find((p) => url.pathname.endsWith(p.code));
@@ -210,7 +210,15 @@ try {
     await says("Now using Secret.");
     await page.reload();
     await button("Add theme").click();
+    await page.getByText("Ada Lovelace").waitFor();
     await shot("14signed-in");
+    await page.evaluate(() => {
+      const login = JSON.parse(localStorage["themespace:login"]);
+      localStorage["themespace:login"] = JSON.stringify({ ...login, name: "Wolfeschlegelsteinhausenbergerdorff".repeat(2) });
+    });
+    await page.reload();
+    await button("Add theme").click();
+    await shot("15long-name");
     assert.ok(!(await page.evaluate(() => localStorage.themespace)).includes("token"));
     assert.match(await page.evaluate(() => localStorage["themespace:login"]), /"token":"secret"/);
     await button("Sign out").click();

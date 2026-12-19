@@ -166,7 +166,7 @@ export function Browser({
   const left = list.length - shown;
   return (
     <div className="tsp-page">
-      <div className="tsp-row">
+      <div className="tsp-row tsp-top">
         <button type="button" className="tsp-button" onClick={() => onDone()}>
           Back
         </button>
@@ -175,7 +175,16 @@ export function Browser({
         </h3>
         {login && (
           <div className="tsp-row tsp-account">
-            <span>Signed in to ThemeSpace</span>
+            {login.name ? (
+              <span>
+                <span className="tsp-wide">Signed in as </span>
+                {login.name}
+              </span>
+            ) : (
+              <span>
+                Signed in<span className="tsp-wide"> to ThemeSpace</span>
+              </span>
+            )}
             <button type="button" className="tsp-button" onClick={leave}>
               Sign out
             </button>
@@ -195,7 +204,7 @@ export function Browser({
           className="tsp-input"
           value={entry}
           readOnly={busy}
-          placeholder="SHJLK, or a theme's JSON"
+          placeholder="KQMX-HTZR, or a theme's JSON"
           autoComplete="off"
           spellCheck={false}
           onChange={(event) => {
@@ -210,11 +219,11 @@ export function Browser({
       </form>
       {message}
       {locked && (
-        <div className="tsp-row">
+        <div className="tsp-row tsp-step">
           <span>Is it one of your private themes?</span>
           <button
             type="button"
-            className="tsp-button"
+            className="tsp-button tsp-primary"
             onClick={() =>
               signsIn
                 ? void enter(locked)
@@ -226,7 +235,7 @@ export function Browser({
         </div>
       )}
       {signingIn && (
-        <div className="tsp-section" role="status">
+        <div className="tsp-section tsp-step" role="status">
           {signingIn.shown && (
             <>
               <p>
@@ -240,7 +249,7 @@ export function Browser({
             {signingIn.shown && (
               <button
                 type="button"
-                className="tsp-button"
+                className="tsp-button tsp-primary"
                 onClick={() => openPage(signingIn.shown!.page)}
               >
                 Open browser

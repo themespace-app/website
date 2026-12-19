@@ -90,9 +90,11 @@ fn approving_signs_in_and_the_token_opens_a_private_code() {
         no("authorization_pending"),
         (502, "<html>".to_owned()),
         yes("first-Token_1"),
+        (200, r#"{"user":{"id":"a","displayName":"Ada"}}"#.to_owned()),
         (200, theme),
         code("SERVER/device?user_code=ABCDEFGH"),
         yes("second"),
+        (503, "{}".to_owned()),
         (200, r#"{"ok":true}"#.to_owned()),
         (200, r#"{"ok":true}"#.to_owned()),
     ]);
@@ -110,6 +112,7 @@ fn approving_signs_in_and_the_token_opens_a_private_code() {
         format!("{address}/device")
     );
     let login = finish(waiting, &file).unwrap();
+    assert_eq!(login.name(), Some("Ada"));
     assert_eq!(Login::load(&file, &address), Some(login.clone()));
     assert!(!format!("{login:?}").contains("Token"), "never printed");
     #[cfg(unix)]
@@ -126,6 +129,7 @@ fn approving_signs_in_and_the_token_opens_a_private_code() {
 
     // Signing in again ends the earlier sign-in, and signing out the new one.
     let login = finish(SignIn::start(&address).unwrap(), &file).unwrap();
+    assert_eq!(login.name(), None, "it's signed in all the same");
     login.sign_out(&file);
     assert!(!file.exists());
 
@@ -136,9 +140,11 @@ fn approving_signs_in_and_the_token_opens_a_private_code() {
         (wait, None),
         (wait, None),
         (wait, None),
+        ("GET /api/session", token("first-Token_1")),
         ("GET /api/codes/KQMXHTZR", token("first-Token_1")),
         (ask, None),
         (wait, None),
+        ("GET /api/session", token("second")),
         ("DELETE /api/session", token("first-Token_1")),
         ("DELETE /api/session", token("second")),
     ];

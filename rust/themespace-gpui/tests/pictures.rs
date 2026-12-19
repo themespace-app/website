@@ -241,7 +241,7 @@ mod linux {
             picture.save(&format!("{name}-explore"));
             let address = refusing_server();
             let file = folder.join(format!("login-{}.json", std::process::id()));
-            let saved = format!(r#"{{"server":"{address}","token":"old"}}"#);
+            let saved = format!(r#"{{"server":"{address}","token":"old","name":"Ada"}}"#);
             let kept = file.clone();
             picture.panel.update(&mut picture.cx, |panel, _| {
                 panel.server = address;
