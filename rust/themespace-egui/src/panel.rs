@@ -738,7 +738,7 @@ impl AppearancePanel {
             Step::Showing(asked, _) | Step::Asking(asked, _) => {
                 ui.add_space(4.0);
                 ui.label(format!(
-                    "To sign in, go to {} and approve this sign-in code:",
+                    "Your browser should show this sign-in code, at {}. If they match, approve it there.",
                     asked.address()
                 ));
                 ui.add_space(4.0);

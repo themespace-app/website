@@ -70,7 +70,7 @@ export class NoTheme extends Error {
     super(
       ended
         ? "Your ThemeSpace sign-in ended."
-        : `No theme has the code ${showCode(code)}, or it's private.`,
+        : `No shared theme has the code ${showCode(code)}.`,
     );
   }
 }

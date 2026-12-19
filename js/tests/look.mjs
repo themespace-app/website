@@ -146,7 +146,7 @@ try {
     await shot("8wrong");
     await page.getByLabel("Code", { exact: true }).fill("bbbb-bbbb");
     await button("Add").click();
-    await says("No theme has the code BBBB-BBBB, or it's private.");
+    await says("No shared theme has the code BBBB-BBBB.");
     // A private one comes from a ThemeSpace window, if its owner sends it.
     await page.getByLabel("Code", { exact: true }).fill("bcdf-ghjk");
     await button("Add").click();

@@ -17,8 +17,8 @@ export async function GET(
       : Response.json(
           {
             error: user
-              ? "No theme has that code, or it's private."
-              : "No theme has that code, or it's private. Sign in if it's yours.",
+              ? "No shared theme has that code."
+              : "No shared theme has that code. Sign in if it's yours.",
           },
           { status: 404, headers },
         );

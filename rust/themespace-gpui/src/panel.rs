@@ -549,7 +549,7 @@ impl AppearancePanel {
                 .pb_2()
                 .text_sm()
                 .child(format!(
-                    "To sign in, go to {} and approve this sign-in code:",
+                    "Your browser should show this sign-in code, at {}. If they match, approve it there.",
                     asked.address()
                 ))
                 .child(

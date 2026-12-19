@@ -37,10 +37,7 @@ impl Opened {
     pub fn problem(&self, code: &str) -> Option<String> {
         match self {
             Self::Theme(_) => None,
-            Self::Nothing => Some(format!(
-                "No theme has the code {}, or it's private.",
-                show_code(code)
-            )),
+            Self::Nothing => Some(format!("No shared theme has the code {}.", show_code(code))),
             Self::SignInEnded => Some("Your ThemeSpace sign-in ended.".to_owned()),
         }
     }

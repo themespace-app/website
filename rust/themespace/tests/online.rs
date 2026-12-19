@@ -53,7 +53,7 @@ fn a_code_brings_its_theme() {
     };
     assert_eq!((&found.theme, found.code.as_str()), (nord, "SHJLK"));
     let nothing = online::by_code(&address, "SHJLK", None).unwrap();
-    let says = "No theme has the code SHJLK, or it's private.";
+    let says = "No shared theme has the code SHJLK.";
     assert_eq!(nothing.problem("SHJLK").as_deref(), Some(says));
     let refused = || {
         online::by_code(&address, "SHJLK", None)

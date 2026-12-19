@@ -230,7 +230,8 @@ export function Browser({
           {signingIn.shown && (
             <>
               <p>
-                To sign in, go to {signingIn.shown.address} and approve this sign-in code:
+                Your browser should show this sign-in code, at {signingIn.shown.address}. If they
+                match, approve it there.
               </p>
               <strong className="tsp-code">{signingIn.shown.code}</strong>
             </>

@@ -22,7 +22,7 @@ test("a code is looked up, and a missing one explained", async () => {
   assert.deepEqual(asked, ["/api/codes/KQMXHTZR"]);
   answer = [404, "{}"];
   await assert.rejects(lookUp("KQMXHTZR", address), {
-    message: "No theme has the code KQMX-HTZR, or it's private.",
+    message: "No shared theme has the code KQMX-HTZR.",
   });
   answer = [429, "{}"];
   await assert.rejects(lookUp("KQMXHTZR", address), /Try again in a minute/);

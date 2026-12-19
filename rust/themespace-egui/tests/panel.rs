@@ -377,10 +377,7 @@ mod online {
             press(&mut h, "Add");
             wait_for(&mut h, then);
         };
-        add(
-            "BBBB-BBBD",
-            "No theme has the code BBBB-BBBD, or it's private.",
-        );
+        add("BBBB-BBBD", "No shared theme has the code BBBB-BBBD.");
         add("bbbb-bbbc", "Now using Shared one.");
         assert!(h.state().settings.uses("shared", Light));
         assert_eq!(
@@ -408,7 +405,7 @@ mod online {
         type_in(&mut h, "Code", "kqmx-htzr");
         press(&mut h, "Add");
         wait_for(&mut h, "Is it one of your private themes?");
-        h.get_by_label("No theme has the code KQMX-HTZR, or it's private.");
+        h.get_by_label("No shared theme has the code KQMX-HTZR.");
         press(&mut h, "Sign in");
         wait_for(&mut h, "Now using Shared one.");
         assert_eq!(h.state().settings.code("shared"), Some("KQMXHTZR"));
