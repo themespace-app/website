@@ -1,37 +1,102 @@
-//! `cargo run --example demo`. Changes last until it closes.
+//! A made-up notes app's settings, built with gpui-kit's own, with the panel as
+//! one of the pages. `cargo run --example demo`. Changes last until it closes.
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window,
-    WindowOptions,
-    component::{ActiveTheme as _, Root},
-    div, px,
+    App, AppContext as _, Bounds, Context, Entity, Global, IntoElement, ParentElement as _, Render,
+    Styled as _, Window, WindowBounds, WindowOptions,
+    component::{
+        ActiveTheme as _, IconName, Root,
+        group_box::GroupBoxVariant,
+        setting::{SelectIndex, SettingField, SettingGroup, SettingItem, SettingPage, Settings},
+    },
+    div, px, size,
 };
-use themespace_gpui::{AppearancePanel, apply, follow_system, themespace::Settings};
+use themespace_gpui::{AppearancePanel, apply, follow_system, themespace};
+
+/// The made-up settings, by name.
+#[derive(Default)]
+struct Off(Vec<&'static str>);
+impl Global for Off {}
 
 struct Demo(Entity<AppearancePanel>);
 
 impl Render for Demo {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .id("demo")
-            .size_full()
-            .overflow_y_scroll()
-            .p(px(20.))
-            .bg(cx.theme().background)
-            .child(self.0.clone())
+        let panel = self.0.clone();
+        // This is all the panel needs.
+        let appearance =
+            SettingGroup::new()
+                .variant(GroupBoxVariant::Normal)
+                .item(SettingItem::render(move |_, _, _| {
+                    div().w_full().max_w(px(720.)).child(panel.clone())
+                }));
+        let general = SettingGroup::new()
+            .item(row("Open at login", "Start Notes with the computer."))
+            .item(row("Check spelling", "Underline mistakes as you type."))
+            .item(row("Early updates", "Get new versions before others."));
+        let notifications = SettingGroup::new()
+            .item(row("Reminders", "When a note is due."))
+            .item(row("Mentions", "When someone names you in a note."))
+            .item(row("Sounds", "Play one with each notification."));
+        let about = SettingGroup::new().item(SettingItem::render(
+            |_, _, _| "Notes 1.0, an example app. Only Appearance does something.",
+        ));
+        let page = |name, icon: IconName, group| {
+            SettingPage::new(name)
+                .icon(icon)
+                .resettable(false)
+                .group(group)
+        };
+        div().size_full().bg(cx.theme().background).child(
+            Settings::new("settings")
+                .sidebar_width(px(220.))
+                .with_group_variant(GroupBoxVariant::Outline)
+                .default_selected_index(SelectIndex {
+                    page_ix: 1,
+                    group_ix: None,
+                })
+                .page(page("General", IconName::Settings, general))
+                .page(page("Appearance", IconName::Palette, appearance))
+                .page(page("Notifications", IconName::Bell, notifications))
+                .page(page("About", IconName::Info, about)),
+        )
     }
 }
 
+fn row(name: &'static str, about: &'static str) -> SettingItem {
+    let field = SettingField::switch(
+        move |cx| !cx.global::<Off>().0.contains(&name),
+        move |on, cx| {
+            let off = &mut cx.global_mut::<Off>().0;
+            off.retain(|n| *n != name);
+            if !on {
+                off.push(name);
+            }
+        },
+    );
+    SettingItem::new(name, field).description(about)
+}
+
 fn main() {
-    gpui_kit::application().run(|cx: &mut App| {
-        gpui_kit::init(cx);
-        apply(Settings::default(), cx);
-        cx.open_window(WindowOptions::default(), |window, cx| {
-            follow_system(window, cx);
-            let panel = cx.new(|cx| AppearancePanel::new(window, cx));
-            let demo = cx.new(|_| Demo(panel));
-            cx.new(|cx| Root::new(demo, window, cx))
-        })
-        .detach();
-    });
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(|cx: &mut App| {
+            gpui_kit::init(cx);
+            cx.set_global(Off::default());
+            apply(themespace::Settings::default(), cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                    None,
+                    size(px(1080.), px(780.)),
+                    cx,
+                ))),
+                ..Default::default()
+            };
+            cx.open_window(options, |window, cx| {
+                follow_system(window, cx);
+                let panel = cx.new(|cx| AppearancePanel::new(window, cx));
+                let demo = cx.new(|_| Demo(panel));
+                cx.new(|cx| Root::new(demo, window, cx))
+            })
+            .detach();
+        });
 }
