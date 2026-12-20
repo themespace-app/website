@@ -59,7 +59,12 @@ pub fn style_for(theme: &Theme, appearance: Appearance, mut base: Style) -> Styl
     v.window_corner_radius = radius;
     v.menu_corner_radius = radius;
     let shade = Color32::from_black_alpha((s.shadow * 255.0).round() as u8);
-    v.window_shadow.color = shade;
+    v.window_shadow = egui::Shadow {
+        offset: [0, 12],
+        blur: 40,
+        spread: 0,
+        color: shade,
+    };
     v.popup_shadow.color = shade;
     v.faint_bg_color = color32(c.surface);
     v.extreme_bg_color = color32(c.input);
@@ -86,6 +91,10 @@ pub fn style_for(theme: &Theme, appearance: Appearance, mut base: Style) -> Styl
         widget.corner_radius = radius;
         widget.expansion = 0.0;
     }
+    // Buttons sit quietly on whatever is behind them.
+    w.inactive.weak_bg_fill = color32(c.background.mix(c.foreground, 0.05));
+    w.hovered.weak_bg_fill = color32(c.background.mix(c.foreground, 0.1));
+    w.hovered.bg_stroke = line(c.border);
     base.visuals = v;
 
     for (style, font) in &mut base.text_styles {

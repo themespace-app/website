@@ -10,12 +10,18 @@ homepage = "https://themespace.app"
 keywords = ["egui", "theme", "dark-mode", "gui"]
 
 [features]
-default = ["online"]
-# Theme codes and the Explore tab. Asks themespace.app only when someone uses them.
+default = ["online", "files"]
+# Theme codes and published themes. Asks themespace.app once someone opens "Add a
+# theme" or enters a code that isn't in the library.
 online = ["themespace/online"]
+# Choosing a theme file, and making a theme from an image.
+files = ["dep:image", "dep:pollster", "dep:rfd"]
 
 [dependencies]
 egui = { version = "0.38", default-features = false }
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"], optional = true }
+pollster = { version = "0.4", optional = true }
+rfd = { version = "0.18", optional = true }
 themespace = { version = "0.1.0", path = "../themespace" }
 
 [dev-dependencies]

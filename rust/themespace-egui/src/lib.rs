@@ -1,9 +1,15 @@
 #![doc = include_str!("../README.md")]
 
+#[cfg(feature = "files")]
+mod files;
+mod icon;
+mod look;
 mod panel;
+mod picker;
 mod picture;
+mod preview;
 mod style;
-#[cfg(feature = "online")]
+#[cfg(any(feature = "online", feature = "files"))]
 mod waiting;
 
 pub use panel::AppearancePanel;

@@ -1,23 +1,38 @@
+use std::collections::BTreeMap;
+
 use egui::{
-    Align, Button, CornerRadius, Layout, Rect, Response, RichText, Role as Kind, Sense, Slider,
-    Stroke, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Align, Button, Layout, Popup, PopupCloseBehavior, Rect, Response, RichText, Role as Kind,
+    Sense, Slider, Stroke, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 use themespace::{
-    Appearance, CONTROLS, Color, Colors, Draft, Mode, ROLES, Settings, Tab, Theme, read_code,
-    show_code,
+    Appearance, CONTROLS, Color, Colors, Draft, GROUPS, Mode, ROLES, Settings, Shade, Tab, Theme,
+    read_code, show_code,
 };
 
-use crate::picture::{self, CIRCLE};
+use crate::{
+    color32, icon, look, picker,
+    picture::{self, CIRCLE},
+    preview::Preview,
+};
 
-#[cfg(feature = "online")]
+#[cfg(feature = "files")]
+use crate::files;
+#[cfg(any(feature = "online", feature = "files"))]
 use crate::waiting::Waiting;
 #[cfg(feature = "online")]
 use themespace::online::{self, Asked, Found, Login, Opened, SignIn};
 
+mod browse;
+mod card;
+mod editor;
+mod import;
+#[cfg(feature = "online")]
+mod sign_in;
+
+use editor::Editor;
+
 /// Cards shown before "Show more".
 const PAGE: usize = 24;
-const CARD_WIDTH: f32 = 190.0;
-const CARD_HEIGHT: f32 = 122.0;
 const SECTION_GAP: f32 = 22.0;
 /// How long typing must rest before a search is sent.
 #[cfg(feature = "online")]
@@ -39,11 +54,14 @@ pub struct AppearancePanel {
     pub library: bool,
     /// The sliders for size, contrast, menus, roundness and spacing.
     pub sliders: bool,
-    /// Looking up codes and the Explore tab. Nothing is asked of the server
-    /// until someone uses one of them.
+    /// Adding and making themes in windows over the app, instead of in place
+    /// of the panel.
+    pub popup: bool,
+    /// Looking up codes, and published themes. Nothing is asked of the server
+    /// until someone opens "Add a theme".
     #[cfg(feature = "online")]
     pub online: bool,
-    /// Where codes and Explore come from.
+    /// Where codes and published themes come from.
     #[cfg(feature = "online")]
     pub server: String,
     /// Where the person's ThemeSpace sign-in is kept, for the codes of their
@@ -51,7 +69,9 @@ pub struct AppearancePanel {
     /// on this computer use. `None` never asks anyone to sign in.
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
-    page: Page,
+    browser: Option<Browser>,
+    editor: Option<Box<Editor>>,
+    interface_open: bool,
     message: Option<Message>,
     #[cfg(feature = "online")]
     explore: Explore,
@@ -89,22 +109,24 @@ enum Message {
     Locked(String, String),
 }
 
+/// "Add a theme", while it's open.
 #[derive(Clone, Debug, Default)]
-enum Page {
-    #[default]
-    Main,
-    Browse {
-        tab: Tab,
-        query: String,
-        entry: String,
-        shown: usize,
-    },
-    Edit {
-        draft: Box<Draft>,
-        appearance: Appearance,
-        /// The colour codes being typed.
-        hex: [String; ROLES.len()],
-    },
+struct Browser {
+    tab: Tab,
+    query: String,
+    shown: usize,
+    import: Option<Import>,
+    /// So typing goes to the search at once.
+    focused: bool,
+}
+
+/// What's been entered to import.
+#[derive(Clone, Debug, Default)]
+struct Import {
+    code: String,
+    json: String,
+    #[cfg(feature = "files")]
+    file: Option<Waiting<Option<String>>>,
 }
 
 #[cfg(feature = "online")]
@@ -121,7 +143,7 @@ struct Explore {
 /// What someone did to a card.
 enum Act {
     Use(Option<Appearance>),
-    Copy,
+    Customize,
     Edit,
     CopyCode(String),
     CopyJson,
@@ -135,13 +157,16 @@ impl Default for AppearancePanel {
             themes: true,
             library: true,
             sliders: true,
+            popup: true,
             #[cfg(feature = "online")]
             online: true,
             #[cfg(feature = "online")]
             server: online::SERVER.to_owned(),
             #[cfg(feature = "online")]
             login_file: Login::file(),
-            page: Page::Main,
+            browser: None,
+            editor: None,
+            interface_open: false,
             message: None,
             #[cfg(feature = "online")]
             explore: Explore::default(),
@@ -158,6 +183,9 @@ impl Default for AppearancePanel {
 impl AppearancePanel {
     /// Draws the panel. When something changed it applies it to the app and
     /// returns `true`, which is when to save `settings`.
+    ///
+    /// While someone makes a theme the app wears it. It goes back to its own
+    /// when they cancel, or when the panel isn't drawn anymore.
     pub fn show(&mut self, ui: &mut Ui, settings: &mut Settings) -> bool {
         let before = settings.clone();
         ui.spacing_mut().item_spacing.y = ui.spacing().item_spacing.y.max(6.0);
@@ -166,99 +194,135 @@ impl AppearancePanel {
             self.finish_lookup(settings);
             self.finish_sign_in(ui);
         }
-        match std::mem::take(&mut self.page) {
-            Page::Main => self.main(ui, settings),
-            Page::Browse {
-                tab,
-                query,
-                entry,
-                shown,
-            } => self.browse(ui, settings, tab, query, entry, shown),
-            Page::Edit {
-                draft,
-                appearance,
-                hex,
-            } => self.edit(ui, settings, draft, appearance, hex),
+        let worn = self.editor.as_ref().and_then(|e| e.worn.as_ref());
+        let colors = worn.unwrap_or(settings).colors(dark_or_light(ui));
+        if self.popup {
+            self.main(ui, settings, &colors);
+            self.browser_window(ui, settings, &colors);
+            self.editor_window(ui, settings, &colors);
+        } else if self.editor.is_some() {
+            self.edit(ui, settings, &colors);
+        } else if self.browser.is_some() {
+            self.browse(ui, settings, &colors, None);
+        } else {
+            self.main(ui, settings, &colors);
         }
         let changed = *settings != before;
-        if changed {
-            crate::apply(ui.ctx(), settings);
-        }
+        self.wear(ui, settings, changed);
         changed
     }
 
-    /// Goes to another page. Whatever was said belonged to this one.
-    fn open(&mut self, page: Page) {
-        self.page = page;
-        self.message = None;
+    /// Puts the theme being made on the app, or the chosen ones.
+    fn wear(&mut self, ui: &Ui, settings: &Settings, changed: bool) {
+        let ctx = ui.ctx();
+        if let Some(editor) = &mut self.editor {
+            let worn = editor.settings(settings);
+            let preview = ctx.plugin_or_default::<Preview>();
+            let showing = preview.lock().real.is_some();
+            if !showing || editor.worn.as_ref() != Some(&worn) {
+                crate::apply(ctx, &worn);
+                editor.worn = Some(worn);
+            }
+            let mut preview = preview.lock();
+            preview.real = Some(settings.clone());
+            preview.drawn = true;
+            return;
+        }
+        let preview = ctx.plugin_opt::<Preview>();
+        let showing = preview.is_some_and(|p| p.lock().real.take().is_some());
+        if changed || showing {
+            crate::apply(ctx, settings);
+        }
     }
 
     fn open_editor(&mut self, draft: Draft, ui: &Ui) {
-        let shown = if ui.visuals().dark_mode {
-            Appearance::Dark
-        } else {
-            Appearance::Light
-        };
-        let appearance = match draft.theme().palette(shown) {
-            Some(_) => shown,
-            None => draft.theme().default_appearance(),
-        };
-        self.open(Page::Edit {
-            draft: Box::new(draft),
-            appearance,
-            hex: Default::default(),
-        });
+        self.browser = None;
+        self.message = None;
+        self.editor = Some(Box::new(Editor::new(draft, dark_or_light(ui))));
     }
 
-    fn main(&mut self, ui: &mut Ui, settings: &mut Settings) {
+    fn main(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
         if self.modes {
-            heading(ui, "Mode");
+            look::heading(ui, "Color scheme");
             ui.add_space(4.0);
             modes(ui, settings);
             ui.add_space(SECTION_GAP);
         }
         if self.themes {
             ui.horizontal(|ui| {
-                heading(ui, "Theme");
+                look::heading(ui, "Themes");
                 if !self.library {
                     return;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Add theme").clicked() {
+                    if ui.add(look::button(icon::ADD, "Add theme")).clicked() {
                         self.open_browser();
                     }
-                    if ui.button("Create theme").clicked() {
+                    if ui.add(look::button(icon::CREATE, "Create theme")).clicked() {
                         self.open_editor(settings.create(), ui);
                     }
                 });
             });
             ui.add_space(4.0);
-            self.say(ui);
-            let list: Vec<Theme> = settings.main_list().into_iter().cloned().collect();
+            if self.browser.is_none() && self.editor.is_none() {
+                self.say(ui);
+                if self.message.is_some() {
+                    ui.add_space(4.0);
+                }
+            }
+            let list: Vec<(Theme, Option<String>)> = settings
+                .main_list()
+                .into_iter()
+                .map(|t| (t.clone(), settings.code(&t.id).map(str::to_owned)))
+                .collect();
             if let Some((i, act)) = self.grid(ui, settings, &list, false) {
                 self.act(ui, settings, &list[i], act);
             }
             ui.add_space(SECTION_GAP);
         }
         if self.sliders {
-            heading(ui, "Interface");
-            ui.add_space(14.0);
-            sliders(ui, settings);
+            self.interface(ui, settings, colors);
         }
     }
 
-    fn open_browser(&mut self) {
-        #[cfg(feature = "online")]
-        {
-            // Another app may have signed in or out since.
-            let file = self.login_file.as_deref().filter(|_| self.online);
-            self.login = file.and_then(|file| Login::load(file, &self.server));
-        }
-        self.open(Page::Browse {
-            tab: Tab::All,
-            query: String::new(),
-            entry: String::new(),
-            shown: PAGE,
+    /// The sliders, behind a row that opens them.
+    fn interface(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
+        look::card(ui).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let size = vec2(ui.available_width(), 58.0);
+            let (rect, header) = ui.allocate_exact_size(size, Sense::click());
+            if header.clicked() {
+                self.interface_open = !self.interface_open;
+            }
+            let open = self.interface_open;
+            header.widget_info(|| WidgetInfo::selected(Kind::Button, true, open, "Interface"));
+            if header.hovered() {
+                let fill = look::raised(ui, 0.03);
+                ui.painter().rect_filled(rect, look::corner(ui), fill);
+            }
+            if header.has_focus() {
+                let edge = ui.visuals().widgets.active.bg_stroke;
+                let corner = look::corner(ui);
+                ui.painter()
+                    .rect_stroke(rect, corner, edge, StrokeKind::Inside);
+            }
+            let chevron = if open { icon::DOWN } else { icon::RIGHT };
+            let color = ui.visuals().weak_text_color();
+            let middle = pos2(rect.right() - 24.0, rect.center().y);
+            icon::paint(ui.painter(), middle, 16.0, chevron, color);
+            let inside = rect.shrink2(vec2(16.0, 10.0));
+            ui.scope_builder(UiBuilder::new().max_rect(inside), |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                // The row says its own name to screen readers.
+                ui.add(egui::Label::new(look::strong("Interface")).selectable(false));
+                let hint = RichText::new("Text size, contrast, corners and spacing").weak();
+                let size = TextStyle::Body.resolve(ui.style()).size * 0.88;
+                ui.add(egui::Label::new(hint.size(size)).selectable(false));
+            });
+            ui.advance_cursor_after_rect(rect);
+            if open {
+                sliders(ui, settings, colors);
+            }
         });
     }
 
@@ -288,589 +352,6 @@ impl AppearancePanel {
         }
     }
 
-    /// Cards in as many columns as fit. Returns what was done to which one.
-    fn grid(
-        &self,
-        ui: &mut Ui,
-        settings: &Settings,
-        list: &[Theme],
-        browsing: bool,
-    ) -> Option<(usize, Act)> {
-        let mut done = None;
-        let gap = 10.0;
-        let width = ui.available_width();
-        let columns = (((width + gap) / (CARD_WIDTH + gap)) as usize).max(1);
-        let card_width = (width - gap * (columns - 1) as f32) / columns as f32;
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing = vec2(gap, gap);
-            for (row, themes) in list.chunks(columns).enumerate() {
-                ui.horizontal(|ui| {
-                    for (column, theme) in themes.iter().enumerate() {
-                        if let Some(act) = self.card(ui, settings, theme, card_width, browsing) {
-                            done = Some((row * columns + column, act));
-                        }
-                    }
-                });
-            }
-        });
-        done
-    }
-
-    fn card(
-        &self,
-        ui: &mut Ui,
-        settings: &Settings,
-        theme: &Theme,
-        width: f32,
-        browsing: bool,
-    ) -> Option<Act> {
-        let mut act = None;
-        let height = CARD_HEIGHT + if browsing { 16.0 } else { 0.0 };
-        let (rect, card) = ui.allocate_exact_size(vec2(width, height), Sense::click());
-        let used = |appearance| settings.uses(&theme.id, appearance);
-        let both = used(Appearance::Light) && used(Appearance::Dark);
-        card.widget_info(|| WidgetInfo::selected(Kind::Button, true, both, &theme.name));
-        if card.clicked() {
-            act = Some(Act::Use(None));
-        }
-        if !ui.is_rect_visible(rect) {
-            return act;
-        }
-        let visuals = ui.visuals();
-        let corner = visuals.window_corner_radius.nw.min(12);
-        let edge = if card.hovered() || card.has_focus() {
-            Stroke::new(1.0, visuals.weak_text_color())
-        } else {
-            visuals.widgets.noninteractive.bg_stroke
-        };
-        ui.painter().rect(
-            rect,
-            CornerRadius::same(corner),
-            visuals.faint_bg_color,
-            edge,
-            StrokeKind::Inside,
-        );
-        let has: Vec<Appearance> = [Appearance::Light, Appearance::Dark]
-            .into_iter()
-            .filter(|a| theme.palette(*a).is_some())
-            .collect();
-        let ring = CIRCLE + 10.0;
-        let total = has.len() as f32 * ring + (has.len() - 1) as f32 * 10.0;
-        for (i, appearance) in has.into_iter().enumerate() {
-            let left = rect.center().x - total / 2.0 + i as f32 * (ring + 10.0);
-            let area = Rect::from_min_size(pos2(left, rect.top() + 12.0), vec2(ring, ring));
-            let selected = used(appearance);
-            let word = match appearance {
-                Appearance::Light => "light",
-                Appearance::Dark => "dark",
-            };
-            let circle = ui
-                .interact(area, card.id.with(word), Sense::click())
-                .on_hover_text(format!("Use for {word} only"));
-            let label = format!("Use {} for {word}", theme.name);
-            circle.widget_info(|| WidgetInfo::selected(Kind::Button, true, selected, &label));
-            picture::circle(ui.painter(), area.shrink(5.0), theme, appearance);
-            let accent = ui.visuals().hyperlink_color;
-            if selected {
-                ui.painter().circle_stroke(
-                    area.center(),
-                    ring / 2.0 - 1.0,
-                    Stroke::new(2.0, accent),
-                );
-                let corner = area.right_bottom() - vec2(9.0, 9.0);
-                picture::badge(ui.painter(), corner, appearance, ui);
-            } else if circle.hovered() || circle.has_focus() {
-                let line = ui.visuals().weak_text_color();
-                ui.painter()
-                    .circle_stroke(area.center(), ring / 2.0 - 1.0, Stroke::new(1.0, line));
-            }
-            if circle.clicked() {
-                act = Some(Act::Use(Some(appearance)));
-            }
-        }
-        let below = Rect::from_min_max(
-            pos2(rect.left() + 12.0, rect.top() + 12.0 + ring + 6.0),
-            rect.max - vec2(8.0, 6.0),
-        );
-        let mut foot = ui.new_child(
-            UiBuilder::new()
-                .id_salt(card.id.with("foot"))
-                .max_rect(below)
-                .layout(Layout::right_to_left(Align::Center)),
-        );
-        let ui = &mut foot;
-        if self.library
-            && settings.find(&theme.id).is_some()
-            && let Some(chosen) = card_menu(ui, settings, theme)
-        {
-            act = Some(chosen);
-        }
-        // Painted, because the card already says its name to screen readers.
-        let words = ui.available_rect_before_wrap();
-        let line = |text: RichText| {
-            let wrap = Some(egui::TextWrapMode::Truncate);
-            egui::WidgetText::from(text).into_galley(ui, wrap, words.width(), TextStyle::Body)
-        };
-        let mut lines = vec![line(RichText::new(&theme.name).strong())];
-        if browsing {
-            lines.push(line(
-                RichText::new(format!("By {}", theme.author)).small().weak(),
-            ));
-        }
-        let height: f32 = lines.iter().map(|l| l.size().y).sum();
-        let mut top = words.center().y - height / 2.0;
-        for line in lines {
-            let next = top + line.size().y;
-            let color = ui.visuals().text_color();
-            ui.painter().galley(pos2(words.left(), top), line, color);
-            top = next;
-        }
-        act
-    }
-
-    fn act(&mut self, ui: &Ui, settings: &mut Settings, theme: &Theme, act: Act) {
-        self.message = None;
-        match act {
-            Act::Use(None) => settings.choose(&theme.id),
-            Act::Use(Some(appearance)) => settings.choose_for(&theme.id, appearance),
-            Act::Copy => {
-                if let Some(draft) = settings.copy(&theme.id) {
-                    self.open_editor(draft, ui);
-                }
-            }
-            Act::Edit => {
-                if let Some(draft) = settings.edit(&theme.id) {
-                    self.open_editor(draft, ui);
-                }
-            }
-            Act::CopyCode(code) => {
-                let code = show_code(&code);
-                ui.ctx().copy_text(code.clone());
-                self.message = Some(Message::Done(format!(
-                    "Copied {code}, the code for {}.",
-                    theme.name
-                )));
-            }
-            Act::CopyJson => {
-                ui.ctx().copy_text(theme.to_json());
-                self.message = Some(Message::Done(format!("Copied {} as JSON.", theme.name)));
-            }
-            Act::Remove => {
-                settings.remove(&theme.id);
-                self.message = Some(Message::Done(format!("Removed {}.", theme.name)));
-            }
-        }
-    }
-
-    fn browse(
-        &mut self,
-        ui: &mut Ui,
-        settings: &mut Settings,
-        mut tab: Tab,
-        mut query: String,
-        mut entry: String,
-        mut shown: usize,
-    ) {
-        let mut back = false;
-        ui.horizontal(|ui| {
-            back = ui.button("Back").clicked();
-            heading(ui, "Add a theme");
-            #[cfg(feature = "online")]
-            if let Some(login) = &self.login {
-                let who = match login.name() {
-                    Some(name) => format!("Signed in as {name}"),
-                    None => "Signed in to ThemeSpace".to_owned(),
-                };
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let out = ui.button("Sign out").on_hover_text(SIGN_OUT_HINT);
-                    ui.add(egui::Label::new(RichText::new(who).weak()).truncate());
-                    if out.clicked() {
-                        self.sign_out();
-                    }
-                });
-            }
-        });
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let label = ui.label("Code").id;
-            let looking = self.is_looking_up();
-            let waiting = looking || self.is_signing_in();
-            let field = ui
-                .add_enabled(
-                    !waiting,
-                    TextEdit::singleline(&mut entry)
-                        .id_salt("themespace-entry")
-                        .hint_text("KQMX-HTZR, or a theme's JSON")
-                        .desired_width(220.0),
-                )
-                .labelled_by(label);
-            if field.changed() {
-                self.message = None;
-            }
-            let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            let ready = !waiting && !entry.trim().is_empty();
-            let add = ui.add_enabled(ready, Button::new("Add")).clicked();
-            if ready && (add || entered) {
-                self.add(ui, settings, &entry);
-            }
-            if looking {
-                ui.spinner();
-                ui.label("Looking it up…");
-            }
-        });
-        self.say(ui);
-        #[cfg(feature = "online")]
-        self.sign_in(ui, settings);
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            for other in Tab::EVERY {
-                if other == Tab::Explore && !self.is_online() {
-                    continue;
-                }
-                if ui.selectable_label(tab == other, other.label()).clicked() && tab != other {
-                    tab = other;
-                    shown = PAGE;
-                    self.message = None;
-                }
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let search = ui.add(
-                    TextEdit::singleline(&mut query)
-                        .id_salt("themespace-search")
-                        .hint_text("Search names and authors")
-                        .desired_width(220.0),
-                );
-                search
-                    .widget_info(|| WidgetInfo::labeled(Kind::SearchInput, true, "Search themes"));
-                if search.changed() {
-                    shown = PAGE;
-                    #[cfg(feature = "online")]
-                    {
-                        self.explore.typed_at = ui.input(|i| i.time);
-                    }
-                }
-            });
-        });
-        ui.add_space(2.0);
-        #[cfg(feature = "online")]
-        if tab == Tab::Explore {
-            self.load_explore(ui, &query);
-        }
-        let list: Vec<Theme> = match tab {
-            #[cfg(feature = "online")]
-            Tab::Explore => self.explore.found.iter().map(|f| f.theme.clone()).collect(),
-            _ => settings.search(tab, &query).into_iter().cloned().collect(),
-        };
-        let page = &list[..shown.min(list.len())];
-        let picked = self.grid(ui, settings, page, true);
-        if list.is_empty() {
-            self.nothing(ui, tab, &query);
-        }
-        if list.len() > shown {
-            ui.add_space(4.0);
-            if ui
-                .button(format!("Show more ({} left)", list.len() - shown))
-                .clicked()
-            {
-                shown += PAGE * 2;
-            }
-        }
-        // `add` may have gone back to the main page by itself.
-        let added = matches!(self.message, Some(Message::Done(_)));
-        if !back && !added {
-            self.page = Page::Browse {
-                tab,
-                query,
-                entry,
-                shown,
-            };
-        } else if back {
-            self.message = None;
-            #[cfg(feature = "online")]
-            {
-                self.signing_in = None;
-            }
-        }
-        if let Some((i, act)) = picked {
-            let theme = list[i].clone();
-            #[cfg(feature = "online")]
-            if let (Tab::Explore, Act::Use(appearance)) = (tab, &act) {
-                let code = self.explore.found[i].code.clone();
-                let id = settings.insert(theme, Some(code));
-                match appearance {
-                    Some(appearance) => settings.choose_for(&id, *appearance),
-                    None => settings.choose(&id),
-                }
-                return;
-            }
-            self.act(ui, settings, &theme, act);
-        }
-    }
-
-    /// Why there are no cards.
-    fn nothing(&mut self, ui: &mut Ui, tab: Tab, query: &str) {
-        ui.add_space(24.0);
-        #[cfg(feature = "online")]
-        if tab == Tab::Explore {
-            if let Some(problem) = self.explore.problem.clone() {
-                ui.vertical_centered(|ui| {
-                    ui.label(problem);
-                    if ui.button("Try again").clicked() {
-                        self.explore.problem = None;
-                        self.explore.loaded = None;
-                    }
-                });
-                return;
-            }
-            if self.explore.loaded.as_deref() != Some(query.trim()) {
-                ui.vertical_centered(|ui| {
-                    ui.spinner();
-                    ui.label("Loading themes from ThemeSpace…");
-                });
-                return;
-            }
-        }
-        let (title, hint) = match tab {
-            _ if !query.trim().is_empty() => ("No themes found", "Try another name or author."),
-            Tab::Mine => (
-                "No themes of your own yet",
-                "Add one with its code, or go back and create one.",
-            ),
-            _ => (
-                "Nothing published yet",
-                "Publish the first on themespace.app.",
-            ),
-        };
-        ui.vertical_centered(|ui| {
-            heading(ui, title);
-            ui.label(RichText::new(hint).weak());
-        });
-    }
-
-    /// Adds what was typed: a code, or a theme's JSON.
-    fn add(&mut self, ui: &Ui, settings: &mut Settings, entry: &str) {
-        let entry = entry.trim();
-        let Some(code) = read_code(entry) else {
-            self.message = Some(if entry.starts_with('{') {
-                match settings.import(entry) {
-                    Ok(id) => added(settings, &id),
-                    Err(error) => Message::Problem(error.to_string()),
-                }
-            } else {
-                Message::Problem(
-                    "That isn't a theme code or a theme's JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.".to_owned(),
-                )
-            });
-            return;
-        };
-        if let Some(theme) = Theme::by_code(&code) {
-            settings.choose(&theme.id);
-            self.message = Some(added(settings, &theme.id));
-            return;
-        }
-        #[cfg(feature = "online")]
-        if self.online {
-            self.look_up(ui.ctx(), code);
-            return;
-        }
-        let _ = ui;
-        self.message = Some(Message::Problem(format!(
-            "This app has no theme with the code {}.",
-            show_code(&code)
-        )));
-    }
-
-    #[cfg(feature = "online")]
-    fn look_up(&mut self, ctx: &egui::Context, code: String) {
-        let (server, login, asked) = (self.server.clone(), self.login.clone(), code.clone());
-        self.message = None;
-        let answer = Waiting::start(ctx, move || {
-            online::by_code(&server, &asked, login.as_ref())
-        });
-        self.lookup = Some((code, answer));
-    }
-
-    #[cfg(feature = "online")]
-    fn finish_lookup(&mut self, settings: &mut Settings) {
-        let Some((code, answer)) = &self.lookup else {
-            return;
-        };
-        let (code, Some(answer)) = (code.clone(), answer.take()) else {
-            return;
-        };
-        self.lookup = None;
-        // Someone who left the page still gets the theme they asked for.
-        self.message = Some(match answer {
-            Ok(Opened::Theme(found)) => {
-                let id = settings.add(found.theme, Some(found.code));
-                if matches!(self.page, Page::Browse { .. }) {
-                    self.page = Page::Main;
-                }
-                added(settings, &id)
-            }
-            Ok(nothing) => {
-                let text = nothing.problem(&code).unwrap_or_default();
-                if nothing == Opened::SignInEnded {
-                    self.sign_out();
-                }
-                match self.login {
-                    None if self.login_file.is_some() => Message::Locked(text, code),
-                    _ => Message::Problem(text),
-                }
-            }
-            Err(error) => Message::Problem(error.to_string()),
-        });
-    }
-
-    #[cfg(feature = "online")]
-    fn sign_out(&mut self) {
-        if let (Some(login), Some(file)) = (self.login.take(), self.login_file.clone()) {
-            std::thread::spawn(move || login.sign_out(&file));
-        }
-    }
-
-    /// Offers to sign in, or shows the code to approve.
-    #[cfg(feature = "online")]
-    fn sign_in(&mut self, ui: &mut Ui, settings: &Settings) {
-        if let Some(Message::Locked(_, code)) = &self.message {
-            let code = code.clone();
-            step_box(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label("If it's one of your private themes, sign in to add it.");
-                    if primary(ui, settings, "Sign in").clicked() {
-                        let server = self.server.clone();
-                        let step = Waiting::start(ui.ctx(), move || SignIn::start(&server));
-                        let step = Step::Starting(step);
-                        self.signing_in = Some(SigningIn { code, step });
-                        self.message = None;
-                    }
-                });
-            });
-            return;
-        }
-        let Some(SigningIn { step, .. }) = &self.signing_in else {
-            return;
-        };
-        let mut cancel = false;
-        step_box(ui, |ui| match step {
-            Step::Starting(_) => {
-                ui.horizontal(|ui| {
-                    ui.add(egui::Spinner::new().size(14.0));
-                    ui.label("Getting a code from ThemeSpace…");
-                    cancel = ui.button("Cancel").clicked();
-                });
-            }
-            Step::Showing(asked, _) | Step::Asking(asked, _) => {
-                ui.label(format!(
-                    "Check that your browser shows this sign-in code, then approve it. If nothing opened, go to {}.",
-                    asked.address()
-                ));
-                ui.add_space(4.0);
-                ui.label(RichText::new(asked.code()).monospace().size(24.0).strong());
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    if primary(ui, settings, "Open browser again").clicked() {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
-                    }
-                    cancel = ui.button("Cancel").clicked();
-                    ui.add(egui::Spinner::new().size(14.0));
-                    ui.label(RichText::new("Waiting for you to approve it…").weak());
-                });
-            }
-        });
-        if cancel {
-            self.signing_in = None;
-        }
-    }
-
-    /// Takes in what happened to a sign-in, and asks again when it's time.
-    #[cfg(feature = "online")]
-    fn finish_sign_in(&mut self, ui: &Ui) {
-        let Some(SigningIn { code, step }) = self.signing_in.take() else {
-            return;
-        };
-        let now = ui.input(|i| i.time);
-        let later = |asked: SignIn| {
-            let next = now + asked.wait().as_secs_f64();
-            ui.ctx().request_repaint_after(asked.wait());
-            Step::Showing(asked, next)
-        };
-        let stopped = |error: themespace::Error| Some(Message::Problem(error.to_string()));
-        let step = match step {
-            Step::Starting(answer) => match answer.take() {
-                None => Step::Starting(answer),
-                Some(Ok(asked)) => {
-                    ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
-                    later(asked)
-                }
-                Some(Err(error)) => return self.message = stopped(error),
-            },
-            Step::Showing(asked, next) => match &self.login_file {
-                Some(file) if now >= next => {
-                    let (file, again) = (file.clone(), asked.clone());
-                    Step::Asking(
-                        asked,
-                        Waiting::start(ui.ctx(), move || Ok(again.ask(&file))),
-                    )
-                }
-                _ => {
-                    let left = std::time::Duration::from_secs_f64((next - now).max(0.0));
-                    ui.ctx().request_repaint_after(left);
-                    Step::Showing(asked, next)
-                }
-            },
-            Step::Asking(asked, answer) => match answer.take() {
-                None => Step::Asking(asked, answer),
-                Some(Ok(Asked::NotYet(asked))) => later(asked),
-                Some(Ok(Asked::Approved(login))) => {
-                    self.login = Some(login);
-                    return self.look_up(ui.ctx(), code);
-                }
-                Some(Ok(Asked::Stopped(error)) | Err(error)) => {
-                    return self.message = stopped(error);
-                }
-            },
-        };
-        self.signing_in = Some(SigningIn { code, step });
-    }
-
-    /// Starts a search once typing rests, and takes in the answer.
-    #[cfg(feature = "online")]
-    fn load_explore(&mut self, ui: &Ui, query: &str) {
-        let query = query.trim();
-        if let Some((asked, waiting)) = &self.explore.waiting
-            && let Some(answer) = waiting.take()
-        {
-            let asked = asked.clone();
-            self.explore.waiting = None;
-            match answer {
-                Ok(found) => {
-                    self.explore.found = found;
-                    self.explore.problem = None;
-                }
-                Err(error) => {
-                    self.explore.found.clear();
-                    self.explore.problem = Some(error.to_string());
-                }
-            }
-            self.explore.loaded = Some(asked);
-        }
-        if self.explore.loaded.as_deref() == Some(query) || self.explore.waiting.is_some() {
-            return;
-        }
-        let rested = ui.input(|i| i.time) - self.explore.typed_at;
-        if self.explore.loaded.is_some() && rested < REST {
-            let rest = std::time::Duration::from_secs_f64(REST - rested);
-            ui.ctx().request_repaint_after(rest);
-            return;
-        }
-        self.explore.problem = None;
-        let (server, asked) = (self.server.clone(), query.to_owned());
-        let wanted = asked.clone();
-        let waiting = Waiting::start(ui.ctx(), move || online::explore(&server, &wanted));
-        self.explore.waiting = Some((asked, waiting));
-    }
-
     fn is_online(&self) -> bool {
         #[cfg(feature = "online")]
         return self.online;
@@ -891,156 +372,12 @@ impl AppearancePanel {
         #[cfg(not(feature = "online"))]
         false
     }
-
-    fn edit(
-        &mut self,
-        ui: &mut Ui,
-        settings: &mut Settings,
-        mut draft: Box<Draft>,
-        mut appearance: Appearance,
-        mut hex: [String; ROLES.len()],
-    ) {
-        let (mut cancel, mut save) = (false, false);
-        ui.horizontal(|ui| {
-            let title = if draft.is_edit() {
-                "Edit theme"
-            } else {
-                "Create a theme"
-            };
-            heading(ui, title);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                save = primary(ui, settings, "Save theme").clicked();
-                cancel = ui.button("Cancel").clicked();
-            });
-        });
-        self.say(ui);
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            let label = ui.label("Name").id;
-            ui.add(
-                TextEdit::singleline(&mut draft.name)
-                    .id_salt("themespace-name")
-                    .char_limit(80)
-                    .desired_width(260.0),
-            )
-            .labelled_by(label);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                // A theme with one half has nothing to switch to.
-                if [Appearance::Light, Appearance::Dark]
-                    .iter()
-                    .any(|a| draft.theme().palette(*a).is_none())
-                {
-                    return;
-                }
-                // Right to left, so last comes first.
-                for (other, label) in [(Appearance::Dark, "Dark"), (Appearance::Light, "Light")] {
-                    if ui.selectable_label(appearance == other, label).clicked() {
-                        appearance = other;
-                    }
-                }
-            });
-        });
-        ui.add_space(6.0);
-        // Side by side when there's room, so a change shows where you look.
-        let wide = ui.available_width() >= 560.0;
-        let direction = match wide {
-            true => Layout::left_to_right(Align::Min),
-            false => Layout::top_down(Align::Min),
-        };
-        ui.with_layout(direction, |ui| {
-            if let Some(colors) = draft.theme().colors(appearance) {
-                let width = match wide {
-                    true => ui.available_width() - 250.0,
-                    false => ui.available_width(),
-                }
-                .min(460.0);
-                let (rect, _) = ui.allocate_exact_size(vec2(width, width * 0.6), Sense::hover());
-                picture::wireframe(ui.painter(), rect, rect, &colors);
-                let edge = ui.visuals().widgets.noninteractive.bg_stroke;
-                ui.painter()
-                    .rect_stroke(rect, 0.0, edge, StrokeKind::Inside);
-            }
-            ui.vertical(|ui| color_rows(ui, &mut draft, appearance, &mut hex));
-        });
-        if cancel {
-            self.message = None;
-        } else if save {
-            match settings.save(draft.as_ref().clone()) {
-                Ok(id) => {
-                    let name = settings.find(&id).map_or("", |t| &t.name);
-                    self.message = Some(Message::Done(format!("Saved {name}.")));
-                }
-                Err(error) => {
-                    self.message = Some(Message::Problem(error.to_string()));
-                    self.page = Page::Edit {
-                        draft,
-                        appearance,
-                        hex,
-                    };
-                }
-            }
-        } else {
-            self.page = Page::Edit {
-                draft,
-                appearance,
-                hex,
-            };
-        }
-    }
 }
 
-/// A swatch to pick with, the colour as text, and what it's for.
-fn color_rows(
-    ui: &mut Ui,
-    draft: &mut Draft,
-    appearance: Appearance,
-    hex: &mut [String; ROLES.len()],
-) {
-    for (role, text) in ROLES.iter().zip(hex) {
-        let Some(color) = draft.color(role, appearance) else {
-            continue;
-        };
-        ui.horizontal(|ui| {
-            let mut rgb = [color.r, color.g, color.b];
-            let swatch = ui.color_edit_button_srgb(&mut rgb);
-            swatch.widget_info(|| {
-                WidgetInfo::labeled(Kind::ColorWell, true, format!("{} colour", role.label))
-            });
-            // A background's own colour would blend into the page.
-            let edge = Stroke::new(1.0, ui.visuals().weak_text_color());
-            let corner = ui.visuals().widgets.inactive.corner_radius;
-            ui.painter()
-                .rect_stroke(swatch.rect, corner, edge, StrokeKind::Inside);
-            let [r, g, b] = rgb;
-            let picked = Color { r, g, b };
-            if picked != color {
-                draft.set_color(role, appearance, picked);
-            }
-            let field = ui.add(
-                TextEdit::singleline(text)
-                    .id_salt(("themespace-hex", role.label))
-                    .font(TextStyle::Monospace)
-                    .char_limit(7)
-                    .desired_width(92.0),
-            );
-            field.widget_info(|| {
-                WidgetInfo::labeled(Kind::TextInput, true, format!("{} code", role.label))
-            });
-            if field.changed()
-                && let Ok(typed) = text.parse()
-            {
-                draft.set_color(role, appearance, typed);
-            }
-            // Follow the colour in use, except while someone types.
-            if !field.has_focus()
-                && let Some(now) = draft.color(role, appearance)
-                && *text != now.to_string()
-            {
-                *text = now.to_string();
-                ui.ctx().request_repaint();
-            }
-            ui.label(role.label);
-        });
+fn dark_or_light(ui: &Ui) -> Appearance {
+    match ui.visuals().dark_mode {
+        true => Appearance::Dark,
+        false => Appearance::Light,
     }
 }
 
@@ -1049,76 +386,12 @@ fn added(settings: &Settings, id: &str) -> Message {
     Message::Done(format!("Now using {name}."))
 }
 
-fn card_menu(ui: &mut Ui, settings: &Settings, theme: &Theme) -> Option<Act> {
-    let mut act = None;
-    ui.visuals_mut().button_frame = false;
-    let menu = ui.menu_button("     ", |ui| {
-        let own = settings.added().iter().any(|a| a.theme.id == theme.id);
-        if own && ui.button("Edit").clicked() {
-            act = Some(Act::Edit);
-        }
-        if ui.button("Make a copy").clicked() {
-            act = Some(Act::Copy);
-        }
-        if let Some(code) = settings.code(&theme.id)
-            && ui
-                .button(format!("Copy code {}", show_code(code)))
-                .clicked()
-        {
-            act = Some(Act::CopyCode(code.to_owned()));
-        }
-        if ui.button("Copy as JSON").clicked() {
-            act = Some(Act::CopyJson);
-        }
-        if own && ui.button("Remove").clicked() {
-            act = Some(Act::Remove);
-        }
-    });
-    // Painted, because a font's "…" sits on the baseline.
-    let middle = menu.response.rect.center();
-    for x in [-4.5, 0.0, 4.5] {
-        let color = ui.visuals().text_color();
-        ui.painter()
-            .circle_filled(middle + vec2(x, 0.0), 1.3, color);
-    }
-    let label = format!("More for {}", theme.name);
-    menu.response
-        .widget_info(|| WidgetInfo::labeled(Kind::Button, true, &label));
-    act
-}
-
-fn heading(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).strong());
-}
-
-/// The button that goes on with what someone started.
-fn primary(ui: &mut Ui, settings: &Settings, text: &str) -> Response {
-    let colors = settings.colors(match ui.visuals().dark_mode {
-        true => Appearance::Dark,
-        false => Appearance::Light,
-    });
-    let text = RichText::new(text).color(crate::color32(colors.accent_foreground));
-    ui.add(Button::new(text).fill(crate::color32(colors.accent_fill)))
-}
-
-/// Sets signing in apart from the themes below it.
-#[cfg(feature = "online")]
-fn step_box(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
-    ui.add_space(4.0);
-    egui::Frame::group(ui.style())
-        .inner_margin(12.0)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            content(ui);
-        });
-}
-
 /// System, light and dark, each a picture of the themes chosen for it.
 fn modes(ui: &mut Ui, settings: &mut Settings) {
     let gap = 10.0;
     let width = (ui.available_width() - gap * 2.0) / 3.0;
     let picture = (width * 0.56).min(140.0);
-    let height = picture + 38.0;
+    let height = picture + 40.0;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = gap;
         for (mode, label) in [
@@ -1147,7 +420,7 @@ fn mode_tile(
     selected: bool,
 ) {
     let visuals = ui.visuals();
-    let corner = CornerRadius::same(visuals.window_corner_radius.nw.min(12));
+    let corner = look::corner(ui);
     let edge = if selected {
         Stroke::new(2.0, visuals.hyperlink_color)
     } else if tile.hovered() || tile.has_focus() {
@@ -1159,7 +432,7 @@ fn mode_tile(
     painter.rect(
         rect,
         corner,
-        visuals.faint_bg_color,
+        look::raised(ui, if selected { 0.06 } else { 0.02 }),
         edge,
         StrokeKind::Inside,
     );
@@ -1194,33 +467,34 @@ fn mode_tile(
 
 /// A label and its explanation on the left, the control on the right.
 fn row(ui: &mut Ui, label: &str, hint: &str, control: impl FnOnce(&mut Ui)) {
-    ui.horizontal(|ui| {
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            ui.label(label);
-            ui.label(RichText::new(hint).small().weak());
+    let line = ui.visuals().widgets.noninteractive.bg_stroke;
+    ui.painter().hline(
+        ui.available_rect_before_wrap().x_range(),
+        ui.cursor().top(),
+        line,
+    );
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(16, 11))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    ui.label(look::strong(label).variation(b"wght", 500.0));
+                    look::quiet(ui, hint);
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), control);
+            });
         });
-        ui.with_layout(Layout::right_to_left(Align::Center), control);
-    });
 }
 
-fn sliders(ui: &mut Ui, settings: &mut Settings) {
-    let appearance = if ui.visuals().dark_mode {
-        Appearance::Dark
-    } else {
-        Appearance::Light
-    };
+fn sliders(ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
+    let appearance = dark_or_light(ui);
     for control in CONTROLS {
         row(ui, control.label, control.hint, |ui| {
-            let value = ui.label(control.text(settings, appearance));
-            // A steady column, so sliders line up whatever the number is.
-            let used = value.rect.width();
-            ui.add_space((48.0 - used).max(0.0));
-            let colors = settings.colors(appearance);
             // Narrow windows keep room for "Reset" and the label.
-            let width = (ui.available_width() - 60.0).clamp(80.0, 150.0);
+            let width = (ui.available_width() - 120.0).clamp(80.0, 150.0);
             let slider = ui.scope(|ui| {
-                quiet_slider(ui, &colors);
+                quiet_slider(ui, colors);
                 ui.spacing_mut().slider_width = width;
                 let slider = Slider::from_get_set(control.range.clone(), |new| {
                     // egui also writes the value back when nobody moved it.
@@ -1242,11 +516,16 @@ fn sliders(ui: &mut Ui, settings: &mut Settings) {
             let slider = slider.inner;
             let now = control.get(settings, appearance);
             let (low, high) = (*control.range.start(), *control.range.end());
-            slider_handle(ui, &slider, ((now - low) / (high - low)) as f32, &colors);
+            slider_handle(ui, &slider, ((now - low) / (high - low)) as f32, colors);
             slider.widget_info(|| WidgetInfo::slider(ui.is_enabled(), now, control.label));
+            value_box(ui, &control.text(settings, appearance));
             if control.is_changed(settings) {
                 let reset = ui
-                    .small_button("Reset")
+                    .add(
+                        Button::new(RichText::new("Reset").weak())
+                            .small()
+                            .frame(false),
+                    )
                     .on_hover_text("Go back to what the theme says");
                 let label = format!("Reset {}", control.label.to_lowercase());
                 reset.widget_info(|| WidgetInfo::labeled(Kind::Button, true, &label));
@@ -1255,8 +534,6 @@ fn sliders(ui: &mut Ui, settings: &mut Settings) {
                 }
             }
         });
-        // More than a label keeps from its own hint, so the pairs stay apart.
-        ui.add_space(14.0);
     }
 }
 
@@ -1265,9 +542,9 @@ fn quiet_slider(ui: &mut Ui, colors: &Colors) {
     ui.spacing_mut().interact_size.y = 18.0;
     ui.spacing_mut().slider_rail_height = 5.0;
     let visuals = ui.visuals_mut();
-    visuals.selection.bg_fill = crate::color32(colors.accent_fill);
+    visuals.selection.bg_fill = color32(colors.accent_fill);
     let widgets = &mut visuals.widgets;
-    widgets.inactive.bg_fill = crate::color32(colors.selection);
+    widgets.inactive.bg_fill = color32(colors.selection);
     for state in [
         &mut widgets.inactive,
         &mut widgets.hovered,
@@ -1283,16 +560,35 @@ fn slider_handle(ui: &Ui, slider: &Response, at: f32, colors: &Colors) {
     let radius = slider.rect.height() / 2.5;
     let x = egui::lerp(slider.rect.x_range().shrink(radius), at);
     let edge = if slider.has_focus() {
-        Stroke::new(2.0, crate::color32(colors.foreground))
+        Stroke::new(2.0, color32(colors.foreground))
     } else {
         let width = if slider.hovered() || slider.dragged() {
             2.0
         } else {
             1.0
         };
-        Stroke::new(width, crate::color32(colors.accent_fill))
+        Stroke::new(width, color32(colors.accent_fill))
     };
-    let fill = crate::color32(colors.background);
+    let fill = color32(colors.background);
     ui.painter()
         .circle(pos2(x, slider.rect.center().y), radius, fill, edge);
+}
+
+/// A slider's value, as wide whatever the number is so the sliders line up.
+fn value_box(ui: &mut Ui, text: &str) {
+    let (rect, label) = ui.allocate_exact_size(vec2(54.0, 24.0), Sense::hover());
+    label.widget_info(|| WidgetInfo::labeled(Kind::Label, true, text));
+    let radius = ui.visuals().widgets.inactive.corner_radius;
+    ui.painter()
+        .rect_filled(rect, radius, look::raised(ui, 0.08));
+    let mut font = TextStyle::Monospace.resolve(ui.style());
+    font.size = TextStyle::Body.resolve(ui.style()).size * 0.86;
+    let color = ui.visuals().text_color();
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        text,
+        font,
+        color,
+    );
 }

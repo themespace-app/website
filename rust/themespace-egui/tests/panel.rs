@@ -14,6 +14,7 @@ struct App {
     panel: AppearancePanel,
     saves: usize,
     started: bool,
+    hidden: bool,
     drawn: egui::Color32,
 }
 
@@ -28,16 +29,25 @@ fn harness(mode: Mode, height: f32) -> Harness<'static, App> {
         app.panel.login_file = None;
     }
     Harness::builder()
-        .with_size(egui::vec2(760.0, height))
+        .with_size(egui::vec2(860.0, height))
+        // A window, a focused field and a theme each take a few to settle.
+        .with_max_steps(10)
         .build_ui_state(
             |ui, app: &mut App| {
                 if !app.started {
+                    let mut fonts = egui::FontDefinitions::default();
+                    let inter = include_bytes!("../examples/fonts/Inter.ttf");
+                    let inter = egui::FontData::from_static(inter);
+                    fonts.font_data.insert("Inter".to_owned(), inter.into());
+                    let first = fonts.families.entry(egui::FontFamily::Proportional);
+                    first.or_default().insert(0, "Inter".to_owned());
+                    ui.ctx().set_fonts(fonts);
                     apply(ui.ctx(), &app.settings);
                     app.started = true;
                 }
                 egui::CentralPanel::default().show(ui, |ui| {
                     app.drawn = ui.visuals().panel_fill;
-                    if app.panel.show(ui, &mut app.settings) {
+                    if !app.hidden && app.panel.show(ui, &mut app.settings) {
                         app.saves += 1;
                     }
                 });
@@ -58,9 +68,19 @@ fn background(theme: &Theme, appearance: Appearance) -> egui::Color32 {
     color32(theme.colors(appearance).unwrap().background)
 }
 
+/// The one on top, when a window covers another.
+fn press(h: &mut Harness<'_, App>, label: &str) {
+    h.get_all_by_label(label).last().unwrap().click();
+    h.run_steps(3);
+}
+
 fn click(h: &mut Harness<'_, App>, label: &str) {
-    h.get_by_label(label).click();
+    press(h, label);
     h.run();
+}
+
+fn says(h: &Harness<'_, App>, label: &str) -> bool {
+    h.query_all_by_label(label).next().is_some()
 }
 
 fn type_in(h: &mut Harness<'_, App>, label: &str, text: &str) {
@@ -130,6 +150,8 @@ fn a_moved_slider_can_be_put_back() {
     let mut h = harness(Mode::Dark, 1200.0);
     CONTROLS[0].set(&mut h.state_mut().settings, 18.0);
     h.run();
+    assert!(!says(&h, "Reset text size"), "closed at first");
+    click(&mut h, "Interface");
     click(&mut h, "Reset text size");
     assert_eq!(h.state().settings, {
         let mut plain = Settings::default();
@@ -149,7 +171,7 @@ fn the_browser_searches_every_shipped_theme() {
     click(&mut h, "Zenburn");
     assert!(h.state().settings.uses("zenburn", Dark));
     assert!(h.state().settings.uses("comfy", Light), "it is dark only");
-    click(&mut h, "Back");
+    click(&mut h, "Close");
     h.get_by_label("Zenburn");
 }
 
@@ -158,15 +180,23 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained() {
     let mut h = harness(Mode::Dark, 1600.0);
     h.run();
     click(&mut h, "Add theme");
+    click(&mut h, "Import");
     let add = |h: &mut Harness<'_, App>, text: &str| {
-        type_in(h, "Code", text);
-        click(h, "Add");
+        let label = if text.starts_with('{') {
+            "Theme JSON"
+        } else {
+            "Theme code"
+        };
+        type_in(h, "Theme code", "");
+        type_in(h, label, text);
+        click(h, "Import theme");
     };
     add(&mut h, "hello");
     h.get_by_label(
         "That isn't a theme code or a theme's JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.",
     );
-    click(&mut h, "Mine");
+    click(&mut h, "Back");
+    click(&mut h, "Import");
     assert!(h.query_by_label_contains("isn't a theme code").is_none());
     add(&mut h, "{}");
     h.get_by_label("Unsupported theme version. Choose a ThemeSpace version 1 JSON file.");
@@ -177,14 +207,16 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained() {
     h.get_by_label("Now using Dracula.");
     assert!(h.state().settings.uses("dracula", Dark));
     click(&mut h, "Add theme");
+    click(&mut h, "Import");
     let mut mine = shipped("nord").clone();
     mine.id = "mine".to_owned();
     mine.name = "My own".to_owned();
     add(&mut h, &mine.to_json());
     h.get_by_label("Now using My own.");
     assert_eq!(h.state().settings.added()[0].theme, mine);
-    click(&mut h, "More for My own");
-    click(&mut h, "Remove");
+    click(&mut h, "Remove My own");
+    assert_eq!(h.state().settings.added().len(), 1, "it asks first");
+    click(&mut h, "Remove theme");
     assert!(h.state().settings.added().is_empty());
 }
 
@@ -202,11 +234,140 @@ fn a_theme_can_be_made_and_changed() {
     click(&mut h, "Save theme");
     h.get_by_label("Saved Ember.");
     assert_eq!(fill(&h), egui::Color32::from_rgb(0x10, 0x20, 0x30));
-    click(&mut h, "More for Ember");
-    click(&mut h, "Edit");
+    click(&mut h, "Edit Ember");
     type_in(&mut h, "Background code", "#405060");
+    let saves = h.state().saves;
+    assert_eq!(fill(&h), egui::Color32::from_rgb(0x40, 0x50, 0x60));
     click(&mut h, "Cancel");
     assert_eq!(fill(&h), egui::Color32::from_rgb(0x10, 0x20, 0x30));
+    assert_eq!(h.state().saves, saves);
+}
+
+#[test]
+fn every_colour_can_be_changed() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    click(&mut h, "Customize Matcha as new theme");
+    assert!(!says(&h, "Keywords code"));
+    click(&mut h, "Advanced");
+    type_in(&mut h, "Keywords code", "#ff00ff");
+    click(&mut h, "Save theme");
+    let mine = &h.state().settings.added()[0].theme;
+    assert_eq!(mine.name, "Matcha copy");
+    let keyword = mine.colors(Dark).unwrap().syntax_keyword;
+    assert_eq!(keyword.to_string(), "#ff00ff");
+}
+
+#[test]
+fn a_colour_can_be_picked_by_eye() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    click(&mut h, "Create theme");
+    click(&mut h, "Background color");
+    let hue = h.get_by_label("Hue").rect();
+    click(&mut h, "Shade");
+    let middle = fill(&h);
+    assert_ne!(middle, background(shipped("comfy"), Dark));
+    // Green is a third of the way along.
+    let green = hue.left_center() + egui::vec2(hue.width() / 3.0, 0.0);
+    h.drag_at(green);
+    h.drop_at(green);
+    h.run();
+    let [r, g, b, _] = fill(&h).to_array();
+    assert!(g > r && g > b, "{r} {g} {b}");
+    assert!(says(&h, "Hue"), "picking leaves it open");
+}
+
+/// Nobody should be left with colours they never chose.
+#[test]
+fn the_app_gets_its_theme_back_when_the_panel_goes_away() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    let before = fill(&h);
+    click(&mut h, "Create theme");
+    type_in(&mut h, "Background code", "#102030");
+    assert_ne!(fill(&h), before);
+    h.state_mut().hidden = true;
+    h.run();
+    assert_eq!(fill(&h), before);
+    // It's still there to go on with.
+    h.state_mut().hidden = false;
+    h.run();
+    assert_eq!(fill(&h), egui::Color32::from_rgb(0x10, 0x20, 0x30));
+    assert_eq!(h.state().saves, 0);
+}
+
+#[test]
+fn it_works_without_windows() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.state_mut().panel.popup = false;
+    h.run();
+    click(&mut h, "Add theme");
+    assert!(!says(&h, "Color scheme"));
+    click(&mut h, "Import");
+    click(&mut h, "Back");
+    click(&mut h, "Back");
+    click(&mut h, "Create theme");
+    assert!(!says(&h, "Color scheme"));
+    click(&mut h, "Cancel");
+    h.get_by_label("Color scheme");
+}
+
+#[cfg(feature = "files")]
+mod files {
+    use super::*;
+    use std::{path::Path, sync::Arc};
+
+    #[derive(Debug)]
+    struct Dropped(Vec<u8>);
+    impl egui::DroppedFile for Dropped {
+        fn path(&self) -> &Path {
+            Path::new("dropped")
+        }
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            Ok(self.0.clone())
+        }
+    }
+
+    fn drop_file(h: &mut Harness<'_, App>, bytes: Vec<u8>) {
+        h.input_mut().dropped_files = vec![Arc::new(Dropped(bytes))];
+        h.step();
+        h.input_mut().dropped_files.clear();
+        h.run();
+    }
+
+    #[test]
+    fn a_theme_file_can_be_dropped() {
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.run();
+        let nord = shipped("nord").to_json().into_bytes();
+        drop_file(&mut h, nord.clone());
+        assert!(h.state().settings.added().is_empty(), "only when importing");
+        click(&mut h, "Add theme");
+        click(&mut h, "Import");
+        drop_file(&mut h, vec![0xff, 0xfe, 0x00]);
+        h.get_by_label("That file isn't a theme. Choose a ThemeSpace JSON file.");
+        drop_file(&mut h, nord);
+        h.get_by_label("Now using Nord.");
+    }
+
+    #[test]
+    fn a_picture_gives_a_theme_its_colours() {
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.run();
+        click(&mut h, "Create theme");
+        drop_file(&mut h, b"not a picture".to_vec());
+        assert!(h.query_by_label_contains("could not be read").is_some());
+        let page = image::Rgb([20u8, 22, 30]);
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(600, 400, page)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        drop_file(&mut h, png.into_inner());
+        assert_eq!(fill(&h), egui::Color32::from_rgb(20, 22, 30));
+        click(&mut h, "Save theme");
+        assert!(h.state().settings.added()[0].theme.palette(Light).is_some());
+    }
 }
 
 #[test]
@@ -215,7 +376,7 @@ fn parts_can_be_left_out() {
     h.state_mut().panel.library = false;
     h.run();
     assert!(h.query_by_label("Add theme").is_none());
-    assert!(h.query_by_label("More for Matcha").is_none());
+    assert!(h.query_by_label("Share Matcha").is_none());
     h.get_by_label("Matcha");
     h.state_mut().panel.themes = false;
     h.run();
@@ -329,17 +490,14 @@ mod online {
     pub fn wait_for(h: &mut Harness<'_, App>, label: &str) {
         for _ in 0..200 {
             h.run_steps(2);
-            if h.query_by_label(label).is_some() {
+            if says(h, label) {
+                // A window that grew moves to the middle again.
+                h.run_steps(2);
                 return;
             }
             thread::sleep(Duration::from_millis(25));
         }
         panic!("never saw {label:?}");
-    }
-
-    fn press(h: &mut Harness<'_, App>, label: &str) {
-        h.get_by_label(label).click();
-        h.run_steps(3);
     }
 
     #[test]
@@ -348,10 +506,13 @@ mod online {
         let mut h = harness(Mode::Dark, 1200.0);
         h.state_mut().panel.server = address;
         h.run();
-        press(&mut h, "Add theme");
         assert!(asked.lock().unwrap().is_empty(), "nothing is asked early");
-        press(&mut h, "Explore");
+        press(&mut h, "Add theme");
+        // All has the published ones too.
         wait_for(&mut h, "Shared one");
+        assert!(says(&h, "Dracula"));
+        press(&mut h, "Explore");
+        assert!(!says(&h, "Dracula"));
         press(&mut h, "Use Shared one for dark");
         let settings = &h.state().settings;
         assert!(settings.uses("shared", Dark) && !settings.uses("shared", Light));
@@ -371,22 +532,31 @@ mod online {
         h.state_mut().panel.server = address;
         h.run();
         press(&mut h, "Add theme");
+        press(&mut h, "Import");
         let mut add = |code: &str, then: &str| {
-            h.get_by_label("Code").focus();
+            h.get_by_label("Theme code").focus();
             h.run_steps(2);
             h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
             h.event(egui::Event::Paste(code.to_owned()));
-            h.run_steps(2);
-            press(&mut h, "Add");
+            // The error above it goes, so the window moves.
+            h.run_steps(4);
+            press(&mut h, "Import theme");
             wait_for(&mut h, then);
         };
         add("BBBB-BBBD", "No shared theme has the code BBBB-BBBD.");
         add("bbbb-bbbc", "Now using Shared one.");
         assert!(h.state().settings.uses("shared", Light));
         assert_eq!(
-            *asked.lock().unwrap(),
+            without_list(&asked),
             ["/api/codes/BBBBBBBD", "/api/codes/BBBBBBBC"]
         );
+    }
+
+    /// What was asked, besides the published themes "Add a theme" starts with.
+    fn without_list(asked: &Mutex<Vec<String>>) -> Vec<String> {
+        let mut asked = asked.lock().unwrap().clone();
+        asked.retain(|path| path != "/api/themes");
+        asked
     }
 
     fn login_file(name: &str) -> std::path::PathBuf {
@@ -405,8 +575,9 @@ mod online {
         h.state_mut().panel.login_file = Some(file.clone());
         h.run();
         press(&mut h, "Add theme");
-        type_in(&mut h, "Code", "kqmx-htzr");
-        press(&mut h, "Add");
+        press(&mut h, "Import");
+        type_in(&mut h, "Theme code", "kqmx-htzr");
+        press(&mut h, "Import theme");
         wait_for(
             &mut h,
             "If it's one of your private themes, sign in to add it.",
@@ -424,7 +595,7 @@ mod online {
             "/api/session",
             "/api/codes/KQMXHTZR",
         ];
-        assert_eq!(*asked.lock().unwrap(), expected);
+        assert_eq!(without_list(&asked), expected);
 
         // It's remembered, and a missing code doesn't ask to sign in again.
         press(&mut h, "Add theme");
@@ -452,8 +623,9 @@ mod online {
         h.run();
         press(&mut h, "Add theme");
         h.get_by_label("Signed in to ThemeSpace");
-        type_in(&mut h, "Code", "kqmx-htzr");
-        press(&mut h, "Add");
+        press(&mut h, "Import");
+        type_in(&mut h, "Theme code", "kqmx-htzr");
+        press(&mut h, "Import theme");
         wait_for(&mut h, "Your ThemeSpace sign-in ended.");
         h.state_mut().panel.server = "http://127.0.0.1:1".to_owned();
         press(&mut h, "Sign in");
@@ -464,15 +636,18 @@ mod online {
         // It takes the connection and never answers.
         let silent = TcpListener::bind("127.0.0.1:0").unwrap();
         h.state_mut().panel.server = server().0;
-        type_in(&mut h, "Code", "kqmx-htzs");
-        press(&mut h, "Add");
+        type_in(&mut h, "Theme code", "kqmx-htzs");
+        press(&mut h, "Import theme");
         wait_for(&mut h, "Sign in");
         h.state_mut().panel.server = format!("http://{}", silent.local_addr().unwrap());
         press(&mut h, "Sign in");
         press(&mut h, "Cancel");
-        assert!(h.query_by_label("Cancel").is_none());
-        let asked = asked.lock().unwrap();
-        assert_eq!(asked[..2], ["/api/codes/KQMXHTZR", "/api/session"]);
+        assert!(!says(&h, "Getting a code from ThemeSpace…"));
+        assert!(h.state().saves == 0 && says(&h, "Import a theme"));
+        assert_eq!(
+            without_list(&asked)[..2],
+            ["/api/codes/KQMXHTZR", "/api/session"]
+        );
     }
 
     #[test]
@@ -480,6 +655,8 @@ mod online {
         let mut h = harness(Mode::Dark, 1200.0);
         h.run();
         press(&mut h, "Add theme");
+        wait_for(&mut h, "Try again");
+        assert!(says(&h, "Dracula"), "what's in the app stays");
         press(&mut h, "Explore");
         wait_for(
             &mut h,
@@ -490,11 +667,18 @@ mod online {
 
     #[test]
     fn an_app_can_stay_offline() {
+        let (address, asked) = server();
         let mut h = harness(Mode::Dark, 1200.0);
+        h.state_mut().panel.server = address;
         h.state_mut().panel.online = false;
         h.run();
         press(&mut h, "Add theme");
         assert!(h.query_by_label("Explore").is_none());
+        press(&mut h, "Import");
+        type_in(&mut h, "Theme code", "kqmx-htzr");
+        press(&mut h, "Import theme");
+        assert!(says(&h, "This app has no theme with the code KQMX-HTZR."));
+        assert!(asked.lock().unwrap().is_empty());
     }
 }
 
@@ -524,39 +708,66 @@ fn pictures() {
     for (name, mode) in [("dark", Mode::Dark), ("light", Mode::Light)] {
         let mut h = start(mode);
         save(&mut h, name);
+        click(&mut h, "Interface");
+        save(&mut h, &format!("{name}-interface"));
+        click(&mut h, "Interface");
+        click(&mut h, "Share Orchid");
+        save(&mut h, &format!("{name}-share"));
+        click(&mut h, "Copy as JSON");
+        click(&mut h, "Copy My blossom as JSON");
+        click(&mut h, "Remove My blossom");
+        save(&mut h, &format!("{name}-remove"));
+        h.key_press(egui::Key::Escape);
+        h.run();
         click(&mut h, "Add theme");
         save(&mut h, &format!("{name}-all"));
         click(&mut h, "Mine");
-        type_in(&mut h, "Code", "hello");
-        click(&mut h, "Add");
         save(&mut h, &format!("{name}-mine"));
-        click(&mut h, "Back");
+        click(&mut h, "Import");
+        save(&mut h, &format!("{name}-import"));
+        type_in(&mut h, "Theme code", "hello");
+        click(&mut h, "Import theme");
+        save(&mut h, &format!("{name}-wrong"));
+        click(&mut h, "Cancel");
+        click(&mut h, "Close");
         click(&mut h, "Create theme");
         save(&mut h, &format!("{name}-create"));
+        click(&mut h, "Advanced");
+        save(&mut h, &format!("{name}-advanced"));
+        click(&mut h, "Accent color");
+        save(&mut h, &format!("{name}-color"));
     }
     let mut h = harness(Mode::Dark, 700.0);
     h.run();
-    click(&mut h, "More for Matcha");
-    save(&mut h, "menu");
-    click(&mut h, "Make a copy");
-    click(&mut h, "Cancel");
     click(&mut h, "Add theme");
     click(&mut h, "Mine");
     save(&mut h, "mine-empty");
+    let mut h = start(Mode::Dark);
+    h.set_size(egui::vec2(420.0, 900.0));
+    h.run();
+    save(&mut h, "narrow");
+    click(&mut h, "Add theme");
+    save(&mut h, "narrow-all");
+    click(&mut h, "Close");
+    h.state_mut().panel.popup = false;
+    click(&mut h, "Create theme");
+    save(&mut h, "narrow-create");
     #[cfg(feature = "online")]
     {
         // It takes the connection and never answers.
+        let mut h = harness(Mode::Dark, 700.0);
         let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = silent.local_addr().unwrap();
         h.state_mut().panel.server = format!("http://{address}");
-        h.get_by_label("Explore").click();
-        h.run_steps(2);
+        h.run();
+        press(&mut h, "Add theme");
+        press(&mut h, "Explore");
         save(&mut h, "explore-loading");
         drop(silent);
         online::wait_for(&mut h, "Try again");
         save(&mut h, "explore-failed");
         h.state_mut().panel.server = online::server().0;
-        h.get_by_label("Try again").click();
+        press(&mut h, "Try again");
         online::wait_for(&mut h, "Shared one");
         save(&mut h, "explore");
         for (name, mode) in [("dark", Mode::Dark), ("light", Mode::Light)] {
@@ -565,23 +776,22 @@ fn pictures() {
             let file = dir.join(format!("login-{}.json", std::process::id()));
             h.state_mut().panel.server = address.clone();
             h.state_mut().panel.login_file = Some(file.clone());
-            click(&mut h, "Add theme");
-            click(&mut h, "Mine");
-            type_in(&mut h, "Code", "kqmx-htzr");
-            h.get_by_label("Add").click();
+            press(&mut h, "Add theme");
+            press(&mut h, "Import");
+            type_in(&mut h, "Theme code", "kqmx-htzr");
+            press(&mut h, "Import theme");
             online::wait_for(&mut h, "Sign in");
             save(&mut h, &format!("{name}-private"));
             h.state_mut().panel.server = online::waiting_server();
-            h.get_by_label("Sign in").click();
+            press(&mut h, "Sign in");
             online::wait_for(&mut h, "WDJB-MJHT");
             save(&mut h, &format!("{name}-signing-in"));
-            h.get_by_label("Cancel").click();
-            h.run_steps(3);
+            press(&mut h, "Cancel");
             h.state_mut().panel.server = address.clone();
             let saved = format!(r#"{{"server":"{address}","token":"old","name":"Ada"}}"#);
             std::fs::write(&file, saved).unwrap();
-            click(&mut h, "Back");
-            click(&mut h, "Add theme");
+            press(&mut h, "Close");
+            press(&mut h, "Add theme");
             save(&mut h, &format!("{name}-signed-in"));
             std::fs::remove_file(&file).unwrap();
         }

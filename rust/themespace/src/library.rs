@@ -66,6 +66,15 @@ impl Theme {
         &SHIPPED.0[..6]
     }
 
+    /// Whether its name or author holds every word of a search.
+    pub fn matches(&self, query: &str) -> bool {
+        let text = format!("{} {}", self.name, self.author).to_lowercase();
+        query
+            .to_lowercase()
+            .split_whitespace()
+            .all(|word| text.contains(word))
+    }
+
     pub(crate) fn shipped_by_id(id: &str) -> Option<&'static Theme> {
         BY_ID.get(id).copied()
     }
@@ -77,7 +86,7 @@ impl Theme {
 }
 
 /// The lists of a theme browser.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Tab {
     /// Every theme in the app.
     #[default]
@@ -100,15 +109,6 @@ impl Tab {
     }
 }
 
-/// Whether a theme's name or author holds every word of the search.
-pub(crate) fn matches(theme: &Theme, query: &str) -> bool {
-    let text = format!("{} {}", theme.name, theme.author).to_lowercase();
-    query
-        .to_lowercase()
-        .split_whitespace()
-        .all(|word| text.contains(word))
-}
-
 impl Settings {
     /// The themes in this app that match a search: the starters, the person's
     /// own, then the rest. `Explore` has none, because those are online.
@@ -120,7 +120,7 @@ impl Settings {
             Tab::Mine => mine.collect(),
             Tab::Explore => Vec::new(),
         };
-        list.into_iter().filter(|t| matches(t, query)).collect()
+        list.into_iter().filter(|t| t.matches(query)).collect()
     }
 
     /// The code that stands for a theme, if it's known.

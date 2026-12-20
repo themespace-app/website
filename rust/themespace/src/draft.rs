@@ -16,6 +16,11 @@ pub struct Role {
 }
 
 impl Role {
+    /// The name ThemeSpace uses for it, as in [`Shade`].
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
     /// The names of colours that change along with this one.
     pub fn follows(&self) -> &'static [&'static str] {
         self.follow
@@ -136,6 +141,11 @@ pub struct Draft {
 }
 
 impl Draft {
+    /// A new theme that starts as a copy of this one.
+    pub fn from_theme(theme: &Theme) -> Self {
+        own(theme.clone(), format!("{} copy", theme.name))
+    }
+
     /// Whether it changes a theme the person already has.
     pub fn is_edit(&self) -> bool {
         self.edits
@@ -222,9 +232,7 @@ impl Settings {
 
     /// A copy of a theme, to change.
     pub fn copy(&self, id: &str) -> Option<Draft> {
-        let theme = self.find(id)?.clone();
-        let name = format!("{} copy", theme.name);
-        Some(own(theme, name))
+        self.find(id).map(Draft::from_theme)
     }
 
     /// One of the person's own themes, to change.

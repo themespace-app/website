@@ -26,11 +26,21 @@ impl App {
 
 The panel shows six themes and the ones someone added or is using. "Add theme"
 opens the rest: every theme that comes with the library, the person's own, and
-what's published on themespace.app. It also takes a theme's code or its JSON.
+what's published on themespace.app. "Import" there takes a theme's code, a file
+or pasted JSON. "Create theme" starts from the theme in use or an image, and the
+whole app wears the new theme until it's saved or cancelled.
 
-Codes and Explore ask themespace.app, and only when someone uses them. Set
+Both open in windows over your app. Set `popup` to `false` to have them take the
+panel's place instead.
+
+Opening "Add theme" asks themespace.app for the published themes, and so does
+entering a code the library doesn't have. Nothing is sent before that. Set
 `online` to `false` to turn both off, or build without the crate's `online`
 feature to leave the network code out.
+
+The `files` feature adds the file window and reading images, which stay on the
+computer. Without it, themes still come in by code and JSON. Files can also be
+dropped on the window, except on Wayland, where winit doesn't support that yet.
 
 The code of a private theme opens once its owner signs in to ThemeSpace in their
 browser. That sign-in is shared with the `themespace` command and every other app
@@ -49,7 +59,9 @@ the panel out. To theme your own widgets, use
 
 egui draws only fonts an app has loaded, so a theme's font names are not
 applied: load the files yourself, using the names in
-`settings.worn(appearance).fonts`.
-"Solid menus" makes menus see-through; egui can't blur what's behind them.
+`settings.worn(appearance).fonts`. The panel's headings are bolder with a font
+that has weights, such as [the example's Inter](examples/fonts).
+
+"Menu opacity" makes menus see-through; egui can't blur what's behind them.
 
 Try it: `cargo run -p themespace-egui --example demo`

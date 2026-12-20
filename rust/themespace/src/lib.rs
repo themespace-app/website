@@ -27,7 +27,7 @@ pub use settings::{Added, Mode, Settings};
 
 /// Why a theme file was refused, in words for the person who chose it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Error(pub(crate) String);
+pub struct Error(pub String);
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

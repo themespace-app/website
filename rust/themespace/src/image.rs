@@ -507,7 +507,7 @@ fn hsl(hue: f64, saturation: f64, lightness: f64) -> Color {
     let a = saturation * lightness.min(1.0 - lightness);
     color([0.0, 8.0, 4.0].map(|n| {
         let k = (n + hue.rem_euclid(360.0) / 30.0) % 12.0;
-        255.0 * (lightness - a * (k - 3.0).min(9.0 - k).min(1.0).max(-1.0))
+        255.0 * (lightness - a * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0))
     }))
 }
 

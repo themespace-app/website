@@ -20,6 +20,13 @@ impl Demo {
             .storage
             .and_then(|s| serde_json::from_str(&s.get_string("appearance")?).ok())
             .unwrap_or_default();
+        // egui's own font has no bold. This one has weights, which the panel uses.
+        let mut fonts = egui::FontDefinitions::default();
+        let inter = egui::FontData::from_static(include_bytes!("fonts/Inter.ttf"));
+        fonts.font_data.insert("Inter".to_owned(), inter.into());
+        let first = fonts.families.entry(egui::FontFamily::Proportional);
+        first.or_default().insert(0, "Inter".to_owned());
+        cc.egui_ctx.set_fonts(fonts);
         apply(&cc.egui_ctx, &settings);
         Self {
             settings,
@@ -31,7 +38,7 @@ impl Demo {
 
     fn sidebar(&mut self, ui: &mut Ui) {
         ui.add_space(4.0);
-        ui.label(RichText::new("Settings").heading());
+        ui.label(title("Settings", 17.0));
         ui.add_space(12.0);
         ui.spacing_mut().item_spacing.y = 4.0;
         for page in PAGES {
@@ -45,7 +52,7 @@ impl Demo {
     }
 
     fn page(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new(self.page).heading());
+        ui.label(title(self.page, 22.0));
         ui.add_space(20.0);
         let [open, spelling, updates, reminders, mentions, sounds] = &mut self.options;
         match self.page {
@@ -84,6 +91,13 @@ impl Demo {
             }
         }
     }
+}
+
+fn title(text: &str, size: f32) -> RichText {
+    RichText::new(text)
+        .size(size)
+        .strong()
+        .variation(b"wght", 600.0)
 }
 
 fn row(ui: &mut Ui, name: &str, about: &str, on: &mut bool) {
