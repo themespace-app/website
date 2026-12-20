@@ -2,31 +2,39 @@
 use super::*;
 
 impl AppearancePanel {
-    pub(super) fn look_up(&mut self, ctx: &egui::Context, code: String) {
-        let (server, login, asked) = (self.server.clone(), self.login.clone(), code.clone());
+    pub(super) fn look_up(&mut self, ctx: &egui::Context, wanted: Wanted) {
+        let (server, login, asked) = (self.server.clone(), self.login.clone(), wanted.clone());
         self.message = None;
-        let answer = Waiting::start(ctx, move || {
-            online::by_code(&server, &asked, login.as_ref())
+        let answer = Waiting::start(ctx, move || match asked {
+            Wanted::Code(code) => online::by_code(&server, &code, login.as_ref()),
+            Wanted::Published(id) => Ok(match online::by_id(&server, &id)? {
+                Some(found) => Opened::Theme(Box::new(found)),
+                None => Opened::Nothing,
+            }),
         });
-        self.lookup = Some((code, answer));
+        self.lookup = Some((wanted, answer));
     }
 
     pub(super) fn finish_lookup(&mut self, settings: &mut Settings) {
-        let Some((code, answer)) = &self.lookup else {
+        let Some((wanted, answer)) = &self.lookup else {
             return;
         };
-        let (code, Some(answer)) = (code.clone(), answer.take()) else {
+        let (wanted, Some(answer)) = (wanted.clone(), answer.take()) else {
             return;
         };
         self.lookup = None;
         // Someone who left the page still gets the theme they asked for.
-        self.message = Some(match answer {
-            Ok(Opened::Theme(found)) => {
-                let id = settings.add(found.theme, Some(found.code));
+        self.message = Some(match (answer, wanted) {
+            (Ok(Opened::Theme(found)), _) => {
+                let id = settings.insert_found(*found);
+                settings.choose(&id);
                 self.browser = None;
                 added(settings, &id)
             }
-            Ok(nothing) => {
+            (Ok(_), Wanted::Published(_)) => {
+                Message::Problem("That theme isn't public anymore.".to_owned())
+            }
+            (Ok(nothing), Wanted::Code(code)) => {
                 let text = nothing.problem(&code).unwrap_or_default();
                 if nothing == Opened::SignInEnded {
                     self.sign_out();
@@ -36,11 +44,12 @@ impl AppearancePanel {
                     _ => Message::Problem(text),
                 }
             }
-            Err(error) => Message::Problem(error.to_string()),
+            (Err(error), _) => Message::Problem(error.to_string()),
         });
     }
 
     pub(super) fn sign_out(&mut self) {
+        self.saved = Saved::default();
         if let (Some(login), Some(file)) = (self.login.take(), self.login_file.clone()) {
             std::thread::spawn(move || login.sign_out(&file));
         }
@@ -50,21 +59,8 @@ impl AppearancePanel {
     pub(super) fn sign_in(&mut self, ui: &mut Ui, colors: &Colors) {
         if let Some(Message::Locked(_, code)) = &self.message {
             let code = code.clone();
-            step_box(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label("If it's one of your private themes, sign in to add it.");
-                    if ui
-                        .add(look::primary(colors, icon::RIGHT, "Sign in"))
-                        .clicked()
-                    {
-                        let server = self.server.clone();
-                        let step = Waiting::start(ui.ctx(), move || SignIn::start(&server));
-                        let step = Step::Starting(step);
-                        self.signing_in = Some(SigningIn { code, step });
-                        self.message = None;
-                    }
-                });
-            });
+            let why = "If it's one of your private themes, sign in to add it.";
+            self.offer(ui, colors, why, Some(code));
             return;
         }
         let Some(SigningIn { step, .. }) = &self.signing_in else {
@@ -102,6 +98,64 @@ impl AppearancePanel {
         });
         if cancel {
             self.signing_in = None;
+        }
+    }
+
+    /// `code` is what to open afterwards.
+    fn offer(&mut self, ui: &mut Ui, colors: &Colors, why: &str, code: Option<String>) {
+        step_box(ui, |ui| {
+            look::line(ui, |ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let sign_in = look::primary(colors, icon::RIGHT, "Sign in");
+                    if ui.add(sign_in).clicked() {
+                        let server = self.server.clone();
+                        let step = Waiting::start(ui.ctx(), move || SignIn::start(&server));
+                        let step = Step::Starting(step);
+                        self.signing_in = Some(SigningIn { code, step });
+                        self.message = None;
+                    }
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(egui::Label::new(why).wrap());
+                    });
+                });
+            });
+        });
+    }
+
+    /// Over the person's own themes: whose account it is, or a way to say.
+    pub(super) fn own_account(&mut self, ui: &mut Ui, colors: &Colors) {
+        if self.is_signing_in() {
+            self.sign_in(ui, colors);
+        } else if self.login.is_none() && self.login_file.is_some() {
+            let why = "Sign in to see your ThemeSpace themes.";
+            self.offer(ui, colors, why, None);
+        }
+        self.load_saved(ui);
+    }
+
+    /// Asks for the account's themes once, and takes them in.
+    fn load_saved(&mut self, ui: &Ui) {
+        let Some(login) = &self.login else {
+            return;
+        };
+        if let Some(answer) = self.saved.waiting.as_ref().and_then(Waiting::take) {
+            self.saved.waiting = None;
+            match answer {
+                Ok(Some(found)) => self.saved.found = Some(found),
+                Ok(None) => {
+                    self.sign_out();
+                    let ended = "Your ThemeSpace sign-in ended.".to_owned();
+                    self.message = Some(Message::Problem(ended));
+                }
+                Err(error) => self.saved.problem = Some(error.to_string()),
+            }
+        } else if self.saved.found.is_none()
+            && self.saved.problem.is_none()
+            && self.saved.waiting.is_none()
+        {
+            let login = login.clone();
+            let saved = Waiting::start(ui.ctx(), move || online::saved(&login));
+            self.saved.waiting = Some(saved);
         }
     }
 
@@ -145,7 +199,11 @@ impl AppearancePanel {
                 Some(Ok(Asked::NotYet(asked))) => later(asked),
                 Some(Ok(Asked::Approved(login))) => {
                     self.login = Some(login);
-                    return self.look_up(ui.ctx(), code);
+                    self.saved = Saved::default();
+                    if let Some(code) = code {
+                        self.look_up(ui.ctx(), Wanted::Code(code));
+                    }
+                    return;
                 }
                 Some(Ok(Asked::Stopped(error)) | Err(error)) => {
                     return self.message = stopped(error);

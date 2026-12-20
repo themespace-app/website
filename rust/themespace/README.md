@@ -28,11 +28,18 @@ show. Theme files can come from anyone, so load them through it.
 A theme with a light and a dark half is used for both. A dark-only one leaves
 the light choice alone.
 
+## Your own catalogue
+
+An app offers everything ThemeSpace ships unless it installs a `Catalog` first. Build
+one from ThemeSpace's themes, the app's own, or a file made by `themespace catalog`
+from codes and links. Building the app then needs no network.
+
 ## Themes from the website
 
 Without the `online` feature the library makes no network requests, and knows
-only the codes of the themes it ships. With it, `online::by_code` and
-`online::explore` ask themespace.app. They block, so call them off the UI
+only the codes in its catalogue. `Pasted` reads codes, links and JSON either way. With it, `online::by_code` and
+`online::explore` ask themespace.app, and `online::saved` for the themes of a signed-in
+account. They block, so call them off the UI
 thread.
 
 Private themes need their owner's sign-in: `online::SignIn` gets a code to approve

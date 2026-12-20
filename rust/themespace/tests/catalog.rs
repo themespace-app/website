@@ -69,6 +69,13 @@ fn catalogues_are_put_together_in_order() {
     assert_eq!(ids(one.themes()), ["one"]);
 }
 
+/// `node cli/dist/themespace.mjs catalog <the fixture> nord dracula` wrote it.
+#[test]
+fn a_file_from_the_command_is_read() {
+    let file = Catalog::from_json(include_str!("fixtures/catalog.json")).unwrap();
+    assert_eq!(file, Catalog::pick(&["nord", "dracula"]).unwrap());
+}
+
 /// Nobody's app should stop because its only theme is dark.
 #[test]
 fn a_theme_without_an_appearance_shows_the_one_it_has() {

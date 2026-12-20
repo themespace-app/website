@@ -1,5 +1,5 @@
 //! A made-up notes app's settings, with the panel as one of the pages.
-//! `cargo run -p themespace-egui --example demo`
+//! `cargo run -p themespace-egui --features online --example demo`
 use eframe::egui::{
     self, Align, Button, CentralPanel, Frame, Layout, Margin, Panel, RichText, ScrollArea, Ui, vec2,
 };

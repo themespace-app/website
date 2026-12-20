@@ -10,7 +10,7 @@ impl AppearancePanel {
         &self,
         ui: &mut Ui,
         settings: &Settings,
-        list: &[(Theme, Option<String>)],
+        list: &[Entry],
         browsing: bool,
     ) -> Option<(usize, Act)> {
         let mut done = None;
@@ -22,10 +22,8 @@ impl AppearancePanel {
             ui.spacing_mut().item_spacing = vec2(gap, gap);
             for (row, themes) in list.chunks(columns).enumerate() {
                 ui.horizontal(|ui| {
-                    for (column, (theme, code)) in themes.iter().enumerate() {
-                        if let Some(act) =
-                            self.card(ui, settings, (theme, code.as_deref()), card_width, browsing)
-                        {
+                    for (column, entry) in themes.iter().enumerate() {
+                        if let Some(act) = self.card(ui, settings, entry, card_width, browsing) {
                             done = Some((row * columns + column, act));
                         }
                     }
@@ -39,10 +37,11 @@ impl AppearancePanel {
         &self,
         ui: &mut Ui,
         settings: &Settings,
-        (theme, code): (&Theme, Option<&str>),
+        entry: &Entry,
         width: f32,
         browsing: bool,
     ) -> Option<Act> {
+        let theme = &entry.theme;
         let mut act = None;
         let height = CARD_HEIGHT + if browsing { 16.0 } else { 0.0 };
         let (rect, card) = ui.allocate_exact_size(vec2(width, height), Sense::click());
@@ -115,7 +114,7 @@ impl AppearancePanel {
         let ui = &mut foot;
         ui.spacing_mut().item_spacing.x = 0.0;
         if self.library
-            && let Some(chosen) = actions(ui, settings, theme, code)
+            && let Some(chosen) = actions(ui, settings, entry, self.home().is_some())
         {
             act = Some(chosen);
         }
@@ -148,20 +147,15 @@ impl AppearancePanel {
         act
     }
 
-    pub(super) fn act(
-        &mut self,
-        ui: &Ui,
-        settings: &mut Settings,
-        (theme, code): &(Theme, Option<String>),
-        act: Act,
-    ) {
+    pub(super) fn act(&mut self, ui: &Ui, settings: &mut Settings, entry: &Entry, act: Act) {
+        let theme = &entry.theme;
         self.message = None;
         match act {
             Act::Use(appearance) => {
                 // A published one is kept here once someone uses it.
                 let id = match settings.find(&theme.id) {
                     Some(same) if same == theme => theme.id.clone(),
-                    _ => settings.insert(theme.clone(), code.clone()),
+                    _ => keep(settings, entry),
                 };
                 match appearance {
                     Some(appearance) => settings.choose_for(&id, appearance),
@@ -180,6 +174,24 @@ impl AppearancePanel {
                 let text = format!("Copied {code}, the code for {}.", theme.name);
                 self.message = Some(Message::Done(text));
             }
+            Act::CopyLink(code) => {
+                if let Some(home) = self.home() {
+                    ui.ctx().copy_text(theme_link(home, &code));
+                    let text = format!("Copied a link to {}.", theme.name);
+                    self.message = Some(Message::Done(text));
+                }
+            }
+            Act::Upload => {
+                if let Some(home) = self.home() {
+                    let page = upload_link(home, theme);
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(page));
+                    let text = format!(
+                        "Opened {} on ThemeSpace. Save or publish it there.",
+                        theme.name
+                    );
+                    self.message = Some(Message::Done(text));
+                }
+            }
             Act::CopyJson => {
                 ui.ctx().copy_text(theme.to_json());
                 self.message = Some(Message::Done(format!("Copied {} as JSON.", theme.name)));
@@ -192,8 +204,24 @@ impl AppearancePanel {
     }
 }
 
+/// Keeps a theme from ThemeSpace in this app. Returns the ID it has here.
+fn keep(settings: &mut Settings, entry: &Entry) -> String {
+    let theme = entry.theme.clone();
+    #[cfg(feature = "online")]
+    if let Some(code) = entry.code.clone() {
+        let private = entry.private;
+        return settings.insert_found(Found {
+            theme,
+            code,
+            private,
+        });
+    }
+    settings.insert(theme, entry.code.clone())
+}
+
 /// The icons on a card, from right to left.
-fn actions(ui: &mut Ui, settings: &Settings, theme: &Theme, code: Option<&str>) -> Option<Act> {
+fn actions(ui: &mut Ui, settings: &Settings, entry: &Entry, online: bool) -> Option<Act> {
+    let Entry { theme, code, .. } = entry;
     let mut act = None;
     let name = &theme.name;
     let own = settings.added().iter().any(|a| a.theme.id == theme.id);
@@ -221,19 +249,29 @@ fn actions(ui: &mut Ui, settings: &Settings, theme: &Theme, code: Option<&str>) 
             });
         });
     }
-    if let Some(code) = code {
+    let upload = own && online && code.is_none();
+    if code.is_some() || upload {
         let share = look::icon_button(ui, icon::SHARE, "Share", &format!("Share {name}"));
         Popup::menu(&share).show(|ui| {
-            ui.set_min_width(150.0);
-            if ui.button("Copy theme code").clicked() {
-                act = Some(Act::CopyCode(code.to_owned()));
+            ui.set_min_width(170.0);
+            if let Some(code) = code {
+                // A private theme's page opens for nobody else.
+                if online && !entry.private && ui.button("Copy link").clicked() {
+                    act = Some(Act::CopyLink(code.clone()));
+                }
+                if ui.button("Copy theme code").clicked() {
+                    act = Some(Act::CopyCode(code.clone()));
+                }
             }
             if ui.button("Copy as JSON").clicked() {
                 act = Some(Act::CopyJson);
             }
+            if upload && ui.button("Upload to ThemeSpace").clicked() {
+                act = Some(Act::Upload);
+            }
         });
     } else {
-        // Without a code there's one thing to copy, so no menu.
+        // There's one thing to copy, so no menu.
         let label = format!("Copy {name} as JSON");
         if look::icon_button(ui, icon::SHARE, "Copy as JSON", &label).clicked() {
             act = Some(Act::CopyJson);

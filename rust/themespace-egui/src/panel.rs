@@ -5,8 +5,8 @@ use egui::{
     Sense, Slider, Stroke, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 use themespace::{
-    Appearance, CONTROLS, Color, Colors, Draft, GROUPS, Mode, ROLES, Settings, Shade, Tab, Theme,
-    read_code, show_code,
+    Appearance, CONTROLS, Color, Colors, Draft, GROUPS, Mode, Pasted, ROLES, Settings, Shade, Tab,
+    Theme, show_code, theme_link, upload_link,
 };
 
 use crate::{
@@ -57,8 +57,8 @@ pub struct AppearancePanel {
     /// Adding and making themes in windows over the app, instead of in place
     /// of the panel.
     pub popup: bool,
-    /// Looking up codes, and published themes. Nothing is asked of the server
-    /// until someone opens "Add a theme".
+    /// Explore, codes and links from ThemeSpace, signing in and uploading. The
+    /// server is asked only when someone uses one of them.
     #[cfg(feature = "online")]
     pub online: bool,
     /// Where codes and published themes come from.
@@ -76,7 +76,9 @@ pub struct AppearancePanel {
     #[cfg(feature = "online")]
     explore: Explore,
     #[cfg(feature = "online")]
-    lookup: Option<(String, Waiting<Opened>)>,
+    lookup: Option<(Wanted, Waiting<Opened>)>,
+    #[cfg(feature = "online")]
+    saved: Saved,
     #[cfg(feature = "online")]
     login: Option<Login>,
     #[cfg(feature = "online")]
@@ -87,7 +89,7 @@ pub struct AppearancePanel {
 #[derive(Clone, Debug)]
 struct SigningIn {
     /// The code to try again afterwards.
-    code: String,
+    code: Option<String>,
     step: Step,
 }
 
@@ -140,13 +142,64 @@ struct Explore {
     typed_at: f64,
 }
 
+/// What was pasted that only ThemeSpace can open.
+#[cfg(feature = "online")]
+#[derive(Clone, Debug)]
+enum Wanted {
+    Code(String),
+    /// The ID in a link to a published theme.
+    Published(String),
+}
+
+/// The themes of the account someone's signed in to.
+#[cfg(feature = "online")]
+#[derive(Clone, Debug, Default)]
+struct Saved {
+    /// `None` until they've arrived.
+    found: Option<Vec<Found>>,
+    problem: Option<String>,
+    waiting: Option<Waiting<Option<Vec<Found>>>>,
+}
+
+/// A theme to show a card of.
+#[derive(Clone)]
+struct Entry {
+    theme: Theme,
+    code: Option<String>,
+    private: bool,
+}
+
+impl Entry {
+    fn here(settings: &Settings, theme: &Theme) -> Self {
+        let added = settings.added().iter().find(|a| a.theme.id == theme.id);
+        Self {
+            theme: theme.clone(),
+            code: settings.code(&theme.id).map(str::to_owned),
+            private: added.is_some_and(|a| a.private),
+        }
+    }
+}
+
+#[cfg(feature = "online")]
+impl From<&Found> for Entry {
+    fn from(found: &Found) -> Self {
+        Self {
+            theme: found.theme.clone(),
+            code: Some(found.code.clone()),
+            private: found.private,
+        }
+    }
+}
+
 /// What someone did to a card.
 enum Act {
     Use(Option<Appearance>),
     Customize,
     Edit,
     CopyCode(String),
+    CopyLink(String),
     CopyJson,
+    Upload,
     Remove,
 }
 
@@ -172,6 +225,8 @@ impl Default for AppearancePanel {
             explore: Explore::default(),
             #[cfg(feature = "online")]
             lookup: None,
+            #[cfg(feature = "online")]
+            saved: Saved::default(),
             #[cfg(feature = "online")]
             login: None,
             #[cfg(feature = "online")]
@@ -270,10 +325,10 @@ impl AppearancePanel {
                     ui.add_space(4.0);
                 }
             }
-            let list: Vec<(Theme, Option<String>)> = settings
+            let list: Vec<Entry> = settings
                 .main_list()
                 .into_iter()
-                .map(|t| (t.clone(), settings.code(&t.id).map(str::to_owned)))
+                .map(|theme| Entry::here(settings, theme))
                 .collect();
             if let Some((i, act)) = self.grid(ui, settings, &list, false) {
                 self.act(ui, settings, &list[i], act);
@@ -357,6 +412,19 @@ impl AppearancePanel {
         return self.online;
         #[cfg(not(feature = "online"))]
         false
+    }
+
+    /// Where ThemeSpace is, for an app that uses it.
+    fn home(&self) -> Option<&str> {
+        #[cfg(feature = "online")]
+        return self.online.then_some(self.server.as_str());
+        #[cfg(not(feature = "online"))]
+        None
+    }
+
+    /// Whether "Add a theme" has any themes the first page doesn't.
+    fn has_more(&self) -> bool {
+        self.is_online() || Theme::all().len() > Theme::featured().len()
     }
 
     fn is_signing_in(&self) -> bool {

@@ -10,9 +10,9 @@ homepage = "https://themespace.app"
 keywords = ["egui", "theme", "dark-mode", "gui"]
 
 [features]
-default = ["online", "files"]
-# Theme codes and published themes. Asks themespace.app once someone opens "Add a
-# theme" or enters a code that isn't in the library.
+default = ["files"]
+# Explore, theme codes and links, signing in and uploading. Without it the panel has
+# no network code. With it, themespace.app is asked only for what someone opens.
 online = ["themespace/online"]
 # Choosing a theme file, and making a theme from an image.
 files = ["dep:image", "dep:pollster", "dep:rfd"]
@@ -29,3 +29,7 @@ eframe = { version = "0.38", default-features = false, features = ["default_font
 egui_kittest = { version = "0.38", features = ["wgpu"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde_json = "1"
+
+[[example]]
+name = "demo"
+required-features = ["online"]

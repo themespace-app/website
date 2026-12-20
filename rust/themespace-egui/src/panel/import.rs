@@ -29,7 +29,7 @@ impl AppearancePanel {
                 this.say(ui);
                 ui.add_space(6.0);
             }
-            let label = ui.label(look::strong("Theme code"));
+            let label = ui.label(look::strong("Theme code or link"));
             let width = ui.available_width();
             let field = look::field(ui, &mut import.code)
                 .id_salt("themespace-entry")
@@ -46,7 +46,10 @@ impl AppearancePanel {
                     ui.label("Looking it up…");
                 });
             } else if !this.is_signing_in() {
-                look::quiet(ui, "From a theme's page or someone who shared theirs.");
+                look::quiet(
+                    ui,
+                    "From a theme's page on ThemeSpace, or someone who shared theirs.",
+                );
             }
             #[cfg(feature = "online")]
             this.sign_in(ui, colors);
@@ -113,6 +116,9 @@ impl AppearancePanel {
         }
         if cancel {
             self.message = None;
+            if !self.has_more() {
+                self.close_browser();
+            }
         } else if add && ready {
             self.add(ui, settings, &entry);
         }
@@ -156,40 +162,42 @@ impl AppearancePanel {
         }
     }
 
-    /// Adds what was typed: a code, or a theme's JSON.
+    /// Adds what was pasted: a code, a link, or a theme's JSON.
     fn add(&mut self, ui: &Ui, settings: &mut Settings, entry: &str) {
-        let entry = entry.trim();
-        let Some(code) = read_code(entry) else {
-            self.message = Some(if entry.starts_with('{') {
-                match settings.import(entry) {
-                    Ok(id) => {
-                        self.browser = None;
-                        added(settings, &id)
-                    }
-                    Err(error) => Message::Problem(error.to_string()),
-                }
-            } else {
-                Message::Problem(
-                    "That isn't a theme code or a theme's JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.".to_owned(),
-                )
-            });
-            return;
-        };
-        if let Some(theme) = Theme::by_code(&code) {
-            settings.choose(&theme.id);
-            self.browser = None;
-            self.message = Some(added(settings, &theme.id));
-            return;
-        }
-        #[cfg(feature = "online")]
-        if self.online {
-            self.look_up(ui.ctx(), code);
-            return;
-        }
         let _ = ui;
-        self.message = Some(Message::Problem(format!(
-            "This app has no theme with the code {}.",
-            show_code(&code)
-        )));
+        let problem = match Pasted::read(entry) {
+            Err(error) => error.to_string(),
+            Ok(Pasted::Theme(theme)) => {
+                let id = settings.add(*theme, None);
+                return self.use_added(settings, &id);
+            }
+            Ok(Pasted::Code(code)) => {
+                if let Some(theme) = Theme::by_code(&code) {
+                    settings.choose(&theme.id);
+                    return self.use_added(settings, &theme.id);
+                }
+                #[cfg(feature = "online")]
+                if self.online {
+                    return self.look_up(ui.ctx(), Wanted::Code(code));
+                }
+                let code = show_code(&code);
+                format!("This app has no theme with the code {code}.")
+            }
+            Ok(Pasted::Published(id)) => {
+                #[cfg(feature = "online")]
+                if self.online {
+                    return self.look_up(ui.ctx(), Wanted::Published(id));
+                }
+                let _ = id;
+                "This app is offline, so it can't open this link. Use the theme's JSON instead."
+                    .to_owned()
+            }
+        };
+        self.message = Some(Message::Problem(problem));
+    }
+
+    fn use_added(&mut self, settings: &Settings, id: &str) {
+        self.browser = None;
+        self.message = Some(added(settings, id));
     }
 }

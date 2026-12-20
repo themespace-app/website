@@ -48,6 +48,19 @@ only by you, and ends after 7 days without use or with `themespace logout`.
 Apps with ThemeSpace's egui or GPUI panel share it, so signing in or out here does so
 there too.
 
+## Themes for your own app
+
+`themespace catalog <file> [themes...]` writes the themes an app with a ThemeSpace
+panel offers: codes, links, `.json` files, and the sets `themespace` and `tinted`.
+Keep the file in your repository and building the app needs no network. Without
+themes it fetches the ones listed in the file again and says what changed. If one
+can't be found, nothing is written.
+
+```sh
+themespace catalog themes.json ./brand.theme.json KQMX-HTZR nord
+themespace catalog themes.json
+```
+
 ## For programs
 
 `--json` prints JSON instead of text, for tools such as hashstack that show
@@ -63,6 +76,7 @@ only with `--dry-run` or `--yes`.
 - `login --json`: one line `{ code, url, expiresIn }` straight away, then one
   line `{ outcome, name? }` when it's `approved`, `denied` or `expired`
 - `whoami --json`: `{ signedIn, name? }`
+- `catalog … --json`: `{ file, written, themes, changed, gone }`, with themes by name
 - `undo … --dry-run --json`: `{ changes: [...], runs: [...] }`, with
   `action` `"restore"`, `"remove"` or `"keep"` (changed since, left alone).
 

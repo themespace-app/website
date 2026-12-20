@@ -2,10 +2,12 @@ import { spawn } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { readCode } from "../../web/lib/codes";
+import { shipped, shippedCodes } from "../../web/lib/shipped-codes";
 import { parseTheme, presets, slugify, type Theme } from "../../web/lib/theme";
 import { apps, type App, type Mode } from "./apps";
 import { applied, applyPlan, modeFor, realSystem, undo, type Undone } from "./apply";
 import { accountName, logIn, logOut, savedLogin, withToken, type Code } from "./auth";
+import { writeCatalog } from "./catalog";
 import { chooseApps, readPick } from "./choose";
 
 declare const __VERSION__: string;
@@ -19,6 +21,8 @@ const help = `Put a ThemeSpace theme on the apps you pick.
   themespace status                        Which theme each app wears
   themespace list                          Themes you can apply
   themespace apps                          Apps it can theme, and which you have
+  themespace catalog <file> [themes]       Make the themes an app offers, or fetch
+                                           the ones in the file again
   themespace login                         Sign in, to use your saved themes
   themespace logout                        Sign out
   themespace whoami                        Whose account this is
@@ -60,17 +64,19 @@ async function json(url: URL): Promise<unknown> {
 }
 async function published(server: string) {
   const data = (await json(new URL("/api/themes", server))) as {
-    themes?: { id: string; theme: unknown }[];
+    themes?: { id: string; code?: string; theme: unknown }[];
   };
-  return (data.themes ?? []).flatMap(({ id, theme }) => {
+  return (data.themes ?? []).flatMap(({ id, code, theme }) => {
     try {
-      return [{ id, theme: parseTheme(theme) }];
+      return [{ id, code, theme: parseTheme(theme) }];
     } catch {
       return [];
     }
   });
 }
-async function find(name: string, server: string): Promise<Theme> {
+/** `code` is there when others can open it too. */
+export type Found = { theme: Theme; code?: string };
+async function find(name: string, server: string): Promise<Found> {
   if (/\.json$/i.test(name)) {
     let text: string;
     try {
@@ -79,19 +85,31 @@ async function find(name: string, server: string): Promise<Theme> {
       throw new Problem(`Couldn't read ${name}.`);
     }
     try {
-      return parseTheme(JSON.parse(text));
+      return { theme: parseTheme(JSON.parse(text)) };
     } catch (error) {
       throw new Problem(`${name} isn't a theme: ${(error as Error).message}`);
     }
   }
-  const id = /^https?:/.test(name)
+  const id = (/^https?:/.test(name)
     ? new URL(name).pathname.split("/").filter(Boolean).at(-1) ?? ""
-    : name;
+    : name
+  ).replace(/^preset-/, "");
   const matches = (theme: Theme, key = "") =>
     key === id || theme.id === slugify(id) || slugify(theme.name) === slugify(id);
-  const starter = presets.find((t) => matches(t));
-  if (starter) return starter;
+  const codes = await shippedCodes();
   const code = readCode(id);
+  const known =
+    presets.find((t) => matches(t)) ??
+    (code ? codes.get(code) : undefined) ??
+    shipped.find((t) => matches(t));
+  if (known) return { theme: known, code: [...codes].find(([, t]) => t === known)?.[0] };
+  if (/^[0-9a-f-]{36}$/.test(id)) {
+    const entry = (await json(new URL(`/api/themes/${id}`, server))) as {
+      theme: unknown;
+      code?: string;
+    };
+    return { theme: parseTheme(entry.theme), code: entry.code };
+  }
   if (code) {
     // Your private themes open with your sign-in, sent only to its own server.
     const login = await savedLogin(await realSystem());
@@ -100,8 +118,13 @@ async function find(name: string, server: string): Promise<Theme> {
       new URL(`/api/codes/${code}`, server),
       own ? withToken(login) : undefined,
     );
-    if (response.ok)
-      return parseTheme(((await response.json()) as { theme: unknown }).theme);
+    if (response.ok) {
+      const entry = (await response.json()) as { theme: unknown; access?: string };
+      return {
+        theme: parseTheme(entry.theme),
+        code: entry.access === "private" ? undefined : code,
+      };
+    }
     if (response.status !== 404)
       throw new Problem(`${new URL(server).host} answered ${response.status}.`);
   }
@@ -114,7 +137,7 @@ async function find(name: string, server: string): Promise<Theme> {
         ? `There's no theme called "${name}", and no code you can open. If it's your private theme, sign in: themespace login`
         : `There's no theme called "${name}". Try: themespace list`,
     );
-  return found.theme;
+  return { theme: found.theme, code: found.code };
 }
 async function ask(question: string): Promise<string> {
   const { createInterface } = await import("node:readline/promises");
@@ -262,9 +285,30 @@ async function main() {
         say(`${nameOf(app)}: took back ${theme}.`);
         for (const path of kept) say(`  Left ${path}: you've changed it since.`);
       }
+    } else if (command === "catalog") {
+      const [file, ...themes] = rest;
+      if (!file)
+        throw new Problem("Say which file: themespace catalog themes.json nord KQMX-HTZR");
+      const sets = async (name: string): Promise<Found[]> => {
+        if (name !== "themespace" && name !== "tinted") return [await find(name, server)];
+        const codes = new Map([...(await shippedCodes())].map(([code, t]) => [t, code]));
+        const list =
+          name === "tinted" ? shipped.slice(presets.length) : shipped.slice(0, presets.length);
+        return list.map((theme) => ({ theme, code: codes.get(theme) }));
+      };
+      let done;
+      try {
+        done = await writeCatalog(file, themes, sets);
+      } catch (error) {
+        throw new Problem((error as Error).message);
+      }
+      if (json) return print(done);
+      say(`${done.written ? "Wrote" : "Nothing changed in"} ${file}: ${done.themes.length} themes.`);
+      for (const name of done.changed) say(`  ${name} is new or changed.`);
+      for (const name of done.gone) say(`  ${name} is gone.`);
     } else if (command === "apply") {
       if (rest.length !== 1) throw new Problem("Say which theme: themespace apply nord --app ghostty");
-      const theme = await find(rest[0], server);
+      const { theme } = await find(rest[0], server);
       if (values.mode && !["light", "dark", "system"].includes(values.mode))
         throw new Problem("--mode is light, dark, or system.");
       const mode = modeFor(theme, values.mode as Mode | undefined);

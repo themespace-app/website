@@ -24,19 +24,50 @@ impl App {
 }
 ```
 
-The panel shows six themes and the ones someone added or is using. "Add theme"
-opens the rest: every theme that comes with the library, the person's own, and
-what's published on themespace.app. "Import" there takes a theme's code, a file
-or pasted JSON. "Create theme" starts from the theme in use or an image, and the
-whole app wears the new theme until it's saved or cancelled.
+The panel shows the catalogue's first six themes and the ones someone added or is
+using. "Add theme" opens the rest, and "Import" there takes a theme's code or link,
+a file or pasted JSON. "Create theme" starts from the theme in use or an image, and
+the whole app wears the new theme until it's saved or cancelled.
 
 Both open in windows over your app. Set `popup` to `false` to have them take the
 panel's place instead.
 
-Opening "Add theme" asks themespace.app for the published themes, and so does
-entering a code the library doesn't have. Nothing is sent before that. Set
-`online` to `false` to turn both off, or build without the crate's `online`
-feature to leave the network code out.
+## Your catalogue
+
+You decide which themes your app offers. Without a catalogue it's everything
+ThemeSpace ships. Install one before anything else uses a theme:
+
+```rust
+use themespace_egui::themespace::Catalog;
+
+Catalog::pick(&["nord", "dracula"]) // some of the ones ThemeSpace ships
+    .expect("they're in it")
+    .with(Catalog::tinted()) // hundreds from Tinted Theming
+    .install();
+```
+
+Your own themes, and published ones by code or link, go in a file you keep in your
+repository. `themespace catalog themes.json ./brand.theme.json KQMX-HTZR` writes it,
+`themespace catalog themes.json` fetches them again, and
+`Catalog::from_json(include_str!("themes.json"))` reads it. Building your app needs no
+network.
+
+The first theme is the one people start with.
+
+## Offline and online
+
+Out of the box nothing here uses the network; there's no code for it. The `online`
+feature adds Explore, codes and links from themespace.app, the themes of the person's
+own account, links to share, and uploading:
+
+```toml
+themespace-egui = { version = "0.1", features = ["online"] }
+```
+
+Even then the app asks for nothing until someone opens one of those. A theme someone
+makes stays in your app's settings. "Upload to ThemeSpace" opens the website with it,
+where they choose to save or publish it. Set `online` to `false` to turn all of it
+off while the app runs.
 
 The `files` feature adds the file window and reading images, which stay on the
 computer. Without it, themes still come in by code and JSON. Files can also be
@@ -64,4 +95,4 @@ that has weights, such as [the example's Inter](examples/fonts).
 
 "Menu opacity" makes menus see-through; egui can't blur what's behind them.
 
-Try it: `cargo run -p themespace-egui --example demo`
+Try it: `cargo run -p themespace-egui --features online --example demo`

@@ -185,15 +185,15 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained() {
         let label = if text.starts_with('{') {
             "Theme JSON"
         } else {
-            "Theme code"
+            "Theme code or link"
         };
-        type_in(h, "Theme code", "");
+        type_in(h, "Theme code or link", "");
         type_in(h, label, text);
         click(h, "Import theme");
     };
     add(&mut h, "hello");
     h.get_by_label(
-        "That isn't a theme code or a theme's JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.",
+        "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.",
     );
     click(&mut h, "Back");
     click(&mut h, "Import");
@@ -395,6 +395,7 @@ mod online {
     };
 
     use super::*;
+    use themespace_egui::themespace::{Pasted, upload_link};
 
     /// A stand-in for themespace.app that knows one published theme, and a private
     /// one. Someone approves a sign-in the second time it's asked about.
@@ -447,6 +448,23 @@ mod online {
                     }
                     "/api/session" => (200, r#"{"user":null}"#.to_owned()),
                     "/api/themes" => (200, format!(r#"{{"themes":[{entry}]}}"#)),
+                    "/api/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10" => (200, entry.clone()),
+                    "/api/library" if signed_in => {
+                        let item = |code: &str, name: &str, access: &str| {
+                            let theme = theme.to_json().replace("Shared one", name);
+                            let theme = theme.replace("\"shared\"", &format!("\"{access}-one\""));
+                            format!(
+                                r#"{{"kind":"theme","item":{theme},"sharing":{{"code":"{code}","access":"{access}"}}}}"#
+                            )
+                        };
+                        let private = item("KQMXHTZR", "Secret one", "private");
+                        let public = item("KQMXHTZS", "Open one", "public");
+                        (
+                            200,
+                            format!(r#"{{"owner":"a","items":[{private},{public}]}}"#),
+                        )
+                    }
+                    "/api/library" => (401, "{}".to_owned()),
                     path if path.starts_with("/api/themes?") => {
                         (200, r#"{"themes":[]}"#.to_owned())
                     }
@@ -507,11 +525,12 @@ mod online {
         h.state_mut().panel.server = address;
         h.run();
         assert!(asked.lock().unwrap().is_empty(), "nothing is asked early");
-        press(&mut h, "Add theme");
-        // All has the published ones too.
-        wait_for(&mut h, "Shared one");
+        click(&mut h, "Add theme");
         assert!(says(&h, "Dracula"));
+        click(&mut h, "Mine");
+        assert!(asked.lock().unwrap().is_empty(), "nor on opening it");
         press(&mut h, "Explore");
+        wait_for(&mut h, "Shared one");
         assert!(!says(&h, "Dracula"));
         press(&mut h, "Use Shared one for dark");
         let settings = &h.state().settings;
@@ -534,7 +553,7 @@ mod online {
         press(&mut h, "Add theme");
         press(&mut h, "Import");
         let mut add = |code: &str, then: &str| {
-            h.get_by_label("Theme code").focus();
+            h.get_by_label("Theme code or link").focus();
             h.run_steps(2);
             h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
             h.event(egui::Event::Paste(code.to_owned()));
@@ -547,16 +566,126 @@ mod online {
         add("bbbb-bbbc", "Now using Shared one.");
         assert!(h.state().settings.uses("shared", Light));
         assert_eq!(
-            without_list(&asked),
+            *asked.lock().unwrap(),
             ["/api/codes/BBBBBBBD", "/api/codes/BBBBBBBC"]
         );
     }
 
-    /// What was asked, besides the published themes "Add a theme" starts with.
-    fn without_list(asked: &Mutex<Vec<String>>) -> Vec<String> {
-        let mut asked = asked.lock().unwrap().clone();
-        asked.retain(|path| path != "/api/themes");
-        asked
+    fn copied(h: &Harness<'_, App>) -> String {
+        let commands = h.output().platform_output.commands.iter();
+        let mut texts = commands.filter_map(|command| match command {
+            egui::OutputCommand::CopyText(text) => Some(text.clone()),
+            _ => None,
+        });
+        texts.next().unwrap_or_default()
+    }
+
+    /// Presses a button in a menu and says what it put on the clipboard.
+    fn copies(h: &mut Harness<'_, App>, label: &str) -> String {
+        h.get_by_label(label).click();
+        for _ in 0..3 {
+            h.step();
+            if !copied(h).is_empty() {
+                return copied(h);
+            }
+        }
+        panic!("nothing copied");
+    }
+
+    #[test]
+    fn a_link_that_was_copied_can_be_imported() {
+        let (address, asked) = server();
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.state_mut().panel.server = address.clone();
+        h.run();
+        click(&mut h, "Share Orchid");
+        let link = copies(&mut h, "Copy link");
+        let code = h.state().settings.code("orchid").unwrap();
+        assert_eq!(link, format!("{address}/themes/{code}"));
+        for (link, name) in [
+            (link.as_str(), "Orchid"),
+            // Only the ID is used: nobody's link can make the app ask elsewhere.
+            (
+                "https://example.com/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10",
+                "Shared one",
+            ),
+        ] {
+            click(&mut h, "Add theme");
+            click(&mut h, "Import");
+            type_in(&mut h, "Theme code or link", link);
+            press(&mut h, "Import theme");
+            wait_for(&mut h, &format!("Now using {name}."));
+        }
+        assert_eq!(
+            *asked.lock().unwrap(),
+            ["/api/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10"]
+        );
+    }
+
+    #[test]
+    fn a_made_theme_stays_here_until_it_is_uploaded() {
+        let (address, asked) = server();
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.state_mut().panel.server = address.clone();
+        h.run();
+        click(&mut h, "Create theme");
+        type_in(&mut h, "Name", "Ember");
+        click(&mut h, "Save theme");
+        click(&mut h, "Share Ember");
+        assert!(!says(&h, "Copy link"), "it has no page yet");
+        h.get_by_label("Upload to ThemeSpace").click();
+        let mut page = None;
+        for _ in 0..3 {
+            h.step();
+            for command in &h.output().platform_output.commands {
+                if let egui::OutputCommand::OpenUrl(open) = command {
+                    page = Some(open.url.clone());
+                }
+            }
+        }
+        let page = page.expect("a page opened");
+        assert!(page.starts_with(&format!("{address}/#share=")));
+        let theme = h.state().settings.added()[0].theme.clone();
+        let read = Pasted::read(&page).unwrap();
+        assert_eq!(read, Pasted::Theme(Box::new(theme)));
+        h.run();
+        h.get_by_label("Opened Ember on ThemeSpace. Save or publish it there.");
+        assert!(asked.lock().unwrap().is_empty(), "the app sent nothing");
+    }
+
+    #[test]
+    fn mine_has_the_accounts_themes_after_signing_in() {
+        let (address, asked) = server();
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.state_mut().panel.server = address.clone();
+        h.state_mut().panel.login_file = Some(login_file("mine"));
+        h.run();
+        click(&mut h, "Add theme");
+        assert!(!says(&h, "Sign in"));
+        click(&mut h, "Mine");
+        h.get_by_label("Sign in to see your ThemeSpace themes.");
+        press(&mut h, "Sign in");
+        wait_for(&mut h, "Secret one");
+        assert!(says(&h, "Open one") && says(&h, "Signed in as Ada"));
+        // Nobody else could open the private one's page.
+        press(&mut h, "Share Secret one");
+        assert!(says(&h, "Copy theme code") && !says(&h, "Copy link"));
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+        press(&mut h, "Secret one");
+        assert_eq!(
+            h.state().settings.code("private-one"),
+            Some("KQMXHTZR"),
+            "kept here, with its code"
+        );
+        assert!(h.state().settings.added()[0].private);
+        assert_eq!(h.query_all_by_label("Use Secret one for dark").count(), 2);
+        press(&mut h, "Sign out");
+        wait_for(&mut h, "Sign in");
+        assert!(!says(&h, "Open one"));
+        assert!(says(&h, "Secret one"), "what was used stays");
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.iter().filter(|a| *a == "/api/library").count(), 1);
     }
 
     fn login_file(name: &str) -> std::path::PathBuf {
@@ -576,7 +705,7 @@ mod online {
         h.run();
         press(&mut h, "Add theme");
         press(&mut h, "Import");
-        type_in(&mut h, "Theme code", "kqmx-htzr");
+        type_in(&mut h, "Theme code or link", "kqmx-htzr");
         press(&mut h, "Import theme");
         wait_for(
             &mut h,
@@ -595,7 +724,7 @@ mod online {
             "/api/session",
             "/api/codes/KQMXHTZR",
         ];
-        assert_eq!(without_list(&asked), expected);
+        assert_eq!(*asked.lock().unwrap(), expected);
 
         // It's remembered, and a missing code doesn't ask to sign in again.
         press(&mut h, "Add theme");
@@ -624,7 +753,7 @@ mod online {
         press(&mut h, "Add theme");
         h.get_by_label("Signed in to ThemeSpace");
         press(&mut h, "Import");
-        type_in(&mut h, "Theme code", "kqmx-htzr");
+        type_in(&mut h, "Theme code or link", "kqmx-htzr");
         press(&mut h, "Import theme");
         wait_for(&mut h, "Your ThemeSpace sign-in ended.");
         h.state_mut().panel.server = "http://127.0.0.1:1".to_owned();
@@ -636,7 +765,7 @@ mod online {
         // It takes the connection and never answers.
         let silent = TcpListener::bind("127.0.0.1:0").unwrap();
         h.state_mut().panel.server = server().0;
-        type_in(&mut h, "Theme code", "kqmx-htzs");
+        type_in(&mut h, "Theme code or link", "kqmx-htzs");
         press(&mut h, "Import theme");
         wait_for(&mut h, "Sign in");
         h.state_mut().panel.server = format!("http://{}", silent.local_addr().unwrap());
@@ -645,7 +774,7 @@ mod online {
         assert!(!says(&h, "Getting a code from ThemeSpace…"));
         assert!(h.state().saves == 0 && says(&h, "Import a theme"));
         assert_eq!(
-            without_list(&asked)[..2],
+            asked.lock().unwrap()[..2],
             ["/api/codes/KQMXHTZR", "/api/session"]
         );
     }
@@ -654,10 +783,10 @@ mod online {
     fn explore_says_when_it_cannot_connect() {
         let mut h = harness(Mode::Dark, 1200.0);
         h.run();
-        press(&mut h, "Add theme");
-        wait_for(&mut h, "Try again");
-        assert!(says(&h, "Dracula"), "what's in the app stays");
-        press(&mut h, "Explore");
+        click(&mut h, "Add theme");
+        type_in(&mut h, "Search themes", "dracula");
+        assert!(says(&h, "Dracula"));
+        press(&mut h, "Search ThemeSpace for “dracula”");
         wait_for(
             &mut h,
             "Couldn't reach ThemeSpace. Check your connection and try again.",
@@ -673,17 +802,35 @@ mod online {
         h.state_mut().panel.online = false;
         h.run();
         press(&mut h, "Add theme");
-        assert!(h.query_by_label("Explore").is_none());
+        for online in ["Explore", "Mine", "Sign in"] {
+            assert!(!says(&h, online), "{online}");
+        }
+        click(&mut h, "Added");
+        h.get_by_label("Nothing added yet");
         press(&mut h, "Import");
-        type_in(&mut h, "Theme code", "kqmx-htzr");
+        type_in(&mut h, "Theme code or link", "kqmx-htzr");
         press(&mut h, "Import theme");
         assert!(says(&h, "This app has no theme with the code KQMX-HTZR."));
+        let link = "https://themespace.app/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10";
+        type_in(&mut h, "Theme code or link", link);
+        press(&mut h, "Import theme");
+        assert!(h.query_by_label_contains("This app is offline").is_some());
+        // This link carries the theme, so it needs nobody.
+        let mut mine = shipped("nord").clone();
+        mine.name = "Carried".to_owned();
+        let link = upload_link("https://themespace.app", &mine);
+        type_in(&mut h, "Theme code or link", &link);
+        click(&mut h, "Import theme");
+        h.get_by_label("Now using Carried.");
+        click(&mut h, "Copy Carried as JSON");
+        h.get_by_label("Copied Carried as JSON.");
         assert!(asked.lock().unwrap().is_empty());
     }
 }
 
-/// `SHOTS=<folder> cargo test -p themespace-egui pictures -- --ignored`
+/// `SHOTS=<folder> cargo test -p themespace-egui --features online pictures -- --ignored`
 #[test]
+#[cfg(feature = "online")]
 #[ignore = "writes pictures to look at"]
 fn pictures() {
     let dir = std::path::PathBuf::from(std::env::var("SHOTS").expect("set SHOTS"));
@@ -714,7 +861,9 @@ fn pictures() {
         click(&mut h, "Share Orchid");
         save(&mut h, &format!("{name}-share"));
         click(&mut h, "Copy as JSON");
-        click(&mut h, "Copy My blossom as JSON");
+        click(&mut h, "Share My blossom");
+        save(&mut h, &format!("{name}-share-own"));
+        click(&mut h, "Copy as JSON");
         click(&mut h, "Remove My blossom");
         save(&mut h, &format!("{name}-remove"));
         h.key_press(egui::Key::Escape);
@@ -725,7 +874,7 @@ fn pictures() {
         save(&mut h, &format!("{name}-mine"));
         click(&mut h, "Import");
         save(&mut h, &format!("{name}-import"));
-        type_in(&mut h, "Theme code", "hello");
+        type_in(&mut h, "Theme code or link", "hello");
         click(&mut h, "Import theme");
         save(&mut h, &format!("{name}-wrong"));
         click(&mut h, "Cancel");
@@ -770,6 +919,22 @@ fn pictures() {
         press(&mut h, "Try again");
         online::wait_for(&mut h, "Shared one");
         save(&mut h, "explore");
+        let mut h = start(Mode::Dark);
+        h.state_mut().panel.server = online::server().0;
+        let file = dir.join(format!("login-mine-{}.json", std::process::id()));
+        h.state_mut().panel.login_file = Some(file.clone());
+        click(&mut h, "Add theme");
+        type_in(&mut h, "Search themes", "tokyo");
+        save(&mut h, "search");
+        type_in(&mut h, "Search themes", "");
+        click(&mut h, "Mine");
+        save(&mut h, "mine-offer");
+        press(&mut h, "Sign in");
+        online::wait_for(&mut h, "Open one");
+        save(&mut h, "mine-account");
+        press(&mut h, "Share Open one");
+        save(&mut h, "mine-account-share");
+        let _ = std::fs::remove_file(&file);
         for (name, mode) in [("dark", Mode::Dark), ("light", Mode::Light)] {
             let mut h = start(mode);
             let address = online::server().0;
@@ -778,7 +943,7 @@ fn pictures() {
             h.state_mut().panel.login_file = Some(file.clone());
             press(&mut h, "Add theme");
             press(&mut h, "Import");
-            type_in(&mut h, "Theme code", "kqmx-htzr");
+            type_in(&mut h, "Theme code or link", "kqmx-htzr");
             press(&mut h, "Import theme");
             online::wait_for(&mut h, "Sign in");
             save(&mut h, &format!("{name}-private"));

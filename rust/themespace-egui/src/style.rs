@@ -16,9 +16,11 @@ pub fn apply(ctx: &Context, settings: &Settings) {
         let appearance = settings.appearance(slot == egui::Theme::Dark);
         // In a fixed mode both slots hold that appearance, so a system change
         // can't show the other one.
+        let worn = settings.worn(appearance);
         let style = style_for(
-            &settings.worn(appearance),
-            appearance,
+            &worn,
+            // Every theme of the app may be dark, whatever the computer is.
+            worn.nearest(appearance),
             (*ctx.style_of(slot)).clone(),
         );
         ctx.set_style_of(slot, style);

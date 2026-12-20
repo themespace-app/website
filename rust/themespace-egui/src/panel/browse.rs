@@ -8,10 +8,13 @@ impl AppearancePanel {
             // Another app may have signed in or out since.
             let file = self.login_file.as_deref().filter(|_| self.online);
             self.login = file.and_then(|file| Login::load(file, &self.server));
+            self.saved = Saved::default();
         }
         self.message = None;
         self.browser = Some(Browser {
             shown: PAGE,
+            // Everything else is on the first page already.
+            import: (!self.has_more()).then(Import::default),
             ..Browser::default()
         });
     }
@@ -75,10 +78,10 @@ impl AppearancePanel {
         let mut close = false;
         ui.horizontal(|ui| {
             let importing = browser.import.is_some();
-            if importing || height.is_none() {
+            if (importing && self.has_more()) || height.is_none() {
                 let back = look::icon_button(ui, icon::BACK, "Back", "Back");
                 if back.clicked() {
-                    close = !importing;
+                    close = !importing || !self.has_more();
                     browser.import = None;
                     self.message = None;
                     #[cfg(feature = "online")]
@@ -154,7 +157,12 @@ impl AppearancePanel {
                 if tab == Tab::Explore && !self.is_online() {
                     continue;
                 }
-                if look::choice(ui, browser.tab == tab, tab.label()).clicked() {
+                let label = match tab {
+                    // Without accounts there's nobody for it to be "mine" to.
+                    Tab::Mine if !self.is_online() => "Added",
+                    tab => tab.label(),
+                };
+                if look::choice(ui, browser.tab == tab, label).clicked() {
                     browser.tab = tab;
                     browser.shown = PAGE;
                     self.message = None;
@@ -164,17 +172,30 @@ impl AppearancePanel {
         self.say(ui);
         ui.add_space(4.0);
         #[cfg(feature = "online")]
-        if browser.tab != Tab::Mine && self.online {
-            self.load_explore(ui, &browser.query);
+        match browser.tab {
+            Tab::Explore if self.online => self.load_explore(ui, &browser.query),
+            Tab::Mine if self.online => self.own_account(ui, colors),
+            _ => {}
         }
         let list = self.list(settings, browser.tab, &browser.query);
+        let id = ("themespace-list", browser.tab);
         let mut cards = |this: &mut Self, ui: &mut Ui| {
             let shown = &list[..browser.shown.min(list.len())];
             let picked = this.grid(ui, settings, shown, true);
             if list.is_empty() {
                 this.nothing(ui, browser.tab, &browser.query);
-            } else if browser.tab == Tab::All {
+            } else if browser.tab == Tab::Mine {
                 this.missing(ui);
+            }
+            let query = browser.query.trim();
+            if browser.tab == Tab::All && !query.is_empty() && this.is_online() {
+                ui.add_space(8.0);
+                let search = format!("Search ThemeSpace for “{query}”");
+                ui.vertical_centered(|ui| {
+                    if ui.add(look::button(icon::SEARCH, &search)).clicked() {
+                        browser.tab = Tab::Explore;
+                    }
+                });
             }
             if list.len() > browser.shown {
                 ui.add_space(4.0);
@@ -189,10 +210,7 @@ impl AppearancePanel {
             picked
         };
         let picked = match left(ui) {
-            Some(height) => {
-                let id = ("themespace-list", browser.tab);
-                look::scroll(ui, id, height, true, |ui| cards(self, ui))
-            }
+            Some(height) => look::scroll(ui, id, height, true, |ui| cards(self, ui)),
             None => cards(self, ui),
         };
         self.browser = Some(browser);
@@ -217,47 +235,47 @@ impl AppearancePanel {
         }
     }
 
-    /// The themes of a tab, each with its code if it has one.
-    fn list(&self, settings: &Settings, tab: Tab, query: &str) -> Vec<(Theme, Option<String>)> {
+    /// The themes of a tab.
+    fn list(&self, settings: &Settings, tab: Tab, query: &str) -> Vec<Entry> {
         let here = settings.search(tab, query).into_iter();
-        let list = here.map(|t| (t.clone(), settings.code(&t.id).map(str::to_owned)));
-        #[cfg_attr(not(feature = "online"), expect(unused_mut))]
-        let mut list: Vec<_> = list.collect();
+        let list = here.map(|theme| Entry::here(settings, theme));
         #[cfg(feature = "online")]
-        if tab != Tab::Mine && self.online {
-            let found = self.explore.found.iter().filter(|found| {
-                let kept = |a: &themespace::Added| a.code.as_ref() == Some(&found.code);
-                // Results of the search before this one are still here at first.
-                found.theme.matches(query)
-                    && (tab == Tab::Explore || !settings.added().iter().any(kept))
-            });
-            // After ThemeSpace's own and the person's, before the catalogue.
-            let own = Theme::built_in()
-                .iter()
-                .filter(|t| t.matches(query))
-                .count();
-            let at = match tab {
-                Tab::All => own + settings.search(Tab::Mine, query).len(),
-                _ => 0,
+        if self.online {
+            let there: &[Found] = match tab {
+                Tab::All => &[],
+                Tab::Mine => self.saved.found.as_deref().unwrap_or_default(),
+                Tab::Explore => &self.explore.found,
             };
-            let found = found.map(|f| (f.theme.clone(), Some(f.code.clone())));
-            list.splice(at..at, found);
+            // Results of the search before this one are still here at first.
+            let there = there.iter().filter(|found| found.theme.matches(query));
+            let kept = |found: &&Found| {
+                tab == Tab::Mine
+                    && settings
+                        .added()
+                        .iter()
+                        .any(|a| a.code.as_ref() == Some(&found.code))
+            };
+            return list
+                .chain(there.filter(|f| !kept(f)).map(Entry::from))
+                .collect();
         }
-        list
+        list.collect()
     }
 
-    /// Says that the published themes aren't in the list, if they aren't.
+    /// Says that the account's themes aren't in the list yet, or why.
     fn missing(&mut self, ui: &mut Ui) {
         #[cfg(feature = "online")]
-        if self.online
-            && let Some(problem) = self.explore.problem.clone()
-        {
+        if let Some(problem) = self.saved.problem.clone() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(problem).weak());
                 if ui.button("Try again").clicked() {
-                    self.explore.problem = None;
-                    self.explore.loaded = None;
+                    self.saved.problem = None;
                 }
+            });
+        } else if self.saved.waiting.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(RichText::new("Loading your ThemeSpace themes…").weak());
             });
         }
         let _ = ui;
@@ -267,7 +285,11 @@ impl AppearancePanel {
     fn nothing(&mut self, ui: &mut Ui, tab: Tab, query: &str) {
         ui.add_space(24.0);
         #[cfg(feature = "online")]
-        if tab != Tab::Mine && self.online {
+        if tab == Tab::Mine && (self.saved.problem.is_some() || self.saved.waiting.is_some()) {
+            return self.missing(ui);
+        }
+        #[cfg(feature = "online")]
+        if tab == Tab::Explore {
             if let Some(problem) = self.explore.problem.clone() {
                 ui.vertical_centered(|ui| {
                     ui.label(problem);
@@ -288,6 +310,10 @@ impl AppearancePanel {
         }
         let (title, hint) = match tab {
             _ if !query.trim().is_empty() => ("No themes found", "Try another name or author."),
+            Tab::Mine if !self.is_online() => (
+                "Nothing added yet",
+                "Import a theme, or close this and create one.",
+            ),
             Tab::Mine => (
                 "No themes of your own yet",
                 "Import one, or close this and create one.",
