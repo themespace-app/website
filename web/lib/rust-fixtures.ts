@@ -6,6 +6,7 @@ import {
   type Appearance,
   type Theme,
 } from "./theme.js";
+import { extractColors, palettesFromImage } from "./palette-tools";
 import { shippedCodes } from "./shipped-codes";
 import catalog from "../data/catalog.json";
 
@@ -98,6 +99,93 @@ const cases: [name: string, edit: (theme: Record<string, any>) => unknown][] = [
   ["parent without a name", (t) => ({ ...t, parent: { id: "nord", author: "x" } })],
 ];
 
+/** Small pictures, the same every run: flat pages, photos and awkward ones. */
+function pictures(): [name: string, pixels: number[]][] {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const byte = () => Math.floor(random() * 256);
+  const draw = (color: (x: number, y: number) => number[]) =>
+    Array.from({ length: 256 }, (_, i) => color(i % 16, i >> 4))
+      .map((c) => (c.length === 4 ? c : [...c, 255]))
+      .flat();
+  const screenshot = (
+    page: number[],
+    panel: number[],
+    text: number[],
+    quiet: number[],
+    accent: number[],
+  ) =>
+    draw((x, y) =>
+      x < 4
+        ? panel
+        : y === 3 && x > 5
+          ? text
+          : y === 6 && x > 8
+            ? quiet
+            : y > 12 && x > 11
+              ? accent
+              : page,
+    );
+  return [
+    [
+      "dark screenshot",
+      screenshot(
+        [20, 22, 30],
+        [38, 41, 54],
+        [230, 232, 240],
+        [140, 144, 160],
+        [110, 140, 255],
+      ),
+    ],
+    [
+      "light screenshot",
+      screenshot(
+        [252, 252, 250],
+        [236, 236, 230],
+        [30, 30, 34],
+        [110, 110, 118],
+        [200, 60, 40],
+      ),
+    ],
+    ["sunset", draw((x, y) => [255 - y * 9, 120 + x * 4 - y * 5, 60 + y * 11])],
+    ["forest", draw((x, y) => [20 + x * 5, 60 + y * 8, 30 + ((x * y) % 40)])],
+    ["grey", draw((x, y) => Array(3).fill(60 + x * 5 + y))],
+    ["one colour", draw(() => [214, 51, 108])],
+    ["white", draw(() => [255, 255, 255])],
+    ["black", draw(() => [0, 0, 0])],
+    [
+      "half see-through",
+      draw((x, y) => [x * 16, 90, y * 16, x < 8 ? 20 : 128]),
+    ],
+    ["transparent", draw(() => [9, 9, 9, 0])],
+    ["noise", draw(() => [byte(), byte(), byte()])],
+    ...Array.from({ length: 24 }, (_, n): [string, number[]] => {
+      const few = Array.from({ length: 2 + (n % 7) }, () => [
+        byte(),
+        byte(),
+        byte(),
+      ]);
+      const often = 1 + (n % 4);
+      return [
+        `posters ${n + 1}`,
+        draw(() => few[Math.floor(random() ** often * few.length)]),
+      ];
+    }),
+  ];
+}
+
+function themed(pixels: number[]) {
+  try {
+    return {
+      modes: palettesFromImage(
+        extractColors(new Uint8ClampedArray(pixels), 10),
+      ),
+    };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+}
+
 function parsed(input: unknown) {
   try {
     return { theme: parseTheme(input) };
@@ -135,6 +223,13 @@ export async function rustFiles(): Promise<Record<string, string>> {
       ) + "\n",
     "data/assigned-fonts.json": JSON.stringify(assignedFonts, null, 1) + "\n",
     "tests/fixtures/colors.json": list(colours),
+    "tests/fixtures/image.json": list(
+      pictures().map(([name, pixels]) => ({
+        name,
+        pixels: Buffer.from(pixels).toString("hex"),
+        ...themed(pixels),
+      })),
+    ),
     "tests/fixtures/parse.json": list(
       cases.map(([name, edit]) => {
         const nord = presets.find((p) => p.id === "nord");

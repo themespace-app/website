@@ -1,9 +1,14 @@
-use crate::{Added, Appearance, Color, Error, Palette, Parent, Settings, Theme, parse};
+use std::collections::BTreeSet;
+
+use crate::{
+    Added, Appearance, Color, Error, Palette, Parent, Settings, Theme, colors, image, parse,
+};
 
 /// One of the colours a theme chooses, for an editor to list.
 #[derive(Clone, Copy, Debug)]
 pub struct Role {
     pub label: &'static str,
+    name: &'static str,
     get: fn(&Palette) -> Color,
     set: fn(&mut Palette, Color),
     /// Colours worked out from this one unless a theme sets them itself.
@@ -21,6 +26,7 @@ macro_rules! role {
     ($field:ident, $label:literal, $($follow:literal),*) => {
         Role {
             label: $label,
+            name: stringify!($field),
             get: |p| p.$field,
             set: |p, c| p.$field = c,
             follow: &[$($follow),*],
@@ -77,6 +83,47 @@ pub const ROLES: [Role; 8] = [
     role!(error, "Error", "chart4", "ansi1", "ansi9"),
 ];
 
+/// One of every colour a theme can set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shade {
+    pub label: &'static str,
+    /// The name ThemeSpace uses for it.
+    pub name: &'static str,
+}
+
+/// Colours that belong together, for an editor that shows all of them.
+#[derive(Clone, Copy, Debug)]
+pub struct Group {
+    pub title: &'static str,
+    pub shades: &'static [Shade],
+}
+
+macro_rules! groups {
+    ($($title:literal: $($name:literal $label:literal),*;)*) => {
+        &[$(Group {
+            title: $title,
+            shades: &[$(Shade { label: $label, name: $name }),*],
+        }),*]
+    };
+}
+
+/// More than [`ROLES`]: also the ones worked out from those unless they're set.
+pub const GROUPS: &[Group] = groups! {
+    "Foundation":
+        "background" "Background", "surface" "Panels", "elevated" "Raised panels",
+        "input" "Text fields", "foreground" "Text", "muted" "Quiet text",
+        "border" "Borders", "hover" "Hover";
+    "Accents":
+        "accent" "Accent", "accentFill" "Main buttons", "accentForeground" "Text on buttons",
+        "focus" "Focus ring", "selection" "Selection", "selectionForeground" "Selected text",
+        "accent2" "Second accent", "accent3" "Third accent";
+    "Status":
+        "success" "Success", "warning" "Warning", "error" "Error", "info" "Info";
+    "Code":
+        "syntaxKeyword" "Keywords", "syntaxString" "Strings", "syntaxNumber" "Numbers",
+        "syntaxFunction" "Functions", "syntaxType" "Types", "syntaxComment" "Comments";
+};
+
 /// A theme being made or edited. Nothing changes until it's saved with
 /// [`Settings::save`].
 #[derive(Clone, Debug, PartialEq)]
@@ -84,6 +131,8 @@ pub struct Draft {
     pub name: String,
     theme: Theme,
     edits: bool,
+    /// Worked-out colours picked by hand, which no longer follow.
+    picked: BTreeSet<(bool, &'static str)>,
 }
 
 impl Draft {
@@ -111,9 +160,52 @@ impl Draft {
         }
         (role.set)(&mut palette, color);
         for name in role.follow {
-            palette.overrides.remove(*name);
+            if !self
+                .picked
+                .contains(&(appearance == Appearance::Dark, name))
+            {
+                palette.overrides.remove(*name);
+            }
         }
         self.theme.set_palette(appearance, palette);
+    }
+
+    /// Any of the colours in [`GROUPS`], whether it's set or worked out.
+    pub fn shade(&self, shade: &Shade, appearance: Appearance) -> Option<Color> {
+        // As the theme has it, before its contrast is applied.
+        let colors = colors::resolve(self.theme.palette(appearance)?, appearance, 100.0);
+        colors
+            .iter()
+            .find(|(name, _)| name == shade.name)
+            .map(|(_, color)| color)
+    }
+
+    /// Changes one of the colours in [`GROUPS`]. One that's worked out stays as
+    /// it's picked here when the colour it comes from changes.
+    pub fn set_shade(&mut self, shade: &Shade, appearance: Appearance, color: Color) {
+        if self.shade(shade, appearance) == Some(color) {
+            return;
+        }
+        if let Some(role) = ROLES.iter().find(|r| r.name == shade.name) {
+            return self.set_color(role, appearance, color);
+        }
+        let Some(mut palette) = self.theme.palette(appearance).cloned() else {
+            return;
+        };
+        palette.overrides.insert(shade.name.to_owned(), color);
+        self.picked
+            .insert((appearance == Appearance::Dark, shade.name));
+        self.theme.set_palette(appearance, palette);
+    }
+
+    /// Takes its colours, light and dark, from a picture's pixels, four bytes
+    /// each (RGBA). Make it no larger than [`IMAGE_SIDE`](crate::IMAGE_SIDE) first.
+    pub fn use_image(&mut self, pixels: &[u8]) -> Result<(), Error> {
+        for (appearance, palette) in image::palettes(pixels)? {
+            self.theme.set_palette(appearance, palette);
+        }
+        self.picked.clear();
+        Ok(())
     }
 }
 
@@ -142,6 +234,7 @@ impl Settings {
             name: theme.name.clone(),
             theme: theme.clone(),
             edits: true,
+            picked: BTreeSet::new(),
         })
     }
 
@@ -152,6 +245,7 @@ impl Settings {
             name,
             mut theme,
             edits,
+            ..
         } = draft;
         if name.trim().is_empty() {
             return Err(Error("Give the theme a name.".to_owned()));
@@ -201,5 +295,6 @@ fn own(mut theme: Theme, name: String) -> Draft {
         name,
         theme,
         edits: false,
+        picked: BTreeSet::new(),
     }
 }

@@ -87,24 +87,31 @@ The website's Explore page lists it after the starters and published themes
 catalogue theme's page is `/themes/preset-<theme ID>`, like a starter's. These
 themes name no tools, so the site offers the starters' tools for them.
 
-## The panels (egui and GPUI, same behaviour)
+## The panels (egui, GPUI and React, same behaviour)
 
-Laid out after T3 Code's Appearance settings (MIT):
+Redrawn on 2026-12-20 after the owner compared them with T3 Code's: "their UI is
+MUCH NICER". egui first; GPUI and React follow once that one is approved, and
+keep the first layout until then. After T3 Code's Appearance settings (MIT):
 
-1. **Appearance**: three picture tiles, System (split), Light, Dark, wearing
+1. **Color scheme**: three picture tiles, System (split), Light, Dark, wearing
    the themes in use.
-2. **Theme**: the 6 featured themes, then the person's own. A card has a light
+2. **Themes**: the 6 featured themes, then the person's own. A card has a light
    and a dark circle; a circle uses the theme for that appearance only, the
-   card for both. A card's menu: make a copy, copy code, copy as JSON, and
-   for your own themes edit and remove.
-3. **Create theme**: name and the eight colours for light and dark, with a
-   picture. It starts from the themes in use.
-4. **Add theme**: a box that takes a code or a theme's JSON, search, and the
-   tabs **All** (everything in the library plus yours), **Mine** (yours) and
-   **Explore** (published on ThemeSpace).
-5. Sliders, each with its own reset. They belong to the app, not the theme:
-   until one is moved the theme decides, and afterwards it stays put when the
-   theme changes.
+   card for both. Icons on the card, not a menu: **Customize as new theme**, and
+   **Share** with "Copy theme code" and "Copy as JSON". Your own themes also
+   have **Edit** and **Remove**, which asks first.
+3. **Create theme**: a small floating window, and the whole app wears the theme
+   while it's being made. Eight colours, or all of them in groups with
+   **Advanced** on. It starts from the themes in use or **from an image**, which
+   stays on the computer. Cancel puts everything back. Choosing a main colour
+   moves the ones worked out from it, except those picked by hand.
+4. **Add a theme**: a popup, or in the page when the app sets `popup` to false.
+   Search, the tabs **All** (the library, yours, and what's published on
+   ThemeSpace), **Mine** and **Explore** (only what's published), and
+   **Import**: a theme code, a theme file (chosen or dropped) or pasted JSON.
+5. **Interface**: closed until someone opens it. Sliders, each with its own
+   reset. They belong to the app, not the theme: until one is moved the theme
+   decides, and afterwards it stays put when the theme changes.
 
 A theme with only a light or only a dark version takes that half and leaves
 the other as it was (slice 09 used it for both).
@@ -114,8 +121,10 @@ the added themes.
 
 **Network.** The core crate has none unless its `online` feature is on. The
 panels turn it on by default; an app can drop the feature, or set
-`panel.online = false`. Nothing is requested until someone opens Explore or
-enters a code that isn't in the library. Requests never run on the UI thread.
+`panel.online = false`. Nothing is requested until someone opens "Add a theme",
+whose All tab includes published themes, or enters a code that isn't in the
+library. What's in the app shows at once, and stays when the server can't be
+reached. Requests never run on the UI thread.
 The server address is a field, so tests use a local one.
 
 "Mine" means themes added to this app. Accounts come later (slice 04/07).

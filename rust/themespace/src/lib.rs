@@ -4,6 +4,7 @@ mod color;
 mod colors;
 mod controls;
 mod draft;
+mod image;
 mod library;
 #[cfg(feature = "online")]
 pub mod online;
@@ -19,7 +20,8 @@ use serde_json::Value;
 pub use color::Color;
 pub use colors::Colors;
 pub use controls::{CONTROLS, Control, StyleChanges};
-pub use draft::{Draft, ROLES, Role};
+pub use draft::{Draft, GROUPS, Group, ROLES, Role, Shade};
+pub use image::IMAGE_SIDE;
 pub use library::{Tab, read_code, show_code};
 pub use settings::{Added, Mode, Settings};
 

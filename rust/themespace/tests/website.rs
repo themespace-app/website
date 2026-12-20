@@ -57,3 +57,21 @@ fn text_that_is_not_json_is_refused() {
         "That file isn't valid JSON."
     );
 }
+
+#[test]
+fn a_picture_gives_the_same_colours_as_the_website() {
+    for case in fixture(include_str!("fixtures/image.json")) {
+        let text = case["pixels"].as_str().unwrap();
+        let pixels: Vec<u8> = (0..text.len() / 2)
+            .map(|i| u8::from_str_radix(&text[i * 2..i * 2 + 2], 16).unwrap())
+            .collect();
+        let mut draft = themespace::Settings::default().create();
+        match draft.use_image(&pixels) {
+            Ok(()) => {
+                let written: Value = serde_json::from_str(&draft.theme().to_json()).unwrap();
+                assert_eq!(written["modes"], case["modes"], "{}", case["name"]);
+            }
+            Err(error) => assert_eq!(error.to_string(), case["error"], "{}", case["name"]),
+        }
+    }
+}

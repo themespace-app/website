@@ -319,3 +319,21 @@ fn the_react_package_and_this_crate_agree() {
         );
     }
 }
+
+#[test]
+fn a_colour_picked_by_hand_stays_when_the_one_it_comes_from_changes() {
+    let mut draft = Settings::default().create();
+    let all: Vec<_> = themespace::GROUPS.iter().flat_map(|g| g.shades).collect();
+    let shade = |name: &str| **all.iter().find(|s| s.name == name).unwrap();
+    for shade in &all {
+        assert!(draft.shade(shade, Dark).is_some(), "{}", shade.name);
+    }
+    let [red, green] = [0xff0000, 0x00ff00].map(Color::hex);
+    draft.set_shade(&shade("focus"), Dark, red);
+    draft.set_shade(&shade("accent"), Dark, green);
+    let now = |name| draft.shade(&shade(name), Dark).unwrap();
+    assert_eq!(now("focus"), red);
+    assert_eq!(now("accentFill"), green);
+    // The other half is its own.
+    assert_ne!(draft.shade(&shade("focus"), Light), Some(red));
+}
