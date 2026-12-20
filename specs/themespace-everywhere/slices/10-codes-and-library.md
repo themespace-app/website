@@ -106,8 +106,8 @@ keep the first layout until then. After T3 Code's Appearance settings (MIT):
    stays on the computer. Cancel puts everything back. Choosing a main colour
    moves the ones worked out from it, except those picked by hand.
 4. **Add a theme**: a popup, or in the page when the app sets `popup` to false.
-   Search, the tabs **All** (the library, yours, and what's published on
-   ThemeSpace), **Mine** and **Explore** (only what's published), and
+   Search, the tabs **All** (the library and yours), **Mine** and **Explore**
+   (what's published; slice 12 says when each shows), and
    **Import**: a theme code, a theme file (chosen or dropped) or pasted JSON.
 5. **Interface**: closed until someone opens it. Sliders, each with its own
    reset. They belong to the app, not the theme: until one is moved the theme
@@ -119,15 +119,12 @@ the other as it was (slice 09 used it for both).
 `Settings` therefore holds a light theme, a dark theme, the slider changes and
 the added themes.
 
-**Network.** The core crate has none unless its `online` feature is on. The
+**Network** in GPUI and React, until they follow slice 12. The core crate has none unless its `online` feature is on. The
 panels turn it on by default; an app can drop the feature, or set
-`panel.online = false`. Nothing is requested until someone opens "Add a theme",
-whose All tab includes published themes, or enters a code that isn't in the
-library. What's in the app shows at once, and stays when the server can't be
+`panel.online = false`. Nothing is requested until someone opens Explore or
+enters a code that isn't in the library. What's in the app shows at once, and stays when the server can't be
 reached. Requests never run on the UI thread.
 The server address is a field, so tests use a local one.
-
-"Mine" means themes added to this app. Accounts come later (slice 04/07).
 
 ## Prove first
 

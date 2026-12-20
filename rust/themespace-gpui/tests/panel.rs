@@ -99,7 +99,7 @@ impl App {
 }
 
 fn shipped(id: &str) -> &'static Theme {
-    Theme::shipped().iter().find(|t| t.id == id).unwrap()
+    Theme::all().iter().find(|t| t.id == id).unwrap()
 }
 
 fn background(id: &str, appearance: Appearance) -> gpui_kit::Hsla {
@@ -268,7 +268,7 @@ fn sizes_and_glass_reach_the_kit(cx: &mut TestAppContext) {
 
 #[test]
 fn fonts_are_used_only_when_installed() {
-    let mut theme = Theme::shipped()[0].clone();
+    let mut theme = Theme::all()[0].clone();
     theme.fonts.body = Some("Inter".to_owned());
     let font = |installed: &[String]| {
         theme_config(&theme, Appearance::Dark, installed)

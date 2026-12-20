@@ -1,6 +1,7 @@
 use themespace::{
     Appearance::{Dark, Light},
-    CONTROLS, Color, Mode, ROLES, Settings, Tab, Theme, preview, read_code, show_code,
+    CONTROLS, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview, read_code, show_code,
+    theme_link, upload_link,
 };
 
 fn nord() -> Theme {
@@ -146,9 +147,9 @@ fn sliders_belong_to_the_app_until_reset() {
 #[test]
 fn every_shipped_theme_has_a_code_that_finds_it() {
     let settings = Settings::default();
-    assert!(Theme::shipped().len() > 400);
+    assert!(Theme::all().len() > 400);
     assert_eq!(Theme::featured().len(), 6);
-    for theme in Theme::shipped() {
+    for theme in Theme::all() {
         let code = settings.code(&theme.id).expect(&theme.id);
         assert_eq!(Theme::by_code(code), Some(theme));
     }
@@ -179,7 +180,7 @@ fn search_looks_at_names_and_authors() {
             .collect()
     };
     assert_eq!(ids(Tab::Mine, ""), ["mine"]);
-    assert_eq!(ids(Tab::All, "").len(), Theme::shipped().len() + 1);
+    assert_eq!(ids(Tab::All, "").len(), Theme::all().len() + 1);
     assert_eq!(ids(Tab::All, "MOCHA cat"), ["catppuccin-mocha"]);
     assert!(ids(Tab::All, "Bram de Haan").len() >= 10, "by author");
     assert!(ids(Tab::All, "no such theme").is_empty());
@@ -227,7 +228,7 @@ fn editing_changes_the_theme_where_it_is_used_and_drops_its_code() {
 #[test]
 fn colours_that_go_with_an_edited_one_follow_it() {
     let mut settings = Settings::default();
-    let theme = Theme::shipped()
+    let theme = Theme::all()
         .iter()
         .find(|t| {
             t.palette(Dark)
@@ -336,4 +337,54 @@ fn a_colour_picked_by_hand_stays_when_the_one_it_comes_from_changes() {
     assert_eq!(now("accentFill"), green);
     // The other half is its own.
     assert_ne!(draft.shade(&shade("focus"), Light), Some(red));
+}
+
+#[test]
+fn links_and_codes_bring_in_a_theme() {
+    let code = |code: &str| Ok(Pasted::Code(code.to_owned()));
+    let nord = Settings::default().code("nord").unwrap().to_owned();
+    for (text, expected) in [
+        ("kqmx-htzr", code("KQMXHTZR")),
+        (
+            "https://themespace.app/themes/KQMXHTZR?from=x#top",
+            code("KQMXHTZR"),
+        ),
+        ("themespace.app/themes/kqmxhtzr/", code("KQMXHTZR")),
+        ("https://themespace.app/themes/preset-nord", code(&nord)),
+        (
+            "https://themespace.app/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10",
+            Ok(Pasted::Published(
+                "0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10".to_owned(),
+            )),
+        ),
+    ] {
+        assert_eq!(Pasted::read(text), expected, "{text}");
+        assert_eq!(Pasted::read(&format!(" {text}\n")), expected, "{text}");
+    }
+    for text in [
+        "",
+        "hello",
+        "https://themespace.app/themes/preset-nothing-here",
+    ] {
+        assert!(Pasted::read(text).is_err(), "{text}");
+    }
+    let link = theme_link("https://themespace.app/", "KQMXHTZR");
+    assert_eq!(Pasted::read(&link), code("KQMXHTZR"));
+}
+
+#[test]
+fn a_link_can_carry_the_whole_theme() {
+    // Names of every length, so the last letters of the link differ too.
+    for name in ["A", "Åb", "Abc", "Æther 夜"] {
+        let mut theme = nord();
+        theme.name = name.to_owned();
+        let link = upload_link("https://themespace.app", &theme);
+        assert!(link.starts_with("https://themespace.app/#share="));
+        assert_eq!(Pasted::read(&link), Ok(Pasted::Theme(Box::new(theme))));
+        let cut = &link[..link.len() - 9];
+        assert_eq!(
+            Pasted::read(cut).unwrap_err().to_string(),
+            "This link is incomplete. Copy all of it."
+        );
+    }
 }

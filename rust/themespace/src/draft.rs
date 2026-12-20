@@ -268,11 +268,14 @@ impl Settings {
             return Ok(self.add_new(theme));
         }
         let id = theme.id.clone();
-        let code = match self.added().iter().find(|a| a.theme.id == id) {
-            Some(old) if old.theme == theme => old.code.clone(),
-            _ => None,
-        };
-        self.keep(Added { theme, code });
+        // Saved as it was, it still is what its code stands for.
+        if !self.added().iter().any(|a| a.theme == theme) {
+            self.keep(Added {
+                theme,
+                code: None,
+                private: false,
+            });
+        }
         Ok(id)
     }
 

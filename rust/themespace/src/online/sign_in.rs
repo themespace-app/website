@@ -108,6 +108,15 @@ impl Login {
         Ok(answer.unwrap_or_default()["user"].take())
     }
 
+    /// What's saved to the account, or nothing if this sign-in has ended.
+    pub(super) fn library(&self) -> Result<Option<Value>, Error> {
+        let request = agent().get(address(&self.server, "/api/library"));
+        match request.header("Authorization", self.header()).call() {
+            Err(ureq::Error::StatusCode(401)) => Ok(None),
+            answer => read(answer).map(Some),
+        }
+    }
+
     fn end(&self) -> Result<Value, Error> {
         read(
             agent()

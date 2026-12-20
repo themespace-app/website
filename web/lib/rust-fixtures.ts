@@ -6,6 +6,7 @@ import {
   type Appearance,
   type Theme,
 } from "./theme.js";
+import { encodeThemeShare } from "./color-tools";
 import { extractColors, palettesFromImage } from "./palette-tools";
 import { shippedCodes } from "./shipped-codes";
 import catalog from "../data/catalog.json";
@@ -228,6 +229,12 @@ export async function rustFiles(): Promise<Record<string, string>> {
         name,
         pixels: Buffer.from(pixels).toString("hex"),
         ...themed(pixels),
+      })),
+    ),
+    "tests/fixtures/links.json": list(
+      presets.map((preset) => ({
+        id: preset.id,
+        link: `https://themespace.app/#share=${encodeThemeShare(parseTheme(preset))}`,
       })),
     ),
     "tests/fixtures/parse.json": list(

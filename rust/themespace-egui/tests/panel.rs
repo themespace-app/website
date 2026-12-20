@@ -57,7 +57,7 @@ fn harness(mode: Mode, height: f32) -> Harness<'static, App> {
 }
 
 fn shipped(id: &str) -> &'static Theme {
-    Theme::shipped().iter().find(|t| t.id == id).unwrap()
+    Theme::all().iter().find(|t| t.id == id).unwrap()
 }
 
 fn fill(h: &Harness<'_, App>) -> egui::Color32 {

@@ -102,7 +102,7 @@ mod linux {
             settings.mode = mode;
             settings.choose("afterglow");
             settings.choose_for("tideline", Appearance::Light);
-            let sakura = Theme::shipped().iter().find(|t| t.id == "sakura");
+            let sakura = Theme::all().iter().find(|t| t.id == "sakura");
             let mut mine = sakura.unwrap().clone();
             mine.id = "mine".to_owned();
             mine.name = "My blossom".to_owned();
@@ -139,7 +139,7 @@ mod linux {
 
     /// Answers one request with one published theme.
     fn server() -> String {
-        let mut theme = Theme::shipped()[0].clone();
+        let mut theme = Theme::all()[0].clone();
         theme.id = "shared".to_owned();
         theme.name = "Shared one".to_owned();
         theme.author = "Ada".to_owned();

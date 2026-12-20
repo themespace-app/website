@@ -1,7 +1,7 @@
 //! The website writes these fixtures, so this is the proof that a theme looks
 //! the same here as it does there.
 use serde_json::Value;
-use themespace::{Appearance, Theme};
+use themespace::{Appearance, Pasted, Theme, upload_link};
 
 fn fixture(text: &str) -> Vec<Value> {
     serde_json::from_str(text).unwrap()
@@ -12,7 +12,7 @@ fn colours_match_the_website() {
     let cases = fixture(include_str!("fixtures/colors.json"));
     assert!(!cases.is_empty());
     for case in cases {
-        let mut theme = Theme::built_in()
+        let mut theme = Theme::all()
             .iter()
             .find(|t| case["id"] == t.id)
             .unwrap()
@@ -74,4 +74,25 @@ fn a_picture_gives_the_same_colours_as_the_website() {
             Err(error) => assert_eq!(error.to_string(), case["error"], "{}", case["name"]),
         }
     }
+}
+
+#[test]
+fn links_that_carry_a_theme_are_the_websites() {
+    let cases = fixture(include_str!("fixtures/links.json"));
+    let mut same = 0;
+    for case in cases {
+        let theme = Theme::all().iter().find(|t| case["id"] == t.id).unwrap();
+        let link = case["link"].as_str().unwrap();
+        let read = Ok(Pasted::Theme(Box::new(theme.clone())));
+        assert_eq!(Pasted::read(link), read);
+        let ours = upload_link("https://themespace.app", theme);
+        assert_eq!(Pasted::read(&ours), read);
+        // Overrides may be in another order here, which changes nothing but the letters.
+        let one = |a| theme.palette(a).is_none_or(|p| p.overrides.len() < 2);
+        if one(Appearance::Dark) && one(Appearance::Light) {
+            assert_eq!(ours, link);
+            same += 1;
+        }
+    }
+    assert!(same > 0);
 }

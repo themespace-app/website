@@ -77,7 +77,7 @@ fn a_code_brings_its_theme() {
 
 #[test]
 fn explore_skips_what_it_cannot_read() {
-    let nord = &Theme::built_in()[10];
+    let nord = &Theme::all()[10];
     let list = format!(
         r#"{{"themes":[{{"code":"SHJLK","theme":{{}}}},{}]}}"#,
         entry(nord)
@@ -91,4 +91,14 @@ fn explore_skips_what_it_cannot_read() {
         asked.join().unwrap(),
         ["/api/themes", "/api/themes?q=ros%C3%A9%20%26%20co"]
     );
+}
+
+#[test]
+fn a_link_to_a_published_version_brings_its_theme() {
+    let nord = &Theme::all()[10];
+    let (address, asked) = server(vec![(200, entry(nord)), (404, "{}".to_owned())]);
+    let found = online::by_id(&address, "0b5f").unwrap().unwrap();
+    assert_eq!((found.theme, found.private), (nord.clone(), false));
+    assert_eq!(online::by_id(&address, "0b5f").unwrap(), None);
+    assert_eq!(asked.join().unwrap(), ["/api/themes/0b5f"; 2]);
 }

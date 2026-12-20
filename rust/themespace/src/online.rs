@@ -20,6 +20,8 @@ pub const SERVER: &str = "https://themespace.app";
 pub struct Found {
     pub theme: Theme,
     pub code: String,
+    /// Only its owner can open the code.
+    pub private: bool,
 }
 
 /// What a code opened.
@@ -60,6 +62,30 @@ pub fn by_code(server: &str, code: &str, login: Option<&Login>) -> Result<Opened
     })
 }
 
+/// The published theme a link names by its ID, or nothing if it isn't public.
+pub fn by_id(server: &str, id: &str) -> Result<Option<Found>, Error> {
+    let answer = get(server, &format!("/api/themes/{id}"), &[], None)?;
+    answer.map(|a| found(&a).ok_or_else(unreadable)).transpose()
+}
+
+/// The themes saved to someone's account, newest first, or nothing if their
+/// sign-in has ended.
+pub fn saved(login: &Login) -> Result<Option<Vec<Found>>, Error> {
+    let Some(answer) = login.library()? else {
+        return Ok(None);
+    };
+    let list = answer["items"].as_array().ok_or_else(unreadable)?;
+    let themes = list.iter().filter(|item| item["kind"] == "theme");
+    let found = themes.filter_map(|item| {
+        Some(Found {
+            theme: serde_json::from_value(item["item"].clone()).ok()?,
+            code: read_code(item["sharing"]["code"].as_str()?)?,
+            private: item["sharing"]["access"] == "private",
+        })
+    });
+    Ok(Some(found.collect()))
+}
+
 /// The newest published themes that match a search, or the newest of all.
 pub fn explore(server: &str, query: &str) -> Result<Vec<Found>, Error> {
     let query = query.trim();
@@ -75,6 +101,7 @@ fn found(entry: &Value) -> Option<Found> {
     Some(Found {
         theme: serde_json::from_value(entry["theme"].clone()).ok()?,
         code: read_code(entry["code"].as_str()?)?,
+        private: entry["access"] == "private",
     })
 }
 

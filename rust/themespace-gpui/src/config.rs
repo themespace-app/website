@@ -209,7 +209,7 @@ mod tests {
     /// there would otherwise pass unnoticed.
     #[test]
     fn every_name_is_one_gpui_kit_knows() {
-        let theme = &Theme::built_in()[0];
+        let theme = &Theme::all()[0];
         let written = config(theme, Appearance::Dark, &[]);
         let read = theme_config(theme, Appearance::Dark, &[]);
         let read = serde_json::to_value(read).unwrap();

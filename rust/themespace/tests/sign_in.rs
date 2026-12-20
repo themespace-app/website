@@ -83,7 +83,7 @@ fn finish(mut waiting: SignIn, file: &std::path::Path) -> Result<Login, String> 
 
 #[test]
 fn approving_signs_in_and_the_token_opens_a_private_code() {
-    let nord = &Theme::built_in()[10];
+    let nord = &Theme::all()[10];
     let theme = format!(r#"{{"code":"KQMXHTZR","theme":{}}}"#, nord.to_json());
     let (address, asked) = server(vec![
         code("SERVER/device?user_code=ABCDEFGH"),
@@ -214,4 +214,51 @@ fn an_ended_sign_in_is_told_apart_from_a_missing_theme() {
     assert_eq!(open(Some(&other)), Opened::Nothing);
     let asks = asked.join().unwrap();
     assert_eq!(asks[4], ("GET /api/codes/KQMXHTZR".to_owned(), None));
+}
+
+#[test]
+fn the_accounts_themes_can_be_listed() {
+    let nord = &Theme::all()[10];
+    let item = |kind: &str, code: &str, access: &str| {
+        let theme = nord.to_json();
+        format!(
+            r#"{{"kind":"{kind}","item":{theme},"sharing":{{"code":"{code}","access":"{access}"}}}}"#
+        )
+    };
+    let items = [
+        item("theme", "KQMXHTZR", "private"),
+        item("fonts", "KQMXHTZS", "private"),
+        item("theme", "KQMXHTZT", "public"),
+    ];
+    let (address, asked) = server(vec![
+        (
+            200,
+            format!(r#"{{"owner":"a","items":[{}]}}"#, items.join(",")),
+        ),
+        (401, r#"{"error":"Sign in."}"#.to_owned()),
+    ]);
+    let file = file("library");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, format!(r#"{{"server":"{address}","token":"mine"}}"#)).unwrap();
+    let login = Login::load(&file, &address).unwrap();
+    let found = online::saved(&login).unwrap().unwrap();
+    let found: Vec<_> = found.iter().map(|f| (f.code.as_str(), f.private)).collect();
+    assert_eq!(found, [("KQMXHTZR", true), ("KQMXHTZT", false)]);
+    assert_eq!(online::saved(&login).unwrap(), None, "it has ended");
+    let ask = (
+        "GET /api/library".to_owned(),
+        Some("Bearer mine".to_owned()),
+    );
+    assert_eq!(asked.join().unwrap(), [ask.clone(), ask]);
+
+    let mut settings = themespace::Settings::default();
+    let mut mine = nord.clone();
+    mine.name = "Mine".to_owned();
+    let id = settings.insert_found(online::Found {
+        theme: mine,
+        code: "KQMXHTZR".to_owned(),
+        private: true,
+    });
+    assert_eq!(settings.code(&id), Some("KQMXHTZR"));
+    assert!(settings.added()[0].private);
 }

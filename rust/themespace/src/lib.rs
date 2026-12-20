@@ -1,11 +1,13 @@
 #![doc = include_str!("../README.md")]
 
+mod catalog;
 mod color;
 mod colors;
 mod controls;
 mod draft;
 mod image;
 mod library;
+mod link;
 #[cfg(feature = "online")]
 pub mod online;
 mod parse;
@@ -17,12 +19,14 @@ use std::{collections::BTreeMap, fmt};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::SerializeMap};
 use serde_json::Value;
 
+pub use catalog::Catalog;
 pub use color::Color;
 pub use colors::Colors;
 pub use controls::{CONTROLS, Control, StyleChanges};
 pub use draft::{Draft, GROUPS, Group, ROLES, Role, Shade};
 pub use image::IMAGE_SIDE;
 pub use library::{Tab, read_code, show_code};
+pub use link::{Pasted, theme_link, upload_link};
 pub use settings::{Added, Mode, Settings};
 
 /// Why a theme file was refused, in words for the person who chose it.
@@ -152,6 +156,14 @@ impl Theme {
     /// The appearance the theme was designed around.
     pub fn default_appearance(&self) -> Appearance {
         self.default_appearance
+    }
+
+    /// This appearance, or the other one if the theme lacks it.
+    pub fn nearest(&self, appearance: Appearance) -> Appearance {
+        match self.palette(appearance) {
+            Some(_) => appearance,
+            None => self.default_appearance,
+        }
     }
 
     /// The colours the theme chose, or `None` if it has no such appearance.

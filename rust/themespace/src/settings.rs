@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, Colors, Error, StyleChanges, Theme};
+use crate::{Appearance, Catalog, Colors, Error, StyleChanges, Theme};
 
 /// Which appearance to use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +20,9 @@ pub struct Added {
     /// The code it came with. An edited theme has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// The code opens for nobody else, so there's no link to share.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private: bool,
 }
 
 /// What a person chose in an app. Save it with serde, wherever the app keeps
@@ -39,12 +42,11 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let first = &Theme::built_in()[0];
         Self {
             mode: Mode::System,
             changes: StyleChanges::default(),
-            light: first.clone(),
-            dark: first.clone(),
+            light: Catalog::fallback(Appearance::Light).clone(),
+            dark: Catalog::fallback(Appearance::Dark).clone(),
             added: Vec::new(),
         }
     }
@@ -61,7 +63,8 @@ impl Settings {
         }
     }
 
-    /// The theme chosen for light or dark, as it was made.
+    /// The theme chosen for light or dark, as it was made. If every theme in the
+    /// catalogue lacks this appearance, it's one without it.
     pub fn theme(&self, appearance: Appearance) -> &Theme {
         let theme = match appearance {
             Appearance::Light => &self.light,
@@ -70,7 +73,7 @@ impl Settings {
         // Saved settings may have been edited by hand.
         match theme.palette(appearance) {
             Some(_) => theme,
-            None => &Theme::built_in()[0],
+            None => Catalog::fallback(appearance),
         }
     }
 
@@ -83,9 +86,10 @@ impl Settings {
 
     /// The colours to show.
     pub fn colors(&self, appearance: Appearance) -> Colors {
-        self.worn(appearance)
-            .colors(appearance)
-            .expect("the theme for an appearance has it")
+        let theme = self.worn(appearance);
+        theme
+            .colors(theme.nearest(appearance))
+            .expect("a theme has the nearest")
     }
 
     /// The themes this person made or added.
@@ -109,13 +113,13 @@ impl Settings {
         list
     }
 
-    /// The theme with this ID, shipped or added.
+    /// The theme with this ID, in the catalogue or added.
     pub fn find(&self, id: &str) -> Option<&Theme> {
         self.added
             .iter()
             .map(|a| &a.theme)
             .find(|t| t.id == id)
-            .or_else(|| Theme::shipped_by_id(id))
+            .or_else(|| Theme::by_id(id))
     }
 
     /// Whether this theme is the one for light or dark.
@@ -157,7 +161,7 @@ impl Settings {
         for n in 2.. {
             match self.find(&theme.id) {
                 Some(old) if *old == theme => break,
-                Some(old) if Theme::shipped_by_id(&theme.id).is_none() && same(old, &theme) => {
+                Some(old) if Theme::by_id(&theme.id).is_none() && same(old, &theme) => {
                     break;
                 }
                 Some(_) => theme.id = format!("{wanted}-{n}"),
@@ -165,8 +169,22 @@ impl Settings {
             }
         }
         let id = theme.id.clone();
-        if Theme::shipped_by_id(&id).is_none() {
-            self.keep(Added { theme, code });
+        if Theme::by_id(&id).is_none() {
+            self.keep(Added {
+                theme,
+                code,
+                private: false,
+            });
+        }
+        id
+    }
+
+    /// Keeps a theme from ThemeSpace without using it. Returns the ID it has here.
+    #[cfg(feature = "online")]
+    pub fn insert_found(&mut self, found: crate::online::Found) -> String {
+        let id = self.insert(found.theme, Some(found.code));
+        if let Some(added) = self.added.iter_mut().find(|a| a.theme.id == id) {
+            added.private = found.private;
         }
         id
     }
@@ -189,7 +207,7 @@ impl Settings {
         }
     }
 
-    /// Removes an added theme. Wherever it was in use, the first built-in one
+    /// Removes an added theme. Wherever it was in use, the catalogue's first
     /// takes its place.
     pub fn remove(&mut self, id: &str) {
         let before = self.added.len();
@@ -197,9 +215,12 @@ impl Settings {
         if self.added.len() == before {
             return;
         }
-        for slot in [&mut self.light, &mut self.dark] {
+        for (slot, appearance) in [
+            (&mut self.light, Appearance::Light),
+            (&mut self.dark, Appearance::Dark),
+        ] {
             if slot.id == id {
-                *slot = Theme::built_in()[0].clone();
+                *slot = Catalog::fallback(appearance).clone();
             }
         }
     }
