@@ -35,7 +35,7 @@ no network code at all. An online app can still turn it off with `panel.online`.
 | The catalogue, making, editing, files, JSON | Yes | Yes |
 | Codes and links | The catalogue's; links that carry the theme | Any shared theme |
 | Tabs | All, Added | All, Mine, Explore |
-| Sign in, the account's themes | No | In Mine |
+| Sign in, the account's themes | No | On the panel, and in Mine |
 | Copy link, upload | No | Yes |
 
 Local first, online too: "Add a theme" opens on the catalogue and asks nothing.
@@ -52,6 +52,10 @@ straight to Import.
 The themes in this app, then the account's other themes. Signed out it offers "Sign
 in to see your ThemeSpace themes". Using an account's theme adds it to the app with
 its code. The app can't change the account (slice 11's token only reads).
+
+Signing in is also on the panel itself, above the themes, so nobody has to find it
+in "Add a theme" (asked for on 2026-12-20). Signed in, it says whose account it is and
+opens Mine. Showing it asks nothing of ThemeSpace: the name is kept with the sign-in.
 
 ## Links
 

@@ -5,9 +5,7 @@ impl AppearancePanel {
     pub(super) fn open_browser(&mut self) {
         #[cfg(feature = "online")]
         {
-            // Another app may have signed in or out since.
-            let file = self.login_file.as_deref().filter(|_| self.online);
-            self.login = file.and_then(|file| Login::load(file, &self.server));
+            self.read_login();
             self.saved = Saved::default();
         }
         self.message = None;
@@ -22,10 +20,6 @@ impl AppearancePanel {
     pub(super) fn close_browser(&mut self) {
         self.browser = None;
         self.message = None;
-        #[cfg(feature = "online")]
-        {
-            self.signing_in = None;
-        }
     }
 
     pub(super) fn browser_window(&mut self, ui: &Ui, settings: &mut Settings, colors: &Colors) {
@@ -84,10 +78,6 @@ impl AppearancePanel {
                     close = !importing || !self.has_more();
                     browser.import = None;
                     self.message = None;
-                    #[cfg(feature = "online")]
-                    {
-                        self.signing_in = None;
-                    }
                 }
             }
             let title = match importing {
@@ -221,12 +211,8 @@ impl AppearancePanel {
 
     #[cfg(feature = "online")]
     fn account(&mut self, ui: &mut Ui) {
-        let Some(login) = &self.login else {
+        let Some(who) = self.who() else {
             return;
-        };
-        let who = match login.name() {
-            Some(name) => format!("Signed in as {name}"),
-            None => "Signed in to ThemeSpace".to_owned(),
         };
         let out = ui.button("Sign out").on_hover_text(SIGN_OUT_HINT);
         ui.add(egui::Label::new(RichText::new(who).weak()).truncate());

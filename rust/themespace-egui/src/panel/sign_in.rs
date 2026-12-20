@@ -48,6 +48,28 @@ impl AppearancePanel {
         });
     }
 
+    /// Another app may have signed in or out while this page wasn't open.
+    pub(super) fn came_back(&mut self, ui: &Ui) {
+        let now = ui.ctx().cumulative_pass_nr();
+        let before = self.drawn_at.replace(now);
+        if before.is_none_or(|before| before + 1 < now) {
+            self.read_login();
+        }
+    }
+
+    pub(super) fn read_login(&mut self) {
+        let file = self.login_file.as_deref().filter(|_| self.online);
+        self.login = file.and_then(|file| Login::load(file, &self.server));
+    }
+
+    /// Whose account it is.
+    pub(super) fn who(&self) -> Option<String> {
+        Some(match self.login.as_ref()?.name() {
+            Some(name) => format!("Signed in as {name}"),
+            None => "Signed in to ThemeSpace".to_owned(),
+        })
+    }
+
     pub(super) fn sign_out(&mut self) {
         self.saved = Saved::default();
         if let (Some(login), Some(file)) = (self.login.take(), self.login_file.clone()) {
@@ -120,6 +142,39 @@ impl AppearancePanel {
                 });
             });
         });
+    }
+
+    /// On the panel itself, so nobody has to look for it.
+    pub(super) fn account_card(&mut self, ui: &mut Ui, colors: &Colors) {
+        if self.login_file.is_none() {
+            return;
+        }
+        if self.is_signing_in() {
+            self.sign_in(ui, colors);
+        } else if let Some(who) = self.who() {
+            step_box(ui, |ui| {
+                look::line(ui, |ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button("Sign out").on_hover_text(SIGN_OUT_HINT).clicked() {
+                            self.sign_out();
+                        }
+                        if ui.button("Your themes").clicked() {
+                            self.open_browser();
+                            if let Some(browser) = &mut self.browser {
+                                browser.tab = Tab::Mine;
+                            }
+                        }
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            ui.add(egui::Label::new(who).truncate());
+                        });
+                    });
+                });
+            });
+        } else {
+            let why = "Sign in to use your ThemeSpace themes here.";
+            self.offer(ui, colors, why, None);
+        }
+        ui.add_space(8.0);
     }
 
     /// Over the person's own themes: whose account it is, or a way to say.

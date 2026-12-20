@@ -15,6 +15,9 @@ struct App {
     saves: usize,
     started: bool,
     hidden: bool,
+    /// Calls `show_editor` after the page, which then also draws a page of its own.
+    floats: bool,
+    pressed: usize,
     drawn: egui::Color32,
 }
 
@@ -50,7 +53,17 @@ fn harness(mode: Mode, height: f32) -> Harness<'static, App> {
                     if !app.hidden && app.panel.show(ui, &mut app.settings) {
                         app.saves += 1;
                     }
+                    if app.hidden && app.floats {
+                        ui.label("Words on another page");
+                        app.pressed += usize::from(ui.button("Elsewhere").clicked());
+                        let bad = ui.visuals().error_fg_color;
+                        ui.colored_label(bad, "Went wrong");
+                        ui.colored_label(egui::Color32::from_rgb(1, 254, 3), "Its own");
+                    }
                 });
+                if app.floats && app.panel.show_editor(ui, &mut app.settings) {
+                    app.saves += 1;
+                }
             },
             app,
         )
@@ -295,6 +308,133 @@ fn the_app_gets_its_theme_back_when_the_panel_goes_away() {
     h.run();
     assert_eq!(fill(&h), egui::Color32::from_rgb(0x10, 0x20, 0x30));
     assert_eq!(h.state().saves, 0);
+}
+
+/// On a page without the panel, with the editor open.
+fn elsewhere() -> Harness<'static, App> {
+    let mut h = harness(Mode::Dark, 900.0);
+    h.state_mut().floats = true;
+    h.run();
+    click(&mut h, "Create theme");
+    h.state_mut().hidden = true;
+    h.run();
+    h
+}
+
+#[test]
+fn the_editor_stays_while_people_look_at_other_pages() {
+    let mut h = elsewhere();
+    assert!(!says(&h, "Color scheme"));
+    let close = h.get_by_label("Close").rect();
+    let save = h.get_by_label("Save theme").rect();
+    assert!(close.right() > 800.0 && save.bottom() > 840.0, "{save}");
+    type_in(&mut h, "Background code", "#102030");
+    let made = egui::Color32::from_rgb(0x10, 0x20, 0x30);
+    assert_eq!(h.state().drawn, made);
+    click(&mut h, "Elsewhere");
+    assert_eq!(h.state().pressed, 1, "the app goes on working");
+    type_in(&mut h, "Name", "Ember");
+    click(&mut h, "Save theme");
+    assert_eq!(h.state().saves, 1);
+    assert_eq!(h.state().settings.added()[0].theme.name, "Ember");
+    assert!(!says(&h, "Close"));
+    assert_eq!(h.state().drawn, made);
+}
+
+#[test]
+fn the_editor_can_be_a_bar_fill_the_window_or_be_moved() {
+    let mut h = elsewhere();
+    let before = h.get_by_label("Close").rect();
+    click(&mut h, "Minimize");
+    assert!(!says(&h, "Name") && says(&h, "Create theme"));
+    let bar = h.get_by_label("Close").rect();
+    assert!(bar.top() > 830.0 && bar.left() == before.left(), "{bar}");
+    click(&mut h, "Restore");
+    assert_eq!(h.get_by_label("Close").rect(), before);
+    click(&mut h, "Expand");
+    h.get_by_label("Sample");
+    assert!(h.get_by_label("Close").rect().top() < 60.0);
+    click(&mut h, "Back to the corner");
+    assert_eq!(h.get_by_label("Close").rect(), before);
+
+    // Picking from the bar opens the list at what was picked.
+    click(&mut h, "Minimize");
+    click(&mut h, "Inspect");
+    let words = h.get_by_label("Words on another page").rect();
+    h.drag_at(words.left_center() + egui::vec2(3.0, 0.0));
+    h.drop_at(words.left_center() + egui::vec2(3.0, 0.0));
+    h.run();
+    let (row, bar) = (h.get_by_label("Text").rect(), h.get_by_label("Minimize"));
+    assert!(row.top() > bar.rect().bottom() + 20.0, "{row}");
+    click(&mut h, "Text");
+
+    let grip = h.get_by_label("Create theme").rect().center();
+    h.drag_at(grip);
+    h.run_steps(1);
+    h.hover_at(grip - egui::vec2(200.0, 90.0));
+    h.run_steps(1);
+    h.drop_at(grip - egui::vec2(200.0, 90.0));
+    h.run();
+    let moved = h.get_by_label("Close").rect();
+    assert_eq!(before.min - moved.min, egui::vec2(200.0, 90.0));
+    // It keeps its place from the corner, and never leaves the window.
+    h.set_size(egui::vec2(760.0, 800.0));
+    h.run();
+    let after = h.get_by_label("Close").rect();
+    assert_eq!(moved.min - after.min, egui::vec2(100.0, 100.0));
+    h.set_size(egui::vec2(420.0, 600.0));
+    h.run();
+    assert!(h.get_by_label("Create theme").rect().left() > 0.0);
+}
+
+#[test]
+fn a_colour_can_be_found_by_clicking_the_app() {
+    let mut h = elsewhere();
+    let point = |h: &mut Harness<'_, App>, at: egui::Pos2| {
+        h.hover_at(at);
+        h.run_steps(2);
+        h.drag_at(at);
+        h.run_steps(1);
+        h.drop_at(at);
+        h.run();
+    };
+    click(&mut h, "Inspect");
+    // Something the theme doesn't decide leaves them choosing.
+    let own = h.get_by_label("Its own").rect().center();
+    point(&mut h, own);
+    assert!(says(&h, "Stop inspecting"));
+    let wrong = h.get_by_label("Went wrong").rect();
+    point(&mut h, wrong.left_center() + egui::vec2(4.0, 0.0));
+    h.get_by_label("Error · 1 use");
+    assert!(!says(&h, "Keywords"), "one of the eight");
+    click(&mut h, "Inspect");
+    let button = h.get_by_label("Elsewhere").rect();
+    point(&mut h, button.left_center() + egui::vec2(6.0, 0.0));
+    assert!(h.query_by_label_contains("Background · ").is_some());
+    click(&mut h, "Inspect");
+    point(&mut h, button.left_center() + egui::vec2(0.5, 0.0));
+    assert!(h.query_by_label_contains("Borders · ").is_some());
+    assert!(says(&h, "Keywords"), "not one of the eight");
+    let (row, save) = (
+        h.get_by_label("Borders").rect(),
+        h.get_by_label("Save theme").rect(),
+    );
+    let top = h.get_by_label("Minimize").rect().bottom();
+    assert!(
+        row.top() > top + 20.0 && row.bottom() < save.top() - 40.0,
+        "{row}"
+    );
+    assert_eq!(h.state().pressed, 0, "the app never saw those clicks");
+    point(&mut h, button.center());
+    assert_eq!(h.state().pressed, 1, "and sees them again now");
+
+    // A colour's name shows where it's used, and Escape only stops choosing.
+    click(&mut h, "Borders");
+    assert!(h.query_by_label_contains("Borders · ").is_none());
+    click(&mut h, "Inspect");
+    h.key_press(egui::Key::Escape);
+    h.run();
+    assert!(says(&h, "Inspect") && says(&h, "Save theme"));
 }
 
 #[test]
@@ -661,7 +801,6 @@ mod online {
         h.state_mut().panel.login_file = Some(login_file("mine"));
         h.run();
         click(&mut h, "Add theme");
-        assert!(!says(&h, "Sign in"));
         click(&mut h, "Mine");
         h.get_by_label("Sign in to see your ThemeSpace themes.");
         press(&mut h, "Sign in");
@@ -728,7 +867,7 @@ mod online {
 
         // It's remembered, and a missing code doesn't ask to sign in again.
         press(&mut h, "Add theme");
-        h.get_by_label("Signed in as Ada");
+        assert!(says(&h, "Signed in as Ada"));
         press(&mut h, "Sign out");
         assert!(h.query_by_label("Sign out").is_none());
         for _ in 0..100 {
@@ -738,6 +877,30 @@ mod online {
             thread::sleep(Duration::from_millis(20));
         }
         panic!("still signed in");
+    }
+
+    #[test]
+    fn signing_in_is_on_the_panel_itself() {
+        let (address, asked) = server();
+        let file = login_file("panel");
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.state_mut().panel.server = address;
+        h.state_mut().panel.login_file = Some(file.clone());
+        h.run();
+        h.get_by_label("Sign in to use your ThemeSpace themes here.");
+        assert!(asked.lock().unwrap().is_empty(), "showing it asks nothing");
+        press(&mut h, "Sign in");
+        wait_for(&mut h, "Signed in as Ada");
+        press(&mut h, "Your themes");
+        wait_for(&mut h, "Secret one");
+        press(&mut h, "Close");
+        // Another app signs out while this page isn't open.
+        h.state_mut().hidden = true;
+        h.run_steps(3);
+        std::fs::remove_file(&file).unwrap();
+        h.state_mut().hidden = false;
+        h.run_steps(3);
+        assert!(says(&h, "Sign in") && !says(&h, "Sign out"));
     }
 
     #[test]
@@ -751,7 +914,7 @@ mod online {
         h.state_mut().panel.login_file = Some(file);
         h.run();
         press(&mut h, "Add theme");
-        h.get_by_label("Signed in to ThemeSpace");
+        assert!(says(&h, "Signed in to ThemeSpace"));
         press(&mut h, "Import");
         type_in(&mut h, "Theme code or link", "kqmx-htzr");
         press(&mut h, "Import theme");
@@ -885,6 +1048,21 @@ fn pictures() {
         save(&mut h, &format!("{name}-advanced"));
         click(&mut h, "Accent color");
         save(&mut h, &format!("{name}-color"));
+        h.key_press(egui::Key::Escape);
+        h.run();
+        click(&mut h, "Expand");
+        save(&mut h, &format!("{name}-full"));
+        click(&mut h, "Minimize");
+        save(&mut h, &format!("{name}-bar"));
+        click(&mut h, "Inspect");
+        let tile = h.get_by_label("Matcha").rect();
+        h.hover_at(tile.center_bottom() - egui::vec2(0.0, 8.0));
+        h.run();
+        save(&mut h, &format!("{name}-inspect"));
+        h.drag_at(tile.center_bottom() - egui::vec2(0.0, 8.0));
+        h.drop_at(tile.center_bottom() - egui::vec2(0.0, 8.0));
+        h.run();
+        save(&mut h, &format!("{name}-picked"));
     }
     let mut h = harness(Mode::Dark, 700.0);
     h.run();
@@ -897,6 +1075,11 @@ fn pictures() {
     save(&mut h, "narrow");
     click(&mut h, "Add theme");
     save(&mut h, "narrow-all");
+    click(&mut h, "Close");
+    click(&mut h, "Create theme");
+    save(&mut h, "narrow-corner");
+    click(&mut h, "Expand");
+    save(&mut h, "narrow-full");
     click(&mut h, "Close");
     h.state_mut().panel.popup = false;
     click(&mut h, "Create theme");
@@ -923,6 +1106,8 @@ fn pictures() {
         h.state_mut().panel.server = online::server().0;
         let file = dir.join(format!("login-mine-{}.json", std::process::id()));
         h.state_mut().panel.login_file = Some(file.clone());
+        h.run();
+        save(&mut h, "account-offer");
         click(&mut h, "Add theme");
         type_in(&mut h, "Search themes", "tokyo");
         save(&mut h, "search");
@@ -934,6 +1119,10 @@ fn pictures() {
         save(&mut h, "mine-account");
         press(&mut h, "Share Open one");
         save(&mut h, "mine-account-share");
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+        press(&mut h, "Close");
+        save(&mut h, "account");
         let _ = std::fs::remove_file(&file);
         for (name, mode) in [("dark", Mode::Dark), ("light", Mode::Light)] {
             let mut h = start(mode);

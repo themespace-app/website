@@ -100,11 +100,22 @@ keep the first layout until then. After T3 Code's Appearance settings (MIT):
    card for both. Icons on the card, not a menu: **Customize as new theme**, and
    **Share** with "Copy theme code" and "Copy as JSON". Your own themes also
    have **Edit** and **Remove**, which asks first.
-3. **Create theme**: a small floating window, and the whole app wears the theme
-   while it's being made. Eight colours, or all of them in groups with
+3. **Create theme**: a panel in the bottom right corner, and the whole app wears
+   the theme while it's being made. Eight colours, or all of them in groups with
    **Advanced** on. It starts from the themes in use or **from an image**, which
-   stays on the computer. Cancel puts everything back. Choosing a main colour
-   moves the ones worked out from it, except those picked by hand.
+   stays on the computer. Closing it or Cancel puts everything back. Choosing a
+   main colour moves the ones worked out from it, except those picked by hand.
+   Asked for on 2026-12-20, like T3 Code's:
+   - It stays over every page of the app until it's closed, so people can go and
+     look at the theme where it's used. It can be dragged, and keeps its distance
+     from the corner when the window changes size.
+   - **Minimize** leaves only its title bar. **Expand** fills the app's window,
+     with a sample of the theme beside every colour, and shrinks again.
+   - **Inspect** picks a colour by pointing at the app: it outlines what's under
+     the pointer and names its colour. A click selects that colour in the panel and
+     doesn't reach the app; Escape stops. A selected colour is outlined everywhere
+     it's used, with a count. Clicking a colour's name does the same. Something that
+     isn't from the theme says so.
 4. **Add a theme**: a popup, or in the page when the app sets `popup` to false.
    Search, the tabs **All** (the library and yours), **Mine** and **Explore**
    (what's published; slice 12 says when each shows), and

@@ -21,6 +21,12 @@ impl App {
             // Something changed and is already on screen. Save `self.settings`.
         }
     }
+    /// Every frame, after your pages.
+    fn over_every_page(&mut self, ui: &mut egui::Ui) {
+        if self.panel.show_editor(ui, &mut self.settings) {
+            // Someone saved a theme. Save `self.settings`.
+        }
+    }
 }
 ```
 
@@ -29,8 +35,13 @@ using. "Add theme" opens the rest, and "Import" there takes a theme's code or li
 a file or pasted JSON. "Create theme" starts from the theme in use or an image, and
 the whole app wears the new theme until it's saved or cancelled.
 
-Both open in windows over your app. Set `popup` to `false` to have them take the
-panel's place instead.
+The editor sits in the bottom right corner, and `show_editor` keeps it there while
+people visit your other pages to see the theme. It can be minimized, or fill the
+window. **Inspect** lets them click something in your app to find its colour. That
+works for anything egui draws in a colour of the theme. Without `show_editor` the
+editor closes up when your settings page does, and is there again when it returns.
+
+Set `popup` to `false` to have both take the panel's place instead.
 
 ## Your catalogue
 

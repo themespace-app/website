@@ -1,10 +1,23 @@
-//! A made-up notes app's settings, with the panel as one of the pages.
+//! A made-up notes app, with the panel as one of its settings pages.
 //! `cargo run -p themespace-egui --features online --example demo`
+//!
+//! `THEMESPACE_SERVER=http://localhost:5173` uses a ThemeSpace of your own, and keeps
+//! that sign-in apart from your real one.
 use eframe::egui::{
-    self, Align, Button, CentralPanel, Frame, Layout, Margin, Panel, RichText, ScrollArea, Ui, vec2,
+    self, Align, Button, CentralPanel, Frame, Layout, Margin, Panel, RichText, ScrollArea,
+    TextEdit, Ui, vec2,
 };
 use themespace_egui::{AppearancePanel, apply, themespace::Settings};
 
+const NOTES: [(&str, &str); 4] = [
+    (
+        "Trip to Lisbon",
+        "Book the train, and ask Ada about the flat.",
+    ),
+    ("Reading list", "Three chapters left before Friday."),
+    ("Garden", "Tomatoes want more light than the herbs do."),
+    ("Standup", "The import is done. Search is next."),
+];
 const PAGES: [&str; 4] = ["General", "Appearance", "Notifications", "About"];
 
 struct Demo {
@@ -12,6 +25,8 @@ struct Demo {
     panel: AppearancePanel,
     page: &'static str,
     options: [bool; 6],
+    note: usize,
+    text: String,
 }
 
 impl Demo {
@@ -28,20 +43,33 @@ impl Demo {
         first.or_default().insert(0, "Inter".to_owned());
         cc.egui_ctx.set_fonts(fonts);
         apply(&cc.egui_ctx, &settings);
+        let mut panel = AppearancePanel::default();
+        if let Ok(server) = std::env::var("THEMESPACE_SERVER") {
+            panel.server = server;
+            let file = std::env::temp_dir().join("themespace-demo-sign-in.json");
+            panel.login_file = Some(file);
+        }
         Self {
             settings,
-            panel: AppearancePanel::default(),
+            panel,
             page: "Appearance",
             options: [true, true, false, true, true, false],
+            note: 0,
+            text: "Train leaves at 9:40, platform 4.\n\nAda has the keys.".to_owned(),
         }
     }
 
     fn sidebar(&mut self, ui: &mut Ui) {
         ui.add_space(4.0);
-        ui.label(title("Settings", 17.0));
+        ui.label(title("Notes", 17.0));
         ui.add_space(12.0);
         ui.spacing_mut().item_spacing.y = 4.0;
-        for page in PAGES {
+        for page in ["All notes"].into_iter().chain(PAGES) {
+            if page == PAGES[0] {
+                ui.add_space(14.0);
+                ui.label(RichText::new("Settings").weak());
+                ui.add_space(2.0);
+            }
             let item = Button::selectable(self.page == page, page)
                 .min_size(vec2(ui.available_width(), 32.0))
                 .right_text("");
@@ -61,6 +89,7 @@ impl Demo {
             "Appearance" => {
                 self.panel.show(ui, &mut self.settings);
             }
+            "All notes" => self.notes(ui),
             "General" => {
                 row(ui, "Open at login", "Start Notes with the computer.", open);
                 row(
@@ -90,6 +119,43 @@ impl Demo {
                 ui.label("Notes 1.0, an example app. Only Appearance does something.");
             }
         }
+    }
+
+    /// The app itself, for seeing a theme where it's used.
+    fn notes(&mut self, ui: &mut Ui) {
+        let line = ui.visuals().widgets.noninteractive.bg_stroke;
+        for (i, (name, about)) in NOTES.iter().enumerate() {
+            let fill = match self.note == i {
+                true => ui.visuals().selection.bg_fill,
+                false => ui.visuals().faint_bg_color,
+            };
+            let card = Frame::new()
+                .fill(fill)
+                .stroke(line)
+                .corner_radius(ui.visuals().widgets.inactive.corner_radius)
+                .inner_margin(14.0);
+            let card = card.show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.add(egui::Label::new(RichText::new(*name).strong()).selectable(false));
+                ui.add(egui::Label::new(RichText::new(*about).weak()).selectable(false));
+            });
+            if card.response.interact(egui::Sense::click()).clicked() {
+                self.note = i;
+            }
+        }
+        ui.add_space(12.0);
+        ui.label(title(NOTES[self.note].0, 16.0));
+        ui.add(
+            TextEdit::multiline(&mut self.text)
+                .desired_width(f32::INFINITY)
+                .margin(12.0),
+        );
+        ui.horizontal(|ui| {
+            let _ = ui.button("Share");
+            let _ = ui.button("Delete");
+            ui.hyperlink_to("Open in browser", "https://example.com");
+            ui.colored_label(ui.visuals().warn_fg_color, "Not synced yet");
+        });
     }
 }
 
@@ -145,6 +211,8 @@ impl eframe::App for Demo {
                         ui.add_space(28.0);
                     });
             });
+        // The editor stays over every page while someone makes a theme.
+        self.panel.show_editor(ui, &mut self.settings);
     }
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         storage.set_string("appearance", serde_json::to_string(&self.settings).unwrap());

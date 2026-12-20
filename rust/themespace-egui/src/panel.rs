@@ -10,7 +10,9 @@ use themespace::{
 };
 
 use crate::{
-    color32, icon, look, picker,
+    color32, icon,
+    inspect::Inspector,
+    look, picker,
     picture::{self, CIRCLE},
     preview::Preview,
 };
@@ -54,8 +56,7 @@ pub struct AppearancePanel {
     pub library: bool,
     /// The sliders for size, contrast, menus, roundness and spacing.
     pub sliders: bool,
-    /// Adding and making themes in windows over the app, instead of in place
-    /// of the panel.
+    /// Adding and making themes over the app, instead of in place of the panel.
     pub popup: bool,
     /// Explore, codes and links from ThemeSpace, signing in and uploading. The
     /// server is asked only when someone uses one of them.
@@ -71,6 +72,8 @@ pub struct AppearancePanel {
     pub login_file: Option<std::path::PathBuf>,
     browser: Option<Browser>,
     editor: Option<Box<Editor>>,
+    /// The app draws the editor itself, with `show_editor`.
+    floats: bool,
     interface_open: bool,
     message: Option<Message>,
     #[cfg(feature = "online")]
@@ -81,6 +84,9 @@ pub struct AppearancePanel {
     saved: Saved,
     #[cfg(feature = "online")]
     login: Option<Login>,
+    /// The pass the panel was last drawn in, to notice someone coming back to it.
+    #[cfg(feature = "online")]
+    drawn_at: Option<u64>,
     #[cfg(feature = "online")]
     signing_in: Option<SigningIn>,
 }
@@ -219,6 +225,7 @@ impl Default for AppearancePanel {
             login_file: Login::file(),
             browser: None,
             editor: None,
+            floats: false,
             interface_open: false,
             message: None,
             #[cfg(feature = "online")]
@@ -230,6 +237,8 @@ impl Default for AppearancePanel {
             #[cfg(feature = "online")]
             login: None,
             #[cfg(feature = "online")]
+            drawn_at: None,
+            #[cfg(feature = "online")]
             signing_in: None,
         }
     }
@@ -240,21 +249,24 @@ impl AppearancePanel {
     /// returns `true`, which is when to save `settings`.
     ///
     /// While someone makes a theme the app wears it. It goes back to its own
-    /// when they cancel, or when the panel isn't drawn anymore.
+    /// when they cancel, or when neither this nor [`show_editor`](Self::show_editor)
+    /// is called anymore.
     pub fn show(&mut self, ui: &mut Ui, settings: &mut Settings) -> bool {
         let before = settings.clone();
         ui.spacing_mut().item_spacing.y = ui.spacing().item_spacing.y.max(6.0);
         #[cfg(feature = "online")]
         {
+            self.came_back(ui);
             self.finish_lookup(settings);
             self.finish_sign_in(ui);
         }
-        let worn = self.editor.as_ref().and_then(|e| e.worn.as_ref());
-        let colors = worn.unwrap_or(settings).colors(dark_or_light(ui));
+        let colors = self.colors(ui, settings);
         if self.popup {
             self.main(ui, settings, &colors);
             self.browser_window(ui, settings, &colors);
-            self.editor_window(ui, settings, &colors);
+            if !self.floats {
+                self.editor_window(ui, settings, &colors);
+            }
         } else if self.editor.is_some() {
             self.edit(ui, settings, &colors);
         } else if self.browser.is_some() {
@@ -265,6 +277,30 @@ impl AppearancePanel {
         let changed = *settings != before;
         self.wear(ui, settings, changed);
         changed
+    }
+
+    /// Keeps the theme editor over every page while someone makes a theme, so they
+    /// can see it where it's used. Call it every frame, after your pages. Returns
+    /// `true` when to save `settings`, as [`show`](Self::show) does.
+    ///
+    /// It draws nothing until someone makes or edits a theme.
+    pub fn show_editor(&mut self, ui: &Ui, settings: &mut Settings) -> bool {
+        self.floats = true;
+        if self.editor.is_none() || !self.popup {
+            return false;
+        }
+        let before = settings.clone();
+        let colors = self.colors(ui, settings);
+        self.editor_window(ui, settings, &colors);
+        let changed = *settings != before;
+        self.wear(ui, settings, changed);
+        changed
+    }
+
+    /// What the app wears now.
+    fn colors(&self, ui: &Ui, settings: &Settings) -> Colors {
+        let worn = self.editor.as_ref().and_then(|e| e.worn.as_ref());
+        worn.unwrap_or(settings).colors(dark_or_light(ui))
     }
 
     /// Puts the theme being made on the app, or the chosen ones.
@@ -324,6 +360,10 @@ impl AppearancePanel {
                 if self.message.is_some() {
                     ui.add_space(4.0);
                 }
+            }
+            #[cfg(feature = "online")]
+            if self.library && self.online {
+                self.account_card(ui, colors);
             }
             let list: Vec<Entry> = settings
                 .main_list()

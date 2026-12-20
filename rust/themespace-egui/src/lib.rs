@@ -3,6 +3,7 @@
 #[cfg(feature = "files")]
 mod files;
 mod icon;
+mod inspect;
 mod look;
 mod panel;
 mod picker;
