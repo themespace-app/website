@@ -3,7 +3,8 @@ use egui::{
     Stroke, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 use themespace::{
-    Appearance, CONTROLS, Color, Draft, Mode, ROLES, Settings, Tab, Theme, read_code, show_code,
+    Appearance, CONTROLS, Color, Colors, Draft, Mode, ROLES, Settings, Tab, Theme, read_code,
+    show_code,
 };
 
 use crate::picture::{self, CIRCLE};
@@ -17,6 +18,7 @@ use themespace::online::{self, Asked, Found, Login, Opened, SignIn};
 const PAGE: usize = 24;
 const CARD_WIDTH: f32 = 190.0;
 const CARD_HEIGHT: f32 = 122.0;
+const SECTION_GAP: f32 = 22.0;
 /// How long typing must rest before a search is sent.
 #[cfg(feature = "online")]
 const REST: f64 = 0.35;
@@ -210,9 +212,10 @@ impl AppearancePanel {
 
     fn main(&mut self, ui: &mut Ui, settings: &mut Settings) {
         if self.modes {
-            heading(ui, "Appearance");
+            heading(ui, "Mode");
+            ui.add_space(4.0);
             modes(ui, settings);
-            ui.add_space(12.0);
+            ui.add_space(SECTION_GAP);
         }
         if self.themes {
             ui.horizontal(|ui| {
@@ -229,16 +232,17 @@ impl AppearancePanel {
                     }
                 });
             });
+            ui.add_space(4.0);
             self.say(ui);
             let list: Vec<Theme> = settings.main_list().into_iter().cloned().collect();
             if let Some((i, act)) = self.grid(ui, settings, &list, false) {
                 self.act(ui, settings, &list[i], act);
             }
-            ui.add_space(12.0);
+            ui.add_space(SECTION_GAP);
         }
         if self.sliders {
             heading(ui, "Interface");
-            ui.add_space(4.0);
+            ui.add_space(14.0);
             sliders(ui, settings);
         }
     }
@@ -293,7 +297,7 @@ impl AppearancePanel {
         browsing: bool,
     ) -> Option<(usize, Act)> {
         let mut done = None;
-        let gap = 8.0;
+        let gap = 10.0;
         let width = ui.available_width();
         let columns = (((width + gap) / (CARD_WIDTH + gap)) as usize).max(1);
         let card_width = (width - gap * (columns - 1) as f32) / columns as f32;
@@ -1111,7 +1115,7 @@ fn step_box(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
 
 /// System, light and dark, each a picture of the themes chosen for it.
 fn modes(ui: &mut Ui, settings: &mut Settings) {
-    let gap = 8.0;
+    let gap = 10.0;
     let width = (ui.available_width() - gap * 2.0) / 3.0;
     let picture = (width * 0.56).min(140.0);
     let height = picture + 38.0;
@@ -1212,8 +1216,13 @@ fn sliders(ui: &mut Ui, settings: &mut Settings) {
             // A steady column, so sliders line up whatever the number is.
             let used = value.rect.width();
             ui.add_space((48.0 - used).max(0.0));
-            let slider = ui.add(
-                Slider::from_get_set(control.range.clone(), |new| {
+            let colors = settings.colors(appearance);
+            // Narrow windows keep room for "Reset" and the label.
+            let width = (ui.available_width() - 60.0).clamp(80.0, 150.0);
+            let slider = ui.scope(|ui| {
+                quiet_slider(ui, &colors);
+                ui.spacing_mut().slider_width = width;
+                let slider = Slider::from_get_set(control.range.clone(), |new| {
                     // egui also writes the value back when nobody moved it.
                     if let Some(new) = new
                         && new != control.get(settings, appearance)
@@ -1221,12 +1230,19 @@ fn sliders(ui: &mut Ui, settings: &mut Settings) {
                         control.set(settings, new);
                     }
                     control.get(settings, appearance)
-                })
-                .step_by(control.step)
-                .trailing_fill(true)
-                .show_value(false),
-            );
+                });
+                ui.add(
+                    slider
+                        .step_by(control.step)
+                        .trailing_fill(true)
+                        .handle_shape(egui::style::HandleShape::Circle)
+                        .show_value(false),
+                )
+            });
+            let slider = slider.inner;
             let now = control.get(settings, appearance);
+            let (low, high) = (*control.range.start(), *control.range.end());
+            slider_handle(ui, &slider, ((now - low) / (high - low)) as f32, &colors);
             slider.widget_info(|| WidgetInfo::slider(ui.is_enabled(), now, control.label));
             if control.is_changed(settings) {
                 let reset = ui
@@ -1240,6 +1256,43 @@ fn sliders(ui: &mut Ui, settings: &mut Settings) {
             }
         });
         // More than a label keeps from its own hint, so the pairs stay apart.
-        ui.add_space(8.0);
+        ui.add_space(14.0);
     }
+}
+
+/// A thin track, filled up to the handle in the theme's accent.
+fn quiet_slider(ui: &mut Ui, colors: &Colors) {
+    ui.spacing_mut().interact_size.y = 18.0;
+    ui.spacing_mut().slider_rail_height = 5.0;
+    let visuals = ui.visuals_mut();
+    visuals.selection.bg_fill = crate::color32(colors.accent_fill);
+    let widgets = &mut visuals.widgets;
+    widgets.inactive.bg_fill = crate::color32(colors.selection);
+    for state in [
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+    ] {
+        state.fg_stroke = Stroke::NONE;
+    }
+}
+
+/// Drawn over egui's own handle, which can't be another colour than the track.
+fn slider_handle(ui: &Ui, slider: &Response, at: f32, colors: &Colors) {
+    // Where egui puts it.
+    let radius = slider.rect.height() / 2.5;
+    let x = egui::lerp(slider.rect.x_range().shrink(radius), at);
+    let edge = if slider.has_focus() {
+        Stroke::new(2.0, crate::color32(colors.foreground))
+    } else {
+        let width = if slider.hovered() || slider.dragged() {
+            2.0
+        } else {
+            1.0
+        };
+        Stroke::new(width, crate::color32(colors.accent_fill))
+    };
+    let fill = crate::color32(colors.background);
+    ui.painter()
+        .circle(pos2(x, slider.rect.center().y), radius, fill, edge);
 }

@@ -16,7 +16,7 @@ export function Modes({ settings, onChange }: Change & { settings: Settings }) {
   const id = useId();
   return (
     <fieldset className="tsp-section">
-      <legend>Appearance</legend>
+      <legend>Mode</legend>
       <div className="tsp-tiles">
         {tiles.map(({ mode, label, show }) => (
           <label key={mode} className="tsp-tile">

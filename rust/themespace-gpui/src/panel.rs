@@ -735,7 +735,7 @@ impl AppearancePanel {
             .iter()
             .map(|(theme, code)| self.card(theme, code.clone(), browsing, cx))
             .collect();
-        div().grid().grid_cols(3).gap_2().children(cards)
+        div().grid().grid_cols(3).gap(px(10.)).children(cards)
     }
 
     fn card(
@@ -896,12 +896,12 @@ impl AppearancePanel {
     }
 
     fn main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let mut page = v_flex().gap_5();
+        let mut page = v_flex().gap_7();
         if self.modes {
             page = page.child(
                 v_flex()
-                    .gap_2()
-                    .child(heading("Appearance"))
+                    .gap(px(10.))
+                    .child(heading("Mode"))
                     .child(self.mode_tiles(cx)),
             );
         }
@@ -934,7 +934,7 @@ impl AppearancePanel {
                 );
             page = page.child(
                 v_flex()
-                    .gap_2()
+                    .gap(px(10.))
                     .child(
                         h_flex()
                             .justify_between()
@@ -948,7 +948,7 @@ impl AppearancePanel {
         if self.sliders {
             page = page.child(
                 v_flex()
-                    .gap_3()
+                    .gap_5()
                     .child(heading("Interface"))
                     .children(self.slider_rows(window, cx)),
             );
@@ -1018,7 +1018,7 @@ impl AppearancePanel {
                 .on_click(cx.listener(move |this, _, _, cx| this.change(cx, |s| s.mode = value)))
                 .test_support()
         });
-        div().grid().grid_cols(3).gap_2().children(tiles)
+        div().grid().grid_cols(3).gap(px(10.)).children(tiles)
     }
 
     fn slider_rows(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
@@ -1048,7 +1048,7 @@ impl AppearancePanel {
                 .child(
                     Slider::new(state)
                         .accessibility_label(control.label)
-                        .w(px(140.)),
+                        .w(px(150.)),
                 )
                 .child(
                     div()
