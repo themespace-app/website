@@ -112,6 +112,17 @@ impl AppearancePanel {
                     {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
                     }
+                    // It says so for a moment, without moving anything.
+                    let id = egui::Id::unique("themespace-copied-sign-in-link");
+                    let now = ui.input(|i| i.time);
+                    let at = ui.data(|d| d.get_temp::<f64>(id));
+                    let recent = at.is_some_and(|at| now - at < 2.0);
+                    let label = if recent { "Copied" } else { "Copy link" };
+                    if ui.button(label).clicked() {
+                        ui.ctx().copy_text(asked.page().to_owned());
+                        ui.data_mut(|d| d.insert_temp(id, now));
+                        ui.ctx().request_repaint_after_secs(2.0);
+                    }
                     cancel = ui.button("Cancel").clicked();
                     ui.add(egui::Spinner::new().size(14.0));
                     ui.label(RichText::new("Waiting for you to approve it…").weak());

@@ -88,7 +88,9 @@ The code of a private theme opens once its owner signs in to ThemeSpace in their
 browser. That sign-in is shared with the `themespace` command and every other app
 with this panel on the computer, and can only read their saved themes, fonts and
 name. Set `login_file` to another file to keep your app's sign-in apart, or to
-`None` to never ask.
+`None` to never ask. The panel opens pages and copies codes and links through
+egui, so in eframe keep the `links` and `clipboard` features on (they are by
+default).
 
 Most themes are from
 [Tinted Theming](https://github.com/tinted-theming/schemes), and the layout

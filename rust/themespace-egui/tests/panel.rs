@@ -904,6 +904,20 @@ mod online {
     }
 
     #[test]
+    fn the_sign_in_link_can_be_copied_when_no_browser_opens() {
+        let address = waiting_server();
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.state_mut().panel.server = address.clone();
+        h.state_mut().panel.login_file = Some(login_file("copied"));
+        h.run();
+        press(&mut h, "Sign in");
+        wait_for(&mut h, "WDJB-MJHT");
+        assert_eq!(copies(&mut h, "Copy link"), format!("{address}/device"));
+        h.run_steps(2);
+        h.get_by_label("Copied");
+    }
+
+    #[test]
     fn a_sign_in_can_be_cancelled_or_have_ended() {
         let (address, asked) = server();
         let file = login_file("ended");
