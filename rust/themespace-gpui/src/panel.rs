@@ -1,15 +1,15 @@
 use gpui_kit::{
-    App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, Hsla,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, Role as Kind, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Task, WeakEntity, Window,
+    AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter,
+    FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    Role as Kind, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
+    Window,
     base::TestSupportExt as _,
     component::{
-        ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _,
+        ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
         button::{Button, ButtonVariants as _},
-        color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
         h_flex,
-        input::{Input, InputEvent, InputState},
-        menu::{DropdownMenu as _, PopupMenuItem},
+        input::{InputEvent, InputState, TextareaState},
+        scroll::ScrollableElement as _,
         slider::{Slider, SliderEvent, SliderState, SliderValue},
         spinner::Spinner,
         v_flex,
@@ -19,17 +19,26 @@ use gpui_kit::{
     px, relative,
 };
 #[cfg(feature = "online")]
-use themespace::online::{self, Asked, Found, Login, Opened, SignIn};
+use themespace::online::{self, Found, Login, SignIn};
 use themespace::{
-    Appearance, CONTROLS, Color, Control, Draft, Mode, ROLES, Role, Settings, Tab, Theme,
-    read_code, show_code,
+    Appearance, CONTROLS, Color, Control, Draft, Mode, Pasted, Settings, Tab, Theme, show_code,
 };
 
 use crate::{
-    apply, hsla,
-    picture::{self, CIRCLE, Circles},
+    apply, icon,
+    picture::{self, Circles},
     settings,
 };
+
+mod account;
+mod browse;
+mod card;
+mod editor;
+mod import;
+#[cfg(feature = "online")]
+mod sign_in;
+
+use editor::Editor;
 
 /// Cards shown before "Show more".
 const PAGE: usize = 24;
@@ -42,8 +51,8 @@ pub struct Changed;
 const SIGN_OUT_HINT: &str =
     "Also signs out the themespace command and other apps that share this sign-in";
 
-/// The appearance settings for an app: light or dark, the themes, a browser
-/// and an editor for more, and the sliders.
+/// The appearance settings for an app: light or dark, the themes, a window to
+/// add more and an editor to make them, and the sliders.
 pub struct AppearancePanel {
     /// System, light or dark.
     pub modes: bool,
@@ -53,11 +62,11 @@ pub struct AppearancePanel {
     pub library: bool,
     /// The sliders for size, contrast, menus and roundness.
     pub sliders: bool,
-    /// Looking up codes and the Explore tab. Nothing is asked of the server
-    /// until someone uses one of them.
+    /// Explore, codes and links from ThemeSpace, signing in and uploading. The
+    /// server is asked only when someone uses one of them.
     #[cfg(feature = "online")]
     pub online: bool,
-    /// Where codes and Explore come from.
+    /// Where codes and published themes come from.
     #[cfg(feature = "online")]
     pub server: String,
     /// Where the person's ThemeSpace sign-in is kept, for the codes of their
@@ -65,19 +74,32 @@ pub struct AppearancePanel {
     /// on this computer use. `None` never asks anyone to sign in.
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
-    page: Page,
+    browser: Option<Browser>,
+    editor: Option<Box<Editor>>,
+    /// The app draws the editor itself, with `over_every_page`.
+    floats: bool,
+    interface_open: bool,
     message: Option<Message>,
     controls: Vec<(Control, Entity<SliderState>)>,
     search: Entity<InputState>,
-    entry: Entity<InputState>,
+    code: Entity<InputState>,
+    json: Entity<TextareaState>,
     name: Entity<InputState>,
     circles: Circles,
-    /// A code being looked up.
-    lookup: Option<Task<()>>,
+    /// A file window, or a file being read.
+    file: Option<Task<()>>,
     #[cfg(feature = "online")]
     explore: Explore,
     #[cfg(feature = "online")]
+    lookup: Option<Task<()>>,
+    #[cfg(feature = "online")]
+    saved: Saved,
+    #[cfg(feature = "online")]
     login: Option<Login>,
+    /// The file and server `login` was read for. Reading again when the window
+    /// is used again notices another app signing in or out.
+    #[cfg(feature = "online")]
+    login_read: Option<(Option<std::path::PathBuf>, String)>,
     #[cfg(feature = "online")]
     signing_in: Option<SigningIn>,
     _subscriptions: Vec<Subscription>,
@@ -87,6 +109,8 @@ pub struct AppearancePanel {
 struct SigningIn {
     /// What to approve, once the server has given a code.
     shown: Option<SignIn>,
+    /// "Copy link" says "Copied" until this is dropped.
+    copied: Option<Task<()>>,
     /// Dropping it stops asking.
     _task: Task<()>,
 }
@@ -100,18 +124,11 @@ enum Message {
     Locked(SharedString, String),
 }
 
-enum Page {
-    Main,
-    Browse { tab: Tab, shown: usize },
-    Edit(Box<Editor>),
-}
-
-struct Editor {
-    draft: Draft,
-    appearance: Appearance,
-    /// A picker and a typed code for each of [`ROLES`].
-    colors: Vec<(Entity<ColorPickerState>, Entity<InputState>)>,
-    _subscriptions: Vec<Subscription>,
+/// "Add a theme", while it's open.
+struct Browser {
+    tab: Tab,
+    shown: usize,
+    importing: bool,
 }
 
 #[cfg(feature = "online")]
@@ -125,12 +142,73 @@ struct Explore {
     task: Option<Task<()>>,
 }
 
+/// The themes of the account someone's signed in to.
+#[cfg(feature = "online")]
+#[derive(Default)]
+struct Saved {
+    /// `None` until they've arrived.
+    found: Option<Vec<Found>>,
+    problem: Option<SharedString>,
+    task: Option<Task<()>>,
+}
+
+/// A theme to show a card of.
+#[derive(Clone)]
+struct Entry {
+    theme: Theme,
+    code: Option<String>,
+    private: bool,
+}
+
+impl Entry {
+    fn here(settings: &Settings, theme: &Theme) -> Self {
+        let added = settings.added().iter().find(|a| a.theme.id == theme.id);
+        Self {
+            theme: theme.clone(),
+            code: settings.code(&theme.id).map(str::to_owned),
+            private: added.is_some_and(|a| a.private),
+        }
+    }
+}
+
+#[cfg(feature = "online")]
+impl From<&Found> for Entry {
+    fn from(found: &Found) -> Self {
+        Self {
+            theme: found.theme.clone(),
+            code: Some(found.code.clone()),
+            private: found.private,
+        }
+    }
+}
+
+/// What someone did to a card.
+#[derive(Clone)]
+enum Act {
+    Use(Option<Appearance>),
+    Customize,
+    Edit,
+    CopyCode(String),
+    #[cfg(feature = "online")]
+    CopyLink(String),
+    CopyJson,
+    #[cfg(feature = "online")]
+    Upload,
+    Remove,
+}
+
 impl EventEmitter<Changed> for AppearancePanel {}
 
 impl AppearancePanel {
     /// Call [`apply`] before making one.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut subscriptions = vec![cx.on_release(|this, cx| this.circles.clear(cx))];
+        let mut subscriptions = vec![cx.on_release(|this, cx| {
+            this.circles.clear(cx);
+            // Nobody is left with colours they never chose.
+            if this.editor.is_some() {
+                apply(settings(cx).clone(), cx);
+            }
+        })];
         let shown = shown(cx);
         let controls = CONTROLS
             .into_iter()
@@ -159,29 +237,48 @@ impl AppearancePanel {
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
         let search = input("Search names and authors");
-        let entry = input("KQMX-HTZR, or a theme's JSON");
-        let name = input("Name");
+        let code = input("KQMX-HTZR");
+        let name = input("Rosewood");
+        let json = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(7)
+                .placeholder(import::EXAMPLE)
+        });
         subscriptions.push(cx.subscribe(&search, |this, _, event, cx| {
             if matches!(event, InputEvent::Change) {
-                if let Page::Browse { shown, .. } = &mut this.page {
-                    *shown = PAGE;
+                if let Some(browser) = &mut this.browser {
+                    browser.shown = PAGE;
                 }
                 this.load_explore(true, cx);
                 cx.notify();
             }
         }));
-        subscriptions.push(cx.subscribe(&entry, |this, _, event, cx| match event {
+        subscriptions.push(cx.subscribe(&code, |this, _, event, cx| match event {
             InputEvent::Change => {
                 this.message = None;
                 cx.notify();
             }
-            InputEvent::PressEnter { .. } => this.add(cx),
+            InputEvent::PressEnter { .. } => this.import_entered(cx),
             _ => {}
         }));
-        subscriptions.push(cx.subscribe(&name, |this, name, event, cx| {
-            if let (Page::Edit(editor), InputEvent::Change) = (&mut this.page, event) {
-                editor.draft.name = name.read(cx).value().to_string();
+        subscriptions.push(cx.subscribe(&json, |this, _, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.message = None;
+                cx.notify();
             }
+        }));
+        subscriptions.push(cx.subscribe(&name, |this, name, event, cx| {
+            if let (Some(editor), InputEvent::Change) = (&mut this.editor, event) {
+                editor.draft.name = name.read(cx).value().to_string();
+                this.message = None;
+                cx.notify();
+            }
+        }));
+        #[cfg(feature = "online")]
+        subscriptions.push(cx.observe_window_activation(window, |this, _, cx| {
+            // Another app may have signed in or out meanwhile.
+            this.login_read = None;
+            cx.notify();
         }));
         Self {
             modes: true,
@@ -194,18 +291,28 @@ impl AppearancePanel {
             server: online::SERVER.to_owned(),
             #[cfg(feature = "online")]
             login_file: Login::file(),
-            page: Page::Main,
+            browser: None,
+            editor: None,
+            floats: false,
+            interface_open: false,
             message: None,
             controls,
             search,
-            entry,
+            code,
+            json,
             name,
             circles: Circles::default(),
-            lookup: None,
+            file: None,
             #[cfg(feature = "online")]
             explore: Explore::default(),
             #[cfg(feature = "online")]
+            lookup: None,
+            #[cfg(feature = "online")]
+            saved: Saved::default(),
+            #[cfg(feature = "online")]
             login: None,
+            #[cfg(feature = "online")]
+            login_read: None,
             #[cfg(feature = "online")]
             signing_in: None,
             _subscriptions: subscriptions,
@@ -218,703 +325,43 @@ impl AppearancePanel {
         if next != *settings(cx) {
             apply(next, cx);
             cx.emit(Changed);
-            cx.notify();
-        }
-    }
-
-    /// Goes to another page. Whatever was said belonged to this one.
-    fn open(&mut self, page: Page, cx: &mut Context<Self>) {
-        self.page = page;
-        self.message = None;
-        #[cfg(feature = "online")]
-        {
-            self.signing_in = None;
-        }
-        self.circles.clear(cx);
-        cx.notify();
-    }
-
-    fn open_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        #[cfg(feature = "online")]
-        {
-            // Another app may have signed in or out since.
-            let file = self.login_file.as_deref().filter(|_| self.online);
-            self.login = file.and_then(|file| Login::load(file, &self.server));
-        }
-        for input in [&self.search, &self.entry] {
-            input.update(cx, |input, cx| input.set_value("", window, cx));
-        }
-        let (tab, shown) = (Tab::All, PAGE);
-        self.open(Page::Browse { tab, shown }, cx);
-    }
-
-    fn open_editor(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = shown(cx);
-        let appearance = match draft.theme().palette(shown) {
-            Some(_) => shown,
-            None => draft.theme().default_appearance(),
-        };
-        let mut subscriptions = Vec::new();
-        let colors = ROLES
-            .iter()
-            .map(|role| {
-                let color = draft.color(role, appearance).unwrap_or(Color::hex(0));
-                let picker =
-                    cx.new(|cx| ColorPickerState::new(window, cx).default_value(hsla(color)));
-                let code =
-                    cx.new(|cx| InputState::new(window, cx).default_value(color.to_string()));
-                let field = code.clone();
-                subscriptions.push(cx.subscribe_in(
-                    &picker,
-                    window,
-                    move |this, _, event, window, cx| {
-                        if let ColorPickerEvent::Change(Some(picked)) = event
-                            && let Some(color) = this.recolor(role, solid(*picked), cx)
-                        {
-                            let text = color.to_string();
-                            field.update(cx, |field, cx| field.set_value(text, window, cx));
-                        }
-                    },
-                ));
-                let swatch = picker.clone();
-                subscriptions.push(cx.subscribe_in(
-                    &code,
-                    window,
-                    move |this, code, event, window, cx| {
-                        if let InputEvent::Change = event
-                            && let Some(color) = code.read(cx).value().parse().ok()
-                            && let Some(color) = this.recolor(role, color, cx)
-                        {
-                            swatch.update(cx, |s, cx| s.set_value(hsla(color), window, cx));
-                        }
-                    },
-                ));
-                (picker, code)
-            })
-            .collect();
-        let name = draft.name.clone();
-        self.name
-            .update(cx, |input, cx| input.set_value(name, window, cx));
-        let editor = Editor {
-            draft,
-            appearance,
-            colors,
-            _subscriptions: subscriptions,
-        };
-        self.open(Page::Edit(Box::new(editor)), cx);
-    }
-
-    /// Shows the light or the dark colours in the editor.
-    fn edit_appearance(
-        &mut self,
-        appearance: Appearance,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Page::Edit(editor) = &mut self.page else {
-            return;
-        };
-        editor.appearance = appearance;
-        for (role, (picker, code)) in ROLES.iter().zip(&editor.colors) {
-            if let Some(color) = editor.draft.color(role, appearance) {
-                picker.update(cx, |state, cx| state.set_value(hsla(color), window, cx));
-                code.update(cx, |state, cx| {
-                    state.set_value(color.to_string(), window, cx);
-                });
-            }
+            // The theme being made stays on.
+            self.wear(cx);
         }
         cx.notify();
     }
 
-    /// Gives a role its colour. Nothing comes back when it already had it.
-    fn recolor(&mut self, role: &Role, color: Color, cx: &mut Context<Self>) -> Option<Color> {
-        let Page::Edit(editor) = &mut self.page else {
-            return None;
-        };
-        if editor.draft.color(role, editor.appearance) == Some(color) {
-            return None;
-        }
-        editor.draft.set_color(role, editor.appearance, color);
-        cx.notify();
-        Some(color)
-    }
-
-    fn save(&mut self, cx: &mut Context<Self>) {
-        let Page::Edit(editor) = &self.page else {
-            return;
-        };
-        let mut next = settings(cx).clone();
-        match next.save(editor.draft.clone()) {
-            Ok(id) => {
-                let text = format!("Saved {}.", name_of(&next, &id));
-                self.open(Page::Main, cx);
-                self.change(cx, |s| *s = next);
-                self.message = Some(Message::Done(text.into()));
-            }
-            Err(error) => self.message = Some(Message::Problem(error.to_string().into())),
-        }
-        cx.notify();
-    }
-
-    /// Adds what was typed: a code, or a theme's JSON.
-    fn add(&mut self, cx: &mut Context<Self>) {
-        let text = self.entry.read(cx).value();
-        let text = text.trim();
-        if text.is_empty() || self.lookup.is_some() || self.is_signing_in() {
-            return;
-        }
-        if let Some(code) = read_code(text) {
-            return match Theme::by_code(&code) {
-                Some(theme) => self.added(theme.clone(), None, cx),
-                None => self.look_up(code, cx),
-            };
-        }
-        let problem = if text.starts_with('{') {
-            match Theme::from_json(text) {
-                Ok(theme) => return self.added(theme, None, cx),
-                Err(error) => error.to_string(),
-            }
-        } else {
-            "That isn't a theme code or a theme's JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR."
-                .to_owned()
-        };
-        self.message = Some(Message::Problem(problem.into()));
-        cx.notify();
-    }
-
-    /// Uses a theme someone asked for by code or file, and shows it.
-    fn added(&mut self, theme: Theme, code: Option<String>, cx: &mut Context<Self>) {
-        let mut text = String::new();
-        self.change(cx, |s| {
-            let id = s.add(theme, code);
-            text = format!("Now using {}.", name_of(s, &id));
-        });
-        if matches!(self.page, Page::Browse { .. }) {
-            self.open(Page::Main, cx);
-        }
+    fn tell(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.message = Some(Message::Done(text.into()));
         cx.notify();
     }
 
-    #[cfg(feature = "online")]
-    fn look_up(&mut self, code: String, cx: &mut Context<Self>) {
-        if !self.online {
-            return self.unknown(&code, cx);
-        }
-        let (server, login, wanted) = (self.server.clone(), self.login.clone(), code.clone());
-        let asked = cx
-            .background_executor()
-            .spawn(async move { online::by_code(&server, &wanted, login.as_ref()) });
-        self.message = None;
-        self.lookup = Some(cx.spawn(async move |this, cx| {
-            let answer = asked.await;
-            // The panel may be gone by now.
-            let _ = this.update(cx, |this, cx| {
-                this.lookup = None;
-                match answer {
-                    Ok(Opened::Theme(found)) => {
-                        return this.added(found.theme, Some(found.code), cx);
-                    }
-                    Ok(nothing) => {
-                        let text = nothing.problem(&code).unwrap_or_default().into();
-                        if nothing == Opened::SignInEnded {
-                            this.sign_out(cx);
-                        }
-                        this.message = Some(match this.login {
-                            None if this.login_file.is_some() => Message::Locked(text, code),
-                            _ => Message::Problem(text),
-                        });
-                    }
-                    Err(error) => this.message = Some(Message::Problem(error.to_string().into())),
-                }
-                cx.notify();
-            });
-        }));
-        cx.notify();
-    }
-    #[cfg(not(feature = "online"))]
-    fn look_up(&mut self, code: String, cx: &mut Context<Self>) {
-        self.unknown(&code, cx);
-    }
-
-    /// Asks for a code to approve, shows it, and tries `code` again once it's approved.
-    #[cfg(feature = "online")]
-    fn sign_in(&mut self, code: String, cx: &mut Context<Self>) {
-        let Some(file) = self.login_file.clone() else {
-            return;
-        };
-        let server = self.server.clone();
-        let task = cx.spawn(async move |this, cx| {
-            let work = cx.background_executor().clone();
-            let mut answer = match work.spawn(async move { SignIn::start(&server) }).await {
-                Ok(asked) => Asked::NotYet(asked),
-                Err(error) => Asked::Stopped(error),
-            };
-            let mut opened = false;
-            while let Asked::NotYet(asked) = answer {
-                let shown = asked.clone();
-                let showing = this.update(cx, |this, cx| {
-                    if !opened {
-                        cx.open_url(shown.page());
-                    }
-                    if let Some(signing_in) = &mut this.signing_in {
-                        signing_in.shown = Some(shown);
-                    }
-                    cx.notify();
-                });
-                if showing.is_err() {
-                    return;
-                }
-                opened = true;
-                work.timer(asked.wait()).await;
-                let file = file.clone();
-                answer = work.spawn(async move { asked.ask(&file) }).await;
-            }
-            let _ = this.update(cx, |this, cx| {
-                match answer {
-                    Asked::Approved(login) => {
-                        this.login = Some(login);
-                        this.look_up(code, cx);
-                    }
-                    Asked::Stopped(error) => {
-                        this.message = Some(Message::Problem(error.to_string().into()));
-                    }
-                    Asked::NotYet(_) => {}
-                }
-                cx.notify();
-                // Last, because it drops this task.
-                this.signing_in = None;
-            });
-        });
-        self.message = None;
-        self.signing_in = Some(SigningIn {
-            shown: None,
-            _task: task,
-        });
-        cx.notify();
-    }
-
-    #[cfg(feature = "online")]
-    fn sign_out(&mut self, cx: &mut Context<Self>) {
-        if let (Some(login), Some(file)) = (self.login.take(), self.login_file.clone()) {
-            let forget = async move { login.sign_out(&file) };
-            cx.background_executor().spawn(forget).detach();
-        }
-        cx.notify();
-    }
-
-    fn is_signing_in(&self) -> bool {
-        #[cfg(feature = "online")]
-        return self.signing_in.is_some();
-        #[cfg(not(feature = "online"))]
-        false
-    }
-
-    /// Offers to sign in, or shows the code to approve.
-    #[cfg(feature = "online")]
-    fn sign_in_rows(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let muted = cx.theme().muted_foreground;
-        if let Some(Message::Locked(_, code)) = &self.message {
-            let code = code.clone();
-            return Some(
-                step_box(h_flex(), cx)
-                    .child("If it's one of your private themes, sign in to add it.")
-                    .child(
-                        Button::new("themespace-sign-in")
-                            .label("Sign in")
-                            .primary()
-                            .small()
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.sign_in(code.clone(), cx)),
-                            ),
-                    ),
-            );
-        }
-        let signing_in = self.signing_in.as_ref()?;
-        let cancel = Button::new("themespace-cancel-sign-in")
-            .label("Cancel")
-            .outline()
-            .small()
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.signing_in = None;
-                cx.notify();
-            }));
-        let spinner = Spinner::new().icon(picture::loader()).small();
-        let Some(asked) = &signing_in.shown else {
-            return Some(
-                step_box(h_flex(), cx)
-                    .child(spinner)
-                    .child("Getting a code from ThemeSpace…")
-                    .child(cancel),
-            );
-        };
-        let (code, page) = (asked.code(), asked.page().to_owned());
-        Some(
-            step_box(v_flex(), cx)
-                .child(format!(
-                    "Check that your browser shows this sign-in code, then approve it. If nothing opened, go to {}.",
-                    asked.address()
-                ))
-                .child(
-                    div()
-                        .id("themespace-sign-in-code")
-                        .role(Kind::Status)
-                        .aria_label(code.clone())
-                        .font_family(cx.theme().mono_font_family.clone())
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_2xl()
-                        .child(code)
-                        .test_support(),
-                )
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .child(
-                            Button::new("themespace-open-page")
-                                .label("Open browser again")
-                                .primary()
-                                .small()
-                                .on_click(move |_, _, cx| cx.open_url(&page)),
-                        )
-                        .child(cancel)
-                        .child(spinner)
-                        .child(
-                            div()
-                                .text_color(muted)
-                                .child("Waiting for you to approve it…"),
-                        ),
-                ),
-        )
-    }
-    #[cfg(not(feature = "online"))]
-    fn sign_in_rows(&self, _: &mut Context<Self>) -> Option<Div> {
-        None
-    }
-
-    #[cfg(feature = "online")]
-    fn signed_in(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let who = match self.login.as_ref()?.name() {
-            Some(name) => format!("Signed in as {name}"),
-            None => "Signed in to ThemeSpace".to_owned(),
-        };
-        let who = SharedString::from(who);
-        Some(
-            h_flex()
-                .min_w_0()
-                .gap_3()
-                .text_sm()
-                .child(
-                    div()
-                        .id("themespace-account")
-                        .role(Kind::Status)
-                        .aria_label(who.clone())
-                        .min_w_0()
-                        .truncate()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(who)
-                        .test_support(),
-                )
-                .child(
-                    Button::new("themespace-sign-out")
-                        .label("Sign out")
-                        .tooltip(SIGN_OUT_HINT)
-                        .outline()
-                        .small()
-                        .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
-                ),
-        )
-    }
-    #[cfg(not(feature = "online"))]
-    fn signed_in(&self, _: &mut Context<Self>) -> Option<Div> {
-        None
-    }
-
-    fn unknown(&mut self, code: &str, cx: &mut Context<Self>) {
-        let text = format!("This app has no theme with the code {}.", show_code(code));
+    fn problem(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.message = Some(Message::Problem(text.into()));
         cx.notify();
     }
 
-    #[cfg(not(feature = "online"))]
-    fn load_explore(&mut self, _: bool, _: &mut Context<Self>) {}
-    /// Fetches what Explore shows for the search, after typing rests.
-    #[cfg(feature = "online")]
-    fn load_explore(&mut self, typing: bool, cx: &mut Context<Self>) {
-        let on_tab = matches!(
-            self.page,
-            Page::Browse {
-                tab: Tab::Explore,
-                ..
-            }
-        );
-        let query = self.search.read(cx).value().trim().to_owned();
-        if !on_tab || self.explore.loaded.as_ref() == Some(&query) {
-            return;
-        }
-        let server = self.server.clone();
-        self.explore.problem = None;
-        self.explore.task = Some(cx.spawn(async move |this, cx| {
-            if typing {
-                let rest = std::time::Duration::from_millis(350);
-                cx.background_executor().timer(rest).await;
-            }
-            let asked = query.clone();
-            let answer = cx
-                .background_executor()
-                .spawn(async move { online::explore(&server, &asked) })
-                .await;
-            let _ = this.update(cx, |this, cx| {
-                match answer {
-                    Ok(found) => {
-                        this.explore.found = found;
-                        this.explore.loaded = Some(query);
-                    }
-                    Err(error) => {
-                        this.explore.found.clear();
-                        this.explore.loaded = None;
-                        this.explore.problem = Some(error.to_string().into());
-                    }
-                }
-                this.explore.task = None;
-                cx.notify();
-            });
-        }));
-        cx.notify();
-    }
-
-    fn is_online(&self) -> bool {
-        #[cfg(feature = "online")]
-        return self.online;
-        #[cfg(not(feature = "online"))]
-        false
-    }
-
-    /// The themes a tab shows, with the codes of ones that aren't here yet.
-    fn list(&self, tab: Tab, cx: &App) -> Vec<(Theme, Option<String>)> {
-        #[cfg(feature = "online")]
-        if tab == Tab::Explore {
-            let found = self.explore.found.iter();
-            return found
-                .map(|f| (f.theme.clone(), Some(f.code.clone())))
-                .collect();
-        }
-        let query = self.search.read(cx).value();
-        let found = settings(cx).search(tab, &query);
-        found.into_iter().map(|t| (t.clone(), None)).collect()
-    }
-
-    /// Uses a card's theme, for one appearance or every one it has.
-    fn choose(
-        &mut self,
-        theme: &Theme,
-        code: &Option<String>,
-        only: Option<Appearance>,
-        cx: &mut Context<Self>,
-    ) {
-        self.message = None;
-        self.change(cx, |s| {
-            let id = match code {
-                Some(code) => s.insert(theme.clone(), Some(code.clone())),
-                None => theme.id.clone(),
-            };
-            match only {
-                Some(appearance) => s.choose_for(&id, appearance),
-                None => s.choose(&id),
-            }
-        });
-        cx.notify();
-    }
-
-    fn cards(
-        &mut self,
-        list: &[(Theme, Option<String>)],
-        browsing: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let cards: Vec<_> = list
-            .iter()
-            .map(|(theme, code)| self.card(theme, code.clone(), browsing, cx))
-            .collect();
-        div().grid().grid_cols(3).gap(px(10.)).children(cards)
-    }
-
-    fn card(
-        &mut self,
-        theme: &Theme,
-        code: Option<String>,
-        browsing: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let id = |part: &str| SharedString::from(format!("theme-{}{part}", theme.id));
-        let used = |appearance, cx: &App| settings(cx).uses(&theme.id, appearance);
-        let both = used(Appearance::Light, cx) && used(Appearance::Dark, cx);
-        let circles: Vec<_> = [Appearance::Light, Appearance::Dark]
-            .into_iter()
-            .filter_map(|appearance| {
-                let image = self.circles.get(theme, appearance)?;
-                let word = word(appearance);
-                let selected = used(appearance, cx);
-                let (theme, code) = (theme.clone(), code.clone());
-                let hovered = cx.theme().muted_foreground;
-                Some(
-                    div()
-                        .id(id(&format!("-{word}")))
-                        .role(Kind::Button)
-                        .aria_label(format!("Use {} for {word}", theme.name))
-                        .aria_selected(selected)
-                        .tab_index(0)
-                        .relative()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .size(px(CIRCLE + 12.))
-                        .rounded_full()
-                        .border_2()
-                        .border_color(gpui_kit::transparent_black())
-                        .when(!selected, |d| d.hover(|d| d.border_color(hovered)))
-                        .focus_visible(|d| d.border_color(hovered))
-                        .cursor_pointer()
-                        .child(picture::circle_image(image))
-                        .when(selected, |d| {
-                            // Its own border would be drawn over the badge.
-                            d.child(picture::ring(cx))
-                                .child(picture::badge(appearance, cx))
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            // The card under it would use both.
-                            cx.stop_propagation();
-                            this.choose(&theme, &code, Some(appearance), cx);
-                        }))
-                        .test_support(),
-                )
-            })
-            .collect();
-        let menu = self.library && code.is_none();
-        let name = v_flex()
-            .flex_1()
-            .min_w_0()
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::MEDIUM)
-                    .truncate()
-                    .child(theme.name.clone()),
-            )
-            .when(browsing, |d| {
-                d.child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .truncate()
-                        .child(format!("By {}", theme.author)),
-                )
-            });
-        let focus = cx.theme().ring;
-        let card = v_flex()
-            .id(id(""))
-            .role(Kind::Button)
-            .aria_label(theme.name.clone())
-            .aria_selected(both)
-            .tab_index(0)
-            .min_w_0()
-            .pt_3()
-            .pb_2()
-            .px_3()
-            .gap_2()
-            .rounded(cx.theme().radius_lg)
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().secondary.opacity(0.4))
-            .hover(|d| d.bg(cx.theme().secondary))
-            .focus_visible(|d| d.border_color(focus))
-            .cursor_pointer()
-            .child(h_flex().justify_center().gap_2().children(circles))
-            .child(
-                h_flex()
-                    .min_h(px(28.))
-                    .gap_1()
-                    .child(name)
-                    .when(menu, |d| d.child(self.menu(theme, cx))),
-            );
-        let theme = theme.clone();
-        card.on_click(cx.listener(move |this, _, _, cx| this.choose(&theme, &code, None, cx)))
-            .test_support()
-    }
-
-    fn menu(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let panel = cx.weak_entity();
-        let own = settings(cx).added().iter().any(|a| a.theme.id == theme.id);
-        let code = settings(cx).code(&theme.id).map(show_code);
-        let shown = theme.clone();
-        let menu = Button::new(SharedString::from(format!("theme-{}-menu", theme.id)))
-            .icon(picture::dots())
-            .accessibility_label(format!("More for {}", theme.name))
-            .ghost()
-            .xsmall()
-            .dropdown_menu(move |menu, _, _| {
-                let item = |label: SharedString, act: Act| {
-                    let (panel, theme) = (panel.clone(), shown.clone());
-                    PopupMenuItem::new(label).on_click(move |_, window, cx| {
-                        act(&panel, &theme, window, cx);
-                    })
-                };
-                menu.when(own, |m| m.item(item("Edit".into(), edit)))
-                    .item(item("Make a copy".into(), copy))
-                    .when_some(code.clone(), |m, code| {
-                        m.item(item(format!("Copy code {code}").into(), copy_code))
-                    })
-                    .item(item("Copy as JSON".into(), copy_json))
-                    .when(own, |m| m.item(item("Remove".into(), remove)))
-            });
-        // Opening the menu isn't choosing the theme.
-        div()
-            .id(SharedString::from(format!("theme-{}-more", theme.id)))
-            .on_click(|_, _, cx| cx.stop_propagation())
-            .child(menu)
-    }
-
-    fn say(&self, cx: &App) -> Option<impl IntoElement + use<>> {
-        let (text, problem) = match self.message.clone()? {
-            Message::Done(text) => (text, false),
-            Message::Problem(text) => (text, true),
-            #[cfg(feature = "online")]
-            Message::Locked(text, _) => (text, true),
-        };
-        Some(
-            div()
-                .id("themespace-message")
-                .role(Kind::Status)
-                .aria_label(text.clone())
-                .text_sm()
-                // Many themes' error colour is too faint to read, so only the bar wears it.
-                .when(problem, |d| {
-                    d.pl_2().border_l_3().border_color(cx.theme().danger)
-                })
-                .child(text)
-                .test_support(),
-        )
-    }
-
     fn main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let mut page = v_flex().gap_7();
+        let mut page = v_flex().gap(px(22.));
         if self.modes {
             page = page.child(
                 v_flex()
                     .gap(px(10.))
-                    .child(heading("Mode"))
+                    .child(heading("Color scheme"))
                     .child(self.mode_tiles(cx)),
             );
         }
         if self.themes {
-            let list: Vec<_> = settings(cx)
+            let list: Vec<Entry> = settings(cx)
                 .main_list()
                 .into_iter()
-                .map(|t| (t.clone(), None))
+                .map(|theme| Entry::here(settings(cx), theme))
                 .collect();
             let buttons = h_flex()
                 .gap_2()
                 .child(
                     Button::new("themespace-create")
+                        .icon(icon::create())
                         .label("Create theme")
                         .outline()
                         .small()
@@ -925,33 +372,35 @@ impl AppearancePanel {
                 )
                 .child(
                     Button::new("themespace-browse")
+                        .icon(icon::add())
                         .label("Add theme")
                         .outline()
                         .small()
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.open_browser(window, cx);
                         })),
-                );
+                )
+                .child(self.account_button(cx));
+            let quiet = self.browser.is_none() && self.editor.is_none();
             page = page.child(
                 v_flex()
                     .gap(px(10.))
                     .child(
                         h_flex()
                             .justify_between()
-                            .child(heading("Theme"))
+                            .child(heading("Themes"))
                             .when(self.library, |d| d.child(buttons)),
                     )
-                    .children(self.say(cx))
+                    .when(quiet, |d| d.children(self.say(cx)))
+                    // A menu closes when they go to their browser, so the code shows here.
+                    .when(self.library && self.browser.is_none(), |d| {
+                        d.children(self.signing_in_box(cx))
+                    })
                     .child(self.cards(&list, false, cx)),
             );
         }
         if self.sliders {
-            page = page.child(
-                v_flex()
-                    .gap_5()
-                    .child(heading("Interface"))
-                    .children(self.slider_rows(window, cx)),
-            );
+            page = page.child(self.interface(window, cx));
         }
         page
     }
@@ -1021,6 +470,52 @@ impl AppearancePanel {
         div().grid().grid_cols(3).gap(px(10.)).children(tiles)
     }
 
+    /// The sliders, behind a row that opens them.
+    fn interface(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let open = self.interface_open;
+        let muted = cx.theme().muted_foreground;
+        let header = h_flex()
+            .id("themespace-interface")
+            .role(Kind::Button)
+            .aria_label("Interface")
+            .aria_expanded(open)
+            .tab_index(0)
+            .justify_between()
+            .px_4()
+            .py(px(10.))
+            .min_h(px(58.))
+            .cursor_pointer()
+            .hover(|d| d.bg(cx.theme().secondary.opacity(0.5)))
+            .focus_visible(|d| d.border_1().border_color(cx.theme().ring))
+            .child(
+                v_flex()
+                    .gap(px(3.))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Interface"))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(muted)
+                            .child("Text size, contrast, menus and corners"),
+                    ),
+            )
+            .child(
+                match open {
+                    true => icon::down(),
+                    false => icon::right(),
+                }
+                .text_color(muted),
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.interface_open = !this.interface_open;
+                cx.notify();
+            }))
+            .test_support();
+        card(cx)
+            .overflow_hidden()
+            .child(header)
+            .when(open, |d| d.children(self.slider_rows(window, cx)))
+    }
+
     fn slider_rows(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
         let shown = shown(cx);
         let mut rows = Vec::new();
@@ -1036,6 +531,7 @@ impl AppearancePanel {
                 Button::new(SharedString::from(label.clone()))
                     .label("Reset")
                     .accessibility_label(label)
+                    .tooltip("Go back to what the theme says")
                     .ghost()
                     .xsmall()
                     .on_click(
@@ -1052,9 +548,13 @@ impl AppearancePanel {
                 )
                 .child(
                     div()
-                        .w(px(48.))
+                        .w(px(54.))
+                        .py_0p5()
+                        .rounded(cx.theme().radius)
+                        .bg(cx.theme().secondary)
                         .text_sm()
-                        .text_right()
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .text_center()
                         .child(control.text(settings(cx), shown)),
                 );
             rows.push(row(control.label, control.hint, controls, cx));
@@ -1062,310 +562,84 @@ impl AppearancePanel {
         rows
     }
 
-    fn browse(&mut self, tab: Tab, shown: usize, cx: &mut Context<Self>) -> Div {
-        let empty = self.entry.read(cx).value().trim().is_empty();
-        let looking = self.lookup.is_some();
-        let waiting = looking || self.is_signing_in();
-        let tabs = Tab::EVERY
-            .into_iter()
-            .filter(|tab| *tab != Tab::Explore || self.is_online())
-            .map(|other| {
-                Button::new(SharedString::from(
-                    format!("themespace-{other:?}").to_lowercase(),
-                ))
-                .label(other.label())
-                .ghost()
-                .small()
-                .selected(tab == other)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.page = Page::Browse {
-                        tab: other,
-                        shown: PAGE,
-                    };
-                    this.message = None;
-                    this.load_explore(false, cx);
-                    cx.notify();
-                }))
-            })
-            .collect::<Vec<_>>();
-        let list = self.list(tab, cx);
-        let left = list.len().saturating_sub(shown);
-        let cards = self.cards(&list[..shown.min(list.len())], true, cx);
-        v_flex()
-            .gap_3()
-            .child(
-                h_flex()
-                    .gap_3()
-                    .child(
-                        Button::new("themespace-back")
-                            .label("Back")
-                            .outline()
-                            .small()
-                            .on_click(cx.listener(|this, _, _, cx| this.open(Page::Main, cx))),
-                    )
-                    .child(heading("Add a theme"))
-                    .child(div().flex_1())
-                    .children(self.signed_in(cx)),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(div().text_sm().child("Code"))
-                    .child(
-                        Input::new(&self.entry)
-                            .aria_label("Code")
-                            .small()
-                            .disabled(waiting)
-                            .w(px(230.)),
-                    )
-                    .child(
-                        Button::new("themespace-add")
-                            .label("Add")
-                            .outline()
-                            .small()
-                            .disabled(empty || waiting)
-                            .on_click(cx.listener(|this, _, _, cx| this.add(cx))),
-                    )
-                    .when(looking, |d| {
-                        d.child(Spinner::new().icon(picture::loader()).small())
-                            .child(div().text_sm().child("Looking it up…"))
-                    }),
-            )
-            .children(self.say(cx))
-            .children(self.sign_in_rows(cx))
-            .child(
-                h_flex()
-                    .justify_between()
-                    .child(h_flex().gap_1().children(tabs))
-                    .child(
-                        Input::new(&self.search)
-                            .aria_label("Search themes")
-                            .small()
-                            .w(px(230.)),
-                    ),
-            )
-            .when(list.is_empty(), |d| d.child(self.nothing(tab, cx)))
-            .when(!list.is_empty(), |d| d.child(cards))
-            .when(left > 0, |d| {
-                d.child(
-                    h_flex().child(
-                        Button::new("themespace-more")
-                            .label(format!("Show more ({left} left)"))
-                            .outline()
-                            .small()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Page::Browse { shown, .. } = &mut this.page {
-                                    *shown += PAGE * 2;
-                                }
-                                cx.notify();
-                            })),
-                    ),
-                )
-            })
-    }
-
-    /// Why there are no cards.
-    fn nothing(&self, tab: Tab, cx: &mut Context<Self>) -> Div {
-        let space = v_flex().items_center().gap_2().py_8().text_sm();
-        #[cfg(feature = "online")]
-        if tab == Tab::Explore {
-            if let Some(problem) = self.explore.problem.clone() {
-                let text = div()
-                    .id("themespace-problem")
+    fn say(&self, cx: &App) -> Option<Div> {
+        let (text, problem) = match self.message.clone()? {
+            Message::Done(text) => (text, false),
+            Message::Problem(text) => (text, true),
+            #[cfg(feature = "online")]
+            Message::Locked(text, _) => (text, true),
+        };
+        Some(
+            div().child(
+                div()
+                    .id("themespace-message")
                     .role(Kind::Status)
-                    .aria_label(problem.clone())
-                    .child(problem)
-                    .test_support();
-                return space.child(text).child(
-                    Button::new("themespace-retry")
-                        .label("Try again")
-                        .outline()
-                        .small()
-                        .on_click(cx.listener(|this, _, _, cx| this.load_explore(false, cx))),
-                );
-            }
-            if self.explore.task.is_some() {
-                return space
-                    .child(Spinner::new().icon(picture::loader()))
-                    .child("Loading themes from ThemeSpace…");
-            }
-        }
-        let (title, hint) = match tab {
-            _ if !self.search.read(cx).value().trim().is_empty() => {
-                ("No themes found", "Try another name or author.")
-            }
-            Tab::Mine => (
-                "No themes of your own yet",
-                "Add one with its code, or go back and create one.",
+                    .aria_label(text.clone())
+                    .text_sm()
+                    // Many themes' error colour is too faint to read, so only the bar wears it.
+                    .when(problem, |d| {
+                        d.pl_2().border_l_3().border_color(cx.theme().danger)
+                    })
+                    .child(text)
+                    .test_support(),
             ),
-            _ => (
-                "Nothing published yet",
-                "Publish the first on themespace.app.",
-            ),
-        };
-        space
-            .child(heading(title))
-            .child(div().text_color(cx.theme().muted_foreground).child(hint))
+        )
     }
 
-    fn edit(&self, editor: &Editor, cx: &mut Context<Self>) -> Div {
-        let title = if editor.draft.is_edit() {
-            "Edit theme"
-        } else {
-            "Create a theme"
-        };
-        let halves = [
-            (Appearance::Light, "Light", "themespace-edit-light"),
-            (Appearance::Dark, "Dark", "themespace-edit-dark"),
-        ]
-        .into_iter()
-        // A theme with one half has nothing to switch to.
-        .filter(|_| {
-            let theme = editor.draft.theme();
-            theme.palette(Appearance::Light).is_some() && theme.palette(Appearance::Dark).is_some()
-        })
-        .map(|(appearance, label, id)| {
-            Button::new(id)
-                .label(label)
-                .ghost()
-                .small()
-                .selected(editor.appearance == appearance)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.edit_appearance(appearance, window, cx);
-                }))
-        })
-        .collect::<Vec<_>>();
-        let rows = ROLES
-            .iter()
-            .zip(&editor.colors)
-            .map(|(role, (picker, code))| {
-                h_flex()
-                    .gap_2()
-                    .child(div().flex_1().text_sm().child(role.label))
-                    .child(
-                        Input::new(code)
-                            .aria_label(format!("{} code", role.label))
-                            .small()
-                            .w(px(96.)),
-                    )
-                    .child(
-                        // A background's own colour would blend into the page.
-                        div()
-                            .border_1()
-                            .border_color(cx.theme().muted_foreground)
-                            .rounded(cx.theme().radius + px(1.))
-                            .child(
-                                ColorPicker::new(picker)
-                                    .accessibility_label(format!("{} colour", role.label))
-                                    .small(),
-                            ),
-                    )
-            });
-        let colors = editor.draft.theme().colors(editor.appearance);
-        v_flex()
-            .gap_3()
-            .child(
-                h_flex().justify_between().child(heading(title)).child(
-                    h_flex()
-                        .gap_2()
-                        .child(
-                            Button::new("themespace-cancel")
-                                .label("Cancel")
-                                .outline()
-                                .small()
-                                .on_click(cx.listener(|this, _, _, cx| this.open(Page::Main, cx))),
-                        )
-                        .child(
-                            Button::new("themespace-save")
-                                .label("Save theme")
-                                .primary()
-                                .small()
-                                .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
-                        ),
-                ),
-            )
-            .children(self.say(cx))
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(div().text_sm().child("Name"))
-                    .child(
-                        Input::new(&self.name)
-                            .aria_label("Name")
-                            .small()
-                            .w(px(260.)),
-                    )
-                    .child(div().flex_1())
-                    .children(halves),
-            )
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .items_start()
-                    .gap_5()
-                    .children(colors.map(|colors| {
-                        div()
-                            .border_1()
-                            .border_color(cx.theme().border)
-                            .child(picture::wireframe(&colors, 440., 270.))
-                    }))
-                    .child(v_flex().flex_1().min_w(px(220.)).gap_1().children(rows)),
-            )
+    fn is_online(&self) -> bool {
+        #[cfg(feature = "online")]
+        return self.online;
+        #[cfg(not(feature = "online"))]
+        false
     }
+
+    /// Whether "Add a theme" has any themes the first page doesn't.
+    fn has_more(&self) -> bool {
+        self.is_online() || Theme::all().len() > Theme::featured().len()
+    }
+
+    fn is_signing_in(&self) -> bool {
+        #[cfg(feature = "online")]
+        return self.signing_in.is_some();
+        #[cfg(not(feature = "online"))]
+        false
+    }
+
+    fn is_looking_up(&self) -> bool {
+        #[cfg(feature = "online")]
+        return self.lookup.is_some();
+        #[cfg(not(feature = "online"))]
+        false
+    }
+
+    #[cfg(not(feature = "online"))]
+    fn signing_in_box(&self, _: &mut Context<Self>) -> Option<Div> {
+        None
+    }
+
+    #[cfg(not(feature = "online"))]
+    fn account_line(&self, _: &mut Context<Self>) -> Option<Div> {
+        None
+    }
+
+    #[cfg(not(feature = "online"))]
+    fn load_explore(&mut self, _: bool, _: &mut Context<Self>) {}
 }
 
 impl Render for AppearancePanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Taken out while it's drawn, because drawing needs the panel too.
-        let page = std::mem::replace(&mut self.page, Page::Main);
-        let drawn = match &page {
-            Page::Main => self.main(window, cx),
-            Page::Browse { tab, shown } => self.browse(*tab, *shown, cx),
-            Page::Edit(editor) => self.edit(editor, cx),
-        };
-        self.page = page;
-        drawn.w(relative(1.)).text_color(cx.theme().foreground)
+        #[cfg(feature = "online")]
+        self.read_login();
+        let page = self.main(window, cx);
+        let browser = self.browser_window(window, cx);
+        let editor = (!self.floats)
+            .then(|| self.editor_window(window, cx))
+            .flatten();
+        page.w(relative(1.))
+            .text_color(cx.theme().foreground)
+            .children(browser)
+            .children(editor)
     }
-}
-
-/// Something a card's menu does.
-type Act = fn(&WeakEntity<AppearancePanel>, &Theme, &mut Window, &mut App);
-
-fn edit(panel: &WeakEntity<AppearancePanel>, theme: &Theme, window: &mut Window, cx: &mut App) {
-    if let Some(draft) = settings(cx).edit(&theme.id) {
-        let _ = panel.update(cx, |this, cx| this.open_editor(draft, window, cx));
-    }
-}
-
-fn copy(panel: &WeakEntity<AppearancePanel>, theme: &Theme, window: &mut Window, cx: &mut App) {
-    if let Some(draft) = settings(cx).copy(&theme.id) {
-        let _ = panel.update(cx, |this, cx| this.open_editor(draft, window, cx));
-    }
-}
-
-fn copy_code(panel: &WeakEntity<AppearancePanel>, theme: &Theme, _: &mut Window, cx: &mut App) {
-    if let Some(code) = settings(cx).code(&theme.id).map(show_code) {
-        let text = format!("Copied {code}, the code for {}.", theme.name);
-        cx.write_to_clipboard(ClipboardItem::new_string(code));
-        tell(panel, text, cx);
-    }
-}
-
-fn copy_json(panel: &WeakEntity<AppearancePanel>, theme: &Theme, _: &mut Window, cx: &mut App) {
-    cx.write_to_clipboard(ClipboardItem::new_string(theme.to_json()));
-    tell(panel, format!("Copied {} as JSON.", theme.name), cx);
-}
-
-fn remove(panel: &WeakEntity<AppearancePanel>, theme: &Theme, _: &mut Window, cx: &mut App) {
-    let _ = panel.update(cx, |this, cx| this.change(cx, |s| s.remove(&theme.id)));
-    tell(panel, format!("Removed {}.", theme.name), cx);
-}
-
-fn tell(panel: &WeakEntity<AppearancePanel>, text: String, cx: &mut App) {
-    let _ = panel.update(cx, |this, cx| {
-        this.message = Some(Message::Done(text.into()));
-        cx.notify();
-    });
 }
 
 fn name_of<'a>(settings: &'a Settings, id: &str) -> &'a str {
@@ -1399,20 +673,50 @@ fn solid(color: Hsla) -> Color {
     }
 }
 
-fn heading(text: &'static str) -> Div {
-    div().text_sm().font_weight(FontWeight::MEDIUM).child(text)
+fn heading(text: impl Into<SharedString>) -> Div {
+    div().font_weight(FontWeight::SEMIBOLD).child(text.into())
 }
 
-/// Sets signing in apart from the themes below it.
-#[cfg(feature = "online")]
-fn step_box(content: Div, cx: &App) -> Div {
-    content
-        .gap_2()
-        .p_3()
+/// Words that screen readers say when they change, such as why nothing is shown.
+fn status(id: &'static str, text: impl Into<SharedString>) -> impl IntoElement {
+    let text = text.into();
+    div()
+        .id(id)
+        .role(Kind::Status)
+        .aria_label(text.clone())
+        .child(text)
+        .test_support()
+}
+
+fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .text_sm()
+        .text_color(cx.theme().muted_foreground)
+        .child(text.into())
+}
+
+/// A bordered box, as the panel's sections and windows are.
+fn card(cx: &App) -> Div {
+    v_flex()
+        .rounded(cx.theme().radius_lg)
         .border_1()
         .border_color(cx.theme().border)
-        .rounded(cx.theme().radius)
-        .text_sm()
+        .bg(cx.theme().secondary.opacity(0.25))
+}
+
+/// A small button with only a picture. `label` is what it's called aloud.
+fn icon_button(
+    id: impl Into<SharedString>,
+    picture: Icon,
+    hint: &'static str,
+    label: impl Into<SharedString>,
+) -> Button {
+    Button::new(id.into())
+        .icon(picture)
+        .ghost()
+        .small()
+        .tooltip(hint)
+        .accessibility_label(label)
 }
 
 /// A label and its explanation on the left, the control on the right.
@@ -1420,13 +724,24 @@ fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &
     h_flex()
         .gap_3()
         .justify_between()
+        .px_4()
+        .py(px(11.))
+        .border_t_1()
+        .border_color(cx.theme().border)
         .child(
-            v_flex().child(div().text_sm().child(label)).child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(hint),
-            ),
+            v_flex()
+                .gap(px(3.))
+                .child(div().font_weight(FontWeight::MEDIUM).child(label))
+                .child(quiet(hint, cx)),
         )
         .child(control)
+}
+
+fn spinner() -> Spinner {
+    Spinner::new().icon(picture::loader()).small()
+}
+
+/// Whatever the copy says it copied.
+fn copy(text: String, cx: &mut App) {
+    cx.write_to_clipboard(ClipboardItem::new_string(text));
 }

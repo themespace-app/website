@@ -95,10 +95,6 @@ pub(crate) fn ring(cx: &App) -> Div {
 }
 
 // Drawn from here, because an app may not ship gpui-kit's icons.
-pub(crate) fn dots() -> Icon {
-    Icon::default().data(br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>"#)
-}
-
 pub(crate) fn loader() -> Icon {
     Icon::default().data(br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>"#)
 }

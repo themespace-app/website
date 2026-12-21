@@ -1,5 +1,5 @@
 //! Draws the panel without opening a window, to look at.
-//! `cargo test --test pictures -- <folder>`
+//! `cargo test --features online --test pictures -- <folder>`
 fn main() {
     #[cfg(target_os = "linux")]
     linux::run();
@@ -119,7 +119,13 @@ mod linux {
             };
             let slot = slot.clone();
             cx.open_window(options, move |window, cx| {
-                let panel = cx.new(|cx| AppearancePanel::new(window, cx));
+                let panel = cx.new(|cx| {
+                    let mut panel = AppearancePanel::new(window, cx);
+                    // Nothing here may reach the real ThemeSpace, or this computer's sign-in.
+                    panel.server = "http://127.0.0.1:1".to_owned();
+                    panel.login_file = None;
+                    panel
+                });
                 slot.set(Some(panel.clone()));
                 let page = cx.new(|_| Page(panel));
                 cx.new(|cx| Root::new(page, window, cx))
@@ -207,22 +213,43 @@ mod linux {
         for (name, mode) in [("dark", Mode::Dark), ("light", Mode::Light)] {
             let mut picture = open(cx, folder.clone(), mode);
             picture.save(name);
-            picture.choose("More for My blossom");
-            picture.save(&format!("{name}-menu"));
-            picture.choose("Edit");
+            picture.choose("Share My blossom");
+            picture.save(&format!("{name}-share"));
+            picture.choose("Copy as JSON");
+            picture.choose("Remove My blossom");
+            picture.save(&format!("{name}-remove"));
+            picture.choose("Cancel");
+            picture.choose("Export or import themes");
+            picture.save(&format!("{name}-account"));
+            picture.choose("Export or import themes");
+            picture.choose("Interface");
+            picture.save(&format!("{name}-interface"));
+            picture.choose("Interface");
+            picture.choose("Edit My blossom");
             picture.save(&format!("{name}-edit"));
             // The swatch is just right of its code.
             picture.click_beside("Accent code", px(22.));
             picture.settle();
             picture.save(&format!("{name}-color"));
-            picture.click_beside("Accent code", px(22.));
+            // Close the picker from outside it, choosing nothing.
+            picture.click_beside("Accent code", px(-120.));
             picture.settle();
+            picture.choose("Minimize");
+            picture.save(&format!("{name}-bar"));
+            picture.choose("Restore");
+            picture.choose("Expand");
+            picture.save(&format!("{name}-full"));
+            picture.choose("Back to the corner");
             picture.choose("Cancel");
             picture.choose("Add theme");
             picture.save(&format!("{name}-all"));
+            picture.choose("Import");
+            picture.save(&format!("{name}-import"));
+            picture.fill("Theme code or link", "hello");
+            picture.choose("Import theme");
+            picture.save(&format!("{name}-import-wrong"));
+            picture.choose("Back");
             picture.choose("Mine");
-            picture.fill("Code", "hello");
-            picture.choose("Add");
             picture.save(&format!("{name}-mine"));
             // Nothing listens there.
             picture.panel.update(&mut picture.cx, |panel, _| {
@@ -247,29 +274,42 @@ mod linux {
                 panel.server = address;
                 panel.login_file = Some(kept);
             });
-            picture.choose("Back");
+            picture.choose("Close");
             picture.choose("Add theme");
-            picture.choose("Mine");
-            picture.fill("Code", "kqmx-htzr");
-            picture.choose("Add");
+            picture.choose("Import");
+            picture.fill("Theme code or link", "kqmx-htzr");
+            picture.choose("Import theme");
             picture.save(&format!("{name}-private"));
             picture.choose("Sign in");
             picture.save(&format!("{name}-signing-in"));
             picture.choose("Cancel");
+            picture.choose("Close");
+            picture.choose("Account");
+            picture.save(&format!("{name}-account-offer"));
+            picture.choose("Sign in to ThemeSpace");
+            picture.save(&format!("{name}-signing-in-panel"));
+            picture.choose("Cancel");
             std::fs::write(&file, saved).unwrap();
-            picture.choose("Back");
-            picture.choose("Add theme");
+            // Another app signed in meanwhile.
+            picture.panel.update(&mut picture.cx, |panel, cx| {
+                panel.login_file = None;
+                cx.notify();
+            });
+            picture.settle();
+            let kept = file.clone();
+            picture.panel.update(&mut picture.cx, |panel, cx| {
+                panel.login_file = Some(kept);
+                cx.notify();
+            });
+            picture.choose("Account");
             picture.save(&format!("{name}-signed-in"));
+            picture.choose("Themes in your account");
+            picture.save(&format!("{name}-signed-in-mine"));
             std::fs::remove_file(&file).unwrap();
-            picture.choose("Back");
+            picture.choose("Close");
             picture.choose("Create theme");
             picture.save(&format!("{name}-create"));
             picture.choose("Cancel");
-            picture.choose("More for My blossom");
-            picture.choose("Remove");
-            picture.choose("Add theme");
-            picture.choose("Mine");
-            picture.save(&format!("{name}-mine-empty"));
             cx = picture.cx;
             cx.update_window(picture.window, |_, window, _| window.remove_window())
                 .unwrap();

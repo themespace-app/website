@@ -1,0 +1,893 @@
+//! Making a theme while the app wears it.
+use std::{cell::Cell, rc::Rc};
+
+use gpui_kit::{
+    Anchor, Bounds, MouseButton, MouseDownEvent, Pixels, Point, Size, anchored, canvas,
+    component::{
+        color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
+        input::Input,
+        switch::Switch,
+    },
+    deferred, point,
+};
+use themespace::{Colors, GROUPS, ROLES, Shade};
+#[cfg(feature = "files")]
+use {
+    gpui_kit::{ExternalPaths, PathPromptOptions},
+    std::path::PathBuf,
+};
+
+use super::*;
+
+const WIDTH: f32 = 400.;
+/// Between the editor and the edges of the app's window.
+const MARGIN: f32 = 16.;
+
+/// How much of the app's window the editor takes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum View {
+    Corner,
+    /// Only its title bar.
+    Bar,
+    Full,
+}
+
+pub(super) struct Editor {
+    pub draft: Draft,
+    appearance: Appearance,
+    /// Every colour, instead of the eight most come from.
+    advanced: bool,
+    view: View,
+    /// How far it was dragged from the corner.
+    moved: Point<Pixels>,
+    /// Where the pointer and the editor were when this drag began.
+    grabbed: Option<(Point<Pixels>, Point<Pixels>)>,
+    /// How big it was drawn, to keep it in the window.
+    drawn: Rc<Cell<Size<Pixels>>>,
+    /// A picker and a typed code for each colour.
+    rows: Vec<(&'static Shade, Entity<ColorPickerState>, Entity<InputState>)>,
+    #[cfg(feature = "files")]
+    image: Option<Task<()>>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Editor {
+    fn title(&self) -> &'static str {
+        match self.draft.is_edit() {
+            true => "Edit theme",
+            false => "Create theme",
+        }
+    }
+
+    /// The app's settings, if this theme were in use.
+    fn settings(&self, settings: &Settings) -> Settings {
+        let mut settings = settings.clone();
+        let mut theme = self.draft.theme().clone();
+        theme.id = "themespace-draft".to_owned();
+        let id = settings.insert(theme, None);
+        settings.choose_for(&id, self.appearance);
+        settings.mode = match self.appearance {
+            Appearance::Light => Mode::Light,
+            Appearance::Dark => Mode::Dark,
+        };
+        settings
+    }
+
+    fn colors(&self) -> Option<Colors> {
+        self.draft.theme().colors(self.appearance)
+    }
+
+    /// Keeps it where it was dragged, and in the window.
+    fn clamp(&mut self, screen: Size<Pixels>) {
+        let drawn = self.drawn.get();
+        let room = |screen: Pixels, drawn: Pixels| (screen - drawn - px(MARGIN * 2.)).max(px(0.));
+        self.moved.x = self.moved.x.clamp(-room(screen.width, drawn.width), px(0.));
+        self.moved.y = self
+            .moved
+            .y
+            .clamp(-room(screen.height, drawn.height), px(0.));
+    }
+}
+
+/// What the editor is dragged by.
+struct Grip;
+
+struct Nothing;
+impl Render for Nothing {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+impl AppearancePanel {
+    /// Keeps the theme editor over every page while someone makes a theme, so they
+    /// can see it where it's used. Put it in your window's root view, after your
+    /// pages. It draws nothing until someone makes or edits a theme.
+    pub fn over_every_page(this: &Entity<Self>, window: &mut Window, cx: &mut App) -> AnyElement {
+        let drawn = this.update(cx, |this, cx| {
+            this.floats = true;
+            this.editor_window(window, cx)
+        });
+        drawn.unwrap_or_else(|| div().into_any_element())
+    }
+
+    pub(super) fn open_editor(
+        &mut self,
+        draft: Draft,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let shown = shown(cx);
+        let appearance = match draft.theme().palette(shown) {
+            Some(_) => shown,
+            None => draft.theme().default_appearance(),
+        };
+        let mut subscriptions = Vec::new();
+        let rows = GROUPS
+            .iter()
+            .flat_map(|group| group.shades)
+            .map(|shade| {
+                let color = draft.shade(shade, appearance).unwrap_or(Color::hex(0));
+                let picker = cx
+                    .new(|cx| ColorPickerState::new(window, cx).default_value(crate::hsla(color)));
+                let code =
+                    cx.new(|cx| InputState::new(window, cx).default_value(color.to_string()));
+                let field = code.clone();
+                subscriptions.push(cx.subscribe_in(
+                    &picker,
+                    window,
+                    move |this, _, event, window, cx| {
+                        if let ColorPickerEvent::Change(Some(picked)) = event
+                            && let Some(color) = this.recolor(shade, solid(*picked), cx)
+                        {
+                            let text = color.to_string();
+                            field.update(cx, |field, cx| field.set_value(text, window, cx));
+                        }
+                    },
+                ));
+                let swatch = picker.clone();
+                subscriptions.push(cx.subscribe_in(
+                    &code,
+                    window,
+                    move |this, code, event, window, cx| {
+                        if let InputEvent::Change = event
+                            && let Some(color) = code.read(cx).value().parse().ok()
+                            && let Some(color) = this.recolor(shade, color, cx)
+                        {
+                            let color = crate::hsla(color);
+                            swatch.update(cx, |s, cx| s.set_value(color, window, cx));
+                        }
+                    },
+                ));
+                (shade, picker, code)
+            })
+            .collect();
+        let name = draft.name.clone();
+        self.name
+            .update(cx, |input, cx| input.set_value(name, window, cx));
+        self.browser = None;
+        self.message = None;
+        self.editor = Some(Box::new(Editor {
+            draft,
+            appearance,
+            advanced: false,
+            view: View::Corner,
+            moved: Point::default(),
+            grabbed: None,
+            drawn: Rc::default(),
+            rows,
+            #[cfg(feature = "files")]
+            image: None,
+            _subscriptions: subscriptions,
+        }));
+        self.wear(cx);
+        cx.notify();
+    }
+
+    /// Puts the theme being made on the app.
+    pub(super) fn wear(&self, cx: &mut Context<Self>) {
+        if let Some(editor) = &self.editor {
+            let worn = editor.settings(settings(cx));
+            crate::wear(&worn, cx);
+        }
+    }
+
+    /// Puts the app's own theme back.
+    fn close_editor(&mut self, cx: &mut Context<Self>) {
+        self.editor = None;
+        apply(settings(cx).clone(), cx);
+        cx.notify();
+    }
+
+    /// Gives a colour its new value. Nothing comes back when it already had it.
+    fn recolor(&mut self, shade: &Shade, color: Color, cx: &mut Context<Self>) -> Option<Color> {
+        let editor = self.editor.as_mut()?;
+        if editor.draft.shade(shade, editor.appearance) == Some(color) {
+            return None;
+        }
+        editor.draft.set_shade(shade, editor.appearance, color);
+        self.wear(cx);
+        cx.notify();
+        Some(color)
+    }
+
+    /// Shows the colours the draft has now, after a change that wasn't typed.
+    fn show_colors(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(editor) = &self.editor else {
+            return;
+        };
+        for (shade, picker, code) in &editor.rows {
+            if let Some(color) = editor.draft.shade(shade, editor.appearance) {
+                picker.update(cx, |state, cx| {
+                    state.set_value(crate::hsla(color), window, cx)
+                });
+                code.update(cx, |state, cx| {
+                    state.set_value(color.to_string(), window, cx);
+                });
+            }
+        }
+        self.wear(cx);
+        cx.notify();
+    }
+
+    fn save(&mut self, cx: &mut Context<Self>) {
+        let Some(editor) = &self.editor else {
+            return;
+        };
+        let mut next = settings(cx).clone();
+        match next.save(editor.draft.clone()) {
+            Ok(id) => {
+                let text = format!("Saved {}.", name_of(&next, &id));
+                self.editor = None;
+                self.change(cx, |s| *s = next);
+                // Saving what's worn already changes nothing on screen.
+                apply(settings(cx).clone(), cx);
+                self.tell(text, cx);
+            }
+            Err(error) => self.problem(error.to_string(), cx),
+        }
+    }
+
+    fn cancel(&mut self, cx: &mut Context<Self>) {
+        self.message = None;
+        self.close_editor(cx);
+    }
+
+    pub(super) fn editor_window(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let screen = window.viewport_size();
+        let editor = self.editor.as_mut()?;
+        let view = editor.view;
+        if view == View::Full {
+            let page = self.full_page(window, cx);
+            let cover = div()
+                .id("themespace-editor")
+                .occlude()
+                .w(screen.width)
+                .h(screen.height)
+                .bg(cx.theme().background)
+                .text_color(cx.theme().foreground)
+                .child(page);
+            return Some(
+                deferred(anchored().position(point(px(0.), px(0.))).child(cover))
+                    .into_any_element(),
+            );
+        }
+        editor.clamp(screen);
+        let corner = point(
+            screen.width - px(MARGIN) + editor.moved.x,
+            screen.height - px(MARGIN) + editor.moved.y,
+        );
+        let drawn = editor.drawn.clone();
+        let width = px(WIDTH).min(screen.width - px(MARGIN * 2.));
+        let content = self.corner(window, cx);
+        let boxed = v_flex()
+            .id("themespace-editor")
+            .occlude()
+            .relative()
+            .w(width)
+            .rounded(cx.theme().radius_lg)
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .shadow_lg()
+            .test_support()
+            .child(
+                // How big it is, to keep it in the window when it's dragged.
+                canvas(
+                    move |bounds: Bounds<Pixels>, _, _| drawn.set(bounds.size),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
+            .child(content);
+        Some(
+            deferred(
+                anchored()
+                    .anchor(Anchor::BottomRight)
+                    .position(corner)
+                    .snap_to_window()
+                    .child(boxed),
+            )
+            // Over the app's own menus and windows too.
+            .with_priority(1)
+            .into_any_element(),
+        )
+    }
+
+    /// In the corner of the app's window, or only the bar of that.
+    fn corner(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let bar = self.title_bar(cx);
+        let Some(editor) = &self.editor else {
+            return div();
+        };
+        if editor.view == View::Bar {
+            return div().px_3().py_2().child(bar);
+        }
+        // Short enough to leave some of the app in view.
+        let height =
+            (window.viewport_size().height - px(MARGIN * 2. + 120.)).clamp(px(120.), px(460.));
+        let body = v_flex()
+            .id("themespace-edit")
+            .max_h(height)
+            .overflow_y_scrollbar()
+            .px_4()
+            .pt_2()
+            .pb_2()
+            .gap_1p5()
+            .child(self.details(cx))
+            .child(self.advanced_line(cx))
+            .children(self.color_rows(cx));
+        v_flex()
+            .child(div().px_3().py_2().child(bar))
+            .child(
+                div()
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .child(body),
+            )
+            .child(
+                div()
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .px_4()
+                    .py_2()
+                    .child(self.save_line(cx)),
+            )
+    }
+
+    /// Over the whole of the app's window, with room for every colour and a sample.
+    fn full_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let screen = window.viewport_size();
+        let width = (screen.width - px(MARGIN * 3.)).min(px(980.));
+        let bar = self.title_bar(cx);
+        let details = self.details(cx);
+        let sample = self.sample(cx);
+        let advanced = self.advanced_line(cx);
+        let rows = self.color_rows(cx);
+        let columns = if width < px(720.) {
+            h_flex().flex_1().min_h_0().child(
+                v_flex()
+                    .id("themespace-edit")
+                    .size_full()
+                    .overflow_y_scrollbar()
+                    .gap_1p5()
+                    .child(details)
+                    .child(sample)
+                    .child(advanced)
+                    .children(rows),
+            )
+        } else {
+            h_flex()
+                .flex_1()
+                .min_h_0()
+                .items_start()
+                .gap(px(40.))
+                .child(
+                    v_flex()
+                        .id("themespace-edit")
+                        .flex_1()
+                        .h_full()
+                        .overflow_y_scrollbar()
+                        .gap_2()
+                        .child(details)
+                        .child(sample),
+                )
+                .child(
+                    v_flex().flex_1().h_full().gap_1p5().child(advanced).child(
+                        v_flex()
+                            .id("themespace-colors")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scrollbar()
+                            .gap_1p5()
+                            .children(rows),
+                    ),
+                )
+        };
+        h_flex().size_full().justify_center().child(
+            v_flex()
+                .w(width)
+                .h_full()
+                .py(px(MARGIN))
+                .gap_3()
+                .child(bar)
+                .child(columns)
+                .child(self.save_line(cx)),
+        )
+    }
+
+    /// What it is, and the buttons for how much of the window it takes. Dragging it
+    /// moves the editor.
+    fn title_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let Some(editor) = &self.editor else {
+            return h_flex().id("themespace-editor-bar");
+        };
+        let full = editor.view == View::Full;
+        let (fill, fill_icon, fill_hint) = match full {
+            true => (View::Corner, icon::shrink(), "Back to the corner"),
+            false => (View::Full, icon::expand(), "Expand"),
+        };
+        let (fold, fold_icon, fold_hint) = match editor.view {
+            View::Bar => (View::Corner, icon::up(), "Restore"),
+            _ => (View::Bar, icon::down(), "Minimize"),
+        };
+        let go = |view: View| {
+            cx.listener(move |this: &mut Self, _, _, cx| {
+                if let Some(editor) = &mut this.editor {
+                    editor.view = view;
+                }
+                cx.notify();
+            })
+        };
+        let name = (editor.view == View::Bar).then(|| {
+            div()
+                .min_w_0()
+                .truncate()
+                .text_sm()
+                .text_color(cx.theme().muted_foreground)
+                .child(editor.draft.name.clone())
+        });
+        let bar = h_flex()
+            .id("themespace-editor-bar")
+            .min_h(px(28.))
+            .gap_2()
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_2()
+                    .child(heading(editor.title()))
+                    .children(name),
+            )
+            .child(
+                h_flex()
+                    .gap_1()
+                    .child(
+                        icon_button("themespace-fold", fold_icon, fold_hint, fold_hint)
+                            .on_click(go(fold)),
+                    )
+                    .child(
+                        icon_button("themespace-fill", fill_icon, fill_hint, fill_hint)
+                            .on_click(go(fill)),
+                    )
+                    .child(
+                        icon_button("themespace-close-editor", icon::close(), "Close", "Close")
+                            .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
+                    ),
+            );
+        if full {
+            return bar;
+        }
+        bar.cursor_grab()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, _, _| {
+                    if let Some(editor) = &mut this.editor {
+                        editor.grabbed = Some((event.position, editor.moved));
+                    }
+                }),
+            )
+            .on_drag(Grip, |_, _, _, cx| cx.new(|_| Nothing))
+            .on_drag_move::<Grip>(cx.listener(
+                |this, event: &gpui_kit::DragMoveEvent<Grip>, window, cx| {
+                    let Some(editor) = &mut this.editor else {
+                        return;
+                    };
+                    let Some((start, from)) = editor.grabbed else {
+                        return;
+                    };
+                    editor.moved = from + (event.event.position - start);
+                    editor.clamp(window.viewport_size());
+                    cx.notify();
+                },
+            ))
+    }
+
+    /// What the theme is called, which half is shown, and starting from an image.
+    fn details(&self, cx: &mut Context<Self>) -> Div {
+        let Some(editor) = &self.editor else {
+            return div();
+        };
+        let halves = [
+            (Appearance::Light, "Light", "Light colors"),
+            (Appearance::Dark, "Dark", "Dark colors"),
+        ]
+        .into_iter()
+        // A theme with one half has nothing to switch to.
+        .filter(|(appearance, ..)| editor.draft.theme().palette(*appearance).is_some())
+        .map(|(appearance, label, name)| {
+            Button::new(SharedString::from(format!("themespace-edit-{label}")))
+                .label(label)
+                .accessibility_label(name)
+                .ghost()
+                .small()
+                .selected(editor.appearance == appearance)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if let Some(editor) = &mut this.editor {
+                        editor.appearance = appearance;
+                    }
+                    this.show_colors(window, cx);
+                }))
+        })
+        .collect::<Vec<_>>();
+        v_flex()
+            .gap_1p5()
+            .children(self.say(cx))
+            .child(line(
+                "Name",
+                Input::new(&self.name).aria_label("Name").w(px(220.)),
+            ))
+            .child(line("Appearance", h_flex().gap_0p5().children(halves)))
+            .children(self.image_box(cx))
+    }
+
+    #[cfg(not(feature = "files"))]
+    fn image_box(&self, _: &mut Context<Self>) -> Option<Div> {
+        None
+    }
+
+    /// Takes the theme's colours from a picture, chosen or dropped.
+    #[cfg(feature = "files")]
+    fn image_box(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let editor = self.editor.as_ref()?;
+        let busy = editor.image.is_some();
+        let accent = cx.theme().ring;
+        Some(
+            card(cx)
+                .id("themespace-image")
+                .my_1()
+                .p_3()
+                .drag_over::<ExternalPaths>(move |d, _, _, _| d.border_2().border_color(accent))
+                .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                    if let Some(path) = paths.paths().first() {
+                        this.read_image(path.clone(), cx);
+                    }
+                }))
+                .child(
+                    h_flex()
+                        .justify_between()
+                        .gap_3()
+                        .child(
+                            v_flex()
+                                .gap(px(3.))
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child("From an image"),
+                                )
+                                .child(quiet("It stays on this computer", cx)),
+                        )
+                        .child(
+                            h_flex().gap_2().when(busy, |d| d.child(spinner())).child(
+                                Button::new("themespace-choose-image")
+                                    .icon(icon::image())
+                                    .label("Choose image")
+                                    .outline()
+                                    .small()
+                                    .disabled(busy)
+                                    .on_click(cx.listener(|this, _, _, cx| this.choose_image(cx))),
+                            ),
+                        ),
+                ),
+        )
+    }
+
+    #[cfg(feature = "files")]
+    fn choose_image(&mut self, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Choose image".into()),
+        });
+        self.message = None;
+        let task = cx.spawn(async move |this, cx| {
+            let path = match chosen.await {
+                Ok(Ok(Some(paths))) => paths.into_iter().next(),
+                _ => None,
+            };
+            let _ = this.update(cx, |this, cx| match path {
+                Some(path) => this.read_image(path, cx),
+                None => {
+                    if let Some(editor) = &mut this.editor {
+                        editor.image = None;
+                    }
+                    cx.notify();
+                }
+            });
+        });
+        if let Some(editor) = &mut self.editor {
+            editor.image = Some(task);
+        }
+        cx.notify();
+    }
+
+    #[cfg(feature = "files")]
+    fn read_image(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let reading = cx.background_executor().spawn(async move {
+            let unreadable =
+                || themespace::Error("That file couldn't be opened. Choose another.".to_owned());
+            let bytes = std::fs::read(&path).map_err(|_| unreadable())?;
+            crate::files::image(&bytes)
+        });
+        let task = cx.spawn(async move |this, cx| {
+            let pixels = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let Some(editor) = &mut this.editor else {
+                    return;
+                };
+                editor.image = None;
+                match pixels.and_then(|pixels| editor.draft.use_image(&pixels)) {
+                    Ok(()) => {
+                        // A theme from a picture has both halves.
+                        this.message = None;
+                        this.show_colors(window, cx);
+                    }
+                    Err(error) => this.problem(error.to_string(), cx),
+                }
+            });
+        });
+        if let Some(editor) = &mut self.editor {
+            editor.image = Some(task);
+        }
+        cx.notify();
+    }
+
+    fn advanced_line(&self, cx: &mut Context<Self>) -> Div {
+        let advanced = self.editor.as_ref().is_some_and(|e| e.advanced);
+        h_flex()
+            .min_h(px(32.))
+            .justify_between()
+            .child(heading("Colors"))
+            .child(
+                Switch::new("themespace-advanced")
+                    .checked(advanced)
+                    .label("Advanced")
+                    .accessibility_label("Advanced")
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        if let Some(editor) = &mut this.editor {
+                            editor.advanced = *checked;
+                        }
+                        cx.notify();
+                    })),
+            )
+    }
+
+    fn color_rows(&self, cx: &mut Context<Self>) -> Vec<Div> {
+        let Some(editor) = &self.editor else {
+            return Vec::new();
+        };
+        let row = |(shade, picker, code): &(
+            &'static Shade,
+            Entity<ColorPickerState>,
+            Entity<InputState>,
+        )| {
+            editor.draft.shade(shade, editor.appearance)?;
+            Some(line(
+                shade.label,
+                h_flex()
+                    .gap_2()
+                    .child(
+                        div()
+                            .font_family(cx.theme().mono_font_family.clone())
+                            .child(
+                                Input::new(code)
+                                    .aria_label(format!("{} code", shade.label))
+                                    .small()
+                                    .w(px(96.)),
+                            ),
+                    )
+                    .child(
+                        // A background's own colour would blend into the page.
+                        div()
+                            .border_1()
+                            .border_color(cx.theme().muted_foreground)
+                            .rounded(cx.theme().radius + px(1.))
+                            .child(
+                                ColorPicker::new(picker)
+                                    .accessibility_label(format!("{} color", shade.label))
+                                    .small(),
+                            ),
+                    ),
+            ))
+        };
+        if editor.advanced {
+            let mut rows = Vec::new();
+            for group in GROUPS {
+                rows.push(div().pt_2().child(heading(group.title)));
+                rows.extend(
+                    editor
+                        .rows
+                        .iter()
+                        .filter(|(shade, ..)| group.shades.iter().any(|s| s.name == shade.name))
+                        .filter_map(row),
+                );
+            }
+            return rows;
+        }
+        ROLES
+            .iter()
+            .filter_map(|role| {
+                editor
+                    .rows
+                    .iter()
+                    .find(|(shade, ..)| shade.name == role.name())
+            })
+            .filter_map(row)
+            .collect()
+    }
+
+    fn save_line(&self, cx: &mut Context<Self>) -> Div {
+        let text = match self.editor.as_ref().is_some_and(|e| e.draft.is_edit()) {
+            true => "Save changes",
+            false => "Save theme",
+        };
+        h_flex()
+            .justify_end()
+            .gap_2()
+            .child(
+                Button::new("themespace-cancel-edit")
+                    .label("Cancel")
+                    .outline()
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
+            )
+            .child(
+                Button::new("themespace-save")
+                    .icon(icon::create())
+                    .label(text)
+                    .primary()
+                    .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+            )
+    }
+
+    /// A bit of an app, for when the editor covers the real one.
+    fn sample(&self, cx: &mut Context<Self>) -> Div {
+        let Some(colors) = self.editor.as_ref().and_then(|e| e.colors()) else {
+            return div();
+        };
+        let c = |color| crate::hsla(color);
+        let code = [
+            vec![("// how long a note takes to read", colors.syntax_comment)],
+            vec![
+                ("let ", colors.syntax_keyword),
+                ("minutes", colors.foreground),
+                (": ", colors.muted),
+                ("u32", colors.syntax_type),
+                (" = ", colors.muted),
+                ("read", colors.syntax_function),
+                ("(", colors.muted),
+                ("\"today\"", colors.syntax_string),
+                (", ", colors.muted),
+                ("200", colors.syntax_number),
+                (");", colors.muted),
+            ],
+        ]
+        .map(|line| {
+            h_flex().flex_wrap().children(
+                line.into_iter()
+                    .map(|(text, color)| div().text_color(c(color)).child(text)),
+            )
+        });
+        let states = [
+            (colors.success, "Success"),
+            (colors.warning, "Warning"),
+            (colors.error, "Error"),
+            (colors.info, "Info"),
+        ]
+        .map(|(color, name)| {
+            h_flex()
+                .gap_1p5()
+                .child(div().size(px(8.)).rounded_full().bg(c(color)))
+                .child(name)
+        });
+        let radius = cx.theme().radius;
+        v_flex()
+            .gap_1p5()
+            .child(h_flex().min_h(px(32.)).child(heading("Sample")))
+            .child(
+                v_flex()
+                    .gap(px(10.))
+                    .p_4()
+                    .rounded(cx.theme().radius_lg)
+                    .border_1()
+                    .border_color(c(colors.border))
+                    .bg(c(colors.surface))
+                    .text_color(c(colors.foreground))
+                    .child(
+                        div()
+                            .text_lg()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Weekly notes"),
+                    )
+                    .child("Text people read, on a panel.")
+                    .child(
+                        div()
+                            .text_color(c(colors.muted))
+                            .child("Quiet text, for what matters less."),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_3()
+                            .child(
+                                h_flex()
+                                    .gap_1p5()
+                                    .px_3()
+                                    .py_1()
+                                    .rounded(radius)
+                                    .bg(c(colors.accent_fill))
+                                    .text_color(c(colors.accent_foreground))
+                                    .child(icon::add())
+                                    .child("New note"),
+                            )
+                            .child(
+                                div()
+                                    .px_3()
+                                    .py_1()
+                                    .rounded(radius)
+                                    .border_1()
+                                    .border_color(c(colors.border))
+                                    .child("Share"),
+                            )
+                            .child(div().text_color(c(colors.accent)).child("A link")),
+                    )
+                    .child(
+                        div()
+                            .px(px(10.))
+                            .py(px(7.))
+                            .rounded(radius)
+                            .border_1()
+                            .border_color(c(colors.border))
+                            .bg(c(colors.input))
+                            .text_color(c(colors.muted))
+                            .child("A text field"),
+                    )
+                    .child(h_flex().flex_wrap().gap_4().children(states))
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .p_3()
+                            .rounded(radius)
+                            .bg(c(colors.background))
+                            .font_family(cx.theme().mono_font_family.clone())
+                            .text_sm()
+                            .children(code),
+                    ),
+            )
+    }
+}
+
+/// What something is on the left, and what to do about it on the right.
+fn line(label: &'static str, control: impl IntoElement) -> Div {
+    h_flex()
+        .min_h(px(32.))
+        .justify_between()
+        .gap_3()
+        .child(div().text_sm().child(label))
+        .child(control)
+}

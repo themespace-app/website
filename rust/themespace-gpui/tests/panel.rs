@@ -1,10 +1,11 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui_kit::{
-    AnyWindowHandle, AppContext as _, Bounds, ClipboardItem, Entity, Point, TestAppContext,
-    WindowBounds, WindowOptions,
-    component::{ActiveTheme as _, Root, ThemeMode},
-    px, size,
+    AnyWindowHandle, AppContext as _, Bounds, ClipboardItem, Context, Entity, IntoElement,
+    ParentElement as _, Pixels, Point, Render, Styled as _, TestAppContext, Window, WindowBounds,
+    WindowOptions,
+    component::{ActiveTheme as _, Root, ThemeMode, button::Button},
+    div, point, px, size,
     test::{TestQueryExt as _, TestWindowExt as _},
 };
 use themespace_gpui::{
@@ -18,11 +19,42 @@ use themespace_gpui::{
 struct App {
     window: AnyWindowHandle,
     panel: Entity<AppearancePanel>,
+    host: Entity<Host>,
     saves: Rc<Cell<usize>>,
+}
+
+/// An app's window: the settings page with the panel, or another page, and the
+/// editor over either.
+struct Host {
+    panel: Entity<AppearancePanel>,
+    /// The settings page is open.
+    settings: bool,
+    /// The app draws the editor over every page.
+    floats: bool,
+    /// Times the other page's button was pressed.
+    pressed: Rc<Cell<usize>>,
+}
+
+impl Render for Host {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = match self.settings {
+            true => div().child(self.panel.clone()),
+            false => div().child(Button::new("elsewhere").label("Elsewhere").on_click(
+                cx.listener(|this, _, _, _| {
+                    this.pressed.set(this.pressed.get() + 1);
+                }),
+            )),
+        };
+        let editor = self
+            .floats
+            .then(|| AppearancePanel::over_every_page(&self.panel, window, cx));
+        div().size_full().child(page).children(editor)
+    }
 }
 
 fn open(mode: Mode, cx: &mut TestAppContext) -> App {
     let slot = Rc::new(Cell::new(None));
+    let hosts = Rc::new(Cell::new(None));
     let saves = Rc::new(Cell::new(0));
     let opening = cx.update(|cx| {
         gpui_kit::init(cx);
@@ -36,7 +68,7 @@ fn open(mode: Mode, cx: &mut TestAppContext) -> App {
             })),
             ..Default::default()
         };
-        let (slot, saves) = (slot.clone(), saves.clone());
+        let (slot, hosts, saves) = (slot.clone(), hosts.clone(), saves.clone());
         cx.open_window(options, move |window, cx| {
             let panel = cx.new(|cx| {
                 #[allow(unused_mut)]
@@ -53,7 +85,14 @@ fn open(mode: Mode, cx: &mut TestAppContext) -> App {
             cx.subscribe(&panel, move |_, _: &Changed, _| saves.set(saves.get() + 1))
                 .detach();
             slot.set(Some(panel.clone()));
-            cx.new(|cx| Root::new(panel, window, cx))
+            let host = cx.new(|_| Host {
+                panel,
+                settings: true,
+                floats: false,
+                pressed: Rc::default(),
+            });
+            hosts.set(Some(host.clone()));
+            cx.new(|cx| Root::new(host, window, cx))
         })
     });
     cx.run_until_parked();
@@ -61,6 +100,7 @@ fn open(mode: Mode, cx: &mut TestAppContext) -> App {
     App {
         window: window.into(),
         panel: slot.take().unwrap(),
+        host: hosts.take().unwrap(),
         saves,
     }
 }
@@ -75,6 +115,50 @@ impl App {
         })
         .unwrap();
         cx.run_until_parked();
+    }
+    fn bounds(&self, label: &str, cx: &mut TestAppContext) -> Bounds<Pixels> {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find_by_label(label).bounds()
+        })
+        .unwrap()
+    }
+    fn drag(&self, from: Point<Pixels>, to: Point<Pixels>, cx: &mut TestAppContext) {
+        cx.update_window(self.window, |_, window, cx| window.drag(from, to, cx))
+            .unwrap();
+        cx.run_until_parked();
+    }
+    /// Turns the wheel over what has this label.
+    fn scroll_over(&self, label: &str, down: f32, cx: &mut TestAppContext) {
+        let at = self.bounds(label, cx).center();
+        cx.update_window(self.window, |_, window, cx| {
+            window.dispatch_event(
+                gpui_kit::PlatformInput::Scroll(gpui_kit::ScrollEvent {
+                    position: at,
+                    delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-down))),
+                    ..Default::default()
+                }),
+                cx,
+            );
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+    fn host(&self, cx: &mut TestAppContext, change: impl FnOnce(&mut Host)) {
+        self.host.update(cx, |host, cx| {
+            change(host);
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+    /// Whether it's in the part of the window with this ID.
+    #[cfg(feature = "online")]
+    fn shows_in(&self, part: &'static str, label: &str, cx: &mut TestAppContext) -> bool {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.within(part).try_find_by_label(label).is_some()
+        })
+        .unwrap()
     }
     fn shows(&self, label: &str, cx: &mut TestAppContext) -> bool {
         cx.update_window(self.window, |_, window, cx| {
@@ -156,7 +240,7 @@ fn the_browser_searches_every_shipped_theme(cx: &mut TestAppContext) {
         assert!(settings(cx).uses("zenburn", Dark));
         assert!(settings(cx).uses("comfy", Light), "it is dark only");
     });
-    app.click("Back", cx);
+    app.click("Close", cx);
     assert!(app.shows("Zenburn", cx));
 }
 
@@ -164,15 +248,22 @@ fn the_browser_searches_every_shipped_theme(cx: &mut TestAppContext) {
 fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained(cx: &mut TestAppContext) {
     let app = open(Mode::Dark, cx);
     app.click("Add theme", cx);
+    app.click("Import", cx);
     let add = |text: &str, then: &str, cx: &mut TestAppContext| {
-        app.fill("Code", text, cx);
-        app.click("Add", cx);
+        let field = match text.starts_with('{') {
+            true => "Theme JSON",
+            false => "Theme code or link",
+        };
+        app.fill("Theme code or link", "", cx);
+        app.fill(field, text, cx);
+        app.click("Import theme", cx);
         assert!(app.shows(then, cx), "never saw {then:?}");
     };
-    let wrong = "That isn't a theme code or a theme's JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.";
+    let wrong = "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.";
     add("hello", wrong, cx);
-    app.click("Mine", cx);
-    assert!(!app.shows(wrong, cx), "it was about the other tab");
+    app.click("Back", cx);
+    app.click("Import", cx);
+    assert!(!app.shows(wrong, cx), "it was about what was typed then");
     let refused = "Unsupported theme version. Choose a ThemeSpace version 1 JSON file.";
     add("{}", refused, cx);
     assert_eq!(app.saves.get(), 0, "a refused theme changes nothing");
@@ -180,15 +271,22 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained(cx: &mut TestAppCont
     add(&code, "Now using Dracula.", cx);
     cx.update(|cx| assert!(settings(cx).uses("dracula", Dark)));
     app.click("Add theme", cx);
+    app.click("Import", cx);
+    app.fill("Theme JSON", "", cx);
     let mut mine = shipped("nord").clone();
     mine.id = "mine".to_owned();
     mine.name = "My own".to_owned();
     add(&mine.to_json(), "Now using My own.", cx);
     cx.update(|cx| assert_eq!(settings(cx).added()[0].theme, mine));
     let saves = app.saves.get();
-    app.click("More for My own", cx);
+    app.click("Remove My own", cx);
     assert_eq!(app.saves.get(), saves, "opening the menu chooses nothing");
-    app.click("Remove", cx);
+    assert_eq!(
+        cx.update(|cx| settings(cx).added().len()),
+        1,
+        "it asks first"
+    );
+    app.click("Remove theme", cx);
     cx.update(|cx| assert!(settings(cx).added().is_empty()));
     assert!(!app.shows("My own", cx));
 }
@@ -207,16 +305,231 @@ fn a_theme_can_be_made_and_changed(cx: &mut TestAppContext) {
     assert!(app.shows("Saved Ember.", cx));
     let made = hsla(themespace_gpui::themespace::Color::hex(0x10_20_30));
     cx.update(|cx| assert_eq!(cx.theme().background, made));
-    app.click("More for Ember", cx);
-    app.click("Edit", cx);
+    app.click("Edit Ember", cx);
     app.fill("Background code", "#405060", cx);
+    let saves = app.saves.get();
+    let changing = hsla(themespace_gpui::themespace::Color::hex(0x40_50_60));
+    cx.update(|cx| assert_eq!(cx.theme().background, changing, "worn while it's made"));
     app.click("Cancel", cx);
     cx.update(|cx| assert_eq!(cx.theme().background, made));
+    assert_eq!(app.saves.get(), saves);
+}
+
+/// A file in the temporary folder, empty to start with.
+fn temp_file(name: &str) -> std::path::PathBuf {
+    let name = format!("themespace-gpui-{}-{name}", std::process::id());
+    let file = std::env::temp_dir().join(name);
+    let _ = std::fs::remove_file(&file);
+    file
+}
+
+impl App {
+    fn disabled(&self, label: &str, cx: &mut TestAppContext) -> bool {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find_by_label(label).disabled() == Some(true)
+        })
+        .unwrap()
+    }
+    fn make(&self, name: &str, cx: &mut TestAppContext) {
+        self.click("Create theme", cx);
+        self.fill("Name", name, cx);
+        self.click("Save theme", cx);
+        assert!(self.shows(&format!("Saved {name}."), cx));
+    }
+}
+
+#[gpui_kit::test]
+fn every_theme_made_here_goes_out_and_comes_back_in_one_file(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.click("Export or import themes", cx);
+    assert!(app.disabled("Export your themes", cx), "nothing to export");
+    app.press("escape", cx);
+    for name in ["Ember", "Ash"] {
+        app.make(name, cx);
+    }
+    let made = cx.update(|cx| settings(cx).added().to_vec());
+    let file = temp_file("themes.json");
+    app.click("Export or import themes", cx);
+    app.click("Export your themes", cx);
+    assert!(cx.did_prompt_for_new_path());
+    let kept = file.clone();
+    cx.simulate_new_path_selection(move |_| Some(kept));
+    cx.run_until_parked();
+    let name = file.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(app.shows(&format!("Saved your 2 themes to {name}."), cx));
+    let saved = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(saved, cx.update(|cx| settings(cx).export()));
+
+    cx.update(|cx| apply(Settings::default(), cx));
+    app.click("Export or import themes", cx);
+    app.click("Import themes", cx);
+    let kept = file.clone();
+    cx.simulate_path_prompt_response(move |_| Some(vec![kept]));
+    cx.run_until_parked();
+    assert!(app.shows("Added 2 themes.", cx));
+    cx.update(|cx| {
+        assert_eq!(settings(cx).added(), made);
+        assert_eq!(
+            settings(cx).theme(Dark).id,
+            "comfy",
+            "nothing in use changes"
+        );
+    });
+    std::fs::remove_file(file).unwrap();
+}
+
+#[gpui_kit::test]
+fn a_theme_file_can_be_chosen(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.click("Add theme", cx);
+    app.click("Import", cx);
+    let file = temp_file("theme.json");
+    std::fs::write(&file, [0xff, 0xfe, 0x00]).unwrap();
+    let choose = |cx: &mut TestAppContext| {
+        app.click("Choose file", cx);
+        let kept = file.clone();
+        cx.simulate_path_prompt_response(move |_| Some(vec![kept]));
+        cx.run_until_parked();
+    };
+    choose(cx);
+    assert!(app.shows(
+        "That file isn't a theme. Choose a ThemeSpace JSON file.",
+        cx
+    ));
+    std::fs::write(&file, shipped("nord").to_json()).unwrap();
+    choose(cx);
+    assert!(app.shows("Now using Nord.", cx));
+    std::fs::remove_file(file).unwrap();
+}
+
+#[gpui_kit::test]
+fn every_colour_can_be_changed(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.click("Customize Matcha as new theme", cx);
+    assert!(!app.shows("Keywords code", cx));
+    app.click("Advanced", cx);
+    // Far down the list.
+    app.scroll_over("Background code", 3000., cx);
+    app.fill("Keywords code", "#ff00ff", cx);
+    app.click("Save theme", cx);
+    cx.update(|cx| {
+        let mine = &settings(cx).added()[0].theme;
+        assert_eq!(mine.name, "Matcha copy");
+        let keyword = mine.colors(Dark).unwrap().syntax_keyword;
+        assert_eq!(keyword.to_string(), "#ff00ff");
+    });
+}
+
+/// On a page without the panel, with the editor open.
+fn elsewhere(cx: &mut TestAppContext) -> App {
+    let app = open(Mode::Dark, cx);
+    app.host(cx, |host| host.floats = true);
+    app.click("Create theme", cx);
+    app.host(cx, |host| host.settings = false);
+    app
+}
+
+#[gpui_kit::test]
+fn the_editor_stays_while_people_look_at_other_pages(cx: &mut TestAppContext) {
+    let app = elsewhere(cx);
+    assert!(!app.shows("System", cx));
+    let (close, save) = (app.bounds("Close", cx), app.bounds("Save theme", cx));
+    assert!(
+        close.right() > px(700.) && save.bottom() > px(1150.),
+        "{save:?}"
+    );
+    app.fill("Background code", "#102030", cx);
+    let made = hsla(themespace_gpui::themespace::Color::hex(0x10_20_30));
+    cx.update(|cx| assert_eq!(cx.theme().background, made));
+    app.click("Elsewhere", cx);
+    assert_eq!(
+        app.host.read_with(cx, |h, _| h.pressed.get()),
+        1,
+        "the app goes on working"
+    );
+    app.fill("Name", "Ember", cx);
+    app.click("Save theme", cx);
+    assert_eq!(app.saves.get(), 1);
+    cx.update(|cx| {
+        assert_eq!(settings(cx).added()[0].theme.name, "Ember");
+        assert_eq!(cx.theme().background, made);
+    });
+    assert!(!app.shows("Close", cx));
+}
+
+#[gpui_kit::test]
+fn the_editor_can_be_a_bar_fill_the_window_or_be_moved(cx: &mut TestAppContext) {
+    let app = elsewhere(cx);
+    let before = app.bounds("Close", cx);
+    app.click("Minimize", cx);
+    assert!(!app.shows("Name", cx) && app.shows("Restore", cx));
+    let bar = app.bounds("Close", cx);
+    assert!(
+        bar.top() > before.top() + px(300.) && bar.left() == before.left(),
+        "{bar:?}"
+    );
+    app.click("Restore", cx);
+    assert_eq!(app.bounds("Close", cx), before);
+    app.click("Expand", cx);
+    assert!(app.bounds("Close", cx).top() < px(60.));
+    assert!(app.shows("New note", cx) || app.shows("Back to the corner", cx));
+    app.click("Back to the corner", cx);
+    assert_eq!(app.bounds("Close", cx), before);
+
+    // Dragged by its title, between the name and the buttons.
+    let grip = point(before.left() - px(200.), before.center().y);
+    app.drag(grip, grip - point(px(200.), px(90.)), cx);
+    let moved = app.bounds("Close", cx);
+    assert_eq!(before.origin - moved.origin, point(px(200.), px(90.)));
+    // It keeps its place from the corner, and never leaves the window.
+    cx.simulate_window_resize(app.window, size(px(700.), px(1000.)));
+    cx.run_until_parked();
+    let after = app.bounds("Close", cx);
+    assert_eq!(moved.origin - after.origin, point(px(60.), px(200.)));
+    cx.simulate_window_resize(app.window, size(px(420.), px(600.)));
+    cx.run_until_parked();
+    assert!(app.bounds("Minimize", cx).left() > px(0.));
+}
+
+#[cfg(feature = "files")]
+#[gpui_kit::test]
+fn a_picture_gives_a_theme_its_colours(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.click("Create theme", cx);
+    let file = temp_file("picture.png");
+    let choose = |cx: &mut TestAppContext| {
+        app.click("Choose image", cx);
+        let kept = file.clone();
+        cx.simulate_path_prompt_response(move |_| Some(vec![kept]));
+        cx.run_until_parked();
+    };
+    std::fs::write(&file, b"not a picture").unwrap();
+    choose(cx);
+    assert!(app.shows(
+        "This image could not be read. Choose a PNG, JPG, WebP or GIF.",
+        cx
+    ));
+    image::RgbImage::from_pixel(600, 400, image::Rgb([20u8, 22, 30]))
+        .save(&file)
+        .unwrap();
+    choose(cx);
+    let page = hsla(themespace_gpui::themespace::Color {
+        r: 20,
+        g: 22,
+        b: 30,
+    });
+    cx.update(|cx| assert_eq!(cx.theme().background, page));
+    app.click("Save theme", cx);
+    cx.update(|cx| assert!(settings(cx).added()[0].theme.palette(Light).is_some()));
+    std::fs::remove_file(file).unwrap();
 }
 
 #[gpui_kit::test]
 fn dragging_a_slider_changes_the_app_and_reset_puts_it_back(cx: &mut TestAppContext) {
     let app = open(Mode::Dark, cx);
+    assert!(!app.shows("Text size", cx), "the sliders start folded away");
+    app.click("Interface", cx);
     cx.update_window(app.window, |_, window, cx| {
         window.render_frame(cx);
         let text_size = window.find_all("slider-bar-container")[0].bounds();
@@ -240,7 +553,7 @@ fn parts_can_be_left_out(cx: &mut TestAppContext) {
         panel.library = false;
         cx.notify();
     });
-    assert!(!app.shows("Add theme", cx) && !app.shows("More for Matcha", cx));
+    assert!(!app.shows("Add theme", cx) && !app.shows("Share Matcha", cx));
     assert!(app.shows("Matcha", cx));
     app.panel.update(cx, |panel, cx| {
         panel.themes = false;
@@ -289,6 +602,7 @@ mod online {
     };
 
     use super::*;
+    use themespace_gpui::themespace::{Pasted, upload_link};
 
     /// A stand-in for themespace.app that answers once for each path, in order.
     fn server(answers: &'static [(&str, bool)]) -> (String, thread::JoinHandle<()>) {
@@ -345,7 +659,7 @@ mod online {
         app.press("z", cx);
         cx.executor().advance_clock(Duration::from_millis(400));
         cx.run_until_parked();
-        assert!(!app.shows("Shared one", cx));
+        assert!(!app.shows_in("themespace-add", "Shared one", cx));
         answering.join().unwrap();
     }
 
@@ -358,11 +672,12 @@ mod online {
         let app = open(Mode::Dark, cx);
         connect(&app, address, cx);
         app.click("Add theme", cx);
-        app.fill("Code", "BBBB-BBBD", cx);
+        app.click("Import", cx);
+        app.fill("Theme code or link", "BBBB-BBBD", cx);
         app.press("enter", cx);
         assert!(app.shows("No shared theme has the code BBBB-BBBD.", cx));
-        app.fill("Code", "bbbb-bbbc", cx);
-        app.click("Add", cx);
+        app.fill("Theme code or link", "bbbb-bbbc", cx);
+        app.click("Import theme", cx);
         assert!(app.shows("Now using Shared one.", cx));
         cx.update(|cx| assert!(settings(cx).uses("shared", Light)));
         answering.join().unwrap();
@@ -456,8 +771,10 @@ mod online {
         app.panel
             .update(cx, |panel, _| panel.login_file = Some(kept));
         app.click("Add theme", cx);
-        app.fill("Code", "kqmx-htzr", cx);
-        app.click("Add", cx);
+        app.click("Import", cx);
+        app.fill("Theme code or link", "kqmx-htzr", cx);
+        app.click("Import theme", cx);
+        assert!(app.shows("If it's one of your private themes, sign in to add it.", cx));
         app.click("Sign in", cx);
         assert!(app.shows("ABCD-EFGH", cx));
         let page = format!("{address}/device?user_code=ABCDEFGH");
@@ -506,8 +823,9 @@ mod online {
             .update(cx, |panel, _| panel.login_file = Some(file));
         app.click("Add theme", cx);
         assert!(app.shows("Sign out", cx));
-        app.fill("Code", "kqmx-htzr", cx);
-        app.click("Add", cx);
+        app.click("Import", cx);
+        app.fill("Theme code or link", "kqmx-htzr", cx);
+        app.click("Import theme", cx);
         assert!(app.shows("Your ThemeSpace sign-in ended.", cx));
         app.click("Sign in", cx);
         assert!(app.shows("ABCD-EFGH", cx));
@@ -516,6 +834,131 @@ mod online {
         cx.executor().advance_clock(Duration::from_secs(6));
         cx.run_until_parked();
         assert!(!app.shows("ABCD-EFGH", cx));
+        answering.join().unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn signing_in_is_in_the_account_menu(cx: &mut TestAppContext) {
+        let token = "/api/auth/device/token";
+        let mut theme = shipped("nord").clone();
+        theme.id = "private-one".to_owned();
+        theme.name = "Secret one".to_owned();
+        let library = format!(
+            r#"{{"owner":"a","items":[{{"kind":"theme","item":{},"sharing":{{"code":"KQMXHTZR","access":"private"}}}}]}}"#,
+            theme.to_json()
+        );
+        let (address, answering) = script(vec![
+            ("/api/auth/device/code", None, 200, CODE.to_owned()),
+            (
+                token,
+                None,
+                400,
+                r#"{"error":"authorization_pending"}"#.to_owned(),
+            ),
+            (token, None, 200, r#"{"access_token":"secret"}"#.to_owned()),
+            (
+                "/api/session",
+                Some("secret"),
+                200,
+                r#"{"user":{"id":"a","displayName":"Ada"}}"#.to_owned(),
+            ),
+            ("/api/library", Some("secret"), 200, library),
+            (
+                "/api/session",
+                Some("secret"),
+                200,
+                r#"{"ok":true}"#.to_owned(),
+            ),
+        ]);
+        let app = open(Mode::Dark, cx);
+        connect(&app, address, cx);
+        let file = login_file("menu");
+        let kept = file.clone();
+        app.panel
+            .update(cx, |panel, _| panel.login_file = Some(kept));
+        assert!(!app.shows("Sign in", cx), "no row of its own");
+        app.click("Account", cx);
+        app.click("Sign in to ThemeSpace", cx);
+        assert!(app.shows("ABCD-EFGH", cx), "shown on the panel");
+        for _ in 0..2 {
+            cx.executor().advance_clock(Duration::from_secs(5));
+            cx.run_until_parked();
+        }
+        assert!(file.exists() && !app.shows("ABCD-EFGH", cx));
+        app.click("Account", cx);
+        app.click("Themes in your account", cx);
+        assert!(app.shows("Secret one", cx));
+        assert!(app.shows("Signed in as Ada", cx));
+        app.click("Close", cx);
+        app.click("Account", cx);
+        app.click("Sign out", cx);
+        app.click("Account", cx);
+        assert!(app.shows("Sign in to ThemeSpace", cx) && !app.shows("Sign out", cx));
+        answering.join().unwrap();
+        assert!(!file.exists());
+    }
+
+    #[gpui_kit::test]
+    fn the_sign_in_link_can_be_copied_when_no_browser_opens(cx: &mut TestAppContext) {
+        let (address, answering) =
+            script(vec![("/api/auth/device/code", None, 200, CODE.to_owned())]);
+        let app = open(Mode::Dark, cx);
+        connect(&app, address.clone(), cx);
+        app.panel
+            .update(cx, |panel, _| panel.login_file = Some(login_file("copied")));
+        app.click("Account", cx);
+        app.click("Sign in to ThemeSpace", cx);
+        app.click("Copy link", cx);
+        let page = format!("{address}/device?user_code=ABCDEFGH");
+        assert_eq!(cx.read_from_clipboard().and_then(|c| c.text()), Some(page));
+        assert!(app.shows("Copied", cx));
+        cx.executor().advance_clock(Duration::from_secs(2));
+        cx.run_until_parked();
+        assert!(app.shows("Copy link", cx), "for a moment");
+        answering.join().unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn a_made_theme_stays_here_until_it_is_uploaded(cx: &mut TestAppContext) {
+        let app = open(Mode::Dark, cx);
+        let address = "http://127.0.0.1:1";
+        app.make("Ember", cx);
+        app.click("Share Ember", cx);
+        assert!(!app.shows("Copy link", cx), "it has no page yet");
+        app.click("Upload to ThemeSpace", cx);
+        let page = cx.opened_url().expect("a page opened");
+        assert!(page.starts_with(&format!("{address}/#share=")));
+        let theme = cx.update(|cx| settings(cx).added()[0].theme.clone());
+        assert_eq!(Pasted::read(&page).unwrap(), Pasted::Theme(Box::new(theme)));
+        assert!(app.shows("Opened Ember on ThemeSpace. Save or publish it there.", cx));
+    }
+
+    #[gpui_kit::test]
+    fn a_link_that_was_copied_can_be_imported(cx: &mut TestAppContext) {
+        let id = "0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10";
+        let mut theme = shipped("nord").clone();
+        theme.id = "shared".to_owned();
+        theme.name = "Shared one".to_owned();
+        let entry = format!(r#"{{"code":"BBBBBBBC","theme":{}}}"#, theme.to_json());
+        let published = format!("/api/themes/{id}");
+        let (address, answering) = script(vec![(published.leak(), None, 200, entry)]);
+        let app = open(Mode::Dark, cx);
+        connect(&app, address.clone(), cx);
+        app.click("Share Orchid", cx);
+        app.click("Copy link", cx);
+        let link = cx.read_from_clipboard().and_then(|c| c.text()).unwrap();
+        let code = cx.update(|cx| settings(cx).code("orchid").unwrap().to_owned());
+        assert_eq!(link, format!("{address}/themes/{code}"));
+        assert!(app.shows("Copied a link to Orchid.", cx));
+        // Only the ID is used: nobody's link can make the app ask elsewhere.
+        let other = format!("https://example.com/themes/{id}");
+        for (link, name) in [(link.as_str(), "Orchid"), (other.as_str(), "Shared one")] {
+            app.click("Add theme", cx);
+            app.click("Import", cx);
+            app.fill("Theme code or link", link, cx);
+            app.click("Import theme", cx);
+            assert!(app.shows(&format!("Now using {name}."), cx), "{name}");
+        }
         answering.join().unwrap();
     }
 
@@ -534,6 +977,29 @@ mod online {
         let app = open(Mode::Dark, cx);
         app.panel.update(cx, |panel, _| panel.online = false);
         app.click("Add theme", cx);
-        assert!(!app.shows("Explore", cx));
+        for online in ["Explore", "Mine", "Sign in"] {
+            assert!(!app.shows(online, cx), "{online}");
+        }
+        app.click("Added", cx);
+        assert!(app.shows("Nothing added yet", cx));
+        app.click("Import", cx);
+        app.fill("Theme code or link", "kqmx-htzr", cx);
+        app.click("Import theme", cx);
+        assert!(app.shows("This app has no theme with the code KQMX-HTZR.", cx));
+        let link = "https://themespace.app/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10";
+        app.fill("Theme code or link", link, cx);
+        app.click("Import theme", cx);
+        let offline =
+            "This app is offline, so it can't open this link. Use the theme's JSON instead.";
+        assert!(app.shows(offline, cx));
+        // This link carries the theme, so it needs nobody.
+        let mut mine = shipped("nord").clone();
+        mine.name = "Carried".to_owned();
+        let link = upload_link("https://themespace.app", &mine);
+        app.fill("Theme code or link", &link, cx);
+        app.click("Import theme", cx);
+        assert!(app.shows("Now using Carried.", cx));
+        app.click("Copy Carried as JSON", cx);
+        assert!(app.shows("Copied Carried as JSON.", cx));
     }
 }

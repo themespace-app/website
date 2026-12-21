@@ -1,6 +1,9 @@
 #![doc = include_str!("../README.md")]
 
 mod config;
+#[cfg(feature = "files")]
+mod files;
+mod icon;
 mod panel;
 mod picture;
 
@@ -76,17 +79,29 @@ fn is_dark(appearance: WindowAppearance) -> bool {
 }
 
 fn set(current: Current, cx: &mut App) {
-    let appearance = current.settings.appearance(current.system_is_dark);
+    let (settings, dark) = (current.settings.clone(), current.system_is_dark);
+    cx.set_global(current);
+    put_on(&settings, dark, cx);
+}
+
+/// Shows `worn` without making it what the app uses, for a theme being made.
+/// [`apply`] puts the real one back.
+pub(crate) fn wear(worn: &Settings, cx: &mut App) {
+    let dark = cx.global::<Current>().system_is_dark;
+    put_on(worn, dark, cx);
+}
+
+fn put_on(settings: &Settings, system_is_dark: bool, cx: &mut App) {
+    let appearance = settings.appearance(system_is_dark);
     let installed = cx.text_system().all_font_names();
     let config = |appearance| {
         Rc::new(theme_config(
-            &current.settings.worn(appearance),
+            &settings.worn(appearance),
             appearance,
             &installed,
         ))
     };
     let (light, dark) = (config(Appearance::Light), config(Appearance::Dark));
-    cx.set_global(current);
     KitTheme::update(cx, |kit| {
         kit.light_theme = light;
         kit.dark_theme = dark;

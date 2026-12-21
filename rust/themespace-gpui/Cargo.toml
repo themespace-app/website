@@ -9,9 +9,12 @@ homepage = "https://themespace.app"
 keywords = ["gpui", "gpui-kit", "theme", "dark-mode"]
 
 [features]
-default = ["online"]
-# Theme codes and the Explore tab. Asks themespace.app only when someone uses them.
+default = ["files"]
+# Explore, theme codes and links, signing in and uploading. Without it the panel has
+# no network code. With it, themespace.app is asked only for what someone opens.
 online = ["themespace/online"]
+# Making a theme from an image.
+files = ["image/gif", "image/jpeg", "image/png", "image/webp"]
 
 [dependencies]
 gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component"] }
@@ -24,11 +27,16 @@ themespace = { version = "0.1.0", path = "../themespace" }
 gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component", "assets", "x11", "test-support", "tree-sitter"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
+[[example]]
+name = "demo"
+required-features = ["online"]
+
 # Draws the panel offscreen; run by hand (see the file).
 [[test]]
 name = "pictures"
 path = "tests/pictures.rs"
 harness = false
+required-features = ["online"]
 test = false
 
 # Its own workspace: see ../Cargo.toml.
