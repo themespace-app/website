@@ -238,7 +238,6 @@ impl AppearancePanel {
     }
 }
 
-/// Sets signing in apart from what's around it.
 /// Open browser, Copy link and Cancel, right to left. Whether they cancelled.
 fn buttons(ui: &mut Ui, colors: &Colors, asked: &SignIn) -> bool {
     let open = look::primary(colors, icon::RIGHT, "Open browser");
@@ -257,11 +256,10 @@ fn buttons(ui: &mut Ui, colors: &Colors, asked: &SignIn) -> bool {
         ui.data_mut(|d| d.insert_temp(id, now));
         ui.ctx().request_repaint_after_secs(2.0);
     }
-    // Leaving is safe, so it's the quietest of the three.
-    ui.add(Button::new("Cancel").frame_when_inactive(false))
-        .clicked()
+    ui.button("Cancel").clicked()
 }
 
+/// Sets signing in apart from what's around it.
 fn step_box(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
     ui.add_space(4.0);
     let margin = egui::Margin::symmetric(16, 12);
