@@ -90,8 +90,8 @@ themes name no tools, so the site offers the starters' tools for them.
 ## The panels (egui, GPUI and React, same behaviour)
 
 Redrawn on 2026-12-20 after the owner compared them with T3 Code's: "their UI is
-MUCH NICER". egui first; GPUI and React follow once that one is approved, and
-keep the first layout until then. After T3 Code's Appearance settings (MIT):
+MUCH NICER". egui first; the owner approved it on 2026-12-21 ("bring it to
+gpui"), so GPUI follows, then React, which keeps the first layout until then. After T3 Code's Appearance settings (MIT):
 
 1. **Color scheme**: three picture tiles, System (split), Light, Dark, wearing
    the themes in use.
@@ -115,7 +115,9 @@ keep the first layout until then. After T3 Code's Appearance settings (MIT):
      the pointer and names its colour. A click selects that colour in the panel and
      doesn't reach the app; Escape stops. A selected colour is outlined everywhere
      it's used, with a count. Clicking a colour's name does the same. Something that
-     isn't from the theme says so.
+     isn't from the theme says so. GPUI can't do this: it gives an app no way to
+     read what it drew (only its test and benchmark builds can), and its own
+     inspector is a developer tool. So GPUI's editor has no Inspect.
 4. **Add a theme**: a popup, or in the page when the app sets `popup` to false.
    Search, the tabs **All** (the library and yours), **Mine** and **Explore**
    (what's published; slice 12 says when each shows), and
@@ -130,7 +132,7 @@ the other as it was (slice 09 used it for both).
 `Settings` therefore holds a light theme, a dark theme, the slider changes and
 the added themes.
 
-**Network** in GPUI and React, until they follow slice 12. The core crate has none unless its `online` feature is on. The
+**Network** in React, until it follows slice 12. The core crate has none unless its `online` feature is on. The
 panels turn it on by default; an app can drop the feature, or set
 `panel.online = false`. Nothing is requested until someone opens Explore or
 enters a code that isn't in the library. What's in the app shows at once, and stays when the server can't be

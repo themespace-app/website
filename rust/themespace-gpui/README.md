@@ -25,15 +25,66 @@ fn panel(window: &mut Window, cx: &mut App) -> Entity<AppearancePanel> {
     .detach();
     panel
 }
+
+// In your window's root view, after your pages:
+//     .child(AppearancePanel::over_every_page(&panel, window, cx))
 ```
 
-The panel shows six themes and the ones someone added or is using. "Add theme"
-opens the rest: every theme that comes with the library, the person's own, and
-what's published on themespace.app. It also takes a theme's code or its JSON.
+The panel shows the catalogue's first six themes and the ones someone added or is
+using. "Add theme" opens the rest, and "Import" there takes a theme's code or link,
+a file or pasted JSON. "Create theme" starts from the theme in use or an image, and
+the whole app wears the new theme until it's saved or cancelled.
 
-Codes and Explore ask themespace.app, and only when someone uses them. Set
-`online` to `false` to turn both off, or build without the crate's `online`
-feature to leave the network code out.
+The editor sits in the bottom right corner, and `over_every_page` keeps it there
+while people visit your other pages to see the theme. It can be dragged, minimized,
+or fill the window. Without `over_every_page` it shows only on your settings page.
+Unlike the egui panel it has no Inspect: GPUI gives an app no way to read what it
+drew.
+
+## Your catalogue
+
+You decide which themes your app offers. Without a catalogue it's everything
+ThemeSpace ships. Install one before anything else uses a theme:
+
+```rust,no_run
+use themespace_gpui::themespace::Catalog;
+
+Catalog::pick(&["nord", "dracula"]) // some of the ones ThemeSpace ships
+    .expect("they're in it")
+    .with(Catalog::tinted()) // hundreds from Tinted Theming
+    .install();
+```
+
+Your own themes, and published ones by code or link, go in a file you keep in your
+repository. `themespace catalog themes.json ./brand.theme.json KQMX-HTZR` writes it,
+`themespace catalog themes.json` fetches them again, and
+`Catalog::from_json(include_str!("themes.json"))` reads it. Building your app needs no
+network.
+
+The first theme is the one people start with.
+
+## Offline and online
+
+Out of the box nothing here uses the network; there's no code for it. The `online`
+feature adds Explore, codes and links from themespace.app, the themes of the person's
+own account, links to share, and uploading:
+
+```toml
+themespace-gpui = { version = "0.1", features = ["online"] }
+```
+
+Even then the app asks for nothing until someone opens one of those. A theme someone
+makes stays in your app's settings. "Upload to ThemeSpace" opens the website with it,
+where they choose to save or publish it. Set `online` to `false` to turn all of it
+off while the app runs.
+
+Themes come in by code, pasted JSON, or a file chosen with GPUI's own file window
+or dropped on the panel. The `files` feature adds making a theme from an image,
+which stays on the computer.
+
+The account button beside "Add theme" exports every theme someone made or added to
+one file, in the same format as `themespace catalog`, and imports such a file again.
+That works offline too. Online, it's also where they sign in.
 
 The code of a private theme opens once its owner signs in to ThemeSpace in their
 browser. That sign-in is shared with the `themespace` command and every other app
@@ -52,10 +103,10 @@ the panel out. Every gpui-kit component picks up the theme by itself; read
 
 A theme's fonts are used when they're installed, and the app's own otherwise.
 gpui-kit has no app-wide spacing or single transition time, so a theme's
-spacing and motion aren't applied. "Solid menus" makes menus see-through; what's
+spacing and motion aren't applied. "Menu opacity" makes menus see-through; what's
 behind them isn't blurred.
 
 To use a GPUI app without gpui-kit, take the colours from the `themespace`
 crate directly.
 
-Try it, from this folder: `cargo run --example demo`
+Try it, from this folder: `cargo run --features online --example demo`

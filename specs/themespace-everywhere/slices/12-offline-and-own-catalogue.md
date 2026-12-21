@@ -6,8 +6,9 @@ Asked for on 2026-12-20: "Themespace should be able to work fully offline", "let
 devs choose … They should decide the catalogue", "local by default", "share link",
 "import themes from themespace links".
 
-egui first; GPUI and React follow with the new design (slice 10), and until then
-keep going online by default. This replaces slice 10's "Network" for egui.
+egui first, then GPUI (2026-12-21); React follows with the new design (slice 10),
+and until then keeps going online by default. This replaces slice 10's "Network"
+for egui and GPUI.
 
 ## The catalogue
 
@@ -105,7 +106,7 @@ that people make.
   catalogue; one test binary per installed catalogue; every link
   shape; a link that's copied can be imported; a `#share=` link made in Rust is read by
   the website's own code, and the other way round.
-- egui: opening "Add a theme" asks nothing; offline, every feature works and
+- egui and GPUI: opening "Add a theme" asks nothing; offline, every feature works and
   nothing is asked; a 3-theme app shows those 3 only; Mine signed in and out;
   exporting, removing and importing gives the same themes back.
 - CLI: a file made from a mix, made again, and a missing code, against a local server.
