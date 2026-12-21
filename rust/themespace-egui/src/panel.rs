@@ -377,7 +377,8 @@ impl AppearancePanel {
             }
             // A menu closes when they go to their browser, so the code shows here.
             #[cfg(feature = "online")]
-            if self.library && self.is_signing_in() {
+            // Not twice: "Add a theme" shows it too.
+            if self.library && self.is_signing_in() && self.browser.is_none() {
                 self.sign_in(ui, colors);
                 ui.add_space(8.0);
             }

@@ -952,7 +952,7 @@ mod online {
         press(&mut h, "Sign in to ThemeSpace");
         for _ in 0..200 {
             h.run_steps(2);
-            if file.exists() && !says(&h, "Waiting for you to approve it…") {
+            if file.exists() && !says(&h, "Waiting for approval…") {
                 break;
             }
             thread::sleep(Duration::from_millis(25));

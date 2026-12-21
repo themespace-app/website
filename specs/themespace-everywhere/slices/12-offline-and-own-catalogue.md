@@ -61,7 +61,7 @@ a person; signed in, the first letter of the account's name. Its menu says whose
 account it is, opens Mine as "Themes in your account", and signs out (last, apart from the rest); signed out it offers "Sign
 in to ThemeSpace". With no account to sign in to, the button shows three dots. Showing it asks nothing of ThemeSpace: the name is kept with the sign-in, and
 there's no picture until the website gives one with it. While a sign-in is under way
-the code, "Open browser again", "Copy link" and "Cancel" show above the themes, since a
+the code, "Open browser", "Copy link" and "Cancel" show above the themes, since a
 menu closes when the person goes to their browser.
 
 ## Export and import all

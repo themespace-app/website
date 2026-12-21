@@ -91,41 +91,51 @@ impl AppearancePanel {
         let mut cancel = false;
         step_box(ui, |ui| match step {
             Step::Starting(_) => {
-                ui.horizontal(|ui| {
-                    ui.add(egui::Spinner::new().size(14.0));
-                    ui.label("Getting a code from ThemeSpace…");
-                    cancel = ui.button("Cancel").clicked();
+                look::line(ui, |ui| {
+                    ui.add(egui::Spinner::new().size(12.0));
+                    look::quiet(ui, "Getting a code from ThemeSpace…");
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        cancel = ui.button("Cancel").clicked();
+                    });
                 });
             }
             Step::Showing(asked, _) | Step::Asking(asked, _) => {
-                ui.label(format!(
-                    "Check that your browser shows this sign-in code, then approve it. If nothing opened, go to {}.",
-                    asked.address()
-                ));
-                ui.add_space(4.0);
-                ui.label(RichText::new(asked.code()).monospace().size(24.0).strong());
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    if ui
-                        .add(look::primary(colors, icon::RIGHT, "Open browser again"))
-                        .clicked()
-                    {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
-                    }
-                    // It says so for a moment, without moving anything.
-                    let id = egui::Id::unique("themespace-copied-sign-in-link");
-                    let now = ui.input(|i| i.time);
-                    let at = ui.data(|d| d.get_temp::<f64>(id));
-                    let recent = at.is_some_and(|at| now - at < 2.0);
-                    let label = if recent { "Copied" } else { "Copy link" };
-                    if ui.button(label).clicked() {
-                        ui.ctx().copy_text(asked.page().to_owned());
-                        ui.data_mut(|d| d.insert_temp(id, now));
-                        ui.ctx().request_repaint_after_secs(2.0);
-                    }
-                    cancel = ui.button("Cancel").clicked();
-                    ui.add(egui::Spinner::new().size(14.0));
-                    ui.label(RichText::new("Waiting for you to approve it…").weak());
+                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                    code_chip(ui, &asked.code());
+                    ui.add_space(12.0);
+                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        ui.label(look::strong("Approve the sign-in in your browser"));
+                        let address = asked.address();
+                        let hint = format!(
+                            "Check that ThemeSpace shows this code. If no tab opened, go to {address}."
+                        );
+                        look::quiet(ui, &hint);
+                    });
+                });
+                ui.add_space(6.0);
+                look::line(ui, |ui| {
+                    ui.add(egui::Spinner::new().size(12.0));
+                    look::quiet(ui, "Waiting for approval…");
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let open = look::primary(colors, icon::RIGHT, "Open browser");
+                        if ui.add(open).clicked() {
+                            ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
+                        }
+                        // It says so for a moment, without moving anything.
+                        let id = egui::Id::unique("themespace-copied-sign-in-link");
+                        let now = ui.input(|i| i.time);
+                        let at = ui.data(|d| d.get_temp::<f64>(id));
+                        let recent = at.is_some_and(|at| now - at < 2.0);
+                        let label = if recent { "Copied" } else { "Copy link" };
+                        let copy = Button::new(label).min_size(vec2(84.0, 0.0));
+                        if ui.add(copy).clicked() {
+                            ui.ctx().copy_text(asked.page().to_owned());
+                            ui.data_mut(|d| d.insert_temp(id, now));
+                            ui.ctx().request_repaint_after_secs(2.0);
+                        }
+                        cancel = ui.button("Cancel").clicked();
+                    });
                 });
             }
         });
@@ -253,9 +263,22 @@ impl AppearancePanel {
 }
 
 /// Sets signing in apart from what's around it.
+/// The code to check, set apart from the words around it.
+fn code_chip(ui: &mut Ui, code: &str) {
+    egui::Frame::new()
+        .fill(look::raised(ui, 0.05))
+        .corner_radius(look::corner(ui))
+        .inner_margin(egui::Margin::symmetric(10, 5))
+        .show(ui, |ui| {
+            let text = RichText::new(code).monospace().size(16.0);
+            ui.add(egui::Label::new(text).selectable(true));
+        });
+}
+
 fn step_box(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
     ui.add_space(4.0);
-    look::card(ui).inner_margin(12.0).show(ui, |ui| {
+    let margin = egui::Margin::symmetric(16, 12);
+    look::card(ui).inner_margin(margin).show(ui, |ui| {
         ui.set_width(ui.available_width());
         content(ui);
     });
