@@ -35,7 +35,8 @@ no network code at all. An online app can still turn it off with `panel.online`.
 | The catalogue, making, editing, files, JSON | Yes | Yes |
 | Codes and links | The catalogue's; links that carry the theme | Any shared theme |
 | Tabs | All, Added | All, Mine, Explore |
-| Sign in, the account's themes | No | On the panel, and in Mine |
+| Sign in, the account's themes | No | In the account menu, and in Mine |
+| Export and import all your themes | Yes | Yes |
 | Copy link, upload | No | Yes |
 
 Local first, online too: "Add a theme" opens on the catalogue and asks nothing.
@@ -53,9 +54,29 @@ The themes in this app, then the account's other themes. Signed out it offers "S
 in to see your ThemeSpace themes". Using an account's theme adds it to the app with
 its code. The app can't change the account (slice 11's token only reads).
 
-Signing in is also on the panel itself, above the themes, so nobody has to find it
-in "Add a theme" (asked for on 2026-12-20). Signed in, it says whose account it is and
-opens Mine. Showing it asks nothing of ThemeSpace: the name is kept with the sign-in.
+Signing in is also on the panel itself, so nobody has to find it in "Add a theme"
+(asked for on 2026-12-20). It sits in a round account button beside "Create theme"
+and "Add theme" instead of a row of its own (2026-12-21). Signed out the button shows
+a person; signed in, the first letter of the account's name. Its menu says whose
+account it is, opens Mine as "Themes in your account", and signs out (last, apart from the rest); signed out it offers "Sign
+in to ThemeSpace". With no account to sign in to, the button shows three dots. Showing it asks nothing of ThemeSpace: the name is kept with the sign-in, and
+there's no picture until the website gives one with it. While a sign-in is under way
+the code, "Open browser again", "Copy link" and "Cancel" show above the themes, since a
+menu closes when the person goes to their browser.
+
+## Export and import all
+
+The account menu also has "Export your themes" and "Import themes", which work
+offline, so offline or with sign-in turned off the button is still there with just
+these. Export writes the themes made or added in this app to one file in the
+catalogue format `themespace catalog` writes (`{"themes": [{"code", "theme"}]}`, plus
+`"private"` for a private one), so a developer can also ship it as a catalogue.
+Without the `files` feature it's copied as JSON instead. Import takes that file, a
+list of themes, or one theme, through the menu or anywhere Import takes a file or
+JSON. It adds them without changing which theme is in use; one with the ID of a theme
+already here replaces it if it's the same theme by name and author, and gets an ID of
+its own otherwise, as adding one theme does. Nothing goes to the account: uploading is
+still one theme at a time, through the browser.
 
 ## Links
 
@@ -80,9 +101,11 @@ that people make.
 
 ## Verify
 
-- Core: catalogues as values; one test binary per installed catalogue; every link
+- Core: catalogues as values; an export reads back as the same themes, and as a
+  catalogue; one test binary per installed catalogue; every link
   shape; a link that's copied can be imported; a `#share=` link made in Rust is read by
   the website's own code, and the other way round.
 - egui: opening "Add a theme" asks nothing; offline, every feature works and
-  nothing is asked; a 3-theme app shows those 3 only; Mine signed in and out.
+  nothing is asked; a 3-theme app shows those 3 only; Mine signed in and out;
+  exporting, removing and importing gives the same themes back.
 - CLI: a file made from a mix, made again, and a missing code, against a local server.

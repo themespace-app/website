@@ -5,7 +5,7 @@ use std::{
 
 use serde_json::Value;
 
-use crate::{Appearance, Error, Theme, read_code};
+use crate::{Added, Appearance, Error, Theme, read_code};
 
 const OWN: &str = include_str!("../data/themes.json");
 const TINTED: &str = include_str!("../data/catalog.json");
@@ -161,27 +161,13 @@ impl Catalog {
 
     /// A file made by `themespace catalog`, a list of themes, or one theme.
     pub fn from_json(json: &str) -> Result<Self, Error> {
-        let mut file: Value =
+        let file: Value =
             serde_json::from_str(json).map_err(|_| Error("This isn't valid JSON.".to_owned()))?;
-        let list = match &mut file {
-            Value::Array(list) => std::mem::take(list),
-            _ => match file.get_mut("themes").and_then(Value::as_array_mut) {
-                Some(list) => std::mem::take(list),
-                None => vec![file],
-            },
-        };
-        let read = |(i, mut entry): (usize, Value)| {
-            let codes = entry["code"].as_str().and_then(read_code);
-            let theme = match entry.get_mut("theme") {
-                Some(theme) => theme.take(),
-                None => entry,
-            };
-            let theme = serde_json::from_value(theme)
-                .map_err(|error| Error(format!("Theme {}: {error}", i + 1)))?;
-            Ok((theme, codes.into_iter().collect()))
-        };
-        let entries: Result<Vec<_>, _> = list.into_iter().enumerate().map(read).collect();
-        Ok(Self::new(entries?.into_iter()))
+        let entries = entries(file)?;
+        Ok(Self::new(entries.into_iter().map(|added| {
+            let Added { theme, code, .. } = added;
+            (theme, code.into_iter().collect())
+        })))
     }
 
     /// These themes, then another catalogue's.
@@ -263,4 +249,31 @@ impl Theme {
     pub fn by_code(code: &str) -> Option<&'static Theme> {
         Self::by_id(installed().catalog.codes.get(&read_code(code)?)?)
     }
+}
+
+/// The themes in a catalogue file, a list of themes, or one theme.
+pub(crate) fn entries(mut file: Value) -> Result<Vec<Added>, Error> {
+    let list = match &mut file {
+        Value::Array(list) => std::mem::take(list),
+        _ => match file.get_mut("themes").and_then(Value::as_array_mut) {
+            Some(list) => std::mem::take(list),
+            None => vec![file],
+        },
+    };
+    let read = |(i, mut entry): (usize, Value)| {
+        let code = entry["code"].as_str().and_then(read_code);
+        let private = entry["private"].as_bool().unwrap_or(false);
+        let theme = match entry.get_mut("theme") {
+            Some(theme) => theme.take(),
+            None => entry,
+        };
+        let theme = serde_json::from_value(theme)
+            .map_err(|error| Error(format!("Theme {}: {error}", i + 1)))?;
+        Ok(Added {
+            theme,
+            code,
+            private,
+        })
+    };
+    list.into_iter().enumerate().map(read).collect()
 }

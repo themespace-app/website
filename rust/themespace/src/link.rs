@@ -1,12 +1,14 @@
 use std::sync::LazyLock;
 
-use crate::{Catalog, Error, Theme, read_code};
+use crate::{Added, Catalog, Error, Theme, read_code};
 
 /// What someone pasted to bring in a theme.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pasted {
     /// The theme itself, as JSON or in a link that carries it.
     Theme(Box<Theme>),
+    /// Several themes, as in a file from `Settings::export` or `themespace catalog`.
+    Themes(Vec<Added>),
     /// A theme code, or a link with one.
     Code(String),
     /// The ID in a link to one version of a published theme.
@@ -18,7 +20,12 @@ impl Pasted {
     /// network, and an app should ask its own server, not the link's.
     pub fn read(text: &str) -> Result<Self, Error> {
         let text = text.trim();
-        if text.starts_with('{') {
+        if text.starts_with('[') || text.starts_with('{') {
+            let value: serde_json::Value = serde_json::from_str(text)
+                .map_err(|_| Error("That file isn't valid JSON.".to_owned()))?;
+            if value.is_array() || value.get("themes").is_some_and(|t| t.is_array()) {
+                return crate::catalog::entries(value).map(Self::Themes);
+            }
             return Theme::from_json(text).map(|t| Self::Theme(Box::new(t)));
         }
         if let Some((_, theme)) = text.split_once("#share=") {

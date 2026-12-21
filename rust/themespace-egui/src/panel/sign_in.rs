@@ -135,17 +135,21 @@ impl AppearancePanel {
     }
 
     /// `code` is what to open afterwards.
+    pub(super) fn start_sign_in(&mut self, ctx: &egui::Context, code: Option<String>) {
+        let server = self.server.clone();
+        let step = Step::Starting(Waiting::start(ctx, move || SignIn::start(&server)));
+        self.signing_in = Some(SigningIn { code, step });
+        self.message = None;
+    }
+
+    /// `code` is what to open afterwards.
     fn offer(&mut self, ui: &mut Ui, colors: &Colors, why: &str, code: Option<String>) {
         step_box(ui, |ui| {
             look::line(ui, |ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let sign_in = look::primary(colors, icon::RIGHT, "Sign in");
                     if ui.add(sign_in).clicked() {
-                        let server = self.server.clone();
-                        let step = Waiting::start(ui.ctx(), move || SignIn::start(&server));
-                        let step = Step::Starting(step);
-                        self.signing_in = Some(SigningIn { code, step });
-                        self.message = None;
+                        self.start_sign_in(ui.ctx(), code.clone());
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         ui.add(egui::Label::new(why).wrap());
@@ -156,38 +160,6 @@ impl AppearancePanel {
     }
 
     /// On the panel itself, so nobody has to look for it.
-    pub(super) fn account_card(&mut self, ui: &mut Ui, colors: &Colors) {
-        if self.login_file.is_none() {
-            return;
-        }
-        if self.is_signing_in() {
-            self.sign_in(ui, colors);
-        } else if let Some(who) = self.who() {
-            step_box(ui, |ui| {
-                look::line(ui, |ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("Sign out").on_hover_text(SIGN_OUT_HINT).clicked() {
-                            self.sign_out();
-                        }
-                        if ui.button("Your themes").clicked() {
-                            self.open_browser();
-                            if let Some(browser) = &mut self.browser {
-                                browser.tab = Tab::Mine;
-                            }
-                        }
-                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            ui.add(egui::Label::new(who).truncate());
-                        });
-                    });
-                });
-            });
-        } else {
-            let why = "Sign in to use your ThemeSpace themes here.";
-            self.offer(ui, colors, why, None);
-        }
-        ui.add_space(8.0);
-    }
-
     /// Over the person's own themes: whose account it is, or a way to say.
     pub(super) fn own_account(&mut self, ui: &mut Ui, colors: &Colors) {
         if self.is_signing_in() {

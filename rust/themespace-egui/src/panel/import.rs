@@ -163,13 +163,28 @@ impl AppearancePanel {
     }
 
     /// Adds what was pasted: a code, a link, or a theme's JSON.
-    fn add(&mut self, ui: &Ui, settings: &mut Settings, entry: &str) {
+    pub(super) fn add(&mut self, ui: &Ui, settings: &mut Settings, entry: &str) {
         let _ = ui;
         let problem = match Pasted::read(entry) {
             Err(error) => error.to_string(),
             Ok(Pasted::Theme(theme)) => {
                 let id = settings.add(*theme, None);
                 return self.use_added(settings, &id);
+            }
+            Ok(Pasted::Themes(themes)) if themes.is_empty() => {
+                "This file has no themes.".to_owned()
+            }
+            Ok(Pasted::Themes(themes)) => {
+                let ids = settings.insert_all(themes);
+                self.browser = None;
+                let text = match ids.as_slice() {
+                    [id] => format!(
+                        "Added {}.",
+                        settings.find(id).map_or("1 theme", |t| &t.name)
+                    ),
+                    _ => format!("Added {}.", account::themes(ids.len())),
+                };
+                return self.message = Some(Message::Done(text));
             }
             Ok(Pasted::Code(code)) => {
                 if let Some(theme) = Theme::by_code(&code) {

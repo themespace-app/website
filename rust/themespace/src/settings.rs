@@ -189,6 +189,31 @@ impl Settings {
         id
     }
 
+    /// Every theme made or added here, as one file in the catalogue format, so
+    /// `Pasted::read` and `Catalog::from_json` both take it.
+    pub fn export(&self) -> String {
+        let lines: Vec<String> = self
+            .added
+            .iter()
+            .map(|added| serde_json::to_string(added).expect("a theme is always valid JSON"))
+            .collect();
+        format!("{{\n\"themes\": [\n{}\n]\n}}\n", lines.join(",\n"))
+    }
+
+    /// Keeps themes without changing which are in use, as `insert` does each.
+    /// Returns the IDs they have here.
+    pub fn insert_all(&mut self, themes: Vec<Added>) -> Vec<String> {
+        let mut ids = Vec::new();
+        for added in themes {
+            let id = self.insert(added.theme, added.code);
+            if let Some(kept) = self.added.iter_mut().find(|a| a.theme.id == id) {
+                kept.private = added.private;
+            }
+            ids.push(id);
+        }
+        ids
+    }
+
     /// Reads a theme file, keeps the theme and uses it.
     pub fn import(&mut self, json: &str) -> Result<String, Error> {
         Ok(self.add(Theme::from_json(json)?, None))

@@ -24,6 +24,7 @@ use crate::waiting::Waiting;
 #[cfg(feature = "online")]
 use themespace::online::{self, Asked, Found, Login, Opened, SignIn};
 
+mod account;
 mod browse;
 mod card;
 mod editor;
@@ -89,6 +90,12 @@ pub struct AppearancePanel {
     drawn_at: Option<u64>,
     #[cfg(feature = "online")]
     signing_in: Option<SigningIn>,
+    /// The file "Export your themes" is saving.
+    #[cfg(feature = "files")]
+    saving: Option<Waiting<Option<String>>>,
+    /// The file "Import themes" is opening.
+    #[cfg(feature = "files")]
+    opening: Option<Waiting<Option<String>>>,
 }
 
 #[cfg(feature = "online")]
@@ -240,6 +247,10 @@ impl Default for AppearancePanel {
             drawn_at: None,
             #[cfg(feature = "online")]
             signing_in: None,
+            #[cfg(feature = "files")]
+            saving: None,
+            #[cfg(feature = "files")]
+            opening: None,
         }
     }
 }
@@ -260,6 +271,8 @@ impl AppearancePanel {
             self.finish_lookup(settings);
             self.finish_sign_in(ui);
         }
+        #[cfg(feature = "files")]
+        self.finish_files(ui, settings);
         let colors = self.colors(ui, settings);
         if self.popup {
             self.main(ui, settings, &colors);
@@ -346,6 +359,7 @@ impl AppearancePanel {
                     return;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    self.account_button(ui, settings, colors);
                     if ui.add(look::button(icon::ADD, "Add theme")).clicked() {
                         self.open_browser();
                     }
@@ -361,9 +375,11 @@ impl AppearancePanel {
                     ui.add_space(4.0);
                 }
             }
+            // A menu closes when they go to their browser, so the code shows here.
             #[cfg(feature = "online")]
-            if self.library && self.online {
-                self.account_card(ui, colors);
+            if self.library && self.is_signing_in() {
+                self.sign_in(ui, colors);
+                ui.add_space(8.0);
             }
             let list: Vec<Entry> = settings
                 .main_list()

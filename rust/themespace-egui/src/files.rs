@@ -57,3 +57,23 @@ pub(crate) fn image(bytes: &[u8]) -> Result<Vec<u8>, Error> {
     }
     Ok(image.to_rgba8().into_raw())
 }
+
+/// Saves `text` where someone chooses. The file's name, or nothing when they
+/// closed the window.
+pub(crate) fn save(ctx: &Context, name: &str, text: String) -> Waiting<Option<String>> {
+    let window = rfd::AsyncFileDialog::new()
+        .add_filter("Themes", &["json"])
+        .set_file_name(name)
+        .save_file();
+    Waiting::start(ctx, move || {
+        pollster::block_on(async {
+            let Some(file) = window.await else {
+                return Ok(None);
+            };
+            let problem =
+                |_| Error("That file couldn't be saved. Choose another place.".to_owned());
+            file.write(text.as_bytes()).await.map_err(problem)?;
+            Ok(Some(file.file_name()))
+        })
+    })
+}

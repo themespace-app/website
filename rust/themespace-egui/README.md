@@ -84,6 +84,10 @@ The `files` feature adds the file window and reading images, which stay on the
 computer. Without it, themes still come in by code and JSON. Files can also be
 dropped on the window, except on Wayland, where winit doesn't support that yet.
 
+The account button beside "Add theme" exports every theme someone made or added to
+one file, in the same format as `themespace catalog`, and imports such a file again.
+That works offline too. Online, it's also where they sign in.
+
 The code of a private theme opens once its owner signs in to ThemeSpace in their
 browser. That sign-in is shared with the `themespace` command and every other app
 with this panel on the computer, and can only read their saved themes, fonts and

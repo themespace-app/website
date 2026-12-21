@@ -1,6 +1,6 @@
 use themespace::{
     Appearance::{Dark, Light},
-    CONTROLS, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview, read_code, show_code,
+    Added, CONTROLS, Catalog, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview, read_code, show_code,
     theme_link, upload_link,
 };
 
@@ -102,6 +102,44 @@ fn adding_never_loses_a_theme() {
     other.author = "Ada".to_owned();
     assert_eq!(settings.add(other, None), "nord-2-2");
     assert_eq!(settings.added().len(), 2);
+}
+
+#[test]
+fn all_the_added_themes_go_out_and_come_back_in_one_file() {
+    let mut settings = Settings::default();
+    settings.add(mine("first"), None);
+    let second = Added {
+        theme: mine("second"),
+        code: Some("KQMXHTZR".to_owned()),
+        private: true,
+    };
+    settings.insert_all(vec![second]);
+    let file = settings.export();
+    let before = settings.added().to_vec();
+
+    let Ok(Pasted::Themes(themes)) = Pasted::read(&file) else {
+        panic!("not read as themes: {file}");
+    };
+    let mut fresh = Settings::default();
+    let ids = fresh.insert_all(themes);
+    assert_eq!(ids, ["first", "second"]);
+    assert_eq!(fresh.added(), before);
+    assert_eq!(fresh.theme(Dark).id, "comfy", "nothing in use changes");
+    // Again: the same themes replace themselves rather than being doubled.
+    let Ok(Pasted::Themes(themes)) = Pasted::read(&file) else {
+        unreachable!()
+    };
+    fresh.insert_all(themes);
+    assert_eq!(fresh.added(), before);
+
+    // A developer can ship it as the app's catalogue.
+    let catalog = Catalog::from_json(&file).unwrap();
+    let names: Vec<&str> = catalog.themes().iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(names, ["first", "second"]);
+    assert_eq!(catalog.code("second"), Some("KQMXHTZR"));
+    // One theme on its own is still one theme.
+    let one = Pasted::read(&nord().to_json()).unwrap();
+    assert!(matches!(one, Pasted::Theme(_)));
 }
 
 #[test]

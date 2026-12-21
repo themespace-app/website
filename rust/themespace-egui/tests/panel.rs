@@ -1,5 +1,8 @@
 use egui::TextStyle;
-use egui_kittest::{Harness, kittest::Queryable as _};
+use egui_kittest::{
+    Harness,
+    kittest::{NodeT as _, Queryable as _},
+};
 use themespace_egui::{
     AppearancePanel, apply, color32,
     themespace::{
@@ -254,6 +257,62 @@ fn a_theme_can_be_made_and_changed() {
     click(&mut h, "Cancel");
     assert_eq!(fill(&h), egui::Color32::from_rgb(0x10, 0x20, 0x30));
     assert_eq!(h.state().saves, saves);
+}
+
+#[test]
+fn every_theme_made_here_goes_out_and_comes_back_in_one_file() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    click(&mut h, "Export or import themes");
+    assert!(
+        h.get_by_label("Export your themes")
+            .accesskit_node()
+            .is_disabled(),
+        "nothing to export"
+    );
+    h.key_press(egui::Key::Escape);
+    h.run();
+    for name in ["Ember", "Ash"] {
+        click(&mut h, "Create theme");
+        type_in(&mut h, "Name", name);
+        click(&mut h, "Save theme");
+    }
+    let made = h.state().settings.added().to_vec();
+    let file = h.state().settings.export();
+    // Without the file window it's copied instead.
+    #[cfg(not(feature = "files"))]
+    {
+        click(&mut h, "Export or import themes");
+        h.get_by_label("Export your themes").click();
+        let mut copied = None;
+        for _ in 0..3 {
+            h.step();
+            let commands = &h.output().platform_output.commands;
+            copied = copied.or_else(|| {
+                commands.iter().find_map(|c| match c {
+                    egui::OutputCommand::CopyText(text) => Some(text.clone()),
+                    _ => None,
+                })
+            });
+        }
+        assert_eq!(copied.as_deref(), Some(file.as_str()));
+        h.run();
+        h.get_by_label("Copied your 2 themes as JSON.");
+    }
+
+    h.state_mut().settings = Settings::default();
+    h.run();
+    click(&mut h, "Add theme");
+    click(&mut h, "Import");
+    type_in(&mut h, "Theme JSON", &file);
+    click(&mut h, "Import theme");
+    h.get_by_label("Added 2 themes.");
+    assert_eq!(h.state().settings.added(), made);
+    assert_eq!(
+        h.state().settings.theme(Dark).id,
+        "comfy",
+        "nothing in use changes"
+    );
 }
 
 #[test]
@@ -880,18 +939,28 @@ mod online {
     }
 
     #[test]
-    fn signing_in_is_on_the_panel_itself() {
+    fn signing_in_is_in_the_account_menu() {
         let (address, asked) = server();
         let file = login_file("panel");
         let mut h = harness(Mode::Dark, 1200.0);
         h.state_mut().panel.server = address;
         h.state_mut().panel.login_file = Some(file.clone());
         h.run();
-        h.get_by_label("Sign in to use your ThemeSpace themes here.");
+        assert!(!says(&h, "Sign in"), "no row of its own");
+        press(&mut h, "Account");
         assert!(asked.lock().unwrap().is_empty(), "showing it asks nothing");
-        press(&mut h, "Sign in");
-        wait_for(&mut h, "Signed in as Ada");
-        press(&mut h, "Your themes");
+        press(&mut h, "Sign in to ThemeSpace");
+        for _ in 0..200 {
+            h.run_steps(2);
+            if file.exists() && !says(&h, "Waiting for you to approve it…") {
+                break;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        h.run();
+        press(&mut h, "Account");
+        h.get_by_label("Signed in as Ada");
+        press(&mut h, "Themes in your account");
         wait_for(&mut h, "Secret one");
         press(&mut h, "Close");
         // Another app signs out while this page isn't open.
@@ -900,7 +969,8 @@ mod online {
         std::fs::remove_file(&file).unwrap();
         h.state_mut().hidden = false;
         h.run_steps(3);
-        assert!(says(&h, "Sign in") && !says(&h, "Sign out"));
+        press(&mut h, "Account");
+        assert!(says(&h, "Sign in to ThemeSpace") && !says(&h, "Sign out"));
     }
 
     #[test]
@@ -910,7 +980,8 @@ mod online {
         h.state_mut().panel.server = address.clone();
         h.state_mut().panel.login_file = Some(login_file("copied"));
         h.run();
-        press(&mut h, "Sign in");
+        press(&mut h, "Account");
+        press(&mut h, "Sign in to ThemeSpace");
         wait_for(&mut h, "WDJB-MJHT");
         assert_eq!(copies(&mut h, "Copy link"), format!("{address}/device"));
         h.run_steps(2);
@@ -1121,7 +1192,10 @@ fn pictures() {
         let file = dir.join(format!("login-mine-{}.json", std::process::id()));
         h.state_mut().panel.login_file = Some(file.clone());
         h.run();
+        press(&mut h, "Account");
         save(&mut h, "account-offer");
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
         click(&mut h, "Add theme");
         type_in(&mut h, "Search themes", "tokyo");
         save(&mut h, "search");
@@ -1136,6 +1210,7 @@ fn pictures() {
         h.key_press(egui::Key::Escape);
         h.run_steps(3);
         press(&mut h, "Close");
+        press(&mut h, "Account");
         save(&mut h, "account");
         let _ = std::fs::remove_file(&file);
         for (name, mode) in [("dark", Mode::Dark), ("light", Mode::Light)] {
