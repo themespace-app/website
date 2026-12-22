@@ -9,7 +9,6 @@ use gpui_kit::{
     Anchor, Bounds, ClickEvent, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point, Size,
     anchored, canvas,
     component::{
-        Placement,
         color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
         input::Input,
         switch::Switch,
@@ -32,7 +31,12 @@ const MARGIN: f32 = 16.;
 const CIRCLE: f32 = 56.;
 const GROWING: Duration = Duration::from_millis(220);
 /// How much taller the circle gets when it stretches to show its buttons.
-const STRETCH: f32 = 102.;
+const STRETCH: f32 = 110.;
+/// The buttons there, and the space between them.
+const SPOT: f32 = 28.;
+const SPOT_GAP: f32 = 4.;
+/// Between the brush's half of the circle and the first button.
+const SPOT_START: f32 = 6.;
 const STRETCHING: Duration = Duration::from_millis(260);
 /// A press sooner than this after the pointer arrives is a tap. Most desktops send
 /// taps as a mouse that moves and presses at once.
@@ -45,6 +49,34 @@ fn ease(part: f32) -> f32 {
 
 fn part(start: Instant, now: Instant, whole: Duration) -> f32 {
     now.saturating_duration_since(start).as_secs_f32() / whole.as_secs_f32()
+}
+
+/// A button on the stretched circle, from the brush up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Spot {
+    Open,
+    Expand,
+    Close,
+}
+
+impl Spot {
+    const ALL: [Self; 3] = [Self::Open, Self::Expand, Self::Close];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Open => "Open",
+            Self::Expand => "Expand",
+            Self::Close => "Close",
+        }
+    }
+
+    fn icon(self) -> Icon {
+        match self {
+            Self::Open => icon::open(),
+            Self::Expand => icon::expand(),
+            Self::Close => icon::close(),
+        }
+    }
 }
 
 /// How far the circle has stretched, from 0 to 1. It can turn back halfway.
@@ -106,6 +138,8 @@ pub(super) struct Editor {
     hovered: bool,
     /// A tap stretched the circle, which stays so until one lands elsewhere.
     tapped: bool,
+    /// The button there that the pointer is on.
+    pointed: Option<Spot>,
     /// When the circle last began to stretch.
     stretched: Option<Instant>,
     /// Whether the buttons were already there when the brush was pressed.
@@ -260,6 +294,7 @@ impl AppearancePanel {
             stretch: Stretch::default(),
             hovered: false,
             tapped: false,
+            pointed: None,
             stretched: None,
             ready: false,
             focus: cx.focus_handle(),
@@ -490,6 +525,8 @@ impl AppearancePanel {
         let now = cx.background_executor().now();
         let face = self.face(cx);
         let mut open = 0.;
+        let mut named = false;
+        let mut pointed = None;
         let mut focus = None;
         if let Some(editor) = &mut self.editor {
             let focused =
@@ -508,38 +545,86 @@ impl AppearancePanel {
                 window.request_animation_frame();
             }
             open = editor.stretch.at(now);
+            // Without a pointer to ask with, every button is named.
+            named = editor.tapped || focused;
+            pointed = editor.pointed;
             focus = Some(editor.focus.clone());
         }
         let ring = cx.theme().ring;
+        let spots = if open > 0. { &Spot::ALL[..] } else { &[] };
+        let labels: Vec<_> = spots
+            .iter()
+            .enumerate()
+            .filter(|(_, spot)| named || pointed == Some(**spot))
+            .map(|(at, &spot)| {
+                let bottom = CIRCLE - 1. + SPOT_START + (SPOT + SPOT_GAP) * at as f32;
+                h_flex()
+                    .absolute()
+                    .right(px(CIRCLE + 8.))
+                    .bottom(px(bottom))
+                    .h(px(SPOT))
+                    .opacity(open)
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "themespace-{}-name",
+                                spot.name()
+                            )))
+                            // A finger may land on the name instead.
+                            .occlude()
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| this.press(spot, cx)),
+                            )
+                            .px_2()
+                            .py(px(3.))
+                            .rounded(cx.theme().radius)
+                            .border_1()
+                            .border_color(cx.theme().border)
+                            .bg(cx.theme().popover)
+                            .text_color(cx.theme().popover_foreground)
+                            .text_xs()
+                            .whitespace_nowrap()
+                            .child(spot.name())
+                            .test_support(),
+                    )
+            })
+            .collect();
         let buttons = (open > 0.).then(|| {
-            let go =
-                |view: View| cx.listener(move |this: &mut Self, _, _, cx| this.set_view(view, cx));
-            h_flex()
+            v_flex()
                 .flex_none()
                 .flex_col_reverse()
-                .gap_1()
+                .pb(px(SPOT_START))
+                .gap(px(SPOT_GAP))
                 .opacity(open)
-                .child(
-                    icon_button("themespace-fold", icon::open(), "Open", "Open")
-                        .with_size(px(28.))
-                        // Above, it would cover the next button.
-                        .tooltip_placement(Placement::Left)
-                        .on_click(go(View::Corner)),
-                )
-                .child(
-                    icon_button("themespace-fill", icon::expand(), "Expand", "Expand")
-                        .with_size(px(28.))
-                        .tooltip_placement(Placement::Left)
-                        .on_click(go(View::Full)),
-                )
-                .child(
-                    icon_button("themespace-close-editor", icon::close(), "Close", "Close")
-                        .with_size(px(28.))
-                        .tooltip_placement(Placement::Left)
-                        .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
-                )
+                .children(spots.iter().map(|&spot| {
+                    div()
+                        .id(SharedString::from(format!(
+                            "themespace-{}-spot",
+                            spot.name()
+                        )))
+                        .on_hover(cx.listener(move |this, on: &bool, _, cx| {
+                            if let Some(editor) = &mut this.editor {
+                                match on {
+                                    true => editor.pointed = Some(spot),
+                                    false if editor.pointed == Some(spot) => editor.pointed = None,
+                                    false => {}
+                                }
+                                cx.notify();
+                            }
+                        }))
+                        .child(
+                            Button::new(spot.name())
+                                .icon(spot.icon())
+                                .ghost()
+                                .with_size(px(SPOT))
+                                .rounded(px(SPOT / 2.))
+                                .accessibility_label(spot.name())
+                                .on_click(cx.listener(move |this, _, _, cx| this.press(spot, cx))),
+                        )
+                }))
         });
-        div()
+        let pill = div()
             .id("themespace-editor")
             .occlude()
             // The brush stays under the pointer, and comes first for the keyboard.
@@ -606,7 +691,17 @@ impl AppearancePanel {
                     .test_support(),
             )
             .children(buttons)
-            .test_support()
+            .test_support();
+        // Outside the circle, which hides what doesn't fit in it.
+        div().relative().child(pill).children(labels)
+    }
+
+    fn press(&mut self, spot: Spot, cx: &mut Context<Self>) {
+        match spot {
+            Spot::Open => self.set_view(View::Corner, cx),
+            Spot::Expand => self.set_view(View::Full, cx),
+            Spot::Close => self.cancel(cx),
+        }
     }
 
     fn set_view(&mut self, view: View, cx: &mut Context<Self>) {
@@ -622,6 +717,7 @@ impl AppearancePanel {
                 editor.stretch = Stretch::default();
                 editor.hovered = false;
                 editor.tapped = false;
+                editor.pointed = None;
                 editor.stretched = None;
             }
             editor.view = view;

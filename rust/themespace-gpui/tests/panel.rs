@@ -167,6 +167,17 @@ impl App {
         })
         .unwrap()
     }
+    /// The minimized editor's buttons that have their name beside them.
+    fn named(&self, cx: &mut TestAppContext) -> Vec<&'static str> {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            ["Open", "Expand", "Close"]
+                .into_iter()
+                .filter(|name| !window.find_all(name_id(name)).is_empty())
+                .collect()
+        })
+        .unwrap()
+    }
     fn press(&self, keys: &str, cx: &mut TestAppContext) {
         cx.update_window(self.window, |_, window, cx| window.press(keys, cx))
             .unwrap();
@@ -421,6 +432,10 @@ fn every_colour_can_be_changed(cx: &mut TestAppContext) {
     });
 }
 
+fn name_id(name: &str) -> gpui_kit::SharedString {
+    format!("themespace-{name}-name").into()
+}
+
 /// On a page without the panel, with the editor open.
 fn elsewhere(cx: &mut TestAppContext) -> App {
     let app = open(Mode::Dark, cx);
@@ -558,10 +573,19 @@ fn a_tap_stretches_the_circle_and_one_elsewhere_closes_it(cx: &mut TestAppContex
     let brush = app.bounds("Open theme editor", cx).center();
     tap(brush, cx);
     assert!(app.shows("Close", cx) && !app.shows("Name", cx));
+    assert_eq!(app.named(cx), ["Open", "Expand", "Close"]);
     tap(point(px(300.), px(500.)), cx);
     assert!(!app.shows("Close", cx), "a tap elsewhere closes it");
     tap(brush, cx);
-    tap(app.bounds("Expand", cx).center(), cx);
+    // The name works like its button.
+    let name = cx
+        .update_window(app.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find_all(name_id("Expand"))[0].bounds()
+        })
+        .unwrap();
+    assert!(name.right() < app.bounds("Expand", cx).left());
+    tap(name.center(), cx);
     assert!(app.shows("Back to the corner", cx));
     app.click("Minimize", cx);
     settle(cx);
@@ -612,6 +636,7 @@ fn the_circle_stretches_under_the_pointer_to_show_its_buttons(cx: &mut TestAppCo
     point_at(close.center(), cx);
     settle(cx);
     assert_eq!(app.bounds("Close", cx), close);
+    assert_eq!(app.named(cx), ["Close"], "only what's under the pointer");
 
     point_at(away, cx);
     app.shows("Close", cx);

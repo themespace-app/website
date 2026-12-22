@@ -112,12 +112,14 @@ gpui"), so GPUI follows, then React, which keeps the first layout until then. Af
    - **Minimize** leaves a circle in the bottom right corner, wherever the editor
      was dragged: a brush ringed by the theme's colours. Under the pointer, or with
      the keyboard, it stretches smoothly upwards to show Open, Expand and Close,
-     named on their left; the brush stays put and also opens it. On a touch screen
-     the first tap stretches it, a second on the brush opens the editor, and one
-     elsewhere closes it. The editor comes back where it was. With reduced motion
-     it changes at once. Chosen on 2026-12-22 over a title bar and a plain circle;
-     egui still has the title bar. **Expand** fills the app's window, with a sample
-     of the theme beside every colour, and shrinks again.
+     with a name on the left of the one under the pointer, or of all three after a
+     tap or for the keyboard (a tap on a name works too); the brush stays put and
+     also opens it. On a touch screen the first tap stretches it, a second on the
+     brush opens the editor, and one elsewhere closes it. The editor comes back
+     where it was. With reduced motion it changes at once. Chosen on 2026-12-22
+     over a title bar and a plain circle; egui still has the title bar. **Expand**
+     fills the app's window, with a sample of the theme beside every colour, and
+     shrinks again.
    - **Inspect** picks a colour by pointing at the app: it outlines what's under
      the pointer and names its colour. A click selects that colour in the panel and
      doesn't reach the app; Escape stops. A selected colour is outlined everywhere
