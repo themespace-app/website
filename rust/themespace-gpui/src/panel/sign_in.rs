@@ -1,7 +1,7 @@
 //! Codes and links that ThemeSpace has to open, and signing in for private ones.
 use std::time::Duration;
 
-use themespace::online::{Asked, Opened};
+use themespace::online::{Asked, Opened, Stopped};
 
 use super::*;
 
@@ -132,7 +132,7 @@ impl AppearancePanel {
             let start = work.spawn(async move { SignIn::start(&server, &app) });
             let mut answer = match start.await {
                 Ok(asked) => Asked::NotYet(asked),
-                Err(error) => Asked::Stopped(error),
+                Err(error) => Asked::Stopped(Stopped::Failed, error),
             };
             let mut opened = false;
             while let Asked::NotYet(asked) = answer {
@@ -163,7 +163,7 @@ impl AppearancePanel {
                             this.look_up(Wanted::Code(code), cx);
                         }
                     }
-                    Asked::Stopped(error) => {
+                    Asked::Stopped(_, error) => {
                         this.message = Some(Message::Problem(error.to_string().into()));
                     }
                     Asked::NotYet(_) => {}

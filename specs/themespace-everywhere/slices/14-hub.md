@@ -24,8 +24,9 @@ Companion   ↔   the hub   ↔   desktop apps
 - **A folder** each app reads and watches: the shared themes, the apps that are connected,
   the links between them, and a place to leave a theme for one app. egui and GPUI apps
   need no code for this.
-- **A small Rust program**, `themespace-hub`, with nothing else to install. The browser
-  starts it to talk to the Companion, and the system starts it for `themespace://` links.
+- **The `themespace` program** (slice 16), run as `themespace hub`: one thing to install,
+  update and remove. The browser starts it to talk to the Companion, and the system starts
+  it for `themespace://` links.
   It isn't always running, so syncing with an account happens while the browser or a
   connected app is open.
 
@@ -58,7 +59,7 @@ card first (slice 13), since any website can open a `themespace://` link.
 
 ## Apps we don't make
 
-The hub takes over from `themespace apply` for the apps that command themes. VS Code gets
+The hub uses the same code as `themespace apply` for the apps that command themes. VS Code gets
 one extension, "ThemeSpace", chosen once, whose colors follow the hub.
 
 ## Account

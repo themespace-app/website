@@ -6,10 +6,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { presets } from "../../web/lib/theme";
-
-const cli = fileURLToPath(new URL("../dist/themespace.mjs", import.meta.url));
+import { cli } from "./program";
 
 test("a catalogue is made from a mix of themes, and made again", async (t) => {
   const home = await mkdtemp(join(tmpdir(), "themespace-test-"));
@@ -32,8 +30,8 @@ test("a catalogue is made from a mix of themes, and made again", async (t) => {
   const run = (cwd: string, ...args: string[]) =>
     new Promise<{ code: number; out: string }>((done) =>
       execFile(
-        process.execPath,
-        [cli, "catalog", ...args, "--server", origin],
+        cli,
+        ["catalog", ...args, "--server", origin],
         { cwd, env: { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: home } },
         (error, stdout, stderr) =>
           done({ code: error ? Number(error.code) : 0, out: stdout + stderr }),

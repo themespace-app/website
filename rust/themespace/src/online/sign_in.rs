@@ -10,7 +10,9 @@ use serde_json::{Value, json};
 use super::{address, agent, read, unreadable};
 use crate::{Error, show_code};
 
-const CLIENT: &str = "themespace-panel";
+/// What the website knows a panel as, and the `themespace` command.
+const PANEL: &str = "themespace-panel";
+const COMMAND: &str = "themespace-cli";
 
 /// A person's sign-in to ThemeSpace. It can read their saved themes, so keep it
 /// out of settings and logs.
@@ -54,10 +56,11 @@ impl Login {
 
     /// The sign-in kept in a file, if it's for this server.
     pub fn load(file: &Path, server: &str) -> Option<Self> {
-        Self::read(file).filter(|login| login.is_for(server))
+        Self::open(file).filter(|login| login.is_for(server))
     }
 
-    fn read(file: &Path) -> Option<Self> {
+    /// The sign-in kept in a file, whichever server it's for.
+    pub fn open(file: &Path) -> Option<Self> {
         let saved: Value = serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
         let token = saved["token"].as_str()?;
         // Anything else couldn't be sent in a header.
@@ -71,7 +74,7 @@ impl Login {
 
     /// Keeps it in a file only this person can read, and ends the one before.
     fn keep(&self, file: &Path) -> Result<(), Error> {
-        let before = Self::read(file);
+        let before = Self::open(file);
         let mut body = json!({ "server": self.server, "token": self.token });
         if let Some(name) = &self.name {
             body["name"] = json!(name);
@@ -89,12 +92,22 @@ impl Login {
     }
 
     /// Forgets the sign-in on this computer, then ends it on the server if that
-    /// can be reached.
-    pub fn sign_out(&self, file: &Path) {
-        if Self::read(file).as_ref() == Some(self) {
+    /// can be reached. Whether it was ended there too.
+    pub fn sign_out(&self, file: &Path) -> bool {
+        if Self::open(file).as_ref() == Some(self) {
             let _ = fs::remove_file(file);
         }
-        let _ = self.end();
+        self.end().is_ok()
+    }
+
+    /// The server it's for.
+    pub fn server(&self) -> &str {
+        &self.server
+    }
+
+    /// Whose account it is now, or nothing if this sign-in has ended.
+    pub fn account(&self) -> Result<Option<String>, Error> {
+        Ok(self.user()?["displayName"].as_str().map(str::to_owned))
     }
 
     /// Whose account it is, if that was known when they signed in.
@@ -171,6 +184,7 @@ fn write_private(file: &Path, text: &str) -> std::io::Result<()> {
 #[derive(Clone)]
 pub struct SignIn {
     server: String,
+    client: &'static str,
     device_code: String,
     code: String,
     page: String,
@@ -193,21 +207,43 @@ pub enum Asked {
     NotYet(SignIn),
     /// It's signed in, and kept in the file.
     Approved(Login),
-    Stopped(Error),
+    /// It's over, and what to tell them.
+    Stopped(Stopped, Error),
+}
+
+/// Why a sign-in stopped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stopped {
+    TurnedDown,
+    RanOut,
+    Failed,
 }
 
 impl SignIn {
     /// Asks the server for a code. `app` is the name people see when they approve
     /// it, such as [`app_name`].
     pub fn start(server: &str, app: &str) -> Result<Self, Error> {
+        Self::begin(server, PANEL, Some(app))
+    }
+
+    /// The same for the `themespace` command, which the website knows by name.
+    pub fn for_command(server: &str) -> Result<Self, Error> {
+        Self::begin(server, COMMAND, None)
+    }
+
+    fn begin(server: &str, client: &'static str, app: Option<&str>) -> Result<Self, Error> {
         let server = server.trim_end_matches('/').to_owned();
+        let mut asked = json!({ "client_id": client });
+        if let Some(app) = app {
+            asked["scope"] = json!(app);
+        }
         let answer = read(
             agent()
                 .post(address(&server, "/api/auth/device/code"))
-                .send_json(json!({ "client_id": CLIENT, "scope": app })),
+                .send_json(asked),
         )?;
         let text = |key: &str| answer[key].as_str().map(str::to_owned);
-        let seconds = |key: &str| answer[key].as_u64().map(Duration::from_secs);
+        let seconds = |key: &str| Duration::try_from_secs_f64(answer[key].as_f64()?).ok();
         let made = || {
             Some(Self {
                 device_code: text("device_code")?,
@@ -216,6 +252,7 @@ impl SignIn {
                 wait: seconds("interval")?.max(Duration::from_millis(100)),
                 ends: Instant::now() + seconds("expires_in")?.min(Duration::from_secs(3600)),
                 server: server.clone(),
+                client,
             })
         };
         let made = made().ok_or_else(unreadable)?;
@@ -242,6 +279,11 @@ impl SignIn {
         format!("{host}/device")
     }
 
+    /// How long the code has left.
+    pub fn left(&self) -> Duration {
+        self.ends.saturating_duration_since(Instant::now())
+    }
+
     /// How long to leave before asking.
     pub fn wait(&self) -> Duration {
         self.wait
@@ -249,8 +291,14 @@ impl SignIn {
 
     /// Asks once whether someone approved it. If so, keeps the sign-in in `file`.
     pub fn ask(mut self, file: &Path) -> Asked {
+        let ran_out = || {
+            Asked::Stopped(
+                Stopped::RanOut,
+                Error("That code has run out. Sign in again.".to_owned()),
+            )
+        };
         if Instant::now() >= self.ends {
-            return Asked::Stopped(Error("That code has run out. Sign in again.".to_owned()));
+            return ran_out();
         }
         let answer = agent()
             .post(address(&self.server, "/api/auth/device/token"))
@@ -260,7 +308,7 @@ impl SignIn {
             .send_json(json!({
                 "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
                 "device_code": self.device_code,
-                "client_id": CLIENT,
+                "client_id": self.client,
             }));
         // A dropped connection isn't an answer; keep asking until the code ends.
         let answer: Value = answer
@@ -275,24 +323,22 @@ impl SignIn {
                 name: None,
             };
             // Signing in works without it.
-            login.name = login
-                .user()
-                .ok()
-                .and_then(|user| user["displayName"].as_str().map(str::to_owned));
+            login.name = login.account().ok().flatten();
             return match login.keep(file) {
                 Ok(()) => Asked::Approved(login),
-                Err(error) => Asked::Stopped(error),
+                Err(error) => Asked::Stopped(Stopped::Failed, error),
             };
         }
         match answer["error"].as_str() {
             Some("slow_down") => self.wait += Duration::from_secs(5),
             Some("access_denied") => {
-                return Asked::Stopped(Error(
-                    "You turned the sign-in down on ThemeSpace.".to_owned(),
-                ));
+                return Asked::Stopped(
+                    Stopped::TurnedDown,
+                    Error("You turned the sign-in down on ThemeSpace.".to_owned()),
+                );
             }
             Some("expired_token" | "invalid_grant") => {
-                return Asked::Stopped(Error("That code has run out. Sign in again.".to_owned()));
+                return ran_out();
             }
             _ => {}
         }

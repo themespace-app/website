@@ -36,7 +36,7 @@ you've edited since is never overwritten; undo says which it left.
 Ghostty, VS Code, bat, and tmux load the theme themselves. Zed has no headless
 mode, so its settings and theme file are checked instead.
 
-**The same exports.** Themes come from the generator the website uses.
+**The same exports.** Theme files are byte for byte what the website makes.
 
 ## Signing in
 
@@ -84,10 +84,15 @@ These shapes are tested; changing one is a breaking change.
 
 ## Develop
 
+The program is Rust, in `rust/themespace-cli`. These tests run it from outside.
+
 ```sh
 npm ci
 npm test                          # in throwaway homes, never yours
 THEMESPACE_TEST_VSCODE=1 npm test # also installs into a throwaway VS Code
 ```
 
-It isn't on npm. Run it with `node dist/themespace.mjs`, or `npm link`.
+Unit tests are beside the code: `cargo test -p themespace-cli` in `rust`. The website owns
+the theme files; after changing one there, run `npm run rust:fixtures` in `web`.
+
+It isn't published. Install it from here with `cargo install --path rust/themespace-cli`.

@@ -29,6 +29,7 @@ pub use image::IMAGE_SIDE;
 pub use inspect::Use;
 pub use library::{Tab, read_code, show_code};
 pub use link::{Pasted, theme_link, upload_link};
+pub use parse::slugify;
 pub use settings::{Added, Mode, Settings};
 
 /// Why a theme file was refused, in words for the person who chose it.

@@ -27,7 +27,7 @@ leaves something runnable and its tests green before the next starts.
 
 **TODO**
 - [x] 01 The CLI only themes the apps you pick — `slices/01-pick-apps.md`
-- [ ] 02 The CLI can be installed from npm — `slices/02-publish-cli.md`
+- [ ] 02 The CLI can be installed from npm, or on its own — `slices/02-publish-cli.md`
 - [x] 03 The CLI signs in with a code — `slices/03-device-sign-in.md`
 - [ ] 04 Your saved themes as a palette library — `slices/04-palette-library.md`
 - [ ] 05 The ThemeSpace agent skill — `slices/05-agent-skill.md`
@@ -36,6 +36,7 @@ leaves something runnable and its tests green before the next starts.
 - [ ] 08 The theme panel package, recommended by the skill — `slices/08-theme-panel.md`
 - [x] 09 Rust libraries for egui and GPUI — `slices/09-rust-libraries.md`
 - [x] 10 Theme codes and a theme library in the panels — `slices/10-codes-and-library.md`
+- [x] 16 The CLI in Rust, one program with the hub to come — `slices/16-rust-cli.md`
 
 Update this section (status, pickup point, ticks) before you end a pass.
 
@@ -83,6 +84,8 @@ CLI (02) and the skill (05) at a pinned commit. 07 needs 03 and 04.
   no scheduler in hashstack (ThemeSpace offers an opt-in timer instead); its
   own panels read `~/.config/hashstack/theme.json`, format to come from
   hashstack.
+- **One Rust program** (owner, 2026-12-22): the CLI is Rust only, and the hub is part of
+  it, so nothing that changes apps' settings is written twice.
 - **Compatibility:** the CLI isn't published, so changing `apply`'s default is
   a hard cutover with no shim. Device sign-in adds database tables through a
   normal Drizzle migration. No other migrations or compatibility layers.
@@ -99,8 +102,8 @@ Rejected:
 | Concept | Owner |
 | --- | --- |
 | The theme format and colour maths | `web/lib/theme.ts`; the Rust crate must match its fixtures |
-| Theme files for an app | `web/lib/exporters.ts` via the CLI's `cli/src/apps.ts` plans |
-| What was applied where, and how to undo it | the CLI's state records (`cli/src/apply.ts`, under `$XDG_STATE_HOME/themespace`) |
+| Theme files for an app | `web/lib/exporters.ts`; the CLI's `files.rs` must match its fixtures |
+| What was applied where, and how to undo it | the CLI's state records (`rust/themespace-cli/src/history.rs`, under `$XDG_STATE_HOME/themespace`) |
 | Which apps follow which theme | the same state records (slice 07 adds a field, not a new store) |
 | Signed-in tokens | `$XDG_CONFIG_HOME/themespace/`: `auth.json` for the CLI, `apps/<program>.json` for each Rust app, mode 0600 |
 | Saved themes | the website's `/api/library` (the Companion already syncs through it) |

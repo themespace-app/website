@@ -230,7 +230,7 @@ impl AppearancePanel {
                     }
                     return;
                 }
-                Some(Ok(Asked::Stopped(error)) | Err(error)) => {
+                Some(Ok(Asked::Stopped(_, error)) | Err(error)) => {
                     return self.message = stopped(error);
                 }
             },

@@ -1,0 +1,26 @@
+[package]
+name = "themespace-cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+description = "Put a ThemeSpace theme on your apps with one command, and take it back with another."
+repository = "https://github.com/hashimkarim/themespace"
+homepage = "https://themespace.app"
+readme = "../../cli/README.md"
+keywords = ["theme", "terminal", "color", "cli"]
+
+[[bin]]
+name = "themespace"
+path = "src/main.rs"
+# Its docs would have the library's name.
+doc = false
+
+[dependencies]
+jiff = { version = "0.2", default-features = false, features = ["std"] }
+lexopt = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+themespace = { version = "0.1.0", path = "../themespace", features = ["online"] }
+zip = { version = "8", default-features = false }

@@ -7,12 +7,13 @@ import {
   type Theme,
 } from "./theme.js";
 import { encodeThemeShare } from "./color-tools";
+import { generateTarget } from "./exporters";
 import { extractColors, palettesFromImage } from "./palette-tools";
 import { shippedCodes } from "./shipped-codes";
 import catalog from "../data/catalog.json";
 
 /**
- * What the Rust crate in `rust/themespace` ships and must match. This file
+ * What the Rust crates in `rust` ship and must match. This file
  * writes both, so the website stays the one owner of the theme format and the
  * colour maths. `npm run rust:fixtures` writes them; a test fails when they're
  * out of date.
@@ -187,6 +188,37 @@ function themed(pixels: number[]) {
   }
 }
 
+/** Themes whose names, colours or modes could trip up a file for an app. */
+function exported() {
+  const [first, second] = presets;
+  const awkward = structuredClone(first);
+  Object.assign(awkward, {
+    name: `A & B <"x"> \\ Ünï — 😀`,
+    author: `"Me" & co`,
+    description: "<b>&\"'",
+  });
+  awkward.style.contrast = 137;
+  awkward.modes.dark!.overrides = { ansi0: "#010203", chart2: "#040506" };
+  const { light, dark } = second.modes;
+  const one = (appearance: Appearance) =>
+    ({
+      ...second,
+      name: `Only ${appearance}`,
+      defaultAppearance: appearance,
+      modes: appearance === "dark" ? { dark } : { light },
+    }) as Theme;
+  return [first, awkward, one("dark"), one("light")].map((theme) => ({
+    theme: parseTheme(theme),
+    files: Object.fromEntries(
+      ["ghostty", "vscode", "zed", "bat", "tmux"]
+        .flatMap((target) => generateTarget(theme, target))
+        // What's for a person reading the download, not for the app.
+        .filter((f) => f.path !== "README.md" && !f.path.startsWith(".vscode/"))
+        .map((f) => [f.path, f.content]),
+    ),
+  }));
+}
+
 function parsed(input: unknown) {
   try {
     return { theme: parseTheme(input) };
@@ -223,6 +255,7 @@ export async function rustFiles(): Promise<Record<string, string>> {
         1,
       ) + "\n",
     "data/assigned-fonts.json": JSON.stringify(assignedFonts, null, 1) + "\n",
+    "../themespace-cli/tests/fixtures/files.json": list(exported()),
     "tests/fixtures/colors.json": list(colours),
     "tests/fixtures/image.json": list(
       pictures().map(([name, pixels]) => ({

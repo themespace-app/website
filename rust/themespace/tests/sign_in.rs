@@ -82,7 +82,7 @@ fn finish(mut waiting: SignIn, file: &std::path::Path) -> Result<Login, String> 
         match waiting.ask(file) {
             Asked::NotYet(next) => waiting = next,
             Asked::Approved(login) => return Ok(login),
-            Asked::Stopped(error) => return Err(error.to_string()),
+            Asked::Stopped(_, error) => return Err(error.to_string()),
         }
     }
 }
@@ -136,7 +136,7 @@ fn approving_signs_in_and_the_token_opens_a_private_code() {
     // Signing in again ends the earlier sign-in, and signing out the new one.
     let login = finish(SignIn::start(&address, "Notebook").unwrap(), &file).unwrap();
     assert_eq!(login.name(), None, "it's signed in all the same");
-    login.sign_out(&file);
+    assert!(login.sign_out(&file), "it ended there too");
     assert!(!file.exists());
 
     let token = |name: &str| Some(format!("Bearer {name}"));
@@ -203,6 +203,10 @@ fn it_says_why_a_sign_in_stopped() {
     ] {
         assert!(refused(code(page)).contains("can't read"), "{page}");
     }
+    // The website names the command itself, so it doesn't say what it is.
+    let (address, asked) = server(vec![code("SERVER/device")]);
+    SignIn::for_command(&address).unwrap();
+    assert_eq!(asked.join().unwrap()[0].0, "POST /api/auth/device/code");
     let nobody = SignIn::start("http://127.0.0.1:1", "Notebook")
         .unwrap_err()
         .to_string();

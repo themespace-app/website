@@ -6,10 +6,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
 import { presets } from "../../web/lib/theme";
-
-const cli = fileURLToPath(new URL("../dist/themespace.mjs", import.meta.url));
+import { cli } from "./program";
 
 /**
  * A stand-in for the website's sign-in routes, whose real behaviour is tested
@@ -24,6 +22,11 @@ async function start(t: TestContext, answers: string[], page?: string) {
       response.writeHead(status, { "Content-Type": "application/json" });
       response.end(JSON.stringify(body));
     };
+    let sent = "";
+    for await (const part of request) sent += part;
+    // The website knows the command by this, and names it to whoever approves it.
+    if (request.method === "POST")
+      assert.equal((JSON.parse(sent) as { client_id: string }).client_id, "themespace-cli");
     const token = request.headers.authorization?.slice(7) ?? "";
     if (request.url === "/api/auth/device/code")
       return reply(200, {
@@ -59,8 +62,8 @@ async function start(t: TestContext, answers: string[], page?: string) {
   const run = (...args: string[]) =>
     new Promise<{ code: number; out: string }>((done) =>
       execFile(
-        process.execPath,
-        [cli, ...args, "--server", origin],
+        cli,
+        [...args, "--server", origin],
         { env: { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: home } },
         (error, stdout, stderr) => {
           const out = stdout + stderr;

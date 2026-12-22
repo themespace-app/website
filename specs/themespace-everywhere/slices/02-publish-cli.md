@@ -1,37 +1,33 @@
-# 02 The CLI can be installed from npm
+# 02 The CLI can be installed from npm, or on its own
 
-**Unlocks:** `npm i -g themespace`, and hashstack can install it as a pinned
-requirement (`install: { npm: "themespace", version: "x.y.z" }`).
+**Unlocks:** `npx themespace`, `npm i -g themespace`, a download that needs no Node, and
+hashstack can install it as a pinned requirement
+(`install: { npm: "themespace", version: "x.y.z" }`).
 
 ## Contract
 
-- `cli/package.json`: drop `"private": true`; name `themespace` (free on npm
-  as of 2026-12-18); version `0.2.0` for the first release, because slice 01
-  changes `apply`'s behaviour.
-- The published package holds only `dist/` and `README.md`, already set by
-  `files`. It has no runtime dependencies (the build bundles them). Check with
-  `npm pack --dry-run`.
-- `themespace --version` prints the package version.
-- The README says how to install it and drops "It isn't on npm".
-- A release workflow (`.github/workflows/cli-release.yml`) builds, tests, and
-  publishes with npm provenance when a `cli-v*` tag is pushed. It needs an
-  `NPM_TOKEN` secret that the owner adds.
-
-## Seam
-
-`cli/package.json`, `cli/scripts/build.mjs`, the workflow file. Nothing in the
-CLI's code changes.
+- The program is slice 16's. npm's `themespace` (free on npm as of 2026-12-22) is a small
+  launcher with one optional dependency per system, each holding the ready-made program,
+  as esbuild and Biome do. No script runs at install.
+- The first release is `0.2.0`, and `themespace --version` prints it.
+- A computer there's no program for is told so, with the `cargo install` command.
+- `.github/workflows/cli-release.yml` builds and tests on each system when a `cli-v*` tag
+  is pushed, publishes with provenance, and attaches the programs to a GitHub release.
+- The README says how to install it and drops "It isn't published".
 
 ## Verify
 
-- `npm pack --dry-run` lists only `dist/themespace.mjs`, `README.md`,
-  `package.json` (and LICENSE if added).
-- Install the packed tarball into a throwaway prefix and run
-  `themespace --version` and `themespace apps`.
-- The workflow passes on a dry run (`npm publish --dry-run`).
+- `npm pack --dry-run` lists only the launcher, README, LICENSE and `package.json`.
+- Install the packed tarballs into a throwaway prefix and run `themespace --version` and
+  `themespace apps`.
+- The workflow passes with `npm publish --dry-run`.
+
+## To find out first
+
+- Linux: whether a static (musl) build works on every distribution, so one is enough.
+- What unsigned programs run into on macOS and Windows.
 
 ## Needs the owner
 
-- The npm account and the `NPM_TOKEN` secret.
-- A yes before the first real publish. Nothing is published by this slice
-  until then.
+- The npm account, the names for the per-system packages, and the publishing secret.
+- A yes before the first real publish. Nothing is published by this slice until then.

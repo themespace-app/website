@@ -76,7 +76,8 @@ fn number_or(
     number(value, range, name)
 }
 
-pub(crate) fn slugify(text: &str) -> String {
+/// A name made safe for an ID, a file or a link: `Rosé Pine` is `rose-pine`.
+pub fn slugify(text: &str) -> String {
     let mut slug = String::new();
     for c in text.to_lowercase().nfkd() {
         if c.is_ascii_lowercase() || c.is_ascii_digit() {

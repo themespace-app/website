@@ -6,15 +6,15 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { unzipSync, strFromU8 } from "fflate";
+import ts from "typescript";
 import { presets } from "../../web/lib/theme";
-import { setLine, vsix } from "../src/apps";
-import { getJson, setJson } from "../src/jsonc";
+import { cli } from "./program";
 
 const exec = promisify(execFile);
-const cli = fileURLToPath(new URL("../dist/themespace.mjs", import.meta.url));
+/** A setting from a file with comments. */
+const getJson = (text: string, key: string): unknown =>
+  (ts.parseConfigFileTextToJson("settings.json", text).config as Record<string, unknown>)[key];
 const which = async (name: string) =>
   (await exec("which", [name]).catch(() => null))?.stdout.trim() ?? null;
 
@@ -43,7 +43,7 @@ async function home(programs: string[] = []) {
     await writeFile(at(path), text, { mode });
   };
   const run = (...args: string[]) =>
-    exec(process.execPath, [cli, ...args, "--server", "http://127.0.0.1:9"], { env }).then(
+    exec(cli, [...args, "--server", "http://127.0.0.1:9"], { env }).then(
       (r) => ({ ...r, code: 0 }),
       (e: { stdout: string; stderr: string; code: number }) => e,
     );
@@ -59,35 +59,6 @@ async function snapshot(dir: string) {
     }
   return out;
 }
-
-test("settings with comments keep everything but the value that changes", () => {
-  const text = `// mine\n{\n\t"a": 1, // one\n\t"theme": {"mode": "dark"}, /* old */\n\t"url": "http://x/*not*/", \n\t"list": [1, 2,],\n}\n`;
-  assert.equal(setJson(text, { theme: "Nord dark" }), text.replace('{"mode": "dark"}', '"Nord dark"'));
-  assert.match(setJson(text, { b: true }), /^\/\/ mine\n\{\n\t"b": true,\n\t"a": 1, \/\/ one/);
-  assert.equal(setJson("", { a: 1 }), '{\n  "a": 1\n}\n');
-  assert.equal(setJson("{}", { a: 1, b: 2 }), '{\n  "b": 2,\n  "a": 1\n}');
-  assert.equal(setJson("{ // only a note\n}", { a: 1 }), '{\n  "a": 1\n // only a note\n}');
-  assert.equal(getJson('{"a":1,"a":[2]}', "a")?.toString(), "2");
-  assert.equal(setJson('{"a":1,"a":2}', { a: 3 }), '{"a":1,"a":3}', "the last one counts");
-  for (const broken of ["[]", "{", '{"a" 1}', '{"a":1 "b":2}', "{} x", '{"a": nope}', "/*"])
-    assert.throws(() => setJson(broken, { a: 1 }), /left alone/, broken);
-});
-
-test("line configs change the line that counts and keep the rest", () => {
-  assert.equal(setLine("a = 1\n# theme = x\n theme=old\nb\n", /^\s*theme\s*=/, "theme = n"), "a = 1\n# theme = x\ntheme = n\nb\n");
-  assert.equal(setLine("", /^theme/, "theme = n"), "theme = n\n");
-  assert.equal(setLine("a", /^theme/, "theme = n"), "a\ntheme = n\n");
-});
-
-test("the VS Code package holds a manifest and its themes, whatever they're called", () => {
-  const theme = { ...structuredClone(presets[0]), name: `A & B <"x">`, description: "<b>&" };
-  const files = unzipSync(vsix(theme));
-  assert.ok(files["[Content_Types].xml"]);
-  const manifest = strFromU8(files["extension.vsixmanifest"]);
-  assert.ok(manifest.includes("A &amp; B &lt;&quot;x&quot;&gt;") && !manifest.includes("<b>"));
-  for (const t of (JSON.parse(strFromU8(files["extension/package.json"])) as { contributes: { themes: { path: string }[] } }).contributes.themes)
-    JSON.parse(strFromU8(files[`extension/${t.path.slice(2)}`]));
-});
 
 test("a dry run changes nothing, and without a yes neither does apply", async () => {
   const h = await home(["ghostty", "bat", "tmux", "code", "zed"]);
@@ -246,6 +217,40 @@ test("settings it can't read are left alone", async () => {
   await h.done();
 });
 
+test("settings that aren't plain text are left alone, not damaged", async () => {
+  const h = await home(["tmux"]);
+  const bytes = Buffer.from([0x23, 0x20, 0xe9, 0x0a]);
+  await mkdir(h.at(".config/tmux"), { recursive: true });
+  await writeFile(h.at(".config/tmux/tmux.conf"), bytes);
+  const r = await h.run("apply", "nord", "--app", "tmux", "--yes");
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /isn't plain text, so it was left alone/);
+  assert.deepEqual(await readFile(h.at(".config/tmux/tmux.conf")), bytes);
+  assert.match((await h.run("undo")).stdout, /Nothing to undo/);
+  await h.done();
+});
+
+test("what the CLI before this one applied can be taken back", async () => {
+  const h = await home(["bat"]);
+  const path = h.at(".config/bat/config");
+  await h.put(".config/bat/config", '--theme="nord-dark"\n');
+  await h.put(
+    ".state/themespace/history/2026-12-18T10-11-12-123Z-0a1b2c3d-bat.json",
+    JSON.stringify({
+      app: "bat",
+      theme: "Nord",
+      at: "2026-12-18T10:11:12.123Z",
+      files: [{ path, before: "--style=plain\n", after: '--theme="nord-dark"\n' }],
+      undo: [{ run: ["/bin/true", "cache", "--build"], why: "forget the theme" }],
+    }),
+  );
+  assert.match((await h.run("status")).stdout, /✓ bat\s+Nord\n/);
+  assert.match((await h.run("undo")).stdout, /bat: took back Nord/);
+  assert.equal(await h.read(".config/bat/config"), "--style=plain\n");
+  assert.deepEqual(JSON.parse((await h.run("undo", "--yes", "--json")).stdout), { changes: [], runs: [] });
+  await h.done();
+});
+
 test("themes come from files too; bad ones and unknown names are refused", async () => {
   const h = await home(["zed"]);
   const { modes, ...rest } = structuredClone(presets[0]);
@@ -347,8 +352,8 @@ test("a code applies the theme it stands for", async () => {
   await new Promise((ready) => server.once("listening", ready));
   const apply = (code: string) =>
     exec(
-      process.execPath,
-      [cli, "apply", code, "--app", "bat", "--dry-run", "--server", `http://127.0.0.1:${(server.address() as AddressInfo).port}`],
+      cli,
+      ["apply", code, "--app", "bat", "--dry-run", "--server", `http://127.0.0.1:${(server.address() as AddressInfo).port}`],
       { env: h.env },
     );
   try {
