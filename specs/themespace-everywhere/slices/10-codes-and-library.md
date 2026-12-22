@@ -117,7 +117,7 @@ gpui"), so GPUI follows, then React, which keeps the first layout until then. Af
      also opens it. On a touch screen the first tap stretches it, a second on the
      brush opens the editor, and one elsewhere closes it. The editor comes back
      where it was. With reduced motion it changes at once. Chosen on 2026-12-22
-     over a title bar and a plain circle; egui still has the title bar. **Expand**
+     over a title bar and a plain circle. egui's has Inspect there too. **Expand**
      fills the app's window, with a sample of the theme beside every colour, and
      shrinks again.
    - **Inspect** picks a colour by pointing at the app: it outlines what's under

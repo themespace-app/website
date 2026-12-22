@@ -36,8 +36,8 @@ a file or pasted JSON. "Create theme" starts from the theme in use or an image, 
 the whole app wears the new theme until it's saved or cancelled.
 
 The editor sits in the bottom right corner, and `show_editor` keeps it there while
-people visit your other pages to see the theme. It can be minimized, or fill the
-window. **Inspect** lets them click something in your app to find its colour. That
+people visit your other pages to see the theme. It can fill the window, or be
+minimized to a brush in the corner. **Inspect** lets them click something in your app to find its colour. That
 works for anything egui draws in a colour of the theme. Without `show_editor` the
 editor closes up when your settings page does, and is there again when it returns.
 

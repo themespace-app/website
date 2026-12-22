@@ -1,16 +1,19 @@
 //! Making a theme while the app wears it.
+use super::minimized::{self, ACROSS, Glide, Minimized, Spot};
 use super::*;
 
 const WIDTH: f32 = 400.0;
 /// Between the editor and the edges of the app's window.
 const MARGIN: f32 = 16.0;
+/// How long it takes to grow from the circle, or shrink to it.
+const GROWING: f64 = 0.22;
 
 /// How much of the app's window the editor takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum View {
     Corner,
-    /// Only its title bar.
-    Bar,
+    /// A circle in the corner, wherever it was dragged.
+    Minimized,
     Full,
 }
 
@@ -28,6 +31,9 @@ pub(super) struct Editor {
     /// The same when this drag began.
     grabbed: egui::Vec2,
     height: f32,
+    /// How far it has grown from the circle.
+    grown: Glide,
+    minimized: Minimized,
     /// A colour that was just picked in the app, to scroll to.
     reveal: Option<&'static str>,
     /// What the app shows meanwhile.
@@ -51,11 +57,28 @@ impl Editor {
             moved: egui::Vec2::ZERO,
             grabbed: egui::Vec2::ZERO,
             height: 0.0,
+            grown: Glide::at_rest(1.0, GROWING),
+            minimized: Minimized::default(),
             reveal: None,
             worn: None,
             #[cfg(feature = "files")]
             image: None,
         }
+    }
+
+    fn show(&mut self, view: View, ui: &Ui) {
+        if view == View::Minimized {
+            self.minimized = Minimized::default();
+        }
+        if view == View::Full || self.view == View::Full {
+            // The page has no corner to grow from.
+            let grown = if view == View::Minimized { 0.0 } else { 1.0 };
+            self.grown = Glide::at_rest(grown, GROWING);
+        } else {
+            self.grown
+                .go(if view == View::Minimized { 0.0 } else { 1.0 }, ui);
+        }
+        self.view = view;
     }
 
     fn title(&self) -> &'static str {
@@ -97,13 +120,20 @@ impl AppearancePanel {
         if let Some(shade) = inspector.lock().picked.take() {
             editor.advanced |= ROLES.iter().all(|role| role.name() != shade.name);
             editor.reveal = Some(shade.name);
-            editor.view = View::Corner;
+            editor.show(View::Corner, ui);
         }
         let (view, screen) = (editor.view, ctx.content_rect());
         let full = view == View::Full;
-        let mut frame = egui::Frame::new().fill(ui.visuals().panel_fill);
-        if !full {
+        let grown = editor.grown.now(ctx);
+        if !full && grown == 0.0 {
+            return self.minimized(ui, settings, editor);
+        }
+        let mut frame = egui::Frame::new();
+        if full {
+            frame = frame.fill(ui.visuals().panel_fill);
+        } else {
             frame = frame
+                .fill(ui.visuals().panel_fill)
                 .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
                 .corner_radius(look::corner(ui))
                 .shadow(ui.visuals().window_shadow);
@@ -111,46 +141,99 @@ impl AppearancePanel {
         let area = egui::Area::new(egui::Id::unique("themespace-editor"))
             // Over the app's own windows too.
             .order(egui::Order::Foreground);
+        let corner = screen.max - egui::Vec2::splat(MARGIN) + editor.moved * grown;
         let area = if full {
             area.fixed_pos(screen.min)
         } else {
-            let corner = screen.max - egui::Vec2::splat(MARGIN);
-            area.pivot(egui::Align2::RIGHT_BOTTOM)
-                .fixed_pos(corner + editor.moved)
+            area.pivot(egui::Align2::RIGHT_BOTTOM).fixed_pos(corner)
         };
+        let width = WIDTH.min(screen.width() - MARGIN * 2.0);
+        // The whole editor, seen through an opening that grows from the circle.
+        let opening = (grown < 1.0).then(|| {
+            let small = vec2(ACROSS, editor.minimized.tall(ctx));
+            let size = small + (vec2(width, editor.height) - small) * grown;
+            Rect::from_min_max(corner - size, corner)
+        });
         let mut done = Done::default();
         let drawn = area.show(ctx, |ui| {
+            if let Some(opening) = opening {
+                let round = f32::from(look::corner(ui).nw);
+                let round = ACROSS / 2.0 + (round - ACROSS / 2.0) * grown;
+                let back = frame.corner_radius(round);
+                ui.painter()
+                    .add(back.paint(opening.shrink(frame.stroke.width)));
+                let brush = opening.max - egui::Vec2::splat(ACROSS / 2.0);
+                let mut painter = ui.painter().clone();
+                painter.set_opacity(1.0 - grown);
+                let (theme, appearance) = (editor.draft.theme(), editor.appearance);
+                minimized::face(&painter, brush, theme, appearance, ui);
+                ui.set_clip_rect(opening);
+                ui.multiply_opacity(grown);
+                // Only its margins are left to draw.
+                frame.fill = egui::Color32::TRANSPARENT;
+                frame.stroke.color = egui::Color32::TRANSPARENT;
+                frame.shadow = egui::Shadow::NONE;
+            }
             frame.show(ui, |ui| {
                 if full {
                     ui.set_min_size(screen.size());
                     ui.set_max_size(screen.size());
                     self.full_page(ui, &mut editor, colors, &mut done);
                 } else {
-                    ui.set_width(WIDTH.min(screen.width() - MARGIN * 2.0));
+                    ui.set_width(width);
                     self.corner(ui, &mut editor, colors, &mut done);
                 }
             });
         });
-        let rect = drawn.response.rect;
-        if !full {
+        let rect = opening.unwrap_or(drawn.response.rect);
+        if !full && opening.is_none() {
             // Dragged past an edge, it stays at that edge.
             let room = (screen.size() - rect.size() - egui::Vec2::splat(MARGIN * 2.0))
                 .max(egui::Vec2::ZERO);
             editor.moved = editor.moved.clamp(-room, egui::Vec2::ZERO);
         }
         // It grows up from the corner, which takes knowing its height first.
-        if editor.view != view || (editor.height - rect.height()).abs() > 0.5 {
-            editor.height = rect.height();
+        let tall = drawn.response.rect.height();
+        if editor.view != view || (!full && (editor.height - tall).abs() > 0.5) {
+            if !full {
+                editor.height = tall;
+            }
             ctx.request_discard("the theme editor changed size");
         } else {
             editor.reveal = None;
         }
-        {
-            let mut inspector = inspector.lock();
-            inspector.editor = Some(rect);
-            let worn = editor.worn.as_ref().unwrap_or(settings);
-            inspector.colors = Some(worn.colors(dark_or_light(ui)));
+        watch(ui, rect, &editor, settings);
+        self.finish(settings, editor, done);
+    }
+
+    fn minimized(&mut self, ui: &Ui, settings: &mut Settings, mut editor: Box<Editor>) {
+        let inspector = ui.ctx().plugin_or_default::<Inspector>();
+        let picking = inspector.lock().picking;
+        let corner = ui.ctx().content_rect().max - egui::Vec2::splat(MARGIN);
+        let worn = (editor.draft.theme(), editor.appearance);
+        let (rect, spot) = editor.minimized.show(ui, corner, worn, picking);
+        let mut done = Done::default();
+        match spot {
+            Some(Spot::Open) => editor.show(View::Corner, ui),
+            Some(Spot::Expand) => {
+                editor.show(View::Full, ui);
+                inspector.lock().selected = None;
+            }
+            Some(Spot::Inspect) => {
+                let mut inspector = inspector.lock();
+                inspector.selected = None;
+                match picking {
+                    true => inspector.stop(),
+                    false => inspector.picking = true,
+                }
+            }
+            Some(Spot::Close) => done.cancel = true,
+            None => {}
         }
+        if spot.is_some() {
+            ui.ctx().request_repaint();
+        }
+        watch(ui, rect, &editor, settings);
         self.finish(settings, editor, done);
     }
 
@@ -173,15 +256,12 @@ impl AppearancePanel {
         self.editor = Some(editor);
     }
 
-    /// In the corner of the app's window, or only the bar of that.
+    /// In the corner of the app's window.
     fn corner(&mut self, ui: &mut Ui, editor: &mut Editor, colors: &Colors, done: &mut Done) {
         let margin = egui::Margin::symmetric(12, 8);
         let bar = egui::Frame::new().inner_margin(margin).show(ui, |ui| {
             title_bar(ui, editor, done);
         });
-        if editor.view == View::Bar {
-            return;
-        }
         let line = ui.visuals().widgets.noninteractive.bg_stroke;
         let across = bar.response.rect.x_range();
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -363,6 +443,15 @@ impl AppearancePanel {
     }
 }
 
+/// Tells the inspector where the editor is, and what the app wears.
+fn watch(ui: &Ui, rect: Rect, editor: &Editor, settings: &Settings) {
+    let inspector = ui.ctx().plugin_or_default::<Inspector>();
+    let mut inspector = inspector.lock();
+    inspector.editor = Some(rect);
+    let worn = editor.worn.as_ref().unwrap_or(settings);
+    inspector.colors = Some(worn.colors(dark_or_light(ui)));
+}
+
 /// What it is, and the buttons for how much of the window it takes. Dragging it
 /// moves the editor.
 fn title_bar(ui: &mut Ui, editor: &mut Editor, done: &mut Done) {
@@ -399,16 +488,12 @@ fn title_bar(ui: &mut Ui, editor: &mut Editor, done: &mut Done) {
                 false => (View::Full, icon::EXPAND, "Expand"),
             };
             if look::icon_button(ui, icon, hint, hint).clicked() {
-                editor.view = next;
+                editor.show(next, ui);
                 // What it outlined is behind the page now.
                 inspector.lock().selected = None;
             }
-            let (next, icon, hint) = match editor.view {
-                View::Bar => (View::Corner, icon::UP, "Restore"),
-                _ => (View::Bar, icon::DOWN, "Minimize"),
-            };
-            if look::icon_button(ui, icon, hint, hint).clicked() {
-                editor.view = next;
+            if look::icon_button(ui, icon::DOWN, "Minimize", "Minimize").clicked() {
+                editor.show(View::Minimized, ui);
             }
             let (name, hint) = match picking {
                 true => ("Stop inspecting", "Go back to using the app"),
@@ -426,7 +511,7 @@ fn title_bar(ui: &mut Ui, editor: &mut Editor, done: &mut Done) {
                     inspector.picking = true;
                     // There has to be some app to point at.
                     if full {
-                        editor.view = View::Corner;
+                        editor.show(View::Corner, ui);
                     }
                 }
             }
@@ -444,13 +529,6 @@ fn title_bar(ui: &mut Ui, editor: &mut Editor, done: &mut Done) {
                     return;
                 }
                 ui.add(egui::Label::new(look::strong(editor.title())).selectable(false));
-                if editor.view != View::Bar {
-                    return;
-                }
-                let about = editor.draft.name.as_str();
-                let size = TextStyle::Body.resolve(ui.style()).size * 0.88;
-                let about = RichText::new(about).size(size).weak();
-                ui.add(egui::Label::new(about).truncate().selectable(false));
             });
         });
     });

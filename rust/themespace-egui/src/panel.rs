@@ -29,6 +29,7 @@ mod browse;
 mod card;
 mod editor;
 mod import;
+mod minimized;
 #[cfg(feature = "online")]
 mod sign_in;
 

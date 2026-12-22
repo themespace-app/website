@@ -401,24 +401,22 @@ fn the_editor_stays_while_people_look_at_other_pages() {
 }
 
 #[test]
-fn the_editor_can_be_a_bar_fill_the_window_or_be_moved() {
+fn the_editor_can_fill_the_window_or_be_moved() {
     let mut h = elsewhere();
     let before = h.get_by_label("Close").rect();
-    click(&mut h, "Minimize");
-    assert!(!says(&h, "Name") && says(&h, "Create theme"));
-    let bar = h.get_by_label("Close").rect();
-    assert!(bar.top() > 830.0 && bar.left() == before.left(), "{bar}");
-    click(&mut h, "Restore");
-    assert_eq!(h.get_by_label("Close").rect(), before);
     click(&mut h, "Expand");
     h.get_by_label("Sample");
     assert!(h.get_by_label("Close").rect().top() < 60.0);
     click(&mut h, "Back to the corner");
     assert_eq!(h.get_by_label("Close").rect(), before);
 
-    // Picking from the bar opens the list at what was picked.
+    // Picking while it's minimized opens the list at what was picked.
     click(&mut h, "Minimize");
+    let brush = h.get_by_label("Open theme editor").rect().center();
+    h.hover_at(brush);
+    h.run();
     click(&mut h, "Inspect");
+    assert!(says(&h, "Stop inspecting") && !says(&h, "Name"));
     let words = h.get_by_label("Words on another page").rect();
     h.drag_at(words.left_center() + egui::vec2(3.0, 0.0));
     h.drop_at(words.left_center() + egui::vec2(3.0, 0.0));
@@ -444,6 +442,118 @@ fn the_editor_can_be_a_bar_fill_the_window_or_be_moved() {
     h.set_size(egui::vec2(420.0, 600.0));
     h.run();
     assert!(h.get_by_label("Create theme").rect().left() > 0.0);
+}
+
+#[test]
+fn minimized_it_is_a_circle_that_stretches_under_the_pointer() {
+    let mut h = elsewhere();
+    let grip = h.get_by_label("Create theme").rect().center();
+    h.drag_at(grip);
+    h.run_steps(1);
+    h.hover_at(grip - egui::vec2(200.0, 90.0));
+    h.run_steps(1);
+    h.drop_at(grip - egui::vec2(200.0, 90.0));
+    h.run();
+    let moved = h.get_by_label("Close").rect();
+    click(&mut h, "Minimize");
+    h.hover_at(egui::pos2(300.0, 300.0));
+    h.run();
+    assert!(!says(&h, "Close") && !says(&h, "Name"));
+    let brush = h.get_by_label("Open theme editor").rect();
+    assert_eq!(brush.size(), egui::vec2(56.0, 56.0));
+    assert_eq!(brush.max, egui::pos2(860.0, 900.0) - egui::vec2(16.0, 16.0));
+
+    h.hover_at(brush.center());
+    h.run();
+    let close = h.get_by_label("Close").rect();
+    assert!(close.bottom() < brush.top());
+    assert_eq!(h.get_by_label("Open theme editor").rect(), brush);
+    // The pointer can reach the furthest button without it closing.
+    h.hover_at(close.center());
+    h.run();
+    assert_eq!(h.get_by_label("Close").rect(), close);
+    h.hover_at(egui::pos2(300.0, 300.0));
+    h.run();
+    assert!(!says(&h, "Close"), "it closes when the pointer leaves");
+
+    // Clicking the brush under a resting pointer opens it where it was.
+    h.hover_at(brush.center());
+    h.run();
+    click_at(&mut h, brush.center());
+    assert_eq!(h.get_by_label("Close").rect(), moved);
+    click(&mut h, "Minimize");
+    h.hover_at(brush.center());
+    h.run();
+    click(&mut h, "Expand");
+    h.get_by_label("Sample");
+}
+
+/// Presses and lets go, with the pointer already there.
+fn click_at(h: &mut Harness<'_, App>, at: egui::Pos2) {
+    h.drag_at(at);
+    h.run_steps(1);
+    h.drop_at(at);
+    h.run();
+}
+
+/// What a finger does: the pointer arrives, presses, lets go and is gone.
+fn tap(h: &mut Harness<'_, App>, at: egui::Pos2) {
+    // Both in one frame, which queued events don't do.
+    h.input_mut().events.extend([
+        egui::Event::PointerMoved(at),
+        egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        },
+    ]);
+    h.run_steps(1);
+    h.drop_at(at);
+    h.run();
+}
+
+#[test]
+fn a_tap_stretches_the_circle_and_one_elsewhere_closes_it() {
+    let mut h = elsewhere();
+    click(&mut h, "Minimize");
+    h.event(egui::Event::PointerGone);
+    h.run();
+    let brush = h.get_by_label("Open theme editor").rect().center();
+    tap(&mut h, brush);
+    assert!(says(&h, "Close") && !says(&h, "Name"));
+    tap(&mut h, egui::pos2(300.0, 500.0));
+    assert!(!says(&h, "Close"), "a tap elsewhere closes it");
+    tap(&mut h, brush);
+    // The name beside a button works like it.
+    let beside = h.get_by_label("Expand").rect().left_center() - egui::vec2(40.0, 0.0);
+    tap(&mut h, beside);
+    h.get_by_label("Sample");
+    click(&mut h, "Minimize");
+    h.event(egui::Event::PointerGone);
+    h.run();
+    tap(&mut h, brush);
+    tap(&mut h, brush);
+    assert!(says(&h, "Name"), "a second tap opens the editor");
+}
+
+#[test]
+fn the_keyboard_reaches_the_minimized_buttons() {
+    let mut h = elsewhere();
+    click(&mut h, "Minimize");
+    h.event(egui::Event::PointerGone);
+    h.run();
+    h.get_by_label("Open theme editor").focus();
+    h.run();
+    h.get_by_label("Close");
+    // Open, Inspect, then Expand.
+    for _ in 0..3 {
+        h.key_press(egui::Key::Tab);
+        h.run();
+    }
+    h.key_press(egui::Key::Enter);
+    h.run();
+    h.get_by_label("Sample");
 }
 
 #[test]
@@ -1138,7 +1248,12 @@ fn pictures() {
         click(&mut h, "Expand");
         save(&mut h, &format!("{name}-full"));
         click(&mut h, "Minimize");
-        save(&mut h, &format!("{name}-bar"));
+        save(&mut h, &format!("{name}-minimized"));
+        let brush = h.get_by_label("Open theme editor").rect().center();
+        tap(&mut h, brush);
+        save(&mut h, &format!("{name}-tapped"));
+        h.hover_at(brush);
+        h.run();
         click(&mut h, "Inspect");
         let tile = h.get_by_label("Matcha").rect();
         h.hover_at(tile.center_bottom() - egui::vec2(0.0, 8.0));
