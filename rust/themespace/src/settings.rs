@@ -137,6 +137,13 @@ impl Settings {
         self.choose_for(id, Appearance::Dark);
     }
 
+    /// Uses these for light and dark, wherever they came from. They aren't added
+    /// to the person's own.
+    pub fn wear(&mut self, light: Theme, dark: Theme) {
+        self.light = light;
+        self.dark = dark;
+    }
+
     /// Uses a theme for light or dark only. Does nothing if the theme doesn't
     /// have that appearance.
     pub fn choose_for(&mut self, id: &str, appearance: Appearance) {

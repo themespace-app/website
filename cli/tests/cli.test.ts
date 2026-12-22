@@ -365,3 +365,12 @@ test("a code applies the theme it stands for", async () => {
     await h.done();
   }
 });
+
+test("the hub says so when there's no desktop, and makes nothing", { skip: process.platform !== "linux" }, async () => {
+  const h = await home();
+  const r = await h.run("hub");
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /no desktop here/);
+  assert.deepEqual(await readdir(h.dir), ["bin"]);
+  await h.done();
+});

@@ -9,6 +9,7 @@ mod find;
 mod history;
 mod jsonc;
 mod system;
+mod window;
 
 use std::{
     env,
@@ -46,6 +47,8 @@ const HELP: &str = "Put a ThemeSpace theme on the apps you pick.
   themespace login                         Sign in, to use your saved themes
   themespace logout                        Sign out
   themespace whoami                        Whose account this is
+  themespace hub                           Open the hub: your apps that share themes,
+                                           to group so they change theme together
 
 <theme> is a code such as SHJLK, a starter's name, a .theme.json file, or a
 published theme's name or link from themespace.app.
@@ -186,6 +189,7 @@ fn start(args: &Args) -> Result<ExitCode, Error> {
         "logout" => log_out(&system, args.json),
         "whoami" => who(&system, args.json)?,
         "undo" => take_back(&system, args)?,
+        "hub" => window::open(&system)?,
         "catalog" => make_catalog(&system, args)?,
         _ => return problem(format!("There's no \"{command}\". Try: themespace --help")),
     }

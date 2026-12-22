@@ -92,7 +92,7 @@ made or read. A developer leaves it out with `hub = None`.
 
 ## Next: a window
 
-Decided 2026-12-22. The groups are built, as above; the window isn't.
+Decided 2026-12-22. The groups, the window's Board and its Settings are built.
 
 - **Dragging one app onto another makes a group**, as with folders on a phone. There can be
   many. A group has a name and one pair: a light theme and a dark one. Its apps wear that
@@ -147,8 +147,8 @@ in the sidebar once it does something.
   in the same order, and dragging only groups.
 - Drag an app onto another app or group to group them, or out to take it out. Drag a group
   by its name to move it. Escape stops a drag.
-- A piece's menu (right-click, Enter, or its **…**) does the same without dragging: group with,
-  take out. A group's menu renames it or splits it up.
+- Clicking a piece, or Enter on it, opens a menu that does the same without dragging: group
+  with, take out, move. A group's own menu renames it or splits it up.
 - The last changes can be undone with **Undo** or Ctrl+Z, until an app changes something on
   the Board itself. An app gets back what it wore.
 - Where things are, and the hub's own theme and light or dark, are in
@@ -168,7 +168,7 @@ Themes go up as private.
 ## In order, each usable by itself
 
 1. Linux: the folder, shared themes and groups between egui and GPUI apps (built), then the
-   window
+   window (the Board is built)
 2. The Companion: Try in, and Save to hub
 3. VS Code, then Ghostty, Zed, bat and tmux
 4. The account

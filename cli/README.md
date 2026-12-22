@@ -61,6 +61,14 @@ themespace catalog themes.json ./brand.theme.json KQMX-HTZR nord
 themespace catalog themes.json
 ```
 
+## The hub
+
+`themespace hub` opens a window with every app that shares its themes on this computer.
+Drop one app on another and they change theme together from then on; drag it off to take
+it out. An app is there once someone turns on **Share themes** in its own appearance
+settings. The hub sends nothing anywhere, and no app needs it. It works on Linux only for
+now, and needs a desktop.
+
 ## For programs
 
 `--json` prints JSON instead of text, for tools such as hashstack that show
