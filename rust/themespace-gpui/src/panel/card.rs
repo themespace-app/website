@@ -122,6 +122,34 @@ impl AppearancePanel {
         )
     }
 
+    /// A theme someone brought: its circles, name and author.
+    pub(super) fn found_card(&mut self, theme: &Theme, cx: &mut Context<Self>) -> Div {
+        let circles: Vec<_> = [Appearance::Light, Appearance::Dark]
+            .into_iter()
+            .filter_map(|appearance| self.circles.get(theme, appearance))
+            .map(|image| gpui_kit::img(image).size(px(72.)))
+            .collect();
+        card(cx)
+            .items_center()
+            .p_4()
+            .child(h_flex().gap_2().mb_2().children(circles))
+            .child(
+                div()
+                    .max_w_full()
+                    .truncate()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(status("themespace-found", theme.name.clone())),
+            )
+            .child(
+                div()
+                    .max_w_full()
+                    .truncate()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(format!("By {}", theme.author)),
+            )
+    }
+
     /// The icons on a card: customize, edit, share, remove.
     fn actions(&self, entry: &Entry, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let Entry { theme, code, .. } = entry;
@@ -239,17 +267,20 @@ impl AppearancePanel {
         let theme = &entry.theme;
         self.message = None;
         match act {
-            Act::Use(appearance) => self.change(cx, |s| {
-                // A published one is kept here once someone uses it.
-                let id = match s.find(&theme.id) {
-                    Some(same) if same == theme => theme.id.clone(),
-                    _ => keep(s, entry),
-                };
-                match appearance {
-                    Some(appearance) => s.choose_for(&id, appearance),
-                    None => s.choose(&id),
-                }
-            }),
+            Act::Use(appearance) => {
+                self.stop_trying(cx);
+                self.change(cx, |s| {
+                    // A published one is kept here once someone uses it.
+                    let id = match s.find(&theme.id) {
+                        Some(same) if same == theme => theme.id.clone(),
+                        _ => keep(s, entry),
+                    };
+                    match appearance {
+                        Some(appearance) => s.choose_for(&id, appearance),
+                        None => s.choose(&id),
+                    }
+                });
+            }
             Act::Customize => self.open_editor(Draft::from_theme(theme), window, cx),
             Act::Edit => {
                 if let Some(draft) = settings(cx).edit(&theme.id) {

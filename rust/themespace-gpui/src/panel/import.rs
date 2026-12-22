@@ -14,6 +14,9 @@ pub(super) const EXAMPLE: &str =
 
 const THEME_LIMIT: u64 = 1024 * 1024;
 
+/// What to do with a file's text: `add` it, or `add_all`.
+type Bring = fn(&mut AppearancePanel, &str, &mut Context<AppearancePanel>);
+
 impl AppearancePanel {
     pub(super) fn import(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Div {
         let waiting = self.is_looking_up() || self.is_signing_in();
@@ -142,7 +145,7 @@ impl AppearancePanel {
             .drag_over::<ExternalPaths>(move |d, _, _, _| d.border_2().border_color(accent))
             .on_drop(cx.listener(move |this, paths: &ExternalPaths, _, cx| {
                 if let Some(path) = paths.paths().first().filter(|_| !off) {
-                    this.read_theme_file(path.clone(), cx);
+                    this.read_theme_file(path.clone(), Self::add, cx);
                 }
             }))
             .child(
@@ -162,13 +165,15 @@ impl AppearancePanel {
                             .outline()
                             .small()
                             .disabled(off || self.file.is_some())
-                            .on_click(cx.listener(|this, _, _, cx| this.choose_theme_file(cx))),
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.choose_theme_file(Self::add, cx);
+                            })),
                     ),
             )
     }
 
-    /// Asks for a theme file, and adds what's in it.
-    pub(super) fn choose_theme_file(&mut self, cx: &mut Context<Self>) {
+    /// Asks for a theme file, and brings in what's in it.
+    pub(super) fn choose_theme_file(&mut self, bring: Bring, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -184,7 +189,7 @@ impl AppearancePanel {
             let _ = this.update(cx, |this, cx| {
                 this.file = None;
                 match path {
-                    Some(path) => this.read_theme_file(path, cx),
+                    Some(path) => this.read_theme_file(path, bring, cx),
                     None => cx.notify(),
                 }
             });
@@ -192,7 +197,7 @@ impl AppearancePanel {
         cx.notify();
     }
 
-    fn read_theme_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    fn read_theme_file(&mut self, path: PathBuf, bring: Bring, cx: &mut Context<Self>) {
         let reading = cx
             .background_executor()
             .spawn(async move { theme_file(&path) });
@@ -201,21 +206,102 @@ impl AppearancePanel {
             let _ = this.update(cx, |this, cx| {
                 this.file = None;
                 match text {
-                    Ok(text) => this.add(&text, cx),
+                    Ok(text) => bring(this, &text, cx),
                     Err(error) => this.problem(error.to_string(), cx),
                 }
             });
         }));
     }
 
-    /// Adds what was pasted: a code, a link, or a theme's JSON.
+    /// Shows what a code or link holds before the app wears it.
+    pub(super) fn show_found(&mut self, added: Added, cx: &mut Context<Self>) {
+        self.message = None;
+        let browser = self.browser.get_or_insert(Browser {
+            tab: Tab::All,
+            shown: PAGE,
+            importing: true,
+            found: None,
+        });
+        browser.importing = true;
+        browser.found = Some(added);
+        cx.notify();
+    }
+
+    /// The card of a theme someone brought, before they decide.
+    pub(super) fn found(&mut self, found: Added, cx: &mut Context<Self>) -> Div {
+        let card = self.found_card(&found.theme, cx);
+        let (tried, added) = (found.clone(), found);
+        v_flex().gap_3().children(self.say(cx)).child(card).child(
+            h_flex()
+                .justify_end()
+                .gap_2()
+                .child(
+                    Button::new("themespace-another")
+                        .label("Choose another")
+                        .outline()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.message = None;
+                            if let Some(browser) = &mut this.browser {
+                                browser.found = None;
+                            }
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button::new("themespace-add-found")
+                        .icon(icon::add())
+                        .label("Add")
+                        .outline()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let mut id = String::new();
+                            this.stop_trying(cx);
+                            this.change(cx, |s| {
+                                id = s.insert_all(vec![added.clone()]).remove(0);
+                                s.choose(&id);
+                            });
+                            this.use_added(&id, cx);
+                        })),
+                )
+                .child(
+                    Button::new("themespace-try")
+                        .label("Try it")
+                        .primary()
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.try_on(tried.clone(), cx)),
+                        ),
+                ),
+        )
+    }
+
+    /// Adds a file's themes, without trying one first.
+    pub(super) fn add_all(&mut self, file: &str, cx: &mut Context<Self>) {
+        match Pasted::read(file) {
+            Ok(Pasted::Theme(theme)) => {
+                let mut id = String::new();
+                self.stop_trying(cx);
+                self.change(cx, |s| id = s.add(*theme, None));
+                self.use_added(&id, cx);
+            }
+            _ => self.add(file, cx),
+        }
+    }
+
+    /// Brings in what was pasted: a code, a link, or a theme's JSON.
     pub(super) fn add(&mut self, entry: &str, cx: &mut Context<Self>) {
+        let brought = |theme: Theme, code| Added {
+            theme,
+            code,
+            private: false,
+        };
         let problem = match Pasted::read(entry) {
             Err(error) => error.to_string(),
             Ok(Pasted::Theme(theme)) => {
-                let mut id = String::new();
-                self.change(cx, |s| id = s.add(*theme, None));
-                return self.use_added(&id, cx);
+                let added = brought(*theme, None);
+                // A link doesn't say what it holds, so its card shows first.
+                return match entry.trim_start().starts_with('{') {
+                    true => self.try_on(added, cx),
+                    false => self.show_found(added, cx),
+                };
             }
             Ok(Pasted::Themes(themes)) if themes.is_empty() => {
                 "This file has no themes.".to_owned()
@@ -232,9 +318,7 @@ impl AppearancePanel {
             }
             Ok(Pasted::Code(code)) => {
                 if let Some(theme) = Theme::by_code(&code) {
-                    let id = theme.id.clone();
-                    self.change(cx, |s| s.choose(&id));
-                    return self.use_added(&id, cx);
+                    return self.show_found(brought(theme.clone(), Some(code)), cx);
                 }
                 #[cfg(feature = "online")]
                 if self.online {

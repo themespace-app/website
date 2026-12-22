@@ -25,7 +25,7 @@ pub use config::theme_config;
 pub use panel::{AppearancePanel, Changed};
 pub use themespace;
 
-struct Current {
+pub(crate) struct Current {
     settings: Settings,
     system_is_dark: bool,
 }
@@ -89,11 +89,15 @@ fn set(current: Current, cx: &mut App) {
     put_on(&settings, dark, cx);
 }
 
-/// Shows `worn` without making it what the app uses, for a theme being made.
+/// What the computer is set to, whatever the app wears.
+pub(crate) fn system_is_dark(cx: &App) -> bool {
+    cx.global::<Current>().system_is_dark
+}
+
+/// Shows `worn` without making it what the app uses, for a theme being made or tried.
 /// [`apply`] puts the real one back.
 pub(crate) fn wear(worn: &Settings, cx: &mut App) {
-    let dark = cx.global::<Current>().system_is_dark;
-    put_on(worn, dark, cx);
+    put_on(worn, system_is_dark(cx), cx);
 }
 
 fn put_on(settings: &Settings, system_is_dark: bool, cx: &mut App) {

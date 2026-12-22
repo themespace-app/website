@@ -32,11 +32,14 @@ fn panel(window: &mut Window, cx: &mut App) -> Entity<AppearancePanel> {
 
 The panel shows the catalogue's first six themes and the ones someone added or is
 using. "Add theme" opens the rest, and "Import" there takes a theme's code or link,
-a file or pasted JSON. "Create theme" starts from the theme in use or an image, and
+a file or pasted JSON. The app wears one from JSON at once, and a code or link shows
+the theme first; either way nothing is saved until someone presses **Keep** or
+**Add**. "Create theme" starts from the theme in use or an image, and
 the whole app wears the new theme until it's saved or cancelled.
 
 The editor sits in the bottom right corner, and `over_every_page` keeps it there
-while people visit your other pages to see the theme. It can be dragged, fill
+while people visit your other pages to see the theme. It does the same for the bar
+that keeps a theme they're trying. The editor can be dragged, fill
 the window, or be minimized to a brush in the corner. Without `over_every_page` it shows only on your settings page.
 
 **Inspect** lets people click something in your app to find its colour. It's off

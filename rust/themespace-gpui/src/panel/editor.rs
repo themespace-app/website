@@ -238,15 +238,28 @@ impl Render for Nothing {
 }
 
 impl AppearancePanel {
-    /// Keeps the theme editor over every page while someone makes a theme, so they
-    /// can see it where it's used. Put it in your window's root view, after your
-    /// pages. It draws nothing until someone makes or edits a theme.
+    /// Keeps the theme editor over every page while someone makes a theme, and the
+    /// bar to keep one they're trying, so they can see it where it's used. Put it in
+    /// your window's root view, after your pages. It draws nothing until someone
+    /// makes, edits or tries a theme.
     pub fn over_every_page(this: &Entity<Self>, window: &mut Window, cx: &mut App) -> AnyElement {
         let drawn = this.update(cx, |this, cx| {
             this.floats = true;
-            this.editor_window(window, cx)
+            this.over(window, cx)
         });
         drawn.unwrap_or_else(|| div().into_any_element())
+    }
+
+    /// What stays over the app. Nothing is tried while a theme is being made.
+    pub(super) fn over(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        match self.editor {
+            Some(_) => self.editor_window(window, cx),
+            None => self.trying_bar(window, cx),
+        }
     }
 
     pub(super) fn open_editor(
@@ -303,6 +316,7 @@ impl AppearancePanel {
         let name = draft.name.clone();
         self.name
             .update(cx, |input, cx| input.set_value(name, window, cx));
+        self.stop_trying(cx);
         self.browser = None;
         self.message = None;
         self.editor = Some(Box::new(Editor {
@@ -333,10 +347,11 @@ impl AppearancePanel {
         cx.notify();
     }
 
-    /// Puts the theme being made on the app.
+    /// Puts the theme being made or tried on the app.
     pub(super) fn wear(&self, cx: &mut Context<Self>) {
-        if let Some(editor) = &self.editor {
-            let worn = editor.settings(settings(cx));
+        let editing = self.editor.as_ref().map(|e| e.settings(settings(cx)));
+        let trying = || self.trying.as_ref().map(|t| t.settings(cx));
+        if let Some(worn) = editing.or_else(trying) {
             crate::wear(&worn, cx);
         }
     }

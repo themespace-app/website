@@ -21,7 +21,8 @@ use gpui_kit::{
 #[cfg(feature = "online")]
 use themespace::online::{self, Found, Login, SignIn};
 use themespace::{
-    Appearance, CONTROLS, Color, Control, Draft, Mode, Pasted, Settings, Tab, Theme, show_code,
+    Added, Appearance, CONTROLS, Color, Control, Draft, Mode, Pasted, Settings, Tab, Theme,
+    show_code,
 };
 
 use crate::{
@@ -38,8 +39,10 @@ mod import;
 mod inspector;
 #[cfg(feature = "online")]
 mod sign_in;
+mod trying;
 
 use editor::Editor;
+use trying::Trying;
 
 /// Cards shown before "Show more".
 const PAGE: usize = 24;
@@ -77,7 +80,8 @@ pub struct AppearancePanel {
     pub login_file: Option<std::path::PathBuf>,
     browser: Option<Browser>,
     editor: Option<Box<Editor>>,
-    /// The app draws the editor itself, with `over_every_page`.
+    trying: Option<Trying>,
+    /// The app draws the editor and the bar itself, with `over_every_page`.
     floats: bool,
     interface_open: bool,
     message: Option<Message>,
@@ -130,6 +134,8 @@ struct Browser {
     tab: Tab,
     shown: usize,
     importing: bool,
+    /// What a code or link turned out to be.
+    found: Option<Added>,
 }
 
 #[cfg(feature = "online")]
@@ -206,10 +212,12 @@ impl AppearancePanel {
         let mut subscriptions = vec![cx.on_release(|this, cx| {
             this.circles.clear(cx);
             // Nobody is left with colours they never chose.
-            if this.editor.is_some() {
+            if this.editor.is_some() || this.trying.is_some() {
                 apply(settings(cx).clone(), cx);
             }
         })];
+        // The app or the computer changed what's under it.
+        subscriptions.push(cx.observe_global::<crate::Current>(|this, cx| this.wear(cx)));
         let shown = shown(cx);
         let controls = CONTROLS
             .into_iter()
@@ -296,6 +304,7 @@ impl AppearancePanel {
             login_file: Login::file(),
             browser: None,
             editor: None,
+            trying: None,
             floats: false,
             interface_open: false,
             message: None,
@@ -328,8 +337,6 @@ impl AppearancePanel {
         if next != *settings(cx) {
             apply(next, cx);
             cx.emit(Changed);
-            // The theme being made stays on.
-            self.wear(cx);
         }
         cx.notify();
     }
@@ -635,13 +642,11 @@ impl Render for AppearancePanel {
         self.read_login();
         let page = self.main(window, cx);
         let browser = self.browser_window(window, cx);
-        let editor = (!self.floats)
-            .then(|| self.editor_window(window, cx))
-            .flatten();
+        let over = (!self.floats).then(|| self.over(window, cx)).flatten();
         page.w(relative(1.))
             .text_color(cx.theme().foreground)
             .children(browser)
-            .children(editor)
+            .children(over)
     }
 }
 

@@ -291,7 +291,21 @@ mod linux {
             picture.fill("Theme code or link", "hello");
             picture.choose("Import theme");
             picture.save(&format!("{name}-import-wrong"));
-            picture.choose("Back");
+            // Opening it again empties the field.
+            picture.choose("Close");
+            picture.choose("Add theme");
+            picture.choose("Import");
+            let code = picture.cx.update(|cx| {
+                let code = themespace_gpui::settings(cx).code("nord");
+                code.unwrap().to_owned()
+            });
+            picture.fill("Theme code or link", &code);
+            picture.choose("Import theme");
+            picture.save(&format!("{name}-found"));
+            picture.choose("Try it");
+            picture.save(&format!("{name}-trying"));
+            picture.choose("Go back");
+            picture.choose("Add theme");
             picture.choose("Mine");
             picture.save(&format!("{name}-mine"));
             // Nothing listens there.

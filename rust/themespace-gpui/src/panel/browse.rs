@@ -21,6 +21,7 @@ impl AppearancePanel {
             shown: PAGE,
             // Everything else is on the first page already.
             importing: !self.has_more(),
+            found: None,
         });
         self.circles.clear(cx);
         cx.notify();
@@ -104,6 +105,7 @@ impl AppearancePanel {
                 |this, _, _, cx| {
                     if let Some(browser) = &mut this.browser {
                         browser.importing = false;
+                        browser.found = None;
                     }
                     this.message = None;
                     cx.notify();
@@ -130,6 +132,9 @@ impl AppearancePanel {
                     .on_click(cx.listener(|this, _, _, cx| this.close_browser(cx))),
             );
         let page = v_flex().size_full().min_h_0().gap_2().child(header);
+        if let Some(found) = browser.found.clone() {
+            return page.child(self.found(found, cx));
+        }
         if importing {
             return page.child(self.import(window, cx));
         }

@@ -34,12 +34,12 @@ impl AppearancePanel {
                 // Someone who closed the window still gets the theme they asked for.
                 let message = match (answer, wanted) {
                     (Ok(Opened::Theme(found)), _) => {
-                        let mut id = String::new();
-                        this.change(cx, |s| {
-                            id = s.insert_found(*found);
-                            s.choose(&id);
-                        });
-                        return this.use_added(&id, cx);
+                        let added = Added {
+                            theme: found.theme,
+                            code: Some(found.code),
+                            private: found.private,
+                        };
+                        return this.show_found(added, cx);
                     }
                     (Ok(_), Wanted::Published(_)) => {
                         Message::Problem("That theme isn't public anymore.".into())

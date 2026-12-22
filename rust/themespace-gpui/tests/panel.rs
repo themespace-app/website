@@ -319,7 +319,13 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained(cx: &mut TestAppCont
     add("{}", refused, cx);
     assert_eq!(app.saves.get(), 0, "a refused theme changes nothing");
     let code = cx.update(|cx| settings(cx).code("dracula").unwrap().to_lowercase());
-    add(&code, "Now using Dracula.", cx);
+    // A code doesn't say what it is, so it shows before the app wears it.
+    add(&code, "Dracula", cx);
+    assert_eq!(app.saves.get(), 0);
+    app.click("Choose another", cx);
+    add(&code, "Dracula", cx);
+    app.click("Add", cx);
+    assert!(app.shows("Now using Dracula.", cx));
     cx.update(|cx| assert!(settings(cx).uses("dracula", Dark)));
     app.click("Add theme", cx);
     app.click("Import", cx);
@@ -327,7 +333,9 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained(cx: &mut TestAppCont
     let mut mine = shipped("nord").clone();
     mine.id = "mine".to_owned();
     mine.name = "My own".to_owned();
-    add(&mine.to_json(), "Now using My own.", cx);
+    add(&mine.to_json(), "Trying My own", cx);
+    app.click("Keep", cx);
+    assert!(app.shows("Now using My own.", cx));
     cx.update(|cx| assert_eq!(settings(cx).added()[0].theme, mine));
     let saves = app.saves.get();
     app.click("Remove My own", cx);
@@ -450,7 +458,7 @@ fn a_theme_file_can_be_chosen(cx: &mut TestAppContext) {
     ));
     std::fs::write(&file, shipped("nord").to_json()).unwrap();
     choose(cx);
-    assert!(app.shows("Now using Nord.", cx));
+    assert!(app.shows("Trying Nord", cx));
     std::fs::remove_file(file).unwrap();
 }
 
@@ -483,6 +491,106 @@ fn elsewhere(cx: &mut TestAppContext) -> App {
     app.click("Create theme", cx);
     app.host(cx, |host| host.settings = false);
     app
+}
+
+fn named(id: &str, name: &str) -> Theme {
+    let mut theme = shipped(id).clone();
+    theme.id = name.to_lowercase();
+    theme.name = name.to_owned();
+    theme
+}
+
+/// Pastes a theme's JSON, which the app wears at once.
+fn try_json(app: &App, theme: &Theme, cx: &mut TestAppContext) {
+    app.click("Add theme", cx);
+    app.click("Import", cx);
+    app.fill("Theme JSON", &theme.to_json(), cx);
+    app.click("Import theme", cx);
+}
+
+fn wears(theme: &Theme, appearance: Appearance, cx: &mut TestAppContext) -> bool {
+    let expected = hsla(theme.colors(appearance).unwrap().background);
+    cx.update(|cx| cx.theme().background == expected)
+}
+
+#[gpui_kit::test]
+fn pasted_json_is_worn_and_saved_only_when_kept(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.host(cx, |host| host.floats = true);
+    let before = cx.update(|cx| settings(cx).clone());
+    let ember = named("zenburn", "Ember");
+    try_json(&app, &ember, cx);
+    assert!(app.shows("Trying Ember", cx) && !app.shows("Theme JSON", cx));
+    assert!(wears(&ember, Dark, cx));
+    assert_eq!(cx.update(|cx| settings(cx).clone()), before);
+    // It stays on other pages, and the keyboard is on it.
+    app.host(cx, |host| host.settings = false);
+    assert!(app.shows("Trying Ember", cx) && wears(&ember, Dark, cx));
+    app.press("tab", cx);
+    app.press("enter", cx);
+    assert!(!app.shows("Trying Ember", cx));
+    assert!(wears(shipped("comfy"), Dark, cx));
+    assert_eq!(cx.update(|cx| settings(cx).clone()), before);
+    assert_eq!(app.saves.get(), 0);
+
+    app.host(cx, |host| host.settings = true);
+    try_json(&app, &ember, cx);
+    app.click("Keep", cx);
+    assert!(app.shows("Now using Ember.", cx) && wears(&ember, Dark, cx));
+    assert_eq!(app.saves.get(), 1);
+    cx.update(|cx| {
+        assert_eq!(settings(cx).added()[0].theme, ember);
+        assert!(settings(cx).uses("ember", Dark));
+    });
+}
+
+/// Its only half shows, and keeping it keeps exactly that.
+#[gpui_kit::test]
+fn a_dark_theme_turns_a_light_app_dark_while_its_tried(cx: &mut TestAppContext) {
+    let app = open(Mode::Light, cx);
+    let ember = named("zenburn", "Ember");
+    try_json(&app, &ember, cx);
+    assert!(wears(&ember, Dark, cx));
+    assert_eq!(cx.update(|cx| settings(cx).mode), Mode::Light);
+    app.click("Go back", cx);
+    assert!(wears(shipped("comfy"), Light, cx));
+    try_json(&app, &ember, cx);
+    app.click("Keep", cx);
+    assert_eq!(cx.update(|cx| settings(cx).mode), Mode::Dark);
+    assert!(wears(&ember, Dark, cx));
+}
+
+#[gpui_kit::test]
+fn using_or_making_another_theme_ends_the_trying(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    let ember = named("zenburn", "Ember");
+    try_json(&app, &ember, cx);
+    // Even the one that's already in use.
+    app.click("Comfy", cx);
+    assert!(!app.shows("Trying Ember", cx) && wears(shipped("comfy"), Dark, cx));
+    try_json(&app, &ember, cx);
+    app.click("Create theme", cx);
+    assert!(!app.shows("Trying Ember", cx) && wears(shipped("comfy"), Dark, cx));
+    // A theme being made isn't lost to one being tried.
+    app.click("Minimize", cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    cx.run_until_parked();
+    try_json(&app, &ember, cx);
+    assert!(app.shows("Save or close the theme you're making first.", cx));
+    assert!(!app.shows("Trying Ember", cx) && app.shows("Open theme editor", cx));
+    assert!(cx.update(|cx| settings(cx).added().is_empty()));
+}
+
+/// The app may change its settings itself, which mustn't end the trying unseen.
+#[gpui_kit::test]
+fn a_tried_theme_stays_on_when_the_app_changes_something(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    let ember = named("zenburn", "Ember");
+    try_json(&app, &ember, cx);
+    cx.update(|cx| apply(Settings::default(), cx));
+    cx.run_until_parked();
+    assert!(app.shows("Trying Ember", cx) && wears(&ember, Dark, cx));
 }
 
 #[gpui_kit::test]
@@ -965,6 +1073,7 @@ mod online {
         assert!(app.shows("No shared theme has the code BBBB-BBBD.", cx));
         app.fill("Theme code or link", "bbbb-bbbc", cx);
         app.click("Import theme", cx);
+        app.click("Add", cx);
         assert!(app.shows("Now using Shared one.", cx));
         cx.update(|cx| assert!(settings(cx).uses("shared", Light)));
         answering.join().unwrap();
@@ -1071,6 +1180,9 @@ mod online {
             cx.executor().advance_clock(Duration::from_secs(5));
             cx.run_until_parked();
         }
+        app.click("Try it", cx);
+        assert_eq!(app.saves.get(), 0);
+        app.click("Keep", cx);
         assert!(app.shows("Now using Shared one.", cx));
         cx.update(|cx| assert_eq!(settings(cx).code("shared"), Some("KQMXHTZR")));
         assert!(file.exists());
@@ -1244,6 +1356,9 @@ mod online {
             app.click("Import", cx);
             app.fill("Theme code or link", link, cx);
             app.click("Import theme", cx);
+            app.click("Try it", cx);
+            assert!(app.shows(&format!("Trying {name}"), cx), "{name}");
+            app.click("Keep", cx);
             assert!(app.shows(&format!("Now using {name}."), cx), "{name}");
         }
         answering.join().unwrap();
@@ -1285,6 +1400,7 @@ mod online {
         let link = upload_link("https://themespace.app", &mine);
         app.fill("Theme code or link", &link, cx);
         app.click("Import theme", cx);
+        app.click("Add", cx);
         assert!(app.shows("Now using Carried.", cx));
         app.click("Copy Carried as JSON", cx);
         assert!(app.shows("Copied Carried as JSON.", cx));
