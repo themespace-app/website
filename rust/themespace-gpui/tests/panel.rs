@@ -15,6 +15,7 @@ use themespace_gpui::{
     themespace::{
         Appearance::{self, Dark, Light},
         Mode, Settings, Theme,
+        hub::Hub,
     },
 };
 
@@ -86,8 +87,9 @@ fn open(mode: Mode, cx: &mut TestAppContext) -> App {
         let (slot, hosts, saves) = (slot.clone(), hosts.clone(), saves.clone());
         cx.open_window(options, move |window, cx| {
             let panel = cx.new(|cx| {
-                #[allow(unused_mut)]
                 let mut panel = AppearancePanel::new(window, cx);
+                // Nor share anything with this computer's own apps.
+                panel.hub = None;
                 // Nothing in a test may reach the real ThemeSpace.
                 #[cfg(feature = "online")]
                 {
@@ -1405,4 +1407,204 @@ mod online {
         app.click("Copy Carried as JSON", cx);
         assert!(app.shows("Copied Carried as JSON.", cx));
     }
+}
+
+/// A folder to share through, and another app in it.
+struct Elsewhere {
+    folder: std::path::PathBuf,
+    hub: Hub,
+    settings: Settings,
+}
+
+impl Elsewhere {
+    fn new(name: &str) -> Self {
+        let folder = format!("themespace-gpui-{}-{name}", std::process::id());
+        let folder = std::env::temp_dir().join(folder);
+        let _ = std::fs::remove_dir_all(&folder);
+        // Any program that's there will do.
+        let mut hub = Hub::of_program(&folder, "Paint", env!("CARGO_MANIFEST_DIR"));
+        let mut settings = Settings::default();
+        hub.share(&mut settings).unwrap();
+        Self {
+            folder,
+            hub,
+            settings,
+        }
+    }
+    fn sync(&mut self) {
+        self.hub.sync(&mut self.settings).unwrap();
+    }
+    fn meet(&self, app: &App, cx: &mut TestAppContext) {
+        app.panel.update(cx, |panel, cx| {
+            panel.hub = Some(self.folder.clone());
+            cx.notify();
+        });
+    }
+}
+
+impl Drop for Elsewhere {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+/// Until the app has looked at the folder again.
+fn wait(cx: &mut TestAppContext) {
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(600));
+    cx.run_until_parked();
+}
+
+fn called(id: &str, name: &str) -> Theme {
+    let mut theme = shipped(id).clone();
+    theme.id = name.to_lowercase();
+    theme.name = name.to_owned();
+    theme
+}
+
+/// The app changes its settings without the panel.
+fn alter(cx: &mut TestAppContext, edit: impl FnOnce(&mut Settings)) {
+    cx.update(|cx| {
+        let mut next = settings(cx).clone();
+        edit(&mut next);
+        apply(next, cx);
+    });
+}
+
+#[gpui_kit::test]
+fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
+    let mut other = Elsewhere::new("share");
+    other.settings.insert(called("nord", "Theirs"), None);
+    other.sync();
+    let app = open(Mode::Dark, cx);
+    assert!(!app.shows("Other apps", cx), "without a folder");
+    other.meet(&app, cx);
+    alter(cx, |s| {
+        s.insert(called("nord", "Mine"), None);
+    });
+    app.click("Other apps", cx);
+    assert!(!app.shows("Link this app", cx));
+    cx.update(|cx| assert!(settings(cx).find("theirs").is_none()));
+    let saves = app.saves.get();
+    app.click("Share themes", cx);
+    assert_eq!(app.saves.get(), saves + 1, "it asks to save");
+    cx.update(|cx| assert!(settings(cx).find("theirs").is_some()));
+    other.sync();
+    assert!(other.settings.find("mine").is_some());
+
+    // One made here, and one removed there.
+    app.click("Create theme", cx);
+    app.click("Save theme", cx);
+    other.sync();
+    assert!(other.settings.find("my-theme").is_some());
+    other.settings.remove("mine");
+    other.sync();
+    wait(cx);
+    cx.update(|cx| assert!(settings(cx).find("mine").is_none()));
+
+    app.click("Share themes", cx);
+    cx.update(|cx| {
+        assert!(!settings(cx).is_shared());
+        assert!(settings(cx).find("theirs").is_some());
+    });
+    other.sync();
+    assert!(other.hub.others().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_linked_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppContext) {
+    let mut other = Elsewhere::new("link");
+    other.settings.choose("dracula");
+    other.hub.link(&mut other.settings).unwrap();
+    let app = open(Mode::Dark, cx);
+    other.meet(&app, cx);
+    app.click("Other apps", cx);
+    app.click("Share themes", cx);
+    cx.update(|cx| assert_ne!(cx.theme().background, background("dracula", Dark)));
+    app.click("Link this app", cx);
+    cx.update(|cx| assert_eq!(cx.theme().background, background("dracula", Dark)));
+
+    app.click("Orchid", cx);
+    other.sync();
+    assert_eq!(other.settings.theme(Dark).id, "orchid");
+
+    // The app has a theme menu of its own too.
+    alter(cx, |s| s.choose("matcha"));
+    other.sync();
+    assert_eq!(other.settings.theme(Dark).id, "matcha");
+
+    // On a page without the panel, and with nobody touching the app.
+    app.host(cx, |host| host.settings = false);
+    let saves = app.saves.get();
+    other.settings.choose("dracula");
+    other.sync();
+    wait(cx);
+    cx.update(|cx| assert_eq!(cx.theme().background, background("dracula", Dark)));
+    assert_eq!(app.saves.get(), saves + 1);
+    wait(cx);
+    assert_eq!(app.saves.get(), saves + 1, "only once");
+
+    // Both change while apart: this one before it looks again.
+    app.host(cx, |host| host.settings = true);
+    other.settings.choose("nord");
+    other.sync();
+    alter(cx, |s| s.choose("gruvbox"));
+    cx.update(|cx| {
+        assert!(!settings(cx).is_linked());
+        assert_eq!(settings(cx).theme(Dark).id, "gruvbox");
+    });
+    let why = "This app and the linked ones changed theme while apart. It kept its own, and isn't linked anymore.";
+    assert!(app.shows(why, cx));
+    app.click("Link this app", cx);
+    cx.update(|cx| assert_eq!(settings(cx).theme(Dark).id, "nord"));
+}
+
+#[gpui_kit::test]
+fn an_app_that_shared_before_still_does_when_it_opens(cx: &mut TestAppContext) {
+    let mut other = Elsewhere::new("again");
+    let app = open(Mode::Dark, cx);
+    other.meet(&app, cx);
+    // As saved the last time it ran.
+    let mut before = Settings::default();
+    Hub::new(&other.folder, "This").share(&mut before).unwrap();
+    other.settings.insert(called("nord", "Theirs"), None);
+    other.sync();
+    cx.update(|cx| apply(before, cx));
+    cx.update(|cx| assert!(settings(cx).find("theirs").is_some()));
+}
+
+#[gpui_kit::test]
+fn a_theme_changed_in_two_apps_can_stay_as_it_is_here(cx: &mut TestAppContext) {
+    settle("Keep this app's", "mine", cx);
+}
+
+#[gpui_kit::test]
+fn a_theme_changed_in_two_apps_can_become_the_other_ones(cx: &mut TestAppContext) {
+    settle("Use the other app's", "theirs", cx);
+}
+
+fn settle(answer: &str, kept: &str, cx: &mut TestAppContext) {
+    let mut other = Elsewhere::new(answer);
+    other.settings.insert(called("nord", "Rose"), None);
+    other.sync();
+    let app = open(Mode::Dark, cx);
+    other.meet(&app, cx);
+    app.click("Other apps", cx);
+    app.click("Share themes", cx);
+    app.click("Other apps", cx);
+    assert!(!app.shows("Share themes", cx));
+    let change = |settings: &mut Settings, description: &str| {
+        let mut theme = settings.find("rose").unwrap().clone();
+        theme.description = description.to_owned();
+        settings.insert(theme, None);
+    };
+    change(&mut other.settings, "theirs");
+    other.sync();
+    alter(cx, |s| change(s, "mine"));
+    // It opens by itself to ask.
+    app.click(answer, cx);
+    other.sync();
+    assert_eq!(other.settings.find("rose").unwrap().description, kept);
+    cx.update(|cx| assert_eq!(settings(cx).find("rose").unwrap().description, kept));
+    assert!(!app.shows(answer, cx));
 }

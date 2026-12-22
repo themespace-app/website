@@ -44,6 +44,7 @@ impl Demo {
         cc.egui_ctx.set_fonts(fonts);
         apply(&cc.egui_ctx, &settings);
         let mut panel = AppearancePanel::default();
+        panel.app_name = "Notes for egui".to_owned();
         if let Ok(server) = std::env::var("THEMESPACE_SERVER") {
             panel.server = server;
             let file = std::env::temp_dir().join("themespace-demo-sign-in.json");

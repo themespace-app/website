@@ -8,6 +8,7 @@ use themespace_egui::{
     themespace::{
         Appearance::{self, Dark, Light},
         CONTROLS, Mode, Settings, Theme,
+        hub::Hub,
     },
 };
 
@@ -27,6 +28,8 @@ struct App {
 fn harness(mode: Mode, height: f32) -> Harness<'static, App> {
     let mut app = App::default();
     app.settings.mode = mode;
+    // Nor share anything with this computer's own apps.
+    app.panel.hub = None;
     // Nothing in a test may reach the real ThemeSpace.
     #[cfg(feature = "online")]
     {
@@ -376,6 +379,171 @@ fn the_app_gets_its_theme_back_when_the_panel_goes_away() {
 }
 
 /// Pastes a theme's JSON, which the app wears at once.
+fn tells(h: &Harness<'_, App>, part: &str) -> bool {
+    h.query_all_by_label_contains(part).next().is_some()
+}
+
+/// A folder to share through, and another app in it.
+struct Elsewhere {
+    folder: std::path::PathBuf,
+    hub: Hub,
+    settings: Settings,
+}
+
+impl Elsewhere {
+    fn new(name: &str) -> Self {
+        let folder = format!("themespace-egui-{}-{name}", std::process::id());
+        let folder = std::env::temp_dir().join(folder);
+        let _ = std::fs::remove_dir_all(&folder);
+        // Any program that's there will do.
+        let mut hub = Hub::of_program(&folder, "Paint", env!("CARGO_MANIFEST_DIR"));
+        let mut settings = Settings::default();
+        hub.share(&mut settings).unwrap();
+        Self {
+            folder,
+            hub,
+            settings,
+        }
+    }
+
+    fn sync(&mut self) {
+        self.hub.sync(&mut self.settings).unwrap();
+    }
+}
+
+impl Drop for Elsewhere {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+#[test]
+fn an_app_shares_its_themes_once_someone_turns_it_on() {
+    let mut other = Elsewhere::new("share");
+    other.settings.insert(named("nord", "Theirs"), None);
+    other.sync();
+    let mut h = harness(Mode::Dark, 1400.0);
+    assert!(h.query_by_label("Other apps").is_none(), "without a folder");
+    h.state_mut().panel.hub = Some(other.folder.clone());
+    h.state_mut().settings.insert(named("nord", "Mine"), None);
+    h.run();
+    click(&mut h, "Other apps");
+    assert!(h.query_by_label("Link this app").is_none());
+    assert!(h.state().settings.find("theirs").is_none());
+    let saves = h.state().saves;
+    click(&mut h, "Share themes");
+    assert_eq!(h.state().saves, saves + 1, "it asks to save");
+    assert!(h.state().settings.find("theirs").is_some());
+    assert!(says(&h, "Sharing themes with Paint"));
+    other.sync();
+    assert!(other.settings.find("mine").is_some());
+
+    // One made here, and one removed there.
+    click(&mut h, "Create theme");
+    click(&mut h, "Save theme");
+    other.sync();
+    assert!(other.settings.find("my-theme").is_some());
+    other.settings.remove("mine");
+    other.sync();
+    h.run();
+    assert!(h.state().settings.find("mine").is_none());
+
+    click(&mut h, "Share themes");
+    assert!(!h.state().settings.is_shared());
+    assert!(h.state().settings.find("theirs").is_some());
+    other.sync();
+    assert!(other.hub.others().is_empty());
+}
+
+#[test]
+fn a_linked_app_changes_theme_with_the_others_on_any_page() {
+    let mut other = Elsewhere::new("link");
+    other.settings.choose("dracula");
+    other.hub.link(&mut other.settings).unwrap();
+    let mut h = harness(Mode::Dark, 1400.0);
+    h.state_mut().panel.hub = Some(other.folder.clone());
+    h.state_mut().floats = true;
+    h.run();
+    click(&mut h, "Other apps");
+    click(&mut h, "Share themes");
+    assert_ne!(fill(&h), background(shipped("dracula"), Dark));
+    click(&mut h, "Link this app");
+    assert_eq!(fill(&h), background(shipped("dracula"), Dark));
+    assert!(says(&h, "Linked with Paint"));
+
+    click(&mut h, "Orchid");
+    other.sync();
+    assert_eq!(other.settings.theme(Dark).id, "orchid");
+
+    // The app has a theme menu of its own too.
+    h.state_mut().settings.choose("matcha");
+    h.run();
+    other.sync();
+    assert_eq!(other.settings.theme(Dark).id, "matcha");
+
+    // On a page without the panel, and with nobody touching the app.
+    h.state_mut().hidden = true;
+    h.run();
+    let saves = h.state().saves;
+    other.settings.choose("dracula");
+    other.sync();
+    let woken = || h.ctx.has_requested_repaint();
+    let mut waited = 0;
+    while !woken() && waited < 100 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        waited += 1;
+    }
+    assert!(woken(), "another app's change wakes this one");
+    h.run();
+    assert_eq!(fill(&h), background(shipped("dracula"), Dark));
+    assert_eq!(h.state().saves, saves + 1);
+
+    // Both change while apart: this one before it looks again.
+    h.state_mut().hidden = false;
+    h.run();
+    other.settings.choose("nord");
+    other.sync();
+    h.state_mut().settings.choose("gruvbox");
+    h.run();
+    assert!(!h.state().settings.is_linked());
+    assert_eq!(h.state().settings.theme(Dark).id, "gruvbox");
+    assert!(tells(&h, "isn't linked anymore"));
+    click(&mut h, "Link this app");
+    assert_eq!(h.state().settings.theme(Dark).id, "nord");
+}
+
+#[test]
+fn a_theme_changed_in_two_apps_asks_which_to_keep() {
+    for (answer, mine) in [("Keep this app's", true), ("Use the other app's", false)] {
+        let mut other = Elsewhere::new(answer);
+        other.settings.insert(named("nord", "Rose"), None);
+        other.sync();
+        let mut h = harness(Mode::Dark, 1400.0);
+        h.state_mut().panel.hub = Some(other.folder.clone());
+        h.run();
+        click(&mut h, "Other apps");
+        click(&mut h, "Share themes");
+        click(&mut h, "Other apps");
+        let change = |settings: &mut Settings, description: &str| {
+            let mut theme = settings.find("rose").unwrap().clone();
+            theme.description = description.to_owned();
+            settings.insert(theme, None);
+        };
+        change(&mut other.settings, "theirs");
+        other.sync();
+        change(&mut h.state_mut().settings, "mine");
+        h.run();
+        assert!(tells(&h, "Rose was changed in two apps"));
+        click(&mut h, answer);
+        other.sync();
+        let kept = if mine { "mine" } else { "theirs" };
+        for settings in [&h.state().settings, &other.settings] {
+            assert_eq!(settings.find("rose").unwrap().description, kept);
+        }
+        assert!(h.query_by_label(answer).is_none());
+    }
+}
+
 fn try_json(h: &mut Harness<'_, App>, theme: &Theme) {
     press(h, "Add theme");
     press(h, "Import");
@@ -1325,6 +1493,32 @@ fn pictures() {
         click(&mut h, "Interface");
         save(&mut h, &format!("{name}-interface"));
         click(&mut h, "Interface");
+        let mut other = Elsewhere::new(name);
+        other.settings.insert(named("nord", "Rose"), None);
+        other.hub.link(&mut other.settings).unwrap();
+        h.state_mut().panel.hub = Some(other.folder.clone());
+        h.run();
+        click(&mut h, "Other apps");
+        save(&mut h, &format!("{name}-other-apps-off"));
+        click(&mut h, "Share themes");
+        save(&mut h, &format!("{name}-other-apps"));
+        for (settings, text) in [
+            (&mut other.settings, "theirs"),
+            (&mut h.state_mut().settings, "mine"),
+        ] {
+            let mut theme = settings.find("rose").unwrap().clone();
+            theme.description = text.to_owned();
+            settings.insert(theme, None);
+        }
+        other.sync();
+        h.run();
+        save(&mut h, &format!("{name}-other-apps-clash"));
+        click(&mut h, "Use the other app's");
+        h.state_mut().settings.remove("rose");
+        click(&mut h, "Share themes");
+        click(&mut h, "Other apps");
+        h.state_mut().panel.hub = None;
+        h.run();
         click(&mut h, "Share Orchid");
         save(&mut h, &format!("{name}-share"));
         click(&mut h, "Copy as JSON");

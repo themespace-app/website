@@ -110,6 +110,7 @@ fn main() {
                 follow_system(window, cx);
                 let panel = cx.new(|cx| {
                     let mut panel = AppearancePanel::new(window, cx);
+                    panel.app_name = "Notes for GPUI".to_owned();
                     if let Ok(server) = std::env::var("THEMESPACE_SERVER") {
                         panel.server = server;
                         let file = std::env::temp_dir().join("themespace-demo-sign-in.json");

@@ -105,6 +105,18 @@ fonts and name. They see your app as its program's name when they approve it and
 in their account, so set `app_name` to its real one. `login_file` is where the
 sign-in is kept; set it to `None` to never ask.
 
+## Sharing with other apps
+
+On Linux, people can share the themes they make or add with their other apps that use
+ThemeSpace, under **Other apps**. They can also link apps, which then change theme
+together. It's off until they turn it on in each app, and it works offline: the themes
+are in a folder of their own on the computer (`$XDG_DATA_HOME/themespace`).
+
+The panel does this by itself, on any page, for as long as it exists. So make it when
+your app starts, keep it, and save on every `Changed`. Those also come when another app
+changed something. Set `app_name` to what people call your app, and `hub` to `None` to
+leave sharing out.
+
 Most themes are from
 [Tinted Theming](https://github.com/tinted-theming/schemes), and the layout
 follows [T3 Code](https://github.com/pingdotgg/t3code). Include the `themespace`

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, Catalog, Colors, Error, StyleChanges, Theme};
+use crate::{Appearance, Catalog, Colors, Error, StyleChanges, Theme, hub::Seen};
 
 /// Which appearance to use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,10 +34,13 @@ pub struct Settings {
     #[serde(default)]
     pub changes: StyleChanges,
     // Read through `theme`, which makes sure each has its appearance.
-    light: Theme,
-    dark: Theme,
+    pub(crate) light: Theme,
+    pub(crate) dark: Theme,
     #[serde(default)]
-    added: Vec<Added>,
+    pub(crate) added: Vec<Added>,
+    /// There while this app shares its themes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) seen: Option<Seen>,
 }
 
 impl Default for Settings {
@@ -48,6 +51,7 @@ impl Default for Settings {
             light: Catalog::fallback(Appearance::Light).clone(),
             dark: Catalog::fallback(Appearance::Dark).clone(),
             added: Vec::new(),
+            seen: None,
         }
     }
 }
@@ -246,6 +250,16 @@ impl Settings {
         match self.added.iter_mut().find(|a| a.theme.id == new.theme.id) {
             Some(old) => *old = new,
             None => self.added.push(new),
+        }
+    }
+
+    /// Gives an added theme another ID, wherever it's in use.
+    pub(crate) fn rename(&mut self, id: &str, new: &str) {
+        let own = self.added.iter_mut().map(|a| &mut a.theme);
+        for theme in own.chain([&mut self.light, &mut self.dark]) {
+            if theme.id == id {
+                theme.id = new.to_owned();
+            }
         }
     }
 

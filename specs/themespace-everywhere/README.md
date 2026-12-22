@@ -36,6 +36,8 @@ leaves something runnable and its tests green before the next starts.
 - [ ] 08 The theme panel package, recommended by the skill — `slices/08-theme-panel.md`
 - [x] 09 Rust libraries for egui and GPUI — `slices/09-rust-libraries.md`
 - [x] 10 Theme codes and a theme library in the panels — `slices/10-codes-and-library.md`
+- [ ] 14 The hub — `slices/14-hub.md`. Step 1 of 6 is done: shared themes and linked apps
+  between egui and GPUI apps on Linux. Step 2 is the Companion.
 - [x] 16 The CLI in Rust, one program with the hub to come — `slices/16-rust-cli.md`
 
 Update this section (status, pickup point, ticks) before you end a pass.

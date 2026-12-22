@@ -47,6 +47,14 @@ in a browser, and `online::Login` is what comes of it. Each app
 signs in by itself and keeps it in its own file, `Login::file()` or one you name. Never put it in
 `Settings`.
 
+## Sharing with other apps
+
+`hub::Hub` shares the themes someone made or added with their other apps on the
+computer, and keeps linked apps in the same theme. Only `share` and `link` start that;
+call `sync` when `has_news` says another app changed something, and after changing the
+settings yourself. What the app last saw is part of `Settings`, so save them after each.
+It has been tried on Linux only, and `Hub::folder()` is `None` elsewhere.
+
 ## Where the themes come from
 
 The website's `web/lib/theme.ts` owns the format and the colour maths. The

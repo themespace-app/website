@@ -5,6 +5,7 @@ mod color;
 mod colors;
 mod controls;
 mod draft;
+pub mod hub;
 mod image;
 mod inspect;
 mod library;
@@ -13,9 +14,10 @@ mod link;
 pub mod online;
 mod parse;
 pub mod preview;
+mod private_file;
 mod settings;
 
-use std::{collections::BTreeMap, fmt};
+use std::{collections::BTreeMap, env, fmt, path::Path};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::SerializeMap};
 use serde_json::Value;
@@ -31,6 +33,18 @@ pub use library::{Tab, read_code, show_code};
 pub use link::{Pasted, theme_link, upload_link};
 pub use parse::slugify;
 pub use settings::{Added, Mode, Settings};
+
+/// What this program is called, from its own file's name. People see it when they
+/// approve a sign-in, in their account's list of signed-in apps, and in other apps that
+/// share their themes.
+pub fn app_name() -> String {
+    let program = env::current_exe().ok();
+    let name = program.as_deref().and_then(Path::file_stem);
+    let name = name.unwrap_or_default().to_string_lossy();
+    // Linux adds this once an update has replaced the running program.
+    let name = name.strip_suffix(" (deleted)").unwrap_or(&name);
+    if name.is_empty() { "app" } else { name }.to_owned()
+}
 
 /// Why a theme file was refused, in words for the person who chose it.
 #[derive(Clone, Debug, PartialEq, Eq)]

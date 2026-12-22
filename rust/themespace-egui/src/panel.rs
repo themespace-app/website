@@ -6,7 +6,9 @@ use egui::{
 };
 use themespace::{
     Added, Appearance, CONTROLS, Color, Colors, Draft, GROUPS, Mode, Pasted, ROLES, Settings,
-    Shade, Tab, Theme, show_code, theme_link, upload_link,
+    Shade, Tab, Theme,
+    hub::{Hub, Keep},
+    show_code, theme_link, upload_link,
 };
 
 use crate::{
@@ -30,11 +32,13 @@ mod card;
 mod editor;
 mod import;
 mod minimized;
+mod sharing;
 #[cfg(feature = "online")]
 mod sign_in;
 mod trying;
 
 use editor::Editor;
+use sharing::Sharing;
 use trying::Trying;
 
 /// Cards shown before "Show more".
@@ -65,15 +69,19 @@ pub struct AppearancePanel {
     /// Where codes and published themes come from.
     #[cfg(feature = "online")]
     pub server: String,
-    /// What people see this app called when they approve its sign-in, and in their
-    /// account's list of signed-in apps. It starts as the program's own name.
-    #[cfg(feature = "online")]
+    /// What people see this app called in their other apps, when they approve its
+    /// sign-in, and in their account's list of signed-in apps. It starts as the
+    /// program's own name.
     pub app_name: String,
     /// Where the person's ThemeSpace sign-in is kept, for the codes of their
     /// private themes. It starts as a file named after the program, so every app
     /// has its own. `None` never asks anyone to sign in.
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
+    /// The folder this app can share its themes through with others on the computer.
+    /// Nothing is there until someone turns sharing on. `None` never offers it.
+    pub hub: Option<std::path::PathBuf>,
+    sharing: Sharing,
     browser: Option<Browser>,
     editor: Option<Box<Editor>>,
     trying: Option<Trying>,
@@ -236,10 +244,11 @@ impl Default for AppearancePanel {
             online: true,
             #[cfg(feature = "online")]
             server: online::SERVER.to_owned(),
-            #[cfg(feature = "online")]
-            app_name: online::app_name(),
+            app_name: themespace::app_name(),
             #[cfg(feature = "online")]
             login_file: Login::file(),
+            hub: Hub::folder(),
+            sharing: Sharing::default(),
             browser: None,
             editor: None,
             trying: None,
@@ -285,6 +294,7 @@ impl AppearancePanel {
         }
         #[cfg(feature = "files")]
         self.finish_files(ui, settings);
+        self.hear(ui, settings);
         let colors = self.colors(ui, settings);
         if self.popup {
             self.main(ui, settings, &colors);
@@ -302,6 +312,9 @@ impl AppearancePanel {
         if !self.floats {
             self.trying_bar(ui, settings, &colors);
         }
+        if *settings != before {
+            self.keep_in_step(settings);
+        }
         let changed = *settings != before;
         self.wear(ui, settings, changed);
         changed
@@ -311,19 +324,28 @@ impl AppearancePanel {
     /// bar to keep one they're trying, so they can see it where it's used. Call it every frame, after your pages. Returns
     /// `true` when to save `settings`, as [`show`](Self::show) does.
     ///
-    /// It draws nothing until someone makes, edits or tries a theme.
+    /// It draws nothing until someone makes, edits or tries a theme. It's also where
+    /// the app takes in what other apps shared.
     pub fn show_editor(&mut self, ui: &Ui, settings: &mut Settings) -> bool {
         self.floats = true;
         let editing = self.editor.is_some() && self.popup;
-        if !editing && self.trying.is_none() {
-            return false;
-        }
         let before = settings.clone();
+        self.hear(ui, settings);
+        if !editing && self.trying.is_none() {
+            let changed = *settings != before;
+            if changed {
+                self.wear(ui, settings, true);
+            }
+            return changed;
+        }
         let colors = self.colors(ui, settings);
         if editing {
             self.editor_window(ui, settings, &colors);
         }
         self.trying_bar(ui, settings, &colors);
+        if *settings != before {
+            self.keep_in_step(settings);
+        }
         let changed = *settings != before;
         self.wear(ui, settings, changed);
         changed
@@ -416,46 +438,19 @@ impl AppearancePanel {
         if self.sliders {
             self.interface(ui, settings, colors);
         }
+        if self.offers_sharing() {
+            if self.sliders {
+                ui.add_space(10.0);
+            }
+            self.other_apps(ui, settings, colors);
+        }
     }
 
     /// The sliders, behind a row that opens them.
     fn interface(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
-        look::card(ui).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            let size = vec2(ui.available_width(), 58.0);
-            let (rect, header) = ui.allocate_exact_size(size, Sense::click());
-            if header.clicked() {
-                self.interface_open = !self.interface_open;
-            }
-            let open = self.interface_open;
-            header.widget_info(|| WidgetInfo::selected(Kind::Button, true, open, "Interface"));
-            if header.hovered() {
-                let fill = look::raised(ui, 0.03);
-                ui.painter().rect_filled(rect, look::corner(ui), fill);
-            }
-            if header.has_focus() {
-                let edge = ui.visuals().widgets.active.bg_stroke;
-                let corner = look::corner(ui);
-                ui.painter()
-                    .rect_stroke(rect, corner, edge, StrokeKind::Inside);
-            }
-            let chevron = if open { icon::DOWN } else { icon::RIGHT };
-            let color = ui.visuals().weak_text_color();
-            let middle = pos2(rect.right() - 24.0, rect.center().y);
-            icon::paint(ui.painter(), middle, 16.0, chevron, color);
-            let inside = rect.shrink2(vec2(16.0, 10.0));
-            ui.scope_builder(UiBuilder::new().max_rect(inside), |ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
-                // The row says its own name to screen readers.
-                ui.add(egui::Label::new(look::strong("Interface")).selectable(false));
-                let hint = RichText::new("Text size, contrast, corners and spacing").weak();
-                let size = TextStyle::Body.resolve(ui.style()).size * 0.88;
-                ui.add(egui::Label::new(hint.size(size)).selectable(false));
-            });
-            ui.advance_cursor_after_rect(rect);
-            if open {
-                sliders(ui, settings, colors);
-            }
+        let hint = "Text size, contrast, corners and spacing";
+        fold(ui, "Interface", hint, &mut self.interface_open, |ui| {
+            sliders(ui, settings, colors);
         });
     }
 
@@ -518,6 +513,47 @@ impl AppearancePanel {
         #[cfg(not(feature = "online"))]
         false
     }
+}
+
+/// A card with a row that opens the rest of it.
+fn fold(ui: &mut Ui, label: &str, hint: &str, open: &mut bool, content: impl FnOnce(&mut Ui)) {
+    look::card(ui).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let size = vec2(ui.available_width(), 58.0);
+        let (rect, header) = ui.allocate_exact_size(size, Sense::click());
+        if header.clicked() {
+            *open = !*open;
+        }
+        header.widget_info(|| WidgetInfo::selected(Kind::Button, true, *open, label));
+        if header.hovered() {
+            let fill = look::raised(ui, 0.03);
+            ui.painter().rect_filled(rect, look::corner(ui), fill);
+        }
+        if header.has_focus() {
+            let edge = ui.visuals().widgets.active.bg_stroke;
+            let corner = look::corner(ui);
+            ui.painter()
+                .rect_stroke(rect, corner, edge, StrokeKind::Inside);
+        }
+        let chevron = if *open { icon::DOWN } else { icon::RIGHT };
+        let color = ui.visuals().weak_text_color();
+        let middle = pos2(rect.right() - 24.0, rect.center().y);
+        icon::paint(ui.painter(), middle, 16.0, chevron, color);
+        let mut inside = rect.shrink2(vec2(16.0, 10.0));
+        inside.max.x -= 32.0;
+        ui.scope_builder(UiBuilder::new().max_rect(inside), |ui| {
+            ui.spacing_mut().item_spacing.y = 3.0;
+            // The row says its own name to screen readers.
+            ui.add(egui::Label::new(look::strong(label)).selectable(false));
+            let size = TextStyle::Body.resolve(ui.style()).size * 0.88;
+            let hint = RichText::new(hint).weak().size(size);
+            ui.add(egui::Label::new(hint).selectable(false).truncate());
+        });
+        ui.advance_cursor_after_rect(rect);
+        if *open {
+            content(ui);
+        }
+    });
 }
 
 fn dark_or_light(ui: &Ui) -> Appearance {

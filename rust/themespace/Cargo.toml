@@ -2,7 +2,7 @@
 name = "themespace"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 license = "MIT"
 description = "Hundreds of themes, and every colour they define. No UI, and no network unless you ask for it."
 repository = "https://github.com/hashimkarim/themespace"

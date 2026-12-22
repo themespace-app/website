@@ -99,6 +99,18 @@ sign-in is kept; set it to `None` to never ask. The panel opens pages and copies
 egui, so in eframe keep the `links` and `clipboard` features on (they are by
 default).
 
+## Sharing with other apps
+
+On Linux, people can share the themes they make or add with their other apps that use
+ThemeSpace, under **Other apps**. They can also link apps, which then change theme
+together. It's off until they turn it on in each app, and it works offline: the themes
+are in a folder of their own on the computer (`$XDG_DATA_HOME/themespace`).
+
+The panel does this by itself, on any page, if you call `show_editor` every frame. Save
+the settings whenever that or `show` returns `true`, which is also when another app
+changed something. Set `app_name` to what people call your app, and `hub` to `None` to
+leave sharing out.
+
 Most themes are from
 [Tinted Theming](https://github.com/tinted-theming/schemes), and the layout
 follows [T3 Code](https://github.com/pingdotgg/t3code). Include the `themespace`

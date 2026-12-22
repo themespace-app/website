@@ -28,7 +28,7 @@ mod linux {
     };
     use themespace_gpui::{
         AppearancePanel, apply,
-        themespace::{Appearance, Mode, Settings, Theme},
+        themespace::{Appearance, Mode, Settings, Theme, hub::Hub},
     };
 
     struct Page(Entity<AppearancePanel>);
@@ -111,6 +111,51 @@ mod linux {
                     .unwrap();
             }
         }
+        /// Sharing with an app called Paint: off, on, and with a theme both changed.
+        fn other_apps(&mut self, name: &str) {
+            let shared = self.folder.join(format!("hub-{}", std::process::id()));
+            let mut paint = Hub::of_program(&shared, "Paint", env!("CARGO_MANIFEST_DIR"));
+            let mut theirs = Settings::default();
+            let mut rose = Theme::all()
+                .iter()
+                .find(|t| t.id == "nord")
+                .unwrap()
+                .clone();
+            (rose.id, rose.name) = ("rose".to_owned(), "Rose".to_owned());
+            theirs.insert(rose.clone(), None);
+            paint.link(&mut theirs).unwrap();
+            let folder = shared.clone();
+            self.panel.update(&mut self.cx, |panel, cx| {
+                panel.hub = Some(folder);
+                cx.notify();
+            });
+            self.choose("Other apps");
+            self.save(&format!("{name}-other-apps-off"));
+            self.choose("Share themes");
+            self.save(&format!("{name}-other-apps"));
+            rose.description = "theirs".to_owned();
+            theirs.insert(rose.clone(), None);
+            paint.sync(&mut theirs).unwrap();
+            rose.description = "mine".to_owned();
+            self.cx.update(|cx| {
+                let mut next = themespace_gpui::settings(cx).clone();
+                next.insert(rose, None);
+                apply(next, cx);
+            });
+            self.settle();
+            self.save(&format!("{name}-other-apps-clash"));
+            self.choose("Use the other app's");
+            self.choose("Remove Rose");
+            self.choose("Remove theme");
+            self.choose("Share themes");
+            self.choose("Other apps");
+            self.panel.update(&mut self.cx, |panel, cx| {
+                panel.hub = None;
+                cx.notify();
+            });
+            self.settle();
+            std::fs::remove_dir_all(&shared).unwrap();
+        }
         fn save(&mut self, name: &str) {
             let path = self.folder.join(format!("gpui-{name}.png"));
             let image = self.cx.capture_screenshot(self.window).expect("a picture");
@@ -149,6 +194,7 @@ mod linux {
                     // Nothing here may reach the real ThemeSpace, or this computer's sign-in.
                     panel.server = "http://127.0.0.1:1".to_owned();
                     panel.login_file = None;
+                    panel.hub = None;
                     panel
                 });
                 slot.set(Some(panel.clone()));
@@ -250,6 +296,7 @@ mod linux {
             picture.choose("Interface");
             picture.save(&format!("{name}-interface"));
             picture.choose("Interface");
+            picture.other_apps(name);
             picture.choose("Edit My blossom");
             picture.save(&format!("{name}-edit"));
             // The swatch is just right of its code.

@@ -197,9 +197,28 @@ pub(crate) fn switch(ui: &mut Ui, colors: &Colors, on: &mut bool, name: &str) ->
     let color = ui.visuals().text_color();
     ui.painter()
         .galley(egui::pos2(whole.left(), top), words, color);
+    paint_switch(ui, colors, &response, *on);
+    response
+}
+
+/// Only the switch, where its name is already beside it.
+pub(crate) fn bare_switch(ui: &mut Ui, colors: &Colors, on: &mut bool, name: &str) -> Response {
+    let (_, mut response) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    response.widget_info(|| WidgetInfo::selected(Kind::CheckBox, ui.is_enabled(), *on, name));
+    paint_switch(ui, colors, &response, *on);
+    response
+}
+
+/// At the right of `response`.
+fn paint_switch(ui: &Ui, colors: &Colors, response: &Response, on: bool) {
+    let whole = response.rect;
     let middle = egui::pos2(whole.right() - 17.0, whole.center().y);
     let rect = egui::Rect::from_center_size(middle, vec2(34.0, 20.0));
-    let how = ui.ctx().animate_bool_responsive(response.id, *on);
+    let how = ui.ctx().animate_bool_responsive(response.id, on);
     let off = raised(ui, 0.18);
     let fill = off.lerp_to_gamma(color32(colors.accent_fill), how);
     ui.painter().rect_filled(rect, 10.0, fill);
@@ -212,7 +231,6 @@ pub(crate) fn switch(ui: &mut Ui, colors: &Colors, on: &mut bool, name: &str) ->
     let knob = color32(colors.foreground).lerp_to_gamma(color32(colors.accent_foreground), how);
     ui.painter()
         .circle_filled(egui::pos2(x, rect.center().y), 7.0, knob);
-    response
 }
 
 /// A quiet outline around things that belong together.

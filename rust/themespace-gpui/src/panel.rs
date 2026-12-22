@@ -1,8 +1,8 @@
 use gpui_kit::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter,
     FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Role as Kind, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
-    Window,
+    Role as Kind, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Task, Window,
     base::TestSupportExt as _,
     component::{
         ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
@@ -22,6 +22,7 @@ use gpui_kit::{
 use themespace::online::{self, Found, Login, SignIn};
 use themespace::{
     Added, Appearance, CONTROLS, Color, Control, Draft, Mode, Pasted, Settings, Tab, Theme,
+    hub::{Hub, Keep},
     show_code,
 };
 
@@ -37,11 +38,13 @@ mod card;
 mod editor;
 mod import;
 mod inspector;
+mod sharing;
 #[cfg(feature = "online")]
 mod sign_in;
 mod trying;
 
 use editor::Editor;
+use sharing::Sharing;
 use trying::Trying;
 
 /// Cards shown before "Show more".
@@ -69,15 +72,19 @@ pub struct AppearancePanel {
     /// Where codes and published themes come from.
     #[cfg(feature = "online")]
     pub server: String,
-    /// What people see this app called when they approve its sign-in, and in their
-    /// account's list of signed-in apps. It starts as the program's own name.
-    #[cfg(feature = "online")]
+    /// What people see this app called in their other apps, when they approve its
+    /// sign-in, and in their account's list of signed-in apps. It starts as the
+    /// program's own name.
     pub app_name: String,
     /// Where the person's ThemeSpace sign-in is kept, for the codes of their
     /// private themes. It starts as a file named after the program, so every app
     /// has its own. `None` never asks anyone to sign in.
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
+    /// The folder this app can share its themes through with others on the computer.
+    /// Nothing is there until someone turns sharing on. `None` never offers it.
+    pub hub: Option<std::path::PathBuf>,
+    sharing: Sharing,
     browser: Option<Browser>,
     editor: Option<Box<Editor>>,
     trying: Option<Trying>,
@@ -217,7 +224,13 @@ impl AppearancePanel {
             }
         })];
         // The app or the computer changed what's under it.
-        subscriptions.push(cx.observe_global::<crate::Current>(|this, cx| this.wear(cx)));
+        subscriptions.push(cx.observe_global::<crate::Current>(|this, cx| {
+            this.wear(cx);
+            this.hear(cx);
+        }));
+        // Once the app has set the fields.
+        cx.spawn(async |this, cx| this.update(cx, Self::hear))
+            .detach();
         let shown = shown(cx);
         let controls = CONTROLS
             .into_iter()
@@ -298,10 +311,11 @@ impl AppearancePanel {
             online: true,
             #[cfg(feature = "online")]
             server: online::SERVER.to_owned(),
-            #[cfg(feature = "online")]
-            app_name: online::app_name(),
+            app_name: themespace::app_name(),
             #[cfg(feature = "online")]
             login_file: Login::file(),
+            hub: Hub::folder(),
+            sharing: Sharing::default(),
             browser: None,
             editor: None,
             trying: None,
@@ -335,8 +349,7 @@ impl AppearancePanel {
         let mut next = settings(cx).clone();
         edit(&mut next);
         if next != *settings(cx) {
-            apply(next, cx);
-            cx.emit(Changed);
+            self.sync(next, Hub::sync, cx);
         }
         cx.notify();
     }
@@ -412,6 +425,9 @@ impl AppearancePanel {
         if self.sliders {
             page = page.child(self.interface(window, cx));
         }
+        if self.offers_sharing() {
+            page = page.child(self.other_apps(cx));
+        }
         page
     }
 
@@ -483,46 +499,16 @@ impl AppearancePanel {
     /// The sliders, behind a row that opens them.
     fn interface(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let open = self.interface_open;
-        let muted = cx.theme().muted_foreground;
-        let header = h_flex()
-            .id("themespace-interface")
-            .role(Kind::Button)
-            .aria_label("Interface")
-            .aria_expanded(open)
-            .tab_index(0)
-            .justify_between()
-            .px_4()
-            .py(px(10.))
-            .min_h(px(58.))
-            .cursor_pointer()
-            .hover(|d| d.bg(cx.theme().secondary.opacity(0.5)))
-            .focus_visible(|d| d.border_1().border_color(cx.theme().ring))
-            .child(
-                v_flex()
-                    .gap(px(3.))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Interface"))
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(muted)
-                            .child("Text size, contrast, menus and corners"),
-                    ),
-            )
-            .child(
-                match open {
-                    true => icon::down(),
-                    false => icon::right(),
-                }
-                .text_color(muted),
-            )
-            .on_click(cx.listener(|this, _, _, cx| {
+        let hint = "Text size, contrast, menus and corners";
+        let header = fold("themespace-interface", "Interface", hint, open, cx).on_click(
+            cx.listener(|this, _, _, cx| {
                 this.interface_open = !this.interface_open;
                 cx.notify();
-            }))
-            .test_support();
+            }),
+        );
         card(cx)
             .overflow_hidden()
-            .child(header)
+            .child(header.test_support())
             .when(open, |d| d.children(self.slider_rows(window, cx)))
     }
 
@@ -727,8 +713,53 @@ fn icon_button(
         .accessibility_label(label)
 }
 
+/// The row at the top of a card that opens the rest of it.
+fn fold(
+    id: &'static str,
+    label: &'static str,
+    hint: impl Into<SharedString>,
+    open: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let muted = cx.theme().muted_foreground;
+    h_flex()
+        .id(id)
+        .role(Kind::Button)
+        .aria_label(label)
+        .aria_expanded(open)
+        .tab_index(0)
+        .gap_3()
+        .justify_between()
+        .px_4()
+        .py(px(10.))
+        .min_h(px(58.))
+        .cursor_pointer()
+        .hover(|d| d.bg(cx.theme().secondary.opacity(0.5)))
+        .focus_visible(|d| d.border_1().border_color(cx.theme().ring))
+        .child(
+            v_flex()
+                .min_w_0()
+                .gap(px(3.))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(label))
+                .child(quiet(hint, cx).truncate()),
+        )
+        .child(
+            match open {
+                true => icon::down(),
+                false => icon::right(),
+            }
+            .flex_none()
+            .text_color(muted),
+        )
+}
+
 /// A label and its explanation on the left, the control on the right.
-fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &App) -> Div {
+fn row(
+    label: impl Into<SharedString>,
+    hint: impl Into<SharedString>,
+    control: impl IntoElement,
+    cx: &App,
+) -> Div {
     h_flex()
         .gap_3()
         .justify_between()
@@ -739,7 +770,7 @@ fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &
         .child(
             v_flex()
                 .gap(px(3.))
-                .child(div().font_weight(FontWeight::MEDIUM).child(label))
+                .child(div().font_weight(FontWeight::MEDIUM).child(label.into()))
                 .child(quiet(hint, cx)),
         )
         .child(control)

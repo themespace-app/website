@@ -1,8 +1,7 @@
 # 14 The hub: one place on a computer that connects apps, the browser and ThemeSpace
 
-**Draft, for the owner to look over. Nothing here is built.** From the conversation of
-2026-12-22: "it talks to the extension, it talks to the local apps … we use it as a middle
-man".
+From the conversation of 2026-12-22: "it talks to the extension, it talks to the local apps …
+we use it as a middle man". Step 1 below is built; the rest is a plan.
 
 ```
             themespace.app
@@ -22,8 +21,8 @@ Companion   ↔   the hub   ↔   desktop apps
 ## What it is
 
 - **A folder** each app reads and watches: the shared themes, the apps that are connected,
-  the links between them, and a place to leave a theme for one app. egui and GPUI apps
-  need no code for this.
+  the links between them, and (step 2) a place to leave a theme for one app. egui and GPUI
+  apps need no code for this.
 - **The `themespace` program** (slice 16), run as `themespace hub`: one thing to install,
   update and remove. The browser starts it to talk to the Companion, and the system starts
   it for `themespace://` links.
@@ -49,12 +48,36 @@ The Companion asks the hub which apps are connected, and offers **Try in <app>**
 hub** and **Copy for app**. An app that isn't open is opened. A theme that arrives shows its
 card first (slice 13), since any website can open a `themespace://` link.
 
+## Sharing, step 1
+
+In the panel, **Other apps** opens two switches: **Share themes**, then **Link this app**. It
+also names the other apps that share. Both are off until someone turns them on, and until
+then the folder isn't made or read. A developer leaves it out with `hub = None`.
+
+- The folder is `$XDG_DATA_HOME/themespace`, for the person only. `hub.json` in it holds the
+  apps, the themes, and what the linked ones wear. It's replaced whole, under a lock, and
+  apps look at its date twice a second.
+- **What an app last saw is kept in that app's own settings**, not in the folder. So an app
+  that lost its settings gets every theme back, and never looks like it deleted them all. A
+  folder that was deleted or replaced counts as a new one, and deletes nothing.
+- A theme made, changed or removed in one app is in all of them. One that's removed stays on
+  any app wearing it. One changed in two places at once asks which to
+  keep, this app's or the other's. One changed here and removed there stays.
+- Two different themes with one ID both stay; the newcomer gets an ID of its own.
+- An app's catalogue wins over a shared theme with the same ID.
+- Turning sharing off leaves every theme where it is.
+- What a version can't read it leaves as it was, and a file from a newer version alone.
+- What an app changes in its settings by itself, such as from a theme menu of its own, is
+  shared as what the panel changes is.
+- An app only takes part while it's running, and an egui app while it calls `show_editor`.
+
 ## Linked apps
 
 - Changing the theme in one changes it in all of them. System, Light or Dark stays each
-  app's own.
+  app's own, and so do the sliders.
+- There's one group. The first app in it brings its theme; one that joins takes the group's.
 - An app whose theme changed while it couldn't reach the others is unlinked and keeps its
-  theme. It says so, with **Link again**. Nothing asks which to keep.
+  theme. It says so, and the switch links it again. Nothing asks which to keep.
 - The same theme *edited* in two places does ask which to keep, as the Companion's sync does.
 
 ## Apps we don't make
@@ -69,7 +92,7 @@ Themes go up as private.
 
 ## In order, each usable by itself
 
-1. Linux: the folder, shared themes and linked apps between egui and GPUI apps
+1. Linux: the folder, shared themes and linked apps between egui and GPUI apps (built)
 2. The Companion: Try in, and Save to hub
 3. VS Code, then Ghostty, Zed, bat and tmux
 4. The account
@@ -82,7 +105,8 @@ Themes go up as private.
   fallback is writing colors to the person's settings, which clutters them.
 - Whether Chrome and Firefox from Flatpak or Snap can start a program outside themselves.
 - How GPUI and egui apps are told to come to the front when a theme arrives.
-- Which Flatpak permission lets an app read the folder.
+- Which Flatpak permission lets an app read the folder, and how to tell that a program in
+  a Flatpak is gone.
 - What signing the Windows and macOS programs costs, and whether antivirus tools object to
   an app that brings another.
 

@@ -1,14 +1,13 @@
 use std::{
     env, fmt, fs,
-    io::Write as _,
     path::{Path, PathBuf},
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
 
 use super::{address, agent, read, unreadable};
-use crate::{Error, show_code};
+use crate::{Error, app_name, private_file, show_code};
 
 /// What the website knows a panel as, and the `themespace` command.
 const PANEL: &str = "themespace-panel";
@@ -29,17 +28,6 @@ impl fmt::Debug for Login {
             .field("server", &self.server)
             .finish_non_exhaustive()
     }
-}
-
-/// What this program is called, from its own file's name. People see it when they
-/// approve a sign-in, and in their account's list of signed-in apps.
-pub fn app_name() -> String {
-    let program = env::current_exe().ok();
-    let name = program.as_deref().and_then(Path::file_stem);
-    let name = name.unwrap_or_default().to_string_lossy();
-    // Linux adds this once an update has replaced the running program.
-    let name = name.strip_suffix(" (deleted)").unwrap_or(&name);
-    if name.is_empty() { "app" } else { name }.to_owned()
 }
 
 impl Login {
@@ -79,7 +67,7 @@ impl Login {
         if let Some(name) = &self.name {
             body["name"] = json!(name);
         }
-        if write_private(file, &format!("{body}\n")).is_err() {
+        if private_file::write(file, &format!("{body}\n")).is_err() {
             let _ = self.end();
             return Err(Error(
                 "Couldn't save the sign-in on this computer.".to_owned(),
@@ -150,34 +138,6 @@ impl Login {
                 .call(),
         )
     }
-}
-
-fn write_private(file: &Path, text: &str) -> std::io::Result<()> {
-    if let Some(folder) = file.parent() {
-        let mut make = fs::DirBuilder::new();
-        make.recursive(true);
-        #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut make, 0o700);
-        make.create(folder)?;
-    }
-    let stamp = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let mut name = file.as_os_str().to_owned();
-    name.push(format!(".{}-{stamp}", std::process::id()));
-    let mut open = fs::OpenOptions::new();
-    open.write(true).create_new(true);
-    // Never readable by anyone else, not even for a moment.
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
-    let written = open
-        .open(&name)
-        .and_then(|mut out| out.write_all(text.as_bytes()))
-        .and_then(|()| fs::rename(&name, file));
-    if written.is_err() {
-        let _ = fs::remove_file(&name);
-    }
-    written
 }
 
 /// A sign-in waiting for someone to approve it on the website.
