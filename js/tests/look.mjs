@@ -259,7 +259,7 @@ try {
       [page.getByRole("button", { name: "New note" }), "Main buttons", 0.06],
       [page.getByRole("heading", { name: "Book club" }), "Text", 0.03],
       [page.locator("article").first(), "Panels", 0.5, 0.06],
-      [page.locator("article").first(), "Borders", 0.5, 0.005],
+      [page.locator("article").first(), "Borders", 0.5, 0.017],
       [page.getByLabel("Search notes"), "Text fields", 0.5, 0.2],
       [page.locator("article small").first(), "Quiet text", 0.02],
       [page.locator(".done"), "Success", 0.02],

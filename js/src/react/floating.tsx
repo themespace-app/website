@@ -138,8 +138,12 @@ export function FloatingEditor({ editing }: { editing: Editing }) {
       if (event.button || (event.target as Element).closest("button")) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       grabbed.current = { x: event.clientX - moved.x, y: event.clientY - moved.y };
-    } else if (event.type !== "pointermove") grabbed.current = null;
-    else if (grabbed.current)
+    } else if (event.type !== "pointermove" || !event.buttons) {
+      // Letting go outside the window isn't always reported.
+      if (event.currentTarget.hasPointerCapture(event.pointerId))
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      grabbed.current = null;
+    } else if (grabbed.current)
       setMoved(
         within({ x: event.clientX - grabbed.current.x, y: event.clientY - grabbed.current.y }),
       );
