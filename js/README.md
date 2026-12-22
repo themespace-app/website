@@ -1,9 +1,8 @@
 # @themespace/react
 
 A theme panel for React apps. People pick a theme for light and for dark, adjust
-text size, contrast and roundness, make their own themes, or add one from
-[ThemeSpace](https://themespace.app) with its code. Hundreds of themes come
-with it.
+text size, contrast and roundness, make their own themes, or import one as a
+code, a link, JSON or a file. Hundreds of themes come with it, and it works offline.
 
 Not on npm yet. Build it here with `npm ci && npm run build`.
 
@@ -21,7 +20,35 @@ import "@themespace/react/styles.css";
 
 The provider puts the theme on `<html>` and remembers it in this browser.
 `AppearancePanel` has a switch for each part, so an app can show only the
-theme cards, or keep everything offline with `online={false}`.
+theme cards.
+
+"Create theme" opens an editor in the corner that the provider keeps over every
+page, so put the provider around the whole app. The app wears the theme while
+it's being made, and nothing is saved until the person says so. In the editor,
+**Inspect** finds a color by pointing at the app, or shows where one is used. It
+reads elements and their styles, so it can't look inside images, canvases,
+frames, shadow roots or `::before` content.
+
+With `popup={false}` the editor and "Add a theme" take the panel's place instead.
+
+## Choosing the themes
+
+An app can offer its own list. People start with the first theme, and the panel's
+first page shows the first six, or as many as `main` says:
+
+```tsx
+import { createCatalog, pick, themespace, tinted } from "@themespace/react/core";
+import ours from "./themes.json";
+
+const catalog = createCatalog([ours, pick("nord", "dracula"), tinted], { main: 4 });
+
+<ThemeSpaceProvider catalog={catalog}>
+```
+
+`themespace` is ThemeSpace's own themes, `pick` takes some of those by code or ID, and
+`tinted` is the hundreds from Tinted Theming, which load only when someone looks for
+more. A file comes from `themespace catalog`, or from "Export your themes" in the panel.
+Without a catalogue, an app offers `themespace` and `tinted`.
 
 ## Wearing the theme
 
@@ -58,10 +85,16 @@ with `readSettings` from `@themespace/react/core`, which never throws.
 
 `@themespace/react/core` works without React, for a panel of your own.
 
-## Requests
+## Going online
 
-Nothing is requested until someone opens Explore or enters a code that isn't
-built in. Both ask themespace.app, or the `server` you name.
+Nothing is requested unless you turn it on:
+
+```tsx
+<AppearancePanel online />
+```
+
+This adds Explore, codes and links from ThemeSpace, and uploading. They ask
+themespace.app, or the `server` you name, and only once someone uses them.
 
 A code for a private theme opens a ThemeSpace window, where its owner can send your
 app that one theme. Your app never gets access to their account. If your pages
@@ -72,7 +105,7 @@ That window can't reach a desktop app made with Electron or Tauri. There, let
 people sign in with a code they approve in their browser:
 
 ```tsx
-<AppearancePanel signIn="code" openPage={(address) => shell.openExternal(address)} />
+<AppearancePanel online signIn="code" openPage={(address) => shell.openExternal(address)} />
 ```
 
 This keeps a token in `localStorage` that can read their saved themes, fonts and
@@ -83,10 +116,12 @@ page could read the token.
 
 Theme rules live in `web/lib` and are bundled in. `npm run check` builds, then
 checks types and runs the tests. `npm run look -- <folder>` uses the built panel in Chromium and
-saves pictures. `npm run demo` serves it. After changing what settings hold, run
+saves pictures. `npm run demo` serves it; add `?online`, `?signIn=code` or `?popup=no`
+to its address to see those. After changing what settings hold, run
 `npm run fixture` and the Rust tests.
 
 Most themes are schemes from
 [Tinted Theming](https://github.com/tinted-theming/schemes), and the panel's
-look follows [T3 Code](https://github.com/pingdotgg/t3code)'s; both are MIT.
+look follows [T3 Code](https://github.com/pingdotgg/t3code)'s; both are MIT. The
+icons are [Lucide](https://lucide.dev)'s.
 Include `THIRD_PARTY_NOTICES.md` with your app.

@@ -239,7 +239,8 @@
       "vscode"
      ]
     },
-    "code": "KQMXHTZR"
+    "code": "KQMXHTZR",
+    "private": true
    }
   ]
  },
@@ -395,6 +396,132 @@
    "min": 2,
    "max": 8,
    "step": 1
+  }
+ ],
+ "groups": [
+  {
+   "title": "Foundation",
+   "shades": [
+    {
+     "name": "background",
+     "label": "Background"
+    },
+    {
+     "name": "surface",
+     "label": "Panels"
+    },
+    {
+     "name": "elevated",
+     "label": "Raised panels"
+    },
+    {
+     "name": "input",
+     "label": "Text fields"
+    },
+    {
+     "name": "foreground",
+     "label": "Text"
+    },
+    {
+     "name": "muted",
+     "label": "Quiet text"
+    },
+    {
+     "name": "border",
+     "label": "Borders"
+    },
+    {
+     "name": "hover",
+     "label": "Hover"
+    }
+   ]
+  },
+  {
+   "title": "Accents",
+   "shades": [
+    {
+     "name": "accent",
+     "label": "Accent"
+    },
+    {
+     "name": "accentFill",
+     "label": "Main buttons"
+    },
+    {
+     "name": "accentForeground",
+     "label": "Text on buttons"
+    },
+    {
+     "name": "focus",
+     "label": "Focus ring"
+    },
+    {
+     "name": "selection",
+     "label": "Selection"
+    },
+    {
+     "name": "selectionForeground",
+     "label": "Selected text"
+    },
+    {
+     "name": "accent2",
+     "label": "Second accent"
+    },
+    {
+     "name": "accent3",
+     "label": "Third accent"
+    }
+   ]
+  },
+  {
+   "title": "Status",
+   "shades": [
+    {
+     "name": "success",
+     "label": "Success"
+    },
+    {
+     "name": "warning",
+     "label": "Warning"
+    },
+    {
+     "name": "error",
+     "label": "Error"
+    },
+    {
+     "name": "info",
+     "label": "Info"
+    }
+   ]
+  },
+  {
+   "title": "Code",
+   "shades": [
+    {
+     "name": "syntaxKeyword",
+     "label": "Keywords"
+    },
+    {
+     "name": "syntaxString",
+     "label": "Strings"
+    },
+    {
+     "name": "syntaxNumber",
+     "label": "Numbers"
+    },
+    {
+     "name": "syntaxFunction",
+     "label": "Functions"
+    },
+    {
+     "name": "syntaxType",
+     "label": "Types"
+    },
+    {
+     "name": "syntaxComment",
+     "label": "Comments"
+    }
+   ]
   }
  ],
  "edits": {

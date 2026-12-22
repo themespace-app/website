@@ -1,5 +1,5 @@
 //! Which of a theme's colours something in an app was drawn in.
-use crate::{Color, Colors, GROUPS, Shade};
+use crate::{Color, Colors, GROUPS, ROLES, Shade};
 
 /// Rounding, when a see-through colour is worked back.
 const SAME: i32 = 3;
@@ -43,12 +43,17 @@ impl Colors {
             |a: [i32; 3], b: [i32; 3]| (0..3).map(|i| (a[i] - b[i]).abs()).max().unwrap_or(0);
         let all = || GROUPS.iter().flat_map(|group| group.shades);
         let named = |name: &str| all().find(|shade| shade.name == name);
-        let is = |shade: &&Shade| {
+        let is = |shade: &Shade, within: i32| {
             let mut same = theme.iter().filter(|(name, _)| name == shade.name);
-            same.any(|(_, color)| apart(*color, drawn) <= SAME)
+            same.any(|(_, color)| apart(*color, drawn) <= within)
         };
         let usual = how.usual().iter().filter_map(|name| named(name));
-        if let Some(shade) = usual.chain(all()).find(is) {
+        // The colours a theme chooses come before the ones worked out from them.
+        let chosen = ROLES.iter().filter_map(|role| named(role.name()));
+        let mut list = usual.chain(chosen).chain(all());
+        // Two of a theme's colours can be closer than rounding is.
+        let exact = list.clone().find(|shade| is(shade, 0));
+        if let Some(shade) = exact.or_else(|| list.find(|shade| is(shade, SAME))) {
             return Some(shade);
         }
         // Buttons and cards are the background with a little of the text in it.

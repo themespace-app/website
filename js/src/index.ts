@@ -5,3 +5,4 @@ export {
   useThemeSpace,
   type ThemeSpaceProviderProps,
 } from "./react/provider";
+export * from "./core";

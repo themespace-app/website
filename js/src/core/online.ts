@@ -3,7 +3,12 @@ import { parseTheme, type Theme } from "../../../web/lib/theme";
 
 export const defaultServer = "https://themespace.app";
 /** A theme and the code that stands for it. */
-export type Found = { theme: Theme; code: string };
+export type Found = {
+  theme: Theme;
+  code: string;
+  /** Only its owner can open the code. */
+  private?: boolean;
+};
 /** A person's sign-in. It can read their saved themes, so keep it out of settings and logs. */
 export type Login = {
   server: string;
@@ -31,7 +36,7 @@ const withToken = (login: Login): RequestInit => ({
 const unreadable = () =>
   new Error("ThemeSpace sent something this app can't read. Try updating it.");
 
-/** What the server answered, or null for "not found". */
+/** What the server answered, or null for "not found" and for a sign-in that has ended. */
 async function get(
   server: string,
   path: string,
@@ -49,17 +54,19 @@ async function get(
     if (signal?.aborted) throw error;
     throw unreached();
   }
-  if (response.status === 404) return null;
+  if (response.status === 404 || (login && response.status === 401)) return null;
   if (!response.ok) throw unanswered();
   return response.json().catch(() => {
     throw unreadable();
   });
 }
 function found(entry: unknown): Found | null {
-  const { theme, code } = (entry ?? {}) as { theme?: unknown; code?: unknown };
+  const { theme, code, access } = (entry ?? {}) as Record<string, unknown>;
   const read = typeof code === "string" ? readCode(code) : null;
   try {
-    return read ? { theme: parseTheme(theme), code: read } : null;
+    return read
+      ? { theme: parseTheme(theme), code: read, ...(access === "private" && { private: true }) }
+      : null;
   } catch {
     return null;
   }
@@ -93,6 +100,27 @@ export async function lookUp(
   const theme = found(answer);
   if (!theme) throw unreadable();
   return theme;
+}
+
+/** The published theme a link names by its ID. */
+export async function lookUpPublished(id: string, server = defaultServer): Promise<Found> {
+  const answer = await get(server, `/api/themes/${id}`);
+  if (!answer) throw new Error("That theme isn't public anymore.");
+  const theme = found(answer);
+  if (!theme) throw unreadable();
+  return theme;
+}
+
+/** The themes saved to someone's account, newest first, or null if their sign-in has ended. */
+export async function savedThemes(login: Login): Promise<Found[] | null> {
+  const answer = await get(login.server, "/api/library", undefined, login);
+  const { items } = (answer ?? {}) as { items?: unknown };
+  if (!answer) return null;
+  if (!Array.isArray(items)) throw unreadable();
+  return items
+    .filter((item) => item?.kind === "theme")
+    .map(({ item, sharing }) => found({ theme: item, ...sharing }))
+    .filter((f) => f !== null);
 }
 
 /** The newest published themes that match a search, or the newest of all. */
@@ -141,7 +169,7 @@ export function openPrivate(
       if (event.source !== opened || event.origin !== there.origin) return;
       if (event.data?.type !== "themespace:theme") return;
       const theme = found(event.data);
-      if (theme?.code === code) done(() => resolve(theme));
+      if (theme?.code === code) done(() => resolve({ ...theme, private: true }));
       else done(() => reject(unreadable()));
     };
     const stop = () => {

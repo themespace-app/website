@@ -22,6 +22,14 @@
       main > label { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--ts-border); }
       small { display: block; color: var(--ts-muted); font-size: 0.9em; }
       main > label input { width: 18px; height: 18px; accent-color: var(--ts-accent-fill); }
+      .bar { display: flex; gap: 10px; margin-bottom: 16px; }
+      .bar input { flex: 1; min-width: 0; padding: 7px 12px; border: 1px solid var(--ts-border); border-radius: var(--ts-radius); background: var(--ts-input); color: inherit; font: inherit; }
+      .bar input::placeholder { color: var(--ts-muted); opacity: 1; }
+      .main { padding: 7px 14px; border: 0; border-radius: var(--ts-radius); background: var(--ts-accent-fill); color: var(--ts-accent-foreground); font: inherit; cursor: pointer; }
+      article { margin-bottom: 10px; padding: 14px 16px; border: 1px solid var(--ts-border); border-radius: var(--ts-radius); background: var(--ts-surface); }
+      article h3 { margin: 0; font-size: 1em; }
+      article p { margin: 2px 0 6px; }
+      .done { color: var(--ts-success); }
       @media (max-width: 640px) {
         .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
         nav { padding: 16px 16px 8px; border: 0; border-bottom: 1px solid var(--ts-border); }

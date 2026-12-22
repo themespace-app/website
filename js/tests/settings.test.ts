@@ -3,15 +3,24 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { canonical } from "../../web/lib/codes";
 import { presets } from "../../web/lib/theme";
+import { createCatalog, everything, themespace, tinted } from "../src/core/catalog";
 import { change, controls, valueOf, worn } from "../src/core/controls";
-import { copyDraft, createDraft, editDraft, roles, saveDraft, setColor } from "../src/core/draft";
+import {
+  copyDraft,
+  createDraft,
+  editDraft,
+  groups,
+  roles,
+  saveDraft,
+  setColor,
+  setShade,
+  shadeIn,
+} from "../src/core/draft";
 import {
   add,
-  builtIn,
   choose,
   codeFor,
   defaultSettings,
-  loadThemes,
   mainList,
   readSettings,
   remove,
@@ -20,9 +29,9 @@ import {
 } from "../src/core/settings";
 import { darkOnly, fixture, fixtureFile, mine, nord } from "./shared";
 
-const known = await loadThemes();
+const known = await everything.load();
 const adding = (settings: Settings, ...themes: (typeof nord)[]) =>
-  themes.reduce((s, theme) => add(s, theme, undefined, known).settings, settings);
+  themes.reduce((s, theme) => add(s, { theme }).settings, settings);
 
 test("the Rust crate and this package agree", () => {
   assert.equal(readFileSync(fixtureFile, "utf8"), fixture(), "Run: npm run fixture");
@@ -64,8 +73,8 @@ test("what can't be read in saved settings becomes the default", () => {
 test("adding never loses a theme", () => {
   assert.deepEqual(adding(defaultSettings, nord).added, [], "it's already here");
   // A built-in theme's ID belongs to it, loaded or not.
-  for (const list of [known, presets]) {
-    const taken = add(defaultSettings, mine("zenburn"), undefined, list);
+  for (const catalog of [everything, createCatalog([themespace, tinted])]) {
+    const taken = add(defaultSettings, { theme: mine("zenburn") }, catalog);
     assert.equal(taken.theme.id, "zenburn-2");
   }
   let settings = adding(defaultSettings, mine("nord"));
@@ -103,8 +112,8 @@ test("sliders belong to the app until reset", () => {
 test("every built-in theme has a code that finds it", async () => {
   assert.ok(known.length > 400);
   for (const theme of known)
-    assert.equal(await builtIn(codeFor(defaultSettings, theme.id)!), theme);
-  assert.equal(await builtIn("BBBBB"), undefined);
+    assert.equal(await everything.byCode(codeFor(defaultSettings, theme.id)!), theme);
+  assert.equal(await everything.byCode("BBBBB"), undefined);
 });
 
 test("search looks at names and authors", () => {
@@ -128,7 +137,7 @@ test("a new theme starts from the ones in use", () => {
 });
 
 test("editing changes a theme where it's used and drops its code", () => {
-  const start = add(defaultSettings, mine("mine"), "SHJLK", known).settings;
+  const start = add(defaultSettings, { theme: mine("mine"), code: "SHJLK" }).settings;
   assert.equal(saveDraft(start, editDraft(start.added[0].theme)).settings, start);
   const accent = roles.find((r) => r.key === "accent")!;
   const draft = setColor(editDraft(start.added[0].theme), accent, "dark", "#FF0000");
@@ -138,4 +147,16 @@ test("editing changes a theme where it's used and drops its code", () => {
   assert.equal(setColor(draft, accent, "dark", "#ff00"), draft, "half typed");
   const long = copyDraft(mine("long", { name: "x".repeat(80) }));
   assert.doesNotThrow(() => saveDraft(start, long));
+});
+
+test("a color picked by hand stays when the one it comes from changes", () => {
+  const all = groups.flatMap((g) => g.shades);
+  const shade = (name: string) => all.find((s) => s.name === name)!;
+  let draft = createDraft(defaultSettings);
+  for (const s of all) assert.match(shadeIn(draft, s, "dark"), /^#[0-9a-f]{6}$/, s.name);
+  draft = setShade(draft, shade("focus"), "dark", "#FF0000");
+  draft = setShade(draft, shade("accent"), "dark", "#00ff00");
+  assert.equal(shadeIn(draft, shade("focus"), "dark"), "#ff0000");
+  assert.equal(shadeIn(draft, shade("accentFill"), "dark"), "#00ff00");
+  assert.notEqual(shadeIn(draft, shade("focus"), "light"), "#ff0000", "the other half is its own");
 });

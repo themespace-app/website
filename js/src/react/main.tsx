@@ -1,6 +1,7 @@
 import { useId, type CSSProperties } from "react";
 import { change, controls, valueOf } from "../core/controls";
 import { appearances, type Settings } from "../core/settings";
+import { Right } from "./icons";
 import { Wireframe } from "./pictures";
 import { useThemeSpace } from "./provider";
 
@@ -16,7 +17,7 @@ export function Modes({ settings, onChange }: Change & { settings: Settings }) {
   const id = useId();
   return (
     <fieldset className="tsp-section">
-      <legend>Mode</legend>
+      <legend>Color scheme</legend>
       <div className="tsp-tiles">
         {tiles.map(({ mode, label, show }) => (
           <label key={mode} className="tsp-tile">
@@ -35,12 +36,19 @@ export function Modes({ settings, onChange }: Change & { settings: Settings }) {
   );
 }
 
+/** The sliders, behind a row that opens them. */
 export function Sliders({ onChange }: Change) {
   const { settings, appearance } = useThemeSpace();
   const id = useId();
   return (
-    <section className="tsp-section" aria-labelledby={id}>
-      <h3 id={id}>Interface</h3>
+    <details className="tsp-interface">
+      <summary>
+        <span>
+          <strong>Interface</strong>
+          <span className="tsp-quiet">Text size, contrast, menus and corners</span>
+        </span>
+        <Right />
+      </summary>
       {controls.map((control) => {
         const { key, label, hint, unit, min, max, step } = control;
         const value = valueOf(control, settings, appearance);
@@ -48,12 +56,15 @@ export function Sliders({ onChange }: Change) {
           <div key={key} className="tsp-slider">
             <div>
               <label htmlFor={id + key}>{label}</label>
-              <p id={`${id}${key}-hint`}>{hint}</p>
+              <p id={`${id}${key}-hint`} className="tsp-quiet">
+                {hint}
+              </p>
             </div>
             {settings.changes[key] !== undefined && (
               <button
                 type="button"
-                className="tsp-quiet"
+                className="tsp-reset"
+                title="Go back to what the theme says"
                 aria-label={`Reset ${label.toLowerCase()}`}
                 onClick={() => onChange(change(settings, control, undefined))}
               >
@@ -75,6 +86,6 @@ export function Sliders({ onChange }: Change) {
           </div>
         );
       })}
-    </section>
+    </details>
   );
 }

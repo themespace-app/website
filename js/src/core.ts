@@ -1,5 +1,6 @@
 export { readCode, showCode } from "../../web/lib/codes";
 export { parseTheme, type Appearance, type Palette, type Theme } from "../../web/lib/theme";
+export { createCatalog, everything, pick, themespace, tinted, type Catalog } from "./core/catalog";
 export {
   change,
   controls,
@@ -14,19 +15,28 @@ export {
   copyDraft,
   createDraft,
   editDraft,
+  groups,
   roles,
   saveDraft,
   setColor,
+  setShade,
+  shadeIn,
+  tryOn,
+  useImage,
   type Draft,
   type Role,
+  type Shade,
 } from "./core/draft";
+export { readPasted, themeLink, uploadLink, type Pasted } from "./core/link";
 export {
   canOpenPrivate,
   defaultServer,
   explore,
   lookUp,
+  lookUpPublished,
   NoTheme,
   openPrivate,
+  savedThemes,
   signIn,
   signOut,
   type Code,
@@ -35,17 +45,17 @@ export {
 } from "./core/online";
 export {
   add,
-  builtIn,
   choose,
   codeFor,
   defaultSettings,
-  featured,
+  exportThemes,
   insert,
-  loadThemes,
+  insertAll,
   mainList,
   readSettings,
   remove,
   search,
+  startWith,
   uses,
   type Added,
   type Mode,

@@ -1,334 +1,272 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { readCode, showCode } from "../../../web/lib/codes";
-import { parseTheme, presets, type Theme } from "../../../web/lib/theme";
-import {
-  canOpenPrivate,
-  explore,
-  lookUp,
-  NoTheme,
-  openPrivate,
-  signIn,
-  signOut,
-  type Code,
-  type Found,
-} from "../core/online";
-import { add, builtIn, loadThemes, search, type Settings } from "../core/settings";
-import { Cards, type Card } from "./cards";
-import type { MenuItem } from "./menu";
-import type { Message } from "./panel";
-import { useStore, useThemeSpace } from "./provider";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { Appearance, Theme } from "../../../web/lib/theme";
+import { explore, savedThemes, type Found } from "../core/online";
+import { search } from "../core/settings";
+import { AccountLine, Offer, SignInStep, Waiting, type Account, type Online } from "./account";
+import { cardOf, Cards, Tool, type Actions, type Card } from "./cards";
+import { Add, Back, Close, Import, Search } from "./icons";
+import { useSession, useStore, useThemeSpace } from "./provider";
 
 const pageSize = 24;
-const tabs = { all: "All", mine: "Mine", explore: "Explore" } as const;
-type Tab = keyof typeof tabs;
+export type Tab = "all" | "mine" | "explore";
+export type Browsing = { tab: Tab; importing: boolean };
+type Shared = Online & {
+  account: Account;
+  message: ReactNode;
+  at: Browsing;
+  onMove: (to: Partial<Browsing>) => void;
+  onClose: () => void;
+};
 
-/** Every theme in the app, the person's own, and what's published on ThemeSpace. */
+/** "Add a theme": every theme, and a way to bring one in. */
 export function Browser({
+  popup,
+  ...rest
+}: Shared & {
+  popup: boolean;
+  actions: Actions;
+  onUse: (card: Card, only?: Appearance) => void;
+}) {
+  const { account, at, onMove, onClose, message, online } = rest;
+  const { catalog } = useStore();
+  const [query, setQuery] = useState("");
+  const title = at.importing ? "Import a theme" : "Add a theme";
+  const page = (
+    <div className="tsp-page">
+      <div className="tsp-row tsp-top">
+        {at.importing && (online || catalog.hasMore) && (
+          <Tool hint="Back" onClick={() => onMove({ importing: false })}>
+            <Back />
+          </Tool>
+        )}
+        <h3 tabIndex={-1} data-tsp-start>
+          {title}
+        </h3>
+        <AccountLine account={account} />
+        <Tool hint="Close" onClick={onClose}>
+          <Close />
+        </Tool>
+      </div>
+      {at.importing ? (
+        <Importing {...rest} />
+      ) : (
+        <Library {...rest} query={query} onQuery={setQuery} message={message} />
+      )}
+    </div>
+  );
+  return popup ? (
+    <Dialog title={title} fits={at.importing} onClose={onClose}>
+      {page}
+    </Dialog>
+  ) : (
+    page
+  );
+}
+
+/** Over the whole window. The browser keeps the keyboard inside, and gives it back. */
+function Dialog({
+  title,
+  fits,
+  onClose,
+  children,
+}: {
+  title: string;
+  /** As tall as what's in it, instead of one size as lists come and go. */
+  fits: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null),
+    pressed = useRef(false);
+  useLayoutEffect(() => {
+    const shown = dialog.current!;
+    shown.showModal();
+    shown.querySelector<HTMLElement>("[data-tsp-start]")?.focus();
+    return () => shown.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="tsp-root tsp-dialog"
+      data-fits={fits || undefined}
+      aria-label={title}
+      onCancel={(event) => {
+        // A file window that was closed says so here too.
+        if (event.target !== dialog.current) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // Only a press that began and ended on the shade is one on the shade.
+      onPointerDown={(event) => (pressed.current = event.target === dialog.current)}
+      onClick={(event) => pressed.current && event.target === dialog.current && onClose()}
+    >
+      {children}
+    </dialog>
+  );
+}
+
+function Library({
   online,
   server,
-  signsIn,
-  openPage,
+  account,
   message,
-  menu,
-  onChange,
-  onMessage,
-  onDone,
-}: {
-  online: boolean;
-  server: string;
-  signsIn: boolean;
-  openPage: (address: string) => void;
-  message: ReactNode;
-  menu: (theme: Theme) => MenuItem[];
-  onChange: (next: Settings) => void;
-  onMessage: (message?: Message) => void;
-  onDone: (said?: string) => void;
+  at: { tab },
+  onMove,
+  actions,
+  onUse,
+  query,
+  onQuery,
+}: Shared & {
+  actions: Actions;
+  onUse: (card: Card, only?: Appearance) => void;
+  query: string;
+  onQuery: (query: string) => void;
 }) {
-  const { settings, setSettings } = useThemeSpace();
-  const id = useId();
-  const [entry, setEntry] = useState(""),
-    [waiting, setWaiting] = useState(false),
-    [tab, setTab] = useState<Tab>("all"),
-    [query, setQuery] = useState(""),
-    [shown, setShown] = useState(pageSize),
-    [known, setKnown] = useState<readonly Theme[]>(presets);
+  const { settings } = useThemeSpace(),
+    { catalog } = useStore(),
+    { say } = useSession();
+  const [shown, setShown] = useState(pageSize),
+    [, setLoaded] = useState(false);
   useEffect(() => {
     let here = true;
-    // Without the rest of them the starters are still worth showing.
-    loadThemes().then((all) => here && setKnown(all), () => {});
+    // Without the rest of them the first ones are still worth showing.
+    catalog.load().then(() => here && setLoaded(true), () => {});
     return () => {
       here = false;
     };
-  }, []);
-  // Adding can take a while, and the settings may change meanwhile.
-  const latest = useRef(settings);
-  latest.current = settings;
-  const [locked, setLocked] = useState<string>(),
-    leaving = useRef<AbortController>(null);
-  useEffect(() => {
-    leaving.current = new AbortController();
-    return () => leaving.current?.abort();
-  }, []);
-  const store = useStore();
-  const [login, setLogin] = useState(() => {
-    const kept = signsIn && online ? store.login() : undefined;
-    return kept?.server === server.replace(/\/+$/, "") ? kept : undefined;
-  });
-  const [signingIn, setSigningIn] = useState<{ shown?: Code; cancel: () => void }>();
-  function keep(next: typeof login) {
-    setLogin(next);
-    store.setLogin(next);
-    return next;
-  }
-  function leave() {
-    if (login) void signOut(login);
-    keep(undefined);
-  }
-  /** Signs in, then tries the code again. */
-  async function enter(code: string) {
-    const stop = new AbortController(),
-      here = AbortSignal.any([stop.signal, leaving.current!.signal]);
-    const cancel = () => stop.abort();
-    onMessage(undefined);
-    setLocked(undefined);
-    setSigningIn({ cancel });
-    try {
-      const next = await signIn(
-        server,
-        (shown) => {
-          setSigningIn({ shown, cancel });
-          openPage(shown.page);
-        },
-        here,
-      );
-      keep(next);
-      void use(lookUp(code, server, next));
-    } catch (error) {
-      if (!here.aborted) onMessage({ text: (error as Error).message, problem: true });
-    }
-    if (!leaving.current!.signal.aborted) setSigningIn(undefined);
-  }
-  const published = useExplore(tab === "explore", query, server);
-
-  /** Adds what was typed: a code, or a theme's JSON. */
-  async function find(): Promise<{ theme: Theme; code?: string }> {
-    const text = entry.trim();
-    // A link to a theme ends in its code.
-    const code = readCode(text.replace(/^https?:\/\/.*\/(?=[^/]+\/*$)/i, "").replace(/\/+$/, ""));
-    if (code) {
-      const theme = await builtIn(code);
-      if (theme) return { theme };
-      if (online) return lookUp(code, server, login);
-      throw new Error(`This app has no theme with the code ${showCode(code)}.`);
-    }
-    if (text.startsWith("{")) return { theme: readFile(text) };
-    throw new Error(
-      "That isn't a theme code or a theme's JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.",
-    );
-  }
-  async function use(finding: Promise<{ theme: Theme; code?: string } | null>) {
-    const here = leaving.current!.signal;
-    onMessage(undefined);
-    setLocked(undefined);
-    setWaiting(true);
-    try {
-      const [found, all] = [await finding, await loadThemes().catch(() => [])];
-      if (here.aborted) return;
-      if (found) {
-        const added = add(latest.current, found.theme, found.code, all);
-        setSettings(added.settings);
-        return onDone(`Now using ${added.theme.name}.`);
-      }
-      onMessage({ text: "Nothing was added." });
-    } catch (error) {
-      if (here.aborted) return;
-      onMessage({ text: (error as Error).message, problem: true });
-      if (!(error instanceof NoTheme)) return setWaiting(false);
-      if (error.ended) leave();
-      // Someone signed in has had their own themes looked through.
-      const again = signsIn ? error.ended || !store.login() : canOpenPrivate();
-      if (again) setLocked(error.code);
-    }
-    setWaiting(false);
+  }, [catalog]);
+  const wanted = query.trim();
+  const published = useExplore(online && tab === "explore", wanted, server),
+    saved = useSaved(tab === "mine", account);
+  function open(next: Tab) {
+    say(undefined);
+    setShown(pageSize);
+    onMove({ tab: next });
   }
 
-  const busy = waiting || !!signingIn;
   const mine = settings.added.map((a) => a.theme);
-  const list: Card[] =
-    tab === "explore"
-      ? published.found
-      : search(
-          tab === "mine"
-            ? mine
-            : [...known.slice(0, presets.length), ...mine, ...known.slice(presets.length)],
-          query,
-        ).map((theme) => ({ theme }));
+  const local: Record<Tab, readonly Theme[]> = {
+    all: [...catalog.themes, ...mine, ...catalog.rest()],
+    mine,
+    explore: [],
+  };
+  const theirs = {
+    all: [],
+    mine: saved.found.filter((f) => !settings.added.some((a) => a.code === f.code)),
+    explore: published.found,
+  }[tab];
+  // Results of the search before this one are still here at first.
+  const matching = new Set(search(theirs.map((f) => f.theme), wanted));
+  const list: Card[] = [
+    ...search(local[tab], wanted).map((theme) => cardOf(settings, theme, catalog)),
+    ...theirs.filter((f) => matching.has(f.theme)).map((f) => ({ ...f, found: true })),
+  ];
   const left = list.length - shown;
-  return (
-    <div className="tsp-page">
-      <div className="tsp-row tsp-top">
-        <button type="button" className="tsp-button" onClick={() => onDone()}>
-          Back
-        </button>
-        <h3 tabIndex={-1} data-tsp-start>
-          Add a theme
-        </h3>
-        {login && (
-          <div className="tsp-row tsp-account">
-            {login.name ? (
-              <span>
-                <span className="tsp-wide">Signed in as </span>
-                {login.name}
-              </span>
-            ) : (
-              <span>
-                Signed in<span className="tsp-wide"> to ThemeSpace</span>
-              </span>
-            )}
-            <button type="button" className="tsp-button" onClick={leave}>
-              Sign out
-            </button>
-          </div>
-        )}
-      </div>
-      <form
-        className="tsp-row tsp-entry"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (entry.trim() && !busy) void use(find());
-        }}
-      >
-        <label htmlFor={id}>Code</label>
-        <input
-          id={id}
-          className="tsp-input"
-          value={entry}
-          readOnly={busy}
-          placeholder="KQMX-HTZR, or a theme's JSON"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => {
-            setEntry(event.target.value);
-            setLocked(undefined);
-            onMessage(undefined);
-          }}
-        />
-        <button className="tsp-button" disabled={!entry.trim() || busy}>
-          {waiting ? "Adding…" : "Add"}
-        </button>
-      </form>
-      {message}
-      {locked && (
-        <div className="tsp-row tsp-step">
-          <span>
-            {signsIn
-              ? "If it's one of your private themes, sign in to add it."
-              : "Is it one of your private themes?"}
-          </span>
-          <button
-            type="button"
-            className="tsp-button tsp-primary"
-            onClick={() =>
-              signsIn
-                ? void enter(locked)
-                : void use(openPrivate(locked, server, leaving.current!.signal))
-            }
-          >
-            {signsIn ? "Sign in" : "Get it from ThemeSpace"}
+  const tabs: [Tab, string][] = [
+    ["all", "All"],
+    // Without accounts there's nobody for it to be "mine" to.
+    ["mine", online ? "Mine" : "Added"],
+    ...(online ? [["explore", "Explore"] as [Tab, string]] : []),
+  ];
+  const missing = tab === "mine" && (saved.problem || saved.loading) && (
+    <div className="tsp-row tsp-quiet" role="status">
+      {saved.problem ? (
+        <>
+          {saved.problem}
+          <button type="button" className="tsp-button" onClick={saved.retry}>
+            Try again
           </button>
-        </div>
-      )}
-      {signingIn && (
-        <div className="tsp-section tsp-step" role="status">
-          {signingIn.shown && (
-            <>
-              <p>
-                Check that your browser shows this sign-in code, then approve it. If nothing
-                opened, go to {signingIn.shown.address}.
-              </p>
-              <strong className="tsp-code">{signingIn.shown.code}</strong>
-            </>
-          )}
-          <div className="tsp-row">
-            {signingIn.shown && (
-              <button
-                type="button"
-                className="tsp-button tsp-primary"
-                onClick={() => openPage(signingIn.shown!.page)}
-              >
-                Open browser again
-              </button>
-            )}
-            <button type="button" className="tsp-button" onClick={signingIn.cancel}>
-              Cancel
-            </button>
-            <span className="tsp-hint tsp-waiting">
-              {signingIn.shown
-                ? "Waiting for you to approve it…"
-                : "Getting a code from ThemeSpace…"}
-            </span>
-          </div>
-        </div>
-      )}
-      <div className="tsp-heading">
-        <div className="tsp-tabs" role="group" aria-label="Which themes to show">
-          {(Object.keys(tabs) as Tab[])
-            .filter((key) => online || key !== "explore")
-            .map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={tab === key}
-                onClick={() => {
-                  setTab(key);
-                  setShown(pageSize);
-                  setLocked(undefined);
-                  onMessage(undefined);
-                }}
-              >
-                {tabs[key]}
-              </button>
-            ))}
-        </div>
-        <input
-          type="search"
-          className="tsp-input"
-          aria-label="Search themes"
-          placeholder="Search names and authors"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setShown(pageSize);
-          }}
-        />
-      </div>
-      {list.length > 0 ? (
-        <Cards browsing list={list.slice(0, shown)} menu={menu} onChange={onChange} />
+        </>
       ) : (
-        <div className="tsp-empty" role="status">
-          <Nothing tab={tab} searching={!!query.trim()} published={published} />
-        </div>
-      )}
-      {left > 0 && (
-        <button
-          type="button"
-          className="tsp-button tsp-more"
-          onClick={() => setShown(shown + pageSize * 2)}
-        >
-          Show more ({left} left)
-        </button>
+        <Waiting>Loading your ThemeSpace themes…</Waiting>
       )}
     </div>
+  );
+  return (
+    <>
+      <div className="tsp-row tsp-finding">
+        <div className="tsp-search">
+          <Search />
+          <input
+            type="search"
+            className="tsp-input"
+            aria-label="Search themes"
+            placeholder="Search names and authors"
+            value={query}
+            onChange={(event) => {
+              onQuery(event.target.value);
+              setShown(pageSize);
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          className="tsp-button"
+          onClick={() => {
+            say(undefined);
+            onMove({ importing: true });
+          }}
+        >
+          <Import />
+          Import
+        </button>
+      </div>
+      <div className="tsp-tabs" role="group" aria-label="Which themes to show">
+        {tabs.map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => open(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {message}
+      {tab === "mine" && account.signingIn && <SignInStep account={account} />}
+      {tab === "mine" && account.hasAccount && !account.login && !account.signingIn && (
+        <Offer
+          why="Sign in to see your ThemeSpace themes."
+          action="Sign in"
+          onClick={() => void account.enter()}
+        />
+      )}
+      <div key={tab} className="tsp-list">
+        {list.length > 0 ? (
+          <Cards browsing list={list.slice(0, shown)} actions={actions} onUse={onUse} />
+        ) : (
+          !missing && (
+            <div className="tsp-empty" role="status">
+              <Nothing tab={tab} online={online} searching={!!wanted} published={published} />
+            </div>
+          )
+        )}
+        {missing}
+        {tab === "all" && wanted && online && (
+          <button type="button" className="tsp-button tsp-middle" onClick={() => open("explore")}>
+            <Search />
+            Search ThemeSpace for “{wanted}”
+          </button>
+        )}
+        {left > 0 && (
+          <button
+            type="button"
+            className="tsp-button"
+            onClick={() => setShown(shown + pageSize * 2)}
+          >
+            Show more ({left} left)
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 
 /** Why there are no cards. */
 function Nothing({
   tab,
+  online,
   searching,
   published,
 }: {
   tab: Tab;
+  online: boolean;
   searching: boolean;
   published: ReturnType<typeof useExplore>;
 }) {
@@ -341,12 +279,15 @@ function Nothing({
         </button>
       </>
     );
-  if (tab === "explore" && published.loading) return <p>Loading themes from ThemeSpace…</p>;
+  if (tab === "explore" && published.loading)
+    return <Waiting>Loading themes from ThemeSpace…</Waiting>;
   const [title, hint] = searching
     ? ["No themes found", "Try another name or author."]
-    : tab === "mine"
-      ? ["No themes of your own yet", "Add one with its code, or go back and create one."]
-      : ["Nothing published yet", "Publish the first on themespace.app."];
+    : tab !== "mine"
+      ? ["Nothing published yet", "Publish the first on themespace.app."]
+      : online
+        ? ["No themes of your own yet", "Import one, or close this and create one."]
+        : ["Nothing added yet", "Import a theme, or close this and create one."];
   return (
     <>
       <strong>{title}</strong>
@@ -355,14 +296,196 @@ function Nothing({
   );
 }
 
-function readFile(text: string): Theme {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new Error("That JSON is incomplete or has a mistake in it.");
-  }
-  return parseTheme(value);
+const example = `{\n  "schemaVersion": 1,\n  "name": "Rosewood",\n  "modes": { … }\n}`;
+
+/** Bringing in a theme with a code or link, a file, or pasted JSON. */
+function Importing({ account, message, online, onMove, onClose }: Shared) {
+  const { say, message: said } = useSession(),
+    { catalog } = useStore();
+  const [code, setCode] = useState(""),
+    [json, setJson] = useState("");
+  const waiting = account.busy || !!account.signingIn,
+    entered = code.trim() || json.trim();
+  const typing = (set: (text: string) => void) => (event: { target: { value: string } }) => {
+    set(event.target.value);
+    say(undefined);
+  };
+  return (
+    <form
+      className="tsp-importing"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (entered && !waiting) void account.bring(entered);
+      }}
+    >
+      <div className="tsp-fields">
+        {message}
+        <label className="tsp-field">
+          Theme code or link
+          <input
+            className="tsp-input"
+            aria-invalid={!!said?.problem && !!code.trim()}
+            value={code}
+            readOnly={waiting}
+            placeholder="KQMX-HTZR"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={typing(setCode)}
+          />
+        </label>
+        {account.busy ? (
+          <Waiting>Looking it up…</Waiting>
+        ) : (
+          !account.signingIn && (
+            <p className="tsp-quiet">
+              From a theme's page on ThemeSpace, or someone who shared theirs.
+            </p>
+          )
+        )}
+        <SignInStep account={account} />
+        <p className="tsp-or">OR USE A FILE OR JSON</p>
+        <DropBox
+          title="Theme file"
+          hint="Drop a ThemeSpace .json file, or choose one"
+          action={
+            <>
+              <Import />
+              Choose file
+            </>
+          }
+          accept=".json,application/json"
+          disabled={waiting}
+          onFile={(file) =>
+            void readFile(file).then(account.bring, (error: Error) =>
+              say({ text: error.message, problem: true }),
+            )
+          }
+        />
+        <label className="tsp-field">
+          Theme JSON
+          <textarea
+            className="tsp-input"
+            rows={7}
+            value={json}
+            readOnly={waiting}
+            placeholder={example}
+            spellCheck={false}
+            onChange={typing(setJson)}
+          />
+        </label>
+      </div>
+      <div className="tsp-row tsp-end">
+        {!account.signingIn && (
+          <button
+            type="button"
+            className="tsp-button"
+            onClick={() => {
+              say(undefined);
+              if (online || catalog.hasMore) onMove({ importing: false });
+              else onClose();
+            }}
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          className={`tsp-button${entered && !waiting ? " tsp-primary" : ""}`}
+          disabled={!entered || waiting}
+        >
+          <Add />
+          Import theme
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The text of a theme file. */
+export async function readFile(file: File): Promise<string> {
+  if (file.size > 1024 * 1024) throw new Error("Choose a theme file smaller than 1 MB.");
+  return file.text().catch(() => {
+    throw new Error("That file couldn't be opened. Choose another.");
+  });
+}
+
+/** Takes a file, chosen or dropped. */
+export function DropBox({
+  title,
+  hint,
+  action,
+  accept,
+  disabled,
+  onFile,
+}: {
+  title: string;
+  hint: string;
+  action: ReactNode;
+  accept: string;
+  disabled: boolean;
+  onFile: (file: File) => void;
+}) {
+  const picker = useRef<HTMLInputElement>(null),
+    [over, setOver] = useState(false);
+  return (
+    <div
+      className="tsp-drop"
+      data-over={over || undefined}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setOver(!disabled);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        const [file] = event.dataTransfer.files;
+        if (file && !disabled) onFile(file);
+      }}
+    >
+      <div>
+        <strong>{title}</strong>
+        <p className="tsp-quiet">{hint}</p>
+      </div>
+      <button
+        type="button"
+        className="tsp-button"
+        disabled={disabled}
+        onClick={() => picker.current!.click()}
+      >
+        {action}
+      </button>
+      <FilePicker picker={picker} label={title} accept={accept} onFile={onFile} />
+    </div>
+  );
+}
+
+export function FilePicker({
+  picker,
+  label,
+  accept,
+  onFile,
+}: {
+  picker: RefObject<HTMLInputElement | null>;
+  label: string;
+  accept: string;
+  onFile: (file: File) => void;
+}) {
+  return (
+    <input
+      ref={picker}
+      type="file"
+      hidden
+      aria-label={label}
+      accept={accept}
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        // The same file can be chosen again.
+        event.target.value = "";
+        if (file) onFile(file);
+      }}
+    />
+  );
 }
 
 /** Searches what's published, once typing rests. Asks nothing until it's wanted. */
@@ -398,5 +521,35 @@ function useExplore(wanted: boolean, query: string, server: string) {
       setAnswer(undefined);
       setTries(tries + 1);
     },
+  };
+}
+
+/** The themes of the account someone's signed in to, asked for once. */
+function useSaved(wanted: boolean, { login, ended }: Account) {
+  const [answer, setAnswer] = useState<{ token: string; found: Found[]; problem?: string }>();
+  const token = login?.token,
+    loaded = !!answer && answer.token === token;
+  useEffect(() => {
+    if (!wanted || !login || loaded) return;
+    let here = true;
+    savedThemes(login).then(
+      (found) => {
+        if (!here) return;
+        if (found) setAnswer({ token: login.token, found });
+        else ended();
+      },
+      (error: Error) =>
+        here && setAnswer({ token: login.token, found: [], problem: error.message }),
+    );
+    return () => {
+      here = false;
+    };
+    // `ended` is another function each time.
+  }, [wanted, login, loaded]);
+  return {
+    found: loaded ? answer.found : [],
+    problem: loaded ? answer.problem : undefined,
+    loading: !!login && !loaded,
+    retry: () => setAnswer(undefined),
   };
 }

@@ -6,9 +6,7 @@ Asked for on 2026-12-20: "Themespace should be able to work fully offline", "let
 devs choose … They should decide the catalogue", "local by default", "share link",
 "import themes from themespace links".
 
-egui first, then GPUI (2026-12-21); React follows with the new design (slice 10),
-and until then keeps going online by default. This replaces slice 10's "Network"
-for egui and GPUI.
+egui first, then GPUI (2026-12-21), then React with the new design (2026-12-22).
 
 ## The catalogue
 
@@ -20,6 +18,9 @@ for egui and GPUI.
   page (the developer can change how many). Nothing falls back to a ThemeSpace
   theme that isn't in it.
 - Nothing set means everything ThemeSpace ships, as before.
+- In React it's `createCatalog`, given to the provider. Tinted Theming's 425 load only
+  when someone looks for more, so they come last, whatever the order. One of them by
+  itself goes in a catalogue file.
 - `themespace catalog <file> [themes...]` writes a catalogue file from codes,
   links, theme files and the sets `themespace` and `tinted`. The file remembers
   its list, so `themespace catalog <file>` alone fetches them again. It goes in the
@@ -29,7 +30,12 @@ for egui and GPUI.
 ## Offline (the default) and online
 
 The `online` Cargo feature is off unless the app asks for it, so an offline app has
-no network code at all. An online app can still turn it off with `panel.online`.
+no network code at all. An online app can still turn it off with `panel.online`. In
+React it's a property, `online`, which is also off unless the app sets it.
+
+On a website the React panel has no account (slice 11), so there the online column's
+sign-in and account rows don't apply: the account button has only Export and Import, and
+a private theme comes from a ThemeSpace window. With `signIn="code"` they all do.
 
 | | Offline | Online |
 |---|---|---|
@@ -106,7 +112,7 @@ that people make.
   catalogue; one test binary per installed catalogue; every link
   shape; a link that's copied can be imported; a `#share=` link made in Rust is read by
   the website's own code, and the other way round.
-- egui and GPUI: opening "Add a theme" asks nothing; offline, every feature works and
+- egui, GPUI and React: opening "Add a theme" asks nothing; offline, every feature works and
   nothing is asked; a 3-theme app shows those 3 only; Mine signed in and out;
   exporting, removing and importing gives the same themes back.
 - CLI: a file made from a mix, made again, and a missing code, against a local server.

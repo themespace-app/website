@@ -1,6 +1,6 @@
 import { canonical, readCode } from "../../../web/lib/codes";
-import { parseTheme, presets, slugify, type Appearance, type Theme } from "../../../web/lib/theme";
-import codes from "../../../rust/themespace/data/codes.json";
+import { parseTheme, slugify, type Appearance, type Theme } from "../../../web/lib/theme";
+import { everything, type Catalog } from "./catalog";
 import { controls, type Changes } from "./controls";
 
 /** Which appearance to use; `system` follows the computer. */
@@ -10,6 +10,8 @@ export type Added = {
   theme: Theme;
   /** The code it came with. An edited theme has none. */
   code?: string;
+  /** The code opens for nobody else, so there's no link to share. */
+  private?: boolean;
 };
 /**
  * What a person chose in an app. It's the same JSON as the Rust crate's
@@ -25,48 +27,42 @@ export type Settings = {
 };
 
 export const appearances = ["light", "dark"] as const;
-/** The few themes to show before someone asks for more. */
-export const featured: readonly Theme[] = presets.slice(0, 6);
-export const defaultSettings: Settings = {
+/** What someone starts with. */
+export const startWith = (catalog: Catalog): Settings => ({
   mode: "system",
   changes: {},
-  light: presets[0],
-  dark: presets[0],
+  light: catalog.fallback("light"),
+  dark: catalog.fallback("dark"),
   added: [],
-};
-
-const idOf = new Map<string, string>(Object.entries(codes));
-const codeOf = new Map([...idOf].map(([code, id]) => [id, code]));
-let library: Promise<readonly Theme[]> | undefined;
-/** Every theme that comes with the package. Most load only when asked for. */
-export const loadThemes = () =>
-  (library ??= import("../../../web/data/catalog.json").then(
-    (file) => [...presets, ...(file.default as unknown as Theme[])],
-    (error) => {
-      library = undefined;
-      throw error;
-    },
-  ));
-/** The built-in theme with this code, if there is one. */
-export async function builtIn(code: string): Promise<Theme | undefined> {
-  const id = idOf.get(code);
-  return id ? (await loadThemes()).find((t) => t.id === id) : undefined;
-}
+});
+export const defaultSettings: Settings = startWith(everything);
 
 export const has = (theme: Theme, appearance: Appearance) =>
   !!theme.modes[appearance];
+/** This appearance, or the only one the theme has. */
+export const nearest = (theme: Theme, appearance: Appearance): Appearance =>
+  has(theme, appearance) ? appearance : appearance === "dark" ? "light" : "dark";
+/** The mode to follow: a catalogue without any light themes is always dark. */
+export const modeOf = ({ mode, light, dark }: Settings): Mode =>
+  !has(light, "light") ? "dark" : !has(dark, "dark") ? "light" : mode;
 export const uses = (settings: Settings, id: string, appearance: Appearance) =>
   settings[appearance].id === id;
+export const isOwn = (settings: Settings, id: string) =>
+  settings.added.some((a) => a.theme.id === id);
 
 /** The code that stands for a theme, if it's known. */
-export const codeFor = (settings: Settings, id: string): string | undefined => {
+export function codeFor(
+  settings: Settings,
+  id: string,
+  catalog: Catalog = everything,
+): string | undefined {
   const mine = settings.added.find((a) => a.theme.id === id);
-  return mine ? mine.code : codeOf.get(id);
-};
+  return mine ? mine.code : catalog.codeOf(id);
+}
 
 /** The featured themes, the person's own, and whatever else is in use. */
-export function mainList(settings: Settings): Theme[] {
-  const list = [...featured, ...settings.added.map((a) => a.theme)];
+export function mainList(settings: Settings, catalog: Catalog = everything): Theme[] {
+  const list = [...catalog.featured, ...settings.added.map((a) => a.theme)];
   for (const appearance of appearances)
     if (!list.some((t) => t.id === settings[appearance].id))
       list.push(settings[appearance]);
@@ -95,77 +91,112 @@ export function choose(
 }
 
 /** Adds a theme or replaces the one with its ID, wherever it's in use. */
-export function keep(settings: Settings, added: Added): Settings {
+export function keep(
+  settings: Settings,
+  added: Added,
+  catalog: Catalog = everything,
+): Settings {
   const next = { ...settings };
   const { id } = added.theme;
   for (const appearance of appearances)
     if (next[appearance].id === id)
-      next[appearance] = has(added.theme, appearance) ? added.theme : presets[0];
-  next.added = settings.added.some((a) => a.theme.id === id)
+      next[appearance] = has(added.theme, appearance)
+        ? added.theme
+        : catalog.fallback(appearance);
+  next.added = isOwn(settings, id)
     ? settings.added.map((a) => (a.theme.id === id ? added : a))
     : [...settings.added, added];
   return next;
 }
 
+export type Kept = {
+  settings: Settings;
+  /** The theme as it is here, which may have an ID of its own. */
+  theme: Theme;
+};
+
 /**
  * Keeps a theme without using it. A newer copy of one added before replaces
  * it; any other with the same ID gets an ID of its own, so adding a theme never
- * loses one. `known` are the built-in themes, from `loadThemes`.
+ * loses one.
  */
 export function insert(
   settings: Settings,
-  theme: Theme,
-  code: string | undefined,
-  known: readonly Theme[],
-): { settings: Settings; theme: Theme } {
+  { theme, ...rest }: Added,
+  catalog: Catalog = everything,
+): Kept {
   let next = theme;
   for (let n = 2; ; n++) {
     const { id } = next;
-    const shipped = codeOf.has(id) ? known.find((t) => t.id === id) : undefined;
+    const shipped = catalog.find(id);
     if (shipped && canonical(shipped) === canonical(next))
       return { settings, theme: shipped };
     const old = settings.added.find((a) => a.theme.id === id)?.theme;
     const same = old && old.name === next.name && old.author === next.author;
-    if (!codeOf.has(id) && (!old || same)) break;
+    if (!catalog.has(id) && (!old || same)) break;
     next = { ...theme, id: `${theme.id}-${n}` };
   }
-  return { settings: keep(settings, { theme: next, ...(code && { code }) }), theme: next };
+  return { settings: keep(settings, { theme: next, ...rest }, catalog), theme: next };
 }
 
 /** Keeps a theme and uses it. */
-export function add(
-  settings: Settings,
-  theme: Theme,
-  code: string | undefined,
-  known: readonly Theme[],
-): { settings: Settings; theme: Theme } {
-  const kept = insert(settings, theme, code, known);
+export function add(settings: Settings, added: Added, catalog: Catalog = everything): Kept {
+  const kept = insert(settings, added, catalog);
   return { ...kept, settings: choose(kept.settings, kept.theme) };
 }
 
-/** Removes an added theme. Where it was in use, the first built-in takes its place. */
-export function remove(settings: Settings, id: string): Settings {
-  if (!settings.added.some((a) => a.theme.id === id)) return settings;
-  const or = (theme: Theme) => (theme.id === id ? presets[0] : theme);
+/** Keeps themes without changing which are in use, as `insert` does each. */
+export function insertAll(
+  settings: Settings,
+  added: readonly Added[],
+  catalog: Catalog = everything,
+): { settings: Settings; themes: Theme[] } {
+  const themes = added.map((one) => {
+    const kept = insert(settings, one, catalog);
+    settings = kept.settings;
+    return kept.theme;
+  });
+  return { settings, themes };
+}
+
+/**
+ * Every theme made or added here, as one file in the format `themespace catalog`
+ * writes, so an app can also ship it as its catalogue.
+ */
+export const exportThemes = (settings: Settings): string =>
+  `{\n"themes": [\n${settings.added.map((added) => JSON.stringify(added)).join(",\n")}\n]\n}\n`;
+
+/** Removes an added theme. Where it was in use, the catalogue's first takes its place. */
+export function remove(
+  settings: Settings,
+  id: string,
+  catalog: Catalog = everything,
+): Settings {
+  if (!isOwn(settings, id)) return settings;
+  const or = (appearance: Appearance) =>
+    settings[appearance].id === id ? catalog.fallback(appearance) : settings[appearance];
   return {
     ...settings,
-    light: or(settings.light),
-    dark: or(settings.dark),
+    light: or("light"),
+    dark: or("dark"),
     added: settings.added.filter((a) => a.theme.id !== id),
   };
 }
 
 /** An ID nothing else has. */
-export function freeId(settings: Settings, name: string): string {
+export function freeId(
+  settings: Settings,
+  name: string,
+  catalog: Catalog = everything,
+): string {
   const wanted = slugify(name);
   let id = wanted;
-  for (let n = 2; codeOf.has(id) || settings.added.some((a) => a.theme.id === id); n++)
-    id = `${wanted}-${n}`;
+  for (let n = 2; catalog.has(id) || isOwn(settings, id); n++) id = `${wanted}-${n}`;
   return id;
 }
 
 /** Reads saved settings. A part that can't be read becomes its default. */
-export function readSettings(value: unknown): Settings {
+export function readSettings(value: unknown, catalog: Catalog = everything): Settings {
   const saved = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const theme = (raw: unknown): Theme | undefined => {
     try {
@@ -176,7 +207,7 @@ export function readSettings(value: unknown): Settings {
   };
   const slot = (appearance: Appearance) => {
     const found = theme(saved[appearance]);
-    return found && has(found, appearance) ? found : presets[0];
+    return found && has(found, appearance) ? found : catalog.fallback(appearance);
   };
   const changes: Changes = {};
   const given = (saved.changes ?? {}) as Record<string, unknown>;
@@ -189,7 +220,12 @@ export function readSettings(value: unknown): Settings {
   for (const item of Array.isArray(saved.added) ? saved.added : []) {
     const found = theme(item?.theme),
       code = typeof item?.code === "string" ? readCode(item.code) : null;
-    if (found) added.push({ theme: found, ...(code && { code }) });
+    if (found)
+      added.push({
+        theme: found,
+        ...(code && { code }),
+        ...(item.private === true && { private: true }),
+      });
   }
   return {
     mode: saved.mode === "light" || saved.mode === "dark" ? saved.mode : "system",

@@ -91,7 +91,7 @@ themes name no tools, so the site offers the starters' tools for them.
 
 Redrawn on 2026-12-20 after the owner compared them with T3 Code's: "their UI is
 MUCH NICER". egui first; the owner approved it on 2026-12-21 ("bring it to
-gpui"), so GPUI follows, then React, which keeps the first layout until then. After T3 Code's Appearance settings (MIT):
+gpui") and GPUI on 2026-12-22 ("Lets get it to react"), so React has it too. After T3 Code's Appearance settings (MIT):
 
 1. **Color scheme**: three picture tiles, System (split), Light, Dark, wearing
    the themes in use.
@@ -128,7 +128,12 @@ gpui"), so GPUI follows, then React, which keeps the first layout until then. Af
      until an app asks for it: GPUI lets an app read what it drew only with its
      `bench-support` feature, which also brings its profiler and a benchmark
      library. Without the option there's no Inspect button. GPUI hides the order
-     of shapes drawn as paths, such as charts, so Inspect can't find those.
+     of shapes drawn as paths, such as charts, so Inspect can't find those. React
+     reads the page's elements and their styles. Pictures, gradients, frames, canvases
+     and shadow roots say they aren't from the theme, and so do the panel's own
+     pictures of themes.
+   - In React the provider draws the editor, so it's over every page of the app without
+     the app doing anything, in the browser's top layer.
 4. **Add a theme**: a popup, or in the page when the app sets `popup` to false.
    Search, the tabs **All** (the library and yours), **Mine** and **Explore**
    (what's published; slice 12 says when each shows), and
@@ -143,11 +148,8 @@ the other as it was (slice 09 used it for both).
 `Settings` therefore holds a light theme, a dark theme, the slider changes and
 the added themes.
 
-**Network** in React, until it follows slice 12. The core crate has none unless its `online` feature is on. The
-panels turn it on by default; an app can drop the feature, or set
-`panel.online = false`. Nothing is requested until someone opens Explore or
-enters a code that isn't in the library. What's in the app shows at once, and stays when the server can't be
-reached. Requests never run on the UI thread.
+**Network**: slice 12 says when there is any. What's in the app shows at once, and
+stays when the server can't be reached. Requests never run on the UI thread.
 The server address is a field, so tests use a local one.
 
 ## Prove first

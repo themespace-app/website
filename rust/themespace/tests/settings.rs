@@ -340,6 +340,17 @@ fn the_react_package_and_this_crate_agree() {
         })
         .collect();
     assert_eq!(serde_json::Value::from(controls), file["controls"]);
+    let groups: Vec<_> = themespace::GROUPS
+        .iter()
+        .map(|group| {
+            let shades = group.shades.iter();
+            let shades: Vec<_> = shades
+                .map(|s| serde_json::json!({ "name": s.name, "label": s.label }))
+                .collect();
+            serde_json::json!({ "title": group.title, "shades": shades })
+        })
+        .collect();
+    assert_eq!(serde_json::Value::from(groups), file["groups"]);
 
     let edits = &file["edits"];
     let mut settings = Settings::default();
@@ -375,6 +386,22 @@ fn a_colour_picked_by_hand_stays_when_the_one_it_comes_from_changes() {
     assert_eq!(now("accentFill"), green);
     // The other half is its own.
     assert_ne!(draft.shade(&shade("focus"), Light), Some(red));
+}
+
+#[test]
+fn a_drawn_colour_is_named_for_what_the_theme_chose() {
+    let colors = Settings::default().colors(Dark);
+    let success = colors.success;
+    assert_eq!(colors.accent2, success, "it's worked out from it");
+    for how in [themespace::Use::Text, themespace::Use::Fill] {
+        assert_eq!(colors.shade_of(success, how).unwrap().name, "success");
+    }
+    // Two of its colours can be a step apart.
+    let mut close = colors;
+    [close.background, close.input] = [0x292329, 0x292429].map(Color::hex);
+    for (color, name) in [(close.background, "background"), (close.input, "input")] {
+        assert_eq!(close.shade_of(color, themespace::Use::Fill).unwrap().name, name);
+    }
 }
 
 #[test]

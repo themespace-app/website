@@ -1,9 +1,12 @@
 import type { Appearance } from "../../../web/lib/theme";
+import { everything, type Catalog } from "./catalog";
 import type { Login } from "./online";
 import { snapshot, snapshotKey, systemDark, wear } from "./css";
-import { defaultSettings, readSettings, type Settings } from "./settings";
+import { modeOf, readSettings, startWith, type Settings } from "./settings";
 
 export type StoreOptions = {
+  /** The themes the app offers. Everything ThemeSpace ships, unless you make one. */
+  catalog?: Catalog;
   /** Where the browser keeps the settings. `null` keeps nothing. */
   storageKey?: string | null;
   /** What to start with when nothing is saved. */
@@ -14,18 +17,22 @@ export type StoreOptions = {
 
 /** Keeps a person's settings and puts them on the page. It needs no framework. */
 export function createThemeStore({
+  catalog = everything,
   storageKey = "themespace",
-  initial = defaultSettings,
+  initial = startWith(catalog),
   onChange,
 }: StoreOptions = {}) {
   const inBrowser = typeof window !== "undefined";
   const listeners = new Set<() => void>();
   let settings = load() ?? initial;
+  /** What to wear instead of the settings, while someone makes a theme. */
+  let instead: ((settings: Settings) => Settings) | undefined;
+  let worn = settings;
 
   const loginKey = `${storageKey}:login`;
-  let login: Login | undefined;
+  let login = loadLogin();
   function loadLogin(): Login | undefined {
-    if (!inBrowser || storageKey === null) return login;
+    if (!inBrowser || storageKey === null) return undefined;
     try {
       const saved = JSON.parse(localStorage.getItem(loginKey) ?? "null");
       return typeof saved?.server === "string" && /^[\w-]+$/.test(saved.token)
@@ -36,7 +43,7 @@ export function createThemeStore({
           }
         : undefined;
     } catch {
-      return login;
+      return undefined;
     }
   }
 
@@ -44,46 +51,64 @@ export function createThemeStore({
     if (!inBrowser || storageKey === null) return undefined;
     try {
       const text = localStorage.getItem(storageKey);
-      return text ? readSettings(JSON.parse(text)) : undefined;
+      return text ? readSettings(JSON.parse(text), catalog) : undefined;
     } catch {
       return undefined;
     }
   }
   const isDark = () => inBrowser && matchMedia(systemDark).matches;
-  const appearance = (): Appearance =>
-    settings.mode === "system" ? (isDark() ? "dark" : "light") : settings.mode;
-  function show() {
-    const now = snapshot(settings);
-    wear(document.documentElement, now, isDark());
+  const tell = () => {
     for (const listener of listeners) listener();
-    return now;
+  };
+  const appearance = (): Appearance => {
+    const mode = modeOf(worn);
+    return mode === "system" ? (isDark() ? "dark" : "light") : mode;
+  };
+  function show() {
+    worn = instead ? instead(settings) : settings;
+    wear(document.documentElement, snapshot(worn), isDark());
+    tell();
   }
-  function save(text: string, css: string) {
+  function save() {
     if (storageKey === null) return;
     try {
-      localStorage.setItem(storageKey, text);
-      localStorage.setItem(snapshotKey(storageKey), css);
+      localStorage.setItem(storageKey, JSON.stringify(settings));
+      localStorage.setItem(snapshotKey(storageKey), JSON.stringify(snapshot(settings)));
     } catch {
       // Storage is full or turned off: the theme lasts until the page closes.
     }
   }
 
   return {
+    catalog,
     initial,
     get: () => settings,
     /** The appearance on screen. */
     appearance,
+    /** What's on screen: the settings, unless `wearInstead` changes them. */
+    worn: () => worn,
     set(next: Settings) {
       if (next === settings) return;
       settings = next;
-      save(JSON.stringify(settings), JSON.stringify(show()));
+      show();
+      save();
       onChange?.(settings);
     },
+    /**
+     * Puts something else on the page without saving it, such as a theme that's being
+     * made. Nothing puts the settings back on.
+     */
+    wearInstead(next?: (settings: Settings) => Settings) {
+      if (next === instead) return;
+      instead = next;
+      show();
+    },
     /** The person's ThemeSpace sign-in, in an app that isn't a website. */
-    login: loadLogin,
+    login: () => login,
     /** Keeps a sign-in apart from the settings, or forgets it. */
     setLogin(next: Login | undefined) {
       login = next;
+      tell();
       if (storageKey === null) return;
       try {
         if (next) localStorage.setItem(loginKey, JSON.stringify(next));
@@ -99,10 +124,11 @@ export function createThemeStore({
     /** Puts the theme on the page and keeps up with other tabs and the computer. */
     start() {
       const system = matchMedia(systemDark);
-      const onStorage = (event: StorageEvent) => {
+      const onStorage = ({ key }: StorageEvent) => {
         // A null key means everything was cleared.
-        if (storageKey === null || (event.key !== null && event.key !== storageKey)) return;
-        settings = load() ?? initial;
+        if (storageKey === null || ![null, storageKey, loginKey].includes(key)) return;
+        if (key !== storageKey) login = loadLogin();
+        if (key !== loginKey) settings = load() ?? initial;
         show();
       };
       system.addEventListener("change", show);

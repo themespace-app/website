@@ -1,64 +1,74 @@
 /* The panel wears the theme it sets: every colour is one of ThemeSpace's
    variables. In a layer, so an app's own styles win without a fight. */
 @layer themespace {
-  .tsp-panel {
-    container-type: inline-size;
-    display: grid;
-    gap: 28px;
+  .tsp-root {
     color: var(--ts-foreground);
     font-family: var(--ts-font-ui, var(--ts-font-sans, inherit));
     font-size: var(--ts-font-size);
     line-height: 1.4;
     text-align: start;
     --tsp-radius: var(--ts-radius);
+    --tsp-round: calc(var(--tsp-radius) + 4px);
     --tsp-card: color-mix(in srgb, var(--ts-elevated) 55%, transparent);
   }
-  .tsp-panel *,
-  .tsp-panel *::before,
-  .tsp-panel *::after {
+  .tsp-root *,
+  .tsp-root *::before,
+  .tsp-root *::after {
     box-sizing: border-box;
   }
-  .tsp-panel :is(h3, p, ul, fieldset, legend) {
+  .tsp-root [hidden] {
+    display: none;
+  }
+  .tsp-root :is(h3, h4, p, ul, fieldset, legend, pre, hr) {
     margin: 0;
     padding: 0;
     border: 0;
     list-style: none;
     min-width: 0;
   }
-  .tsp-panel :is(h3, legend) {
+  .tsp-root :is(h3, h4, legend, strong) {
     font-size: inherit;
     font-weight: 600;
+  }
+  .tsp-root :is(h3, legend) {
     line-height: 30px;
     outline: none;
   }
-  .tsp-panel :is(button, input) {
+  .tsp-root :is(button, input, textarea) {
     margin: 0;
     font: inherit;
     color: inherit;
     letter-spacing: inherit;
   }
-  .tsp-panel button {
+  .tsp-root button {
     cursor: pointer;
     border: 0;
     background: none;
     padding: 0;
   }
-  .tsp-panel :is(button, input):disabled {
+  .tsp-root :is(button, input, textarea):disabled {
     cursor: default;
     opacity: 0.5;
   }
-  .tsp-panel :is(button, input):focus-visible,
+  .tsp-root :is(button, input, textarea, summary):focus-visible,
   .tsp-tile:has(:focus-visible) {
     outline: 2px solid var(--ts-focus);
     outline-offset: 2px;
+  }
+  .tsp-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  .tsp-panel {
+    container-type: inline-size;
+    display: grid;
+    gap: 28px;
   }
   .tsp-section,
   .tsp-page {
     display: grid;
     gap: 10px;
-  }
-  .tsp-page {
-    gap: 14px;
   }
   .tsp-row,
   .tsp-heading {
@@ -70,9 +80,20 @@
   .tsp-heading {
     justify-content: space-between;
   }
+  .tsp-end {
+    justify-content: flex-end;
+  }
+  .tsp-root .tsp-quiet {
+    color: var(--ts-muted);
+    font-size: 0.93em;
+  }
 
   /* Buttons and fields */
-  .tsp-panel .tsp-button {
+  .tsp-root .tsp-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     min-height: 30px;
     padding: 3px 12px;
     border: 1px solid var(--ts-border);
@@ -81,96 +102,107 @@
     color: var(--ts-foreground);
     white-space: nowrap;
   }
-  .tsp-panel .tsp-button:not(:disabled):hover {
+  .tsp-root .tsp-button:not(.tsp-round):has(.tsp-icon) {
+    padding-inline-start: 9px;
+  }
+  .tsp-root .tsp-button:not(:disabled):hover {
     background: var(--ts-hover);
   }
-  .tsp-panel .tsp-primary {
+  .tsp-root .tsp-primary {
     border-color: transparent;
     background: var(--ts-accent-fill);
     color: var(--ts-accent-foreground);
   }
-  .tsp-panel .tsp-primary:not(:disabled):hover {
+  .tsp-root .tsp-primary:not(:disabled):hover {
     background: color-mix(in srgb, var(--ts-accent-fill) 88%, var(--ts-foreground));
   }
-  .tsp-panel .tsp-quiet {
+  .tsp-root .tsp-round {
+    width: 30px;
+    padding: 0;
+    border-radius: 50%;
+    font-weight: 600;
+  }
+  .tsp-steady {
+    min-width: 92px;
+  }
+  .tsp-root .tsp-tool {
+    display: inline-grid;
+    grid-auto-flow: column;
+    place-items: center;
+    gap: 5px;
+    min-width: 28px;
+    height: 28px;
+    border-radius: var(--tsp-radius);
+  }
+  .tsp-root .tsp-named {
+    padding: 0 7px;
+  }
+  .tsp-root .tsp-tool:is(:hover, [aria-expanded="true"]) {
+    background: var(--ts-hover);
+  }
+  .tsp-root [aria-pressed="true"]:is(.tsp-tool, .tsp-spot) {
+    background: var(--ts-selection);
+    color: var(--ts-selection-foreground);
+  }
+  .tsp-root .tsp-reset {
     padding: 2px 6px;
     border-radius: var(--tsp-radius);
     font-size: 0.9em;
   }
-  .tsp-panel .tsp-quiet:hover {
+  .tsp-root .tsp-reset:hover {
     background: var(--ts-hover);
   }
-  .tsp-panel .tsp-input {
-    width: 260px;
-    max-width: 100%;
-    min-height: 30px;
-    padding: 3px 10px;
+  .tsp-root .tsp-input {
+    width: 100%;
+    min-height: 32px;
+    padding: 4px 10px;
     border: 1px solid var(--ts-border);
     border-radius: var(--tsp-radius);
-    background: var(--ts-background);
+    background: var(--ts-input);
     appearance: none;
   }
-  .tsp-panel .tsp-input::placeholder {
+  .tsp-root .tsp-input::placeholder {
     color: var(--ts-muted);
     opacity: 1;
   }
-  .tsp-panel .tsp-input[aria-invalid="true"] {
+  .tsp-root .tsp-input:placeholder-shown {
+    text-overflow: ellipsis;
+  }
+  .tsp-root .tsp-input[aria-invalid="true"] {
     border-color: var(--ts-error);
+  }
+  .tsp-root .tsp-input:read-only {
+    opacity: 0.5;
+  }
+  .tsp-root textarea.tsp-input {
+    display: block;
+    min-height: 90px;
+    padding: 8px 10px;
+    resize: vertical;
+  }
+  .tsp-root :is(textarea.tsp-input, .tsp-hex) {
+    font-family: var(--ts-font-mono, ui-monospace, monospace);
+    font-size: 0.93em;
   }
   .tsp-message:empty {
     display: none;
   }
-  .tsp-account,
-  .tsp-hint {
-    color: var(--ts-muted);
-  }
-  .tsp-top {
-    flex-wrap: nowrap;
-    min-width: 0;
-  }
-  .tsp-top > h3 {
-    flex: none;
-  }
-  .tsp-account {
-    flex-wrap: nowrap;
-    min-width: 0;
-    margin-inline-start: auto;
-  }
-  .tsp-account > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* Sets signing in apart from the themes below it. */
-  .tsp-step {
-    padding: 12px;
-    border: 1px solid var(--ts-border);
-    border-radius: var(--tsp-radius);
-  }
-  .tsp-panel .tsp-input:read-only {
-    opacity: 0.5;
+  /* Many themes' error colour is too faint to read, so only the bar wears it. */
+  .tsp-root .tsp-problem {
+    padding-inline-start: 8px;
+    border-inline-start: 3px solid var(--ts-error);
   }
   .tsp-waiting::before {
     content: "";
     display: inline-block;
     width: 0.8em;
     height: 0.8em;
-    margin-inline-end: 0.5em;
+    margin-inline-end: 0.6em;
     border: 2px solid currentColor;
     border-top-color: transparent;
     border-radius: 50%;
     vertical-align: -0.1em;
     animation: tsp-spin 1s linear infinite;
-  }
-  .tsp-code {
-    font-family: var(--ts-font-mono, ui-monospace, monospace);
-    font-size: 1.7em;
-    letter-spacing: 0.04em;
-  }
-  /* Many themes' error colour is too faint to read, so only the bar wears it. */
-  .tsp-panel .tsp-problem {
-    padding-inline-start: 8px;
-    border-inline-start: 3px solid var(--ts-error);
   }
 
   /* System, Light and Dark */
@@ -185,7 +217,7 @@
     gap: 7px;
     padding: 8px;
     border: 1px solid var(--ts-border);
-    border-radius: calc(var(--tsp-radius) + 4px);
+    border-radius: var(--tsp-round);
     background: var(--tsp-card);
     color: var(--ts-muted);
     text-align: center;
@@ -194,17 +226,17 @@
   /* A finger leaves :hover behind where it last tapped. */
   @media (hover: hover) {
     .tsp-tile:hover,
-    .tsp-card:has(.tsp-use:hover) {
+    .tsp-card:has(.tsp-use:hover),
+    .tsp-interface > summary:hover {
       background: var(--ts-hover);
     }
   }
   .tsp-tile:has(:checked) {
-    border-color: transparent;
-    box-shadow: inset 0 0 0 2px var(--ts-focus);
+    border-color: var(--ts-focus);
+    box-shadow: inset 0 0 0 1px var(--ts-focus);
     color: var(--ts-foreground);
-    font-weight: 500;
   }
-  .tsp-panel .tsp-tile input {
+  .tsp-root .tsp-tile input {
     position: absolute;
     inset: 0;
     opacity: 0;
@@ -222,7 +254,7 @@
   /* Theme cards */
   .tsp-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
   .tsp-card {
@@ -230,10 +262,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 6px 4px;
-    padding: 12px 10px 8px 14px;
+    gap: 8px 4px;
+    padding: 12px 8px 8px 12px;
     border: 1px solid var(--ts-border);
-    border-radius: calc(var(--tsp-radius) + 4px);
+    border-radius: var(--tsp-round);
     background: var(--tsp-card);
   }
   .tsp-circles {
@@ -242,17 +274,13 @@
     justify-content: center;
     gap: 8px;
   }
-  .tsp-panel .tsp-circle {
+  .tsp-root .tsp-circle {
     position: relative;
     z-index: 1;
     width: 68px;
     height: 68px;
     padding: 6px;
     border-radius: 50%;
-    transition: transform var(--ts-motion, 150ms);
-  }
-  .tsp-circle:hover {
-    transform: scale(1.05);
   }
   .tsp-circle > span {
     display: block;
@@ -260,9 +288,11 @@
     height: 100%;
     border-radius: 50%;
   }
+  .tsp-circle:hover {
+    box-shadow: inset 0 0 0 2px var(--ts-muted);
+  }
   .tsp-circle[aria-pressed="true"] {
     box-shadow: inset 0 0 0 2px var(--ts-focus);
-    transform: none;
   }
   .tsp-circle i {
     position: absolute;
@@ -275,33 +305,32 @@
     border: 1px solid var(--ts-border);
     border-radius: 50%;
     background: var(--ts-background);
-    color: var(--ts-foreground);
   }
-  .tsp-circle svg {
+  .tsp-circle .tsp-icon {
     width: 12px;
     height: 12px;
   }
   .tsp-name {
     min-width: 0;
   }
-  .tsp-panel .tsp-use {
+  .tsp-root .tsp-use {
     display: block;
     max-width: 100%;
     overflow: hidden;
     font-weight: 500;
-    line-height: 26px;
+    line-height: 24px;
     text-align: start;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The whole card uses the theme, around the circles and the menu. */
+  /* The whole card uses the theme, around the circles and the icons. */
   .tsp-use::after {
     position: absolute;
     inset: 0;
     border-radius: inherit;
     content: "";
   }
-  .tsp-panel .tsp-use:focus-visible {
+  .tsp-root .tsp-use:focus-visible {
     outline: none;
   }
   .tsp-card:has(.tsp-use:focus-visible) {
@@ -311,33 +340,18 @@
   .tsp-name p {
     overflow: hidden;
     color: var(--ts-muted);
-    font-size: 0.9em;
+    font-size: 0.86em;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .tsp-panel .tsp-dots {
+  .tsp-tools {
     position: relative;
     z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--tsp-radius);
+    display: flex;
   }
-  .tsp-panel .tsp-dots:is(:hover, [aria-expanded="true"]) {
-    background: var(--ts-hover);
-  }
-  /* Looks like a button; the card around it is the one. */
-  .tsp-add {
-    padding: 2px 9px;
-    border: 1px solid var(--ts-border);
-    border-radius: var(--tsp-radius);
-    font-size: 0.9em;
-    pointer-events: none;
-  }
-  .tsp-dots svg {
-    width: 16px;
-    height: 16px;
+  .tsp-tools .tsp-icon {
+    width: 15px;
+    height: 15px;
   }
   .tsp-menu {
     position: fixed;
@@ -352,8 +366,9 @@
     backdrop-filter: blur(16px);
     box-shadow: var(--ts-shadow);
     color: var(--ts-foreground);
+    font-weight: 400;
   }
-  .tsp-panel .tsp-menu button {
+  .tsp-root .tsp-menu :is(button, p) {
     display: block;
     width: 100%;
     padding: 6px 10px;
@@ -361,28 +376,74 @@
     text-align: start;
     white-space: nowrap;
   }
-  .tsp-panel .tsp-menu button:is(:hover, :focus) {
+  .tsp-root .tsp-menu p {
+    overflow: hidden;
+    color: var(--ts-muted);
+    text-overflow: ellipsis;
+  }
+  .tsp-root .tsp-menu hr {
+    height: 1px;
+    margin: 4px 0;
+    background: var(--ts-border);
+  }
+  .tsp-root .tsp-menu button:enabled:is(:hover, :focus) {
     outline: none;
     background: var(--ts-selection);
     color: var(--ts-selection-foreground);
   }
+  .tsp-root .tsp-menu .tsp-danger:not(:hover, :focus) {
+    color: var(--ts-error);
+  }
 
-  /* Sliders */
+  /* Interface */
+  .tsp-interface {
+    overflow: hidden;
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-round);
+    background: color-mix(in srgb, var(--ts-elevated) 35%, transparent);
+  }
+  .tsp-interface > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 58px;
+    padding: 10px 16px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .tsp-root .tsp-interface > summary:focus-visible {
+    outline-offset: -2px;
+    border-radius: var(--tsp-round);
+  }
+  .tsp-interface > summary::-webkit-details-marker {
+    display: none;
+  }
+  .tsp-interface > summary > span {
+    display: grid;
+    gap: 2px;
+  }
+  .tsp-interface > summary > .tsp-icon {
+    color: var(--ts-muted);
+    transition: rotate 150ms;
+  }
+  .tsp-interface[open] > summary > .tsp-icon {
+    rotate: 90deg;
+  }
   .tsp-slider {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 150px 56px;
+    grid-template-columns: minmax(0, 1fr) auto 150px 58px;
     align-items: center;
     gap: 4px 12px;
-    padding: 5px 0;
+    padding: 10px 16px;
+    border-top: 1px solid var(--ts-border);
   }
   .tsp-slider > div:first-child {
     grid-column: 1;
   }
-  .tsp-slider p {
-    color: var(--ts-muted);
-    font-size: 0.9em;
+  .tsp-slider label {
+    font-weight: 500;
   }
-  .tsp-slider > .tsp-quiet {
+  .tsp-slider > .tsp-reset {
     grid-column: 2;
   }
   .tsp-slider > input {
@@ -390,10 +451,14 @@
   }
   .tsp-slider output {
     grid-column: 4;
-    font-variant-numeric: tabular-nums;
-    text-align: end;
+    padding: 3px 0;
+    border-radius: var(--tsp-radius);
+    background: var(--ts-elevated);
+    font-family: var(--ts-font-mono, ui-monospace, monospace);
+    font-size: 0.86em;
+    text-align: center;
   }
-  .tsp-panel input[type="range"] {
+  .tsp-root input[type="range"] {
     width: 100%;
     height: 22px;
     background: none;
@@ -405,17 +470,17 @@
       var(--ts-selection) var(--tsp-fill)
     );
   }
-  .tsp-panel input[type="range"]::-webkit-slider-runnable-track {
+  .tsp-root input[type="range"]::-webkit-slider-runnable-track {
     height: 5px;
     border-radius: 3px;
     background: var(--tsp-track);
   }
-  .tsp-panel input[type="range"]::-moz-range-track {
+  .tsp-root input[type="range"]::-moz-range-track {
     height: 5px;
     border-radius: 3px;
     background: var(--tsp-track);
   }
-  .tsp-panel input[type="range"]::-webkit-slider-thumb {
+  .tsp-root input[type="range"]::-webkit-slider-thumb {
     width: 15px;
     height: 15px;
     margin-top: -5px;
@@ -424,7 +489,7 @@
     background: var(--ts-background);
     appearance: none;
   }
-  .tsp-panel input[type="range"]::-moz-range-thumb {
+  .tsp-root input[type="range"]::-moz-range-thumb {
     width: 13px;
     height: 13px;
     border: 1px solid var(--ts-accent-fill);
@@ -433,23 +498,120 @@
   }
 
   /* Add a theme */
+  .tsp-dialog {
+    container-type: inline-size;
+    width: min(780px, 100vw - 40px);
+    max-width: none;
+    height: min(680px, 100vh - 48px);
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-round);
+    background: var(--ts-background);
+    box-shadow: var(--ts-shadow);
+  }
+  .tsp-dialog[data-fits] {
+    height: fit-content;
+    max-height: min(680px, 100vh - 48px);
+  }
+  .tsp-dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+  .tsp-dialog > .tsp-page {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-height: inherit;
+    padding: 20px 22px;
+  }
+  .tsp-dialog > .tsp-page > * {
+    flex: none;
+  }
+  .tsp-dialog > .tsp-page > :is(.tsp-list, .tsp-importing) {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  /* Room for the outlines at its edges, which scrolling would cut off. */
+  .tsp-dialog :is(.tsp-list, .tsp-fields) {
+    margin: -4px -14px 0;
+    padding: 4px 14px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .tsp-root .tsp-top {
+    flex-wrap: nowrap;
+  }
+  .tsp-top > h3 {
+    flex: none;
+    font-size: 1.15em;
+  }
+  .tsp-top > :last-child {
+    margin-inline-start: auto;
+  }
+  .tsp-root .tsp-account {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    min-width: 0;
+    color: var(--ts-muted);
+  }
+  .tsp-account > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tsp-root .tsp-finding {
+    flex-wrap: nowrap;
+  }
+  .tsp-search {
+    position: relative;
+    flex: 1;
+  }
+  .tsp-search .tsp-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--ts-muted);
+    pointer-events: none;
+  }
+  .tsp-root .tsp-search .tsp-input {
+    padding-inline-start: 34px;
+  }
+  .tsp-root .tsp-finding .tsp-button {
+    min-height: 32px;
+  }
   .tsp-tabs {
     display: flex;
-    gap: 4px;
+    gap: 2px;
   }
-  .tsp-panel .tsp-tabs button {
-    min-height: 30px;
-    padding: 3px 11px;
+  .tsp-root .tsp-tabs button {
+    min-height: 28px;
+    padding: 2px 11px;
     border-radius: var(--tsp-radius);
     color: var(--ts-muted);
   }
-  .tsp-panel .tsp-tabs button:hover {
+  .tsp-root .tsp-tabs button:hover {
     background: var(--ts-hover);
     color: var(--ts-foreground);
   }
-  .tsp-panel .tsp-tabs button[aria-pressed="true"] {
+  .tsp-root .tsp-tabs button[aria-pressed="true"] {
     background: var(--ts-selection);
     color: var(--ts-selection-foreground);
+  }
+  .tsp-list {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    justify-items: start;
+  }
+  .tsp-list > .tsp-cards {
+    width: 100%;
+  }
+  .tsp-middle,
+  .tsp-empty {
+    justify-self: center;
   }
   .tsp-empty {
     display: grid;
@@ -461,37 +623,133 @@
   }
   .tsp-empty strong {
     color: var(--ts-foreground);
+  }
+  .tsp-importing {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .tsp-fields {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+  }
+  .tsp-field {
+    display: grid;
+    gap: 6px;
     font-weight: 600;
   }
-  .tsp-more {
-    justify-self: center;
+  .tsp-field > .tsp-input {
+    font-weight: 400;
+  }
+  .tsp-or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ts-muted);
+    font-size: 0.8em;
+  }
+  .tsp-or::before,
+  .tsp-or::after {
+    flex: 1;
+    height: 1px;
+    background: var(--ts-border);
+    content: "";
+  }
+  .tsp-drop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-round);
+    background: color-mix(in srgb, var(--ts-elevated) 35%, transparent);
+  }
+  .tsp-drop[data-over] {
+    border-color: var(--ts-focus);
+    box-shadow: inset 0 0 0 1px var(--ts-focus);
+  }
+  /* Sets signing in apart from the themes below it. */
+  .tsp-step {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-round);
+    background: color-mix(in srgb, var(--ts-elevated) 35%, transparent);
+  }
+  .tsp-step.tsp-row {
+    display: flex;
+  }
+  .tsp-step.tsp-row > :first-child,
+  .tsp-step > .tsp-row > :first-child {
+    flex: 1;
+  }
+  .tsp-step .tsp-waiting {
+    color: var(--ts-muted);
+  }
+  .tsp-root .tsp-code {
+    font-family: var(--ts-font-mono, ui-monospace, monospace);
+    font-size: 28px;
+    font-weight: 700;
+    white-space: nowrap;
   }
 
   /* Making a theme */
-  .tsp-editor {
-    display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 22px;
-  }
-  .tsp-colors {
+  .tsp-details,
+  .tsp-colors,
+  .tsp-shades,
+  .tsp-shades > section {
     display: grid;
     gap: 6px;
+    align-content: start;
   }
-  .tsp-colors > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 96px 30px;
+  .tsp-line {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 32px;
+  }
+  .tsp-root .tsp-line > .tsp-input:not(.tsp-hex) {
+    width: 220px;
+  }
+  .tsp-details > .tsp-message {
+    margin: 4px 0 6px;
+  }
+  .tsp-details > .tsp-drop {
+    margin: 4px 0;
+  }
+  .tsp-shades > section > h4 {
+    padding-top: 8px;
+  }
+  .tsp-color {
     gap: 8px;
   }
-  .tsp-panel .tsp-colors .tsp-input {
-    width: 100%;
-    font-family: var(--ts-font-mono, ui-monospace, monospace);
-    font-size: 0.93em;
+  .tsp-color > :first-child {
+    margin-inline-end: auto;
+    text-align: start;
   }
-  .tsp-panel input[type="color"] {
-    width: 30px;
-    height: 30px;
+  .tsp-color > button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .tsp-color[data-selected] {
+    margin-inline: -6px;
+    padding-inline: 6px;
+    border-radius: var(--tsp-radius);
+    background: color-mix(in srgb, var(--ts-foreground) 10%, transparent);
+  }
+  .tsp-root .tsp-hex {
+    width: 96px;
+    min-height: 28px;
+    padding-block: 2px;
+  }
+  .tsp-root input[type="color"] {
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 1px solid var(--ts-muted);
     border-radius: var(--tsp-radius);
@@ -500,27 +758,371 @@
     appearance: none;
     cursor: pointer;
   }
-  .tsp-panel input[type="color"]::-webkit-color-swatch-wrapper {
+  .tsp-root input[type="color"]::-webkit-color-swatch-wrapper {
     padding: 0;
   }
-  .tsp-panel input[type="color"]::-webkit-color-swatch {
+  .tsp-root input[type="color"]::-webkit-color-swatch {
     border: 0;
     border-radius: 0;
   }
-  .tsp-panel input[type="color"]::-moz-color-swatch {
+  .tsp-root input[type="color"]::-moz-color-swatch {
     border: 0;
   }
+  .tsp-switch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .tsp-root .tsp-switch input {
+    position: relative;
+    width: 34px;
+    height: 20px;
+    border: 1px solid var(--ts-muted);
+    border-radius: 10px;
+    background: var(--ts-input);
+    appearance: none;
+    cursor: pointer;
+    transition: background 150ms;
+  }
+  .tsp-switch input::before {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ts-muted);
+    content: "";
+    transition: translate 150ms;
+  }
+  .tsp-root .tsp-switch input:checked {
+    border-color: transparent;
+    background: var(--ts-accent-fill);
+  }
+  .tsp-switch input:checked::before {
+    translate: 14px 0;
+    background: var(--ts-accent-foreground);
+  }
 
+  /* Over every page: the editor, the circle it's minimized to, and what Inspect outlines */
+  .tsp-over {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    pointer-events: none;
+    z-index: 2147483000;
+  }
+  .tsp-over > * {
+    pointer-events: auto;
+  }
+  .tsp-frame {
+    container-type: inline-size;
+    position: absolute;
+    width: min(400px, 100vw - 32px);
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-round);
+    background: var(--ts-background);
+    box-shadow: var(--ts-shadow);
+  }
+  .tsp-frame[data-view="minimized"] {
+    visibility: hidden;
+  }
+  .tsp-root .tsp-bar {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 8px 12px 8px 16px;
+    border-bottom: 1px solid var(--ts-border);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .tsp-bar:active:not(:has(button:active)) {
+    cursor: grabbing;
+  }
+  .tsp-bar > :is(h3, p) {
+    flex: 1;
+    overflow: hidden;
+    line-height: 28px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tsp-bar > p:empty {
+    display: none;
+  }
+  .tsp-editing {
+    display: grid;
+    gap: 6px;
+    max-height: clamp(120px, 100vh - 152px, 460px);
+    padding: 8px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .tsp-frame > footer {
+    padding: 8px 16px;
+    border-top: 1px solid var(--ts-border);
+  }
+  .tsp-frame[data-view="full"] {
+    inset: 0;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 980px);
+    justify-content: center;
+    width: auto;
+    padding: 16px 24px;
+    row-gap: 12px;
+    border: 0;
+    border-radius: 0;
+  }
+  .tsp-frame[data-view="full"] > .tsp-bar {
+    padding: 0;
+    border: 0;
+    cursor: default;
+  }
+  .tsp-frame[data-view="full"] > footer {
+    padding: 12px 0 0;
+  }
+  .tsp-frame[data-view="full"] > .tsp-editing {
+    align-content: start;
+    max-height: none;
+    margin: 0 -8px;
+    padding: 0 8px;
+  }
+  .tsp-about {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+  }
+  .tsp-sample > h4 {
+    line-height: 32px;
+  }
+  .tsp-sample > div {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    padding: 16px;
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-round);
+    background: var(--ts-surface);
+  }
+  .tsp-sample > div > strong {
+    font-size: 1.15em;
+  }
+  .tsp-sample .tsp-row {
+    gap: 12px;
+  }
+  .tsp-states > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tsp-states i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .tsp-sample-field {
+    justify-self: stretch;
+    padding: 6px 10px;
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-radius);
+    background: var(--ts-input);
+    color: var(--ts-muted);
+  }
+  .tsp-root .tsp-sample pre {
+    justify-self: stretch;
+    padding: 12px;
+    border-radius: var(--tsp-radius);
+    background: var(--ts-background);
+    font-family: var(--ts-font-mono, ui-monospace, monospace);
+    font-size: 0.93em;
+    white-space: pre-wrap;
+  }
+
+  /* A brush, ringed by the theme being made */
+  .tsp-face {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 56px;
+    height: 56px;
+    border: 1px solid var(--ts-border);
+    border-radius: 50%;
+    background: var(--ts-background);
+    opacity: 0;
+    pointer-events: none;
+  }
+  :is(.tsp-face, .tsp-brush) > :is(i, span) {
+    position: absolute;
+    border-radius: 50%;
+  }
+  :is(.tsp-face, .tsp-brush) > i {
+    inset: 4px;
+  }
+  :is(.tsp-face, .tsp-brush) > span {
+    inset: 9px;
+    display: grid;
+    place-items: center;
+    background: var(--ts-background);
+  }
+  :is(.tsp-face, .tsp-brush) .tsp-icon {
+    width: 19px;
+    height: 19px;
+  }
+  .tsp-minimized {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    --tsp-settle: 260ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  .tsp-pill {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 4px;
+    width: 56px;
+    height: 56px;
+    overflow: hidden;
+    border: 1px solid var(--ts-border);
+    border-radius: 28px;
+    background: var(--ts-background);
+    box-shadow: var(--ts-shadow);
+    transition: height var(--tsp-settle);
+  }
+  [data-open] > .tsp-pill {
+    height: calc(70px + 32px * var(--tsp-spots));
+  }
+  .tsp-root .tsp-brush {
+    position: relative;
+    flex: none;
+    width: 54px;
+    height: 54px;
+    margin-bottom: 2px;
+    border-radius: 50%;
+  }
+  .tsp-root .tsp-brush:focus-visible {
+    outline-offset: -2px;
+  }
+  .tsp-root .tsp-spot {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--tsp-settle),
+      visibility 260ms;
+  }
+  [data-open] .tsp-spot {
+    opacity: 1;
+    visibility: visible;
+    /* At once, for a Tab that comes right after. */
+    transition: opacity var(--tsp-settle);
+  }
+  .tsp-root .tsp-spot:hover {
+    background: var(--ts-hover);
+  }
+  .tsp-root .tsp-spot:focus-visible {
+    outline-offset: -2px;
+  }
+  .tsp-tag {
+    position: absolute;
+    right: 64px;
+    bottom: calc(75px + 32px * var(--tsp-at));
+    padding: 2px 8px;
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-radius);
+    background: var(--ts-elevated);
+    font-size: 0.86em;
+    white-space: nowrap;
+    translate: 0 50%;
+    animation: tsp-appear var(--tsp-settle);
+    cursor: pointer;
+  }
+  .tsp-root .tsp-marks {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .tsp-root .tsp-picking {
+    pointer-events: auto;
+    cursor: crosshair;
+  }
+  /* In two colours, so one of them shows on anything. */
+  .tsp-marks > i {
+    position: absolute;
+    border: 1.5px solid var(--ts-focus);
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px var(--ts-background);
+    pointer-events: none;
+  }
+  .tsp-picking > i {
+    background: color-mix(in srgb, var(--ts-focus) 15%, transparent);
+  }
+  .tsp-picking > span {
+    position: absolute;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--ts-accent-fill);
+    color: var(--ts-accent-foreground);
+    font-size: 0.93em;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* Side by side while there's room. */
+  @container (min-width: 720px) {
+    .tsp-frame[data-view="full"] > .tsp-editing {
+      grid-template: minmax(0, 1fr) / 1fr 1fr;
+      align-content: stretch;
+      gap: 40px;
+      overflow: visible;
+    }
+    .tsp-frame[data-view="full"] :is(.tsp-about, .tsp-shades) {
+      margin: 0 -8px;
+      padding: 0 8px 4px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .tsp-frame[data-view="full"] .tsp-colors {
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+    }
+  }
   @container (max-width: 560px) {
     .tsp-cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .tsp-panel .tsp-circle {
+    .tsp-root .tsp-circle {
       width: 58px;
       height: 58px;
     }
+    /* Three or four icons need a line of their own. */
+    .tsp-card {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+      padding: 12px 8px 6px;
+      text-align: center;
+    }
+    .tsp-root .tsp-use {
+      width: 100%;
+      text-align: center;
+    }
+    .tsp-tools {
+      justify-self: center;
+    }
     .tsp-slider {
-      grid-template-columns: minmax(0, 1fr) auto 56px;
+      grid-template-columns: minmax(0, 1fr) auto 58px;
     }
     .tsp-slider > input {
       grid-row: 2;
@@ -530,44 +1132,51 @@
       grid-row: 2;
       grid-column: 3;
     }
-    .tsp-slider > .tsp-quiet {
+    .tsp-slider > .tsp-reset {
       grid-column: 3;
       justify-self: end;
       margin-inline-end: -6px;
     }
-    .tsp-editor {
-      grid-template-columns: minmax(0, 1fr);
+    .tsp-dialog > .tsp-page {
+      padding: 14px;
     }
-    /* Still read out. */
-    .tsp-wide {
-      position: absolute;
-      clip-path: inset(50%);
+    .tsp-step > .tsp-row > .tsp-code {
+      flex-basis: 100%;
     }
-    .tsp-entry,
-    .tsp-heading:has(.tsp-tabs) {
-      width: 100%;
+    .tsp-root .tsp-step .tsp-button {
+      flex: 1 0 auto;
+      min-width: 0;
+      padding-inline: 8px;
     }
-    .tsp-entry {
-      flex-wrap: nowrap;
+    .tsp-root .tsp-step .tsp-button > .tsp-icon {
+      display: none;
     }
-    .tsp-panel .tsp-entry .tsp-input {
-      flex: 1;
-      width: 100%;
+    .tsp-step.tsp-row > :first-child {
+      flex-basis: 180px;
     }
-    .tsp-panel .tsp-heading > input.tsp-input {
-      width: 100%;
+    /* The account's menu says whose it is. */
+    .tsp-account > span {
+      display: none;
+    }
+  }
+  @container (max-width: 380px) {
+    .tsp-bar > p {
+      line-height: 1.15;
+      white-space: normal;
     }
   }
   /* Phones zoom the page into fields with smaller text. */
   @media (pointer: coarse) {
-    .tsp-panel .tsp-input {
+    .tsp-root .tsp-input {
       font-size: max(16px, 1em);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tsp-panel .tsp-circle {
+    .tsp-root :is(.tsp-pill, .tsp-spot, .tsp-switch input, .tsp-icon),
+    .tsp-switch input::before {
       transition: none;
     }
+    .tsp-tag,
     .tsp-waiting::before {
       animation: none;
     }
@@ -575,6 +1184,11 @@
   @keyframes tsp-spin {
     to {
       rotate: 1turn;
+    }
+  }
+  @keyframes tsp-appear {
+    from {
+      opacity: 0;
     }
   }
 }

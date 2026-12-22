@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test, { after } from "node:test";
-import { explore, lookUp } from "../src/core/online";
+import { explore, lookUp, lookUpPublished, savedThemes } from "../src/core/online";
 import { nord } from "./shared";
 
 let answer: [status: number, body: string] = [200, ""];
@@ -37,4 +37,29 @@ test("Explore keeps what it can read", async () => {
   assert.equal(asked.at(-1), "/api/themes?q=a%26b");
   answer = [200, "{}"];
   await assert.rejects(explore("", address), /can't read/);
+});
+
+test("a link to a published theme is looked up by its ID", async () => {
+  answer = [200, JSON.stringify(entry)];
+  assert.deepEqual(await lookUpPublished("a-b", address), entry);
+  assert.equal(asked.at(-1), "/api/themes/a-b");
+  answer = [404, "{}"];
+  await assert.rejects(lookUpPublished("a-b", address), /isn't public anymore/);
+});
+
+test("an account's themes say which are private", async () => {
+  const login = { server: address, token: "t" };
+  const sharing = (access: string) => ({ code: "KQMXHTZR", access });
+  const items = [
+    { kind: "theme", item: nord, sharing: sharing("private") },
+    { kind: "theme", item: nord, sharing: sharing("public") },
+    { kind: "font", item: {}, sharing: sharing("public") },
+    { kind: "theme", item: {}, sharing: sharing("public") },
+  ];
+  answer = [200, JSON.stringify({ items })];
+  assert.deepEqual(await savedThemes(login), [{ ...entry, private: true }, entry]);
+  answer = [401, "{}"];
+  assert.equal(await savedThemes(login), null, "the sign-in ended");
+  answer = [503, "{}"];
+  await assert.rejects(savedThemes(login), /Try again in a minute/);
 });

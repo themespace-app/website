@@ -1,14 +1,15 @@
 import { cssVariables, semanticVariables } from "../../../web/lib/exporters";
 import type { Appearance } from "../../../web/lib/theme";
 import { worn } from "./controls";
-import type { Mode, Settings } from "./settings";
+import { modeOf, nearest, type Mode, type Settings } from "./settings";
 
 /** The variables an app wears: `--ts-*`, and the names shadcn/ui uses. */
 export function variables(settings: Settings, appearance: Appearance): Record<string, string> {
-  const theme = worn(settings, appearance);
+  const theme = worn(settings, appearance),
+    half = nearest(theme, appearance);
   return {
-    ...cssVariables(theme, appearance),
-    ...semanticVariables(theme, appearance),
+    ...cssVariables(theme, half),
+    ...semanticVariables(theme, half),
     "--radius": `${theme.style.radius}px`,
     // Files leave these out at their usual values; a page can't.
     "--ts-code-size": `${theme.style.codeSize}px`,
@@ -19,7 +20,7 @@ export function variables(settings: Settings, appearance: Appearance): Record<st
 /** What `themeScript` needs to put a theme back before the page is drawn. */
 export type Snapshot = { mode: Mode } & Record<Appearance, Record<string, string>>;
 export const snapshot = (settings: Settings): Snapshot => ({
-  mode: settings.mode,
+  mode: modeOf(settings),
   light: variables(settings, "light"),
   dark: variables(settings, "dark"),
 });

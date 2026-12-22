@@ -1,45 +1,54 @@
+import type { ReactNode } from "react";
 import type { Appearance, Theme } from "../../../web/lib/theme";
 import { circle } from "../core/preview";
-import {
-  appearances,
-  choose,
-  has,
-  insert,
-  loadThemes,
-  uses,
-  type Settings,
-} from "../core/settings";
+import { appearances, codeFor, has, isOwn, uses, type Added, type Settings } from "../core/settings";
+import type { Catalog } from "../core/catalog";
+import { Customize, Edit, Moon, Remove, Share, Sun } from "./icons";
 import { Menu, type MenuItem } from "./menu";
-import { Moon, Sun } from "./pictures";
 import { useThemeSpace } from "./provider";
 
-/** A theme to show. One that isn't in the app yet comes with its code. */
-export type Card = { theme: Theme; code?: string };
+/** A theme to show. */
+export type Card = Added & {
+  /** It's on ThemeSpace, and not in this app until someone uses it. */
+  found?: boolean;
+};
+export function cardOf(settings: Settings, theme: Theme, catalog: Catalog): Card {
+  const code = codeFor(settings, theme.id, catalog),
+    mine = settings.added.find((a) => a.theme.id === theme.id);
+  return { theme, ...(code && { code }), ...(mine?.private && { private: true }) };
+}
+
+/** What someone can do with a card, besides using it. Left out when the app says so. */
+export type Actions = {
+  customize: (theme: Theme) => void;
+  edit: (theme: Theme) => void;
+  copyCode: (card: Card) => void;
+  copyJson: (theme: Theme) => void;
+  remove: (theme: Theme) => void;
+  /** Only online. */
+  copyLink?: (card: Card) => void;
+  upload?: (theme: Theme) => void;
+};
 
 export function Cards({
   list,
   browsing = false,
-  menu,
-  onChange,
+  actions,
+  onUse,
 }: {
   list: Card[];
   browsing?: boolean;
-  menu?: (theme: Theme) => MenuItem[];
-  onChange: (next: Settings) => void;
+  actions?: Actions;
+  onUse: (card: Card, only?: Appearance) => void;
 }) {
   const { settings } = useThemeSpace();
-  async function use({ theme, code }: Card, only?: Appearance) {
-    if (!code) return onChange(choose(settings, theme, only));
-    const kept = insert(settings, theme, code, await loadThemes().catch(() => []));
-    onChange(choose(kept.settings, kept.theme, only));
-  }
   return (
     <ul className="tsp-cards">
       {list.map((card) => {
-        const { theme, code } = card;
+        const { theme } = card;
         const halves = appearances.filter((a) => has(theme, a));
         return (
-          <li key={code ?? theme.id} className="tsp-card">
+          <li key={card.found ? card.code : theme.id} className="tsp-card">
             <div className="tsp-circles">
               {halves.map((appearance) => {
                 const on = uses(settings, theme.id, appearance);
@@ -51,9 +60,9 @@ export function Cards({
                     aria-label={`Use ${theme.name} for ${appearance}`}
                     title={`Use for ${appearance} only`}
                     aria-pressed={on}
-                    onClick={() => void use(card, appearance)}
+                    onClick={() => onUse(card, appearance)}
                   >
-                    <span style={circle(theme, appearance)} />
+                    <span className="tsp-picture" style={circle(theme, appearance)} />
                     {on && <i>{appearance === "light" ? <Sun /> : <Moon />}</i>}
                   </button>
                 );
@@ -64,21 +73,91 @@ export function Cards({
                 type="button"
                 className="tsp-use"
                 aria-pressed={halves.every((a) => uses(settings, theme.id, a))}
-                onClick={() => void use(card)}
+                onClick={() => onUse(card)}
               >
                 {theme.name}
               </button>
               {browsing && <p>By {theme.author}</p>}
             </div>
-            {code && !settings.added.some((a) => a.code === code) && (
-              <span className="tsp-add" aria-hidden>
-                Add
-              </span>
+            {actions && (
+              <CardTools card={card} own={!card.found && isOwn(settings, theme.id)} {...actions} />
             )}
-            {menu && !code && <Menu label={`More for ${theme.name}`} items={menu(theme)} />}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+export function Tool({
+  hint,
+  label = hint,
+  onClick,
+  children,
+}: {
+  hint: string;
+  /** What it's called aloud. */
+  label?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" className="tsp-tool" title={hint} aria-label={label} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+function CardTools({ card, own, ...on }: Actions & { card: Card; own: boolean }) {
+  const { theme, code } = card,
+    { name } = theme;
+  const upload = own && !code && on.upload;
+  const items: MenuItem[] = [
+    // A private theme's page opens for nobody else.
+    ...(code && on.copyLink && !card.private
+      ? [{ label: "Copy link", run: () => on.copyLink!(card) }]
+      : []),
+    ...(code ? [{ label: "Copy theme code", run: () => on.copyCode(card) }] : []),
+    { label: "Copy as JSON", run: () => on.copyJson(theme) },
+    ...(upload ? [{ label: "Upload to ThemeSpace", run: () => upload(theme) }] : []),
+  ];
+  return (
+    <div className="tsp-tools">
+      <Tool
+        hint="Customize as new theme"
+        label={`Customize ${name} as new theme`}
+        onClick={() => on.customize(theme)}
+      >
+        <Customize />
+      </Tool>
+      {own && (
+        <Tool hint="Edit" label={`Edit ${name}`} onClick={() => on.edit(theme)}>
+          <Edit />
+        </Tool>
+      )}
+      {items.length > 1 ? (
+        <Menu hint="Share" label={`Share ${name}`} items={items}>
+          <Share />
+        </Menu>
+      ) : (
+        // There's one thing to copy, so no menu.
+        <Tool hint="Copy as JSON" label={`Copy ${name} as JSON`} onClick={items[0].run!}>
+          <Share />
+        </Tool>
+      )}
+      {own && (
+        <Menu
+          hint="Remove"
+          label={`Remove ${name}`}
+          items={[
+            { label: `Remove ${name}?` },
+            { label: "Remove theme", danger: true, run: () => on.remove(theme) },
+            { label: "Cancel", run: () => {} },
+          ]}
+        >
+          <Remove />
+        </Menu>
+      )}
+    </div>
   );
 }
