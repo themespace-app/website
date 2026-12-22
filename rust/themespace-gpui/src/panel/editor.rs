@@ -9,6 +9,7 @@ use gpui_kit::{
     Anchor, Bounds, ClickEvent, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point, Size,
     anchored, canvas,
     component::{
+        Placement,
         color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
         input::Input,
         switch::Switch,
@@ -30,7 +31,7 @@ const MARGIN: f32 = 16.;
 /// Across the circle it's minimized to.
 const CIRCLE: f32 = 56.;
 const GROWING: Duration = Duration::from_millis(220);
-/// How much wider the circle gets when it stretches to show its buttons.
+/// How much taller the circle gets when it stretches to show its buttons.
 const STRETCH: f32 = 102.;
 const STRETCHING: Duration = Duration::from_millis(260);
 /// A press sooner than this after the pointer arrives is a tap. Most desktops send
@@ -364,7 +365,7 @@ impl AppearancePanel {
             );
         }
         let now = cx.background_executor().now();
-        let small = CIRCLE + STRETCH * editor.stretch.at(now);
+        let tall = CIRCLE + STRETCH * editor.stretch.at(now);
         let grown = editor.grown(now);
         if editor.changing.is_some() {
             window.request_animation_frame();
@@ -399,8 +400,8 @@ impl AppearancePanel {
             if grown < 1. {
                 // The whole editor, seen through an opening that grows from the circle.
                 frame
-                    .w(between(px(small), full.width))
-                    .h(between(px(CIRCLE), full.height))
+                    .w(between(px(CIRCLE), full.width))
+                    .h(between(px(tall), full.height))
                     .rounded(between(px(CIRCLE / 2.), radius))
                     .overflow_hidden()
                     .child(
@@ -515,22 +516,26 @@ impl AppearancePanel {
                 |view: View| cx.listener(move |this: &mut Self, _, _, cx| this.set_view(view, cx));
             h_flex()
                 .flex_none()
-                .flex_row_reverse()
+                .flex_col_reverse()
                 .gap_1()
                 .opacity(open)
                 .child(
-                    icon_button("themespace-fold", icon::up(), "Restore", "Restore")
+                    icon_button("themespace-fold", icon::open(), "Open", "Open")
                         .with_size(px(28.))
+                        // Above, it would cover the next button.
+                        .tooltip_placement(Placement::Left)
                         .on_click(go(View::Corner)),
                 )
                 .child(
                     icon_button("themespace-fill", icon::expand(), "Expand", "Expand")
                         .with_size(px(28.))
+                        .tooltip_placement(Placement::Left)
                         .on_click(go(View::Full)),
                 )
                 .child(
                     icon_button("themespace-close-editor", icon::close(), "Close", "Close")
                         .with_size(px(28.))
+                        .tooltip_placement(Placement::Left)
                         .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
                 )
         });
@@ -539,10 +544,10 @@ impl AppearancePanel {
             .occlude()
             // The brush stays under the pointer, and comes first for the keyboard.
             .flex()
-            .flex_row_reverse()
             .items_center()
-            .w(px(CIRCLE + STRETCH * open))
-            .h(px(CIRCLE))
+            .flex_col_reverse()
+            .w(px(CIRCLE))
+            .h(px(CIRCLE + STRETCH * open))
             .overflow_hidden()
             .rounded_full()
             .border_1()
