@@ -1,4 +1,5 @@
 use crate::{Catalog, Settings, Theme};
+use unicode_normalization::{UnicodeNormalization as _, char::is_combining_mark};
 
 /// The letters of a theme code: no digits and no vowels, so nothing looks
 /// alike and no words appear.
@@ -36,12 +37,17 @@ pub fn show_code(code: &str) -> String {
 impl Theme {
     /// Whether its name or author holds every word of a search.
     pub fn matches(&self, query: &str) -> bool {
-        let text = format!("{} {}", self.name, self.author).to_lowercase();
-        query
-            .to_lowercase()
+        let text = plain(&format!("{} {}", self.name, self.author));
+        plain(query)
             .split_whitespace()
             .all(|word| text.contains(word))
     }
+}
+
+/// Without capitals or accents, so "rose" finds "Rosé".
+fn plain(text: &str) -> String {
+    let parts = text.nfkd().filter(|c| !is_combining_mark(*c));
+    parts.collect::<String>().to_lowercase()
 }
 
 /// The lists of a theme browser.

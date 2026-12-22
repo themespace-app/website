@@ -69,11 +69,14 @@ export function mainList(settings: Settings, catalog: Catalog = everything): The
   return list;
 }
 
+/** Without capitals or accents, so "rose" finds "Rosé". */
+const plain = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+
 /** Themes whose name and author hold every word of the search. */
 export function search(themes: readonly Theme[], query: string): Theme[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = plain(query).split(/\s+/).filter(Boolean);
   return themes.filter((theme) => {
-    const text = `${theme.name} ${theme.author}`.toLowerCase();
+    const text = plain(`${theme.name} ${theme.author}`);
     return words.every((word) => text.includes(word));
   });
 }

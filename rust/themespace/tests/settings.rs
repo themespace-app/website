@@ -389,6 +389,13 @@ fn a_colour_picked_by_hand_stays_when_the_one_it_comes_from_changes() {
 }
 
 #[test]
+fn a_search_finds_names_without_their_accents() {
+    let named = |query: &str| Theme::all().iter().filter(|t| t.matches(query)).count();
+    assert!(named("rose pine") > 0);
+    assert_eq!(named("ROSE pine"), named("rosé Pine"));
+}
+
+#[test]
 fn a_drawn_colour_is_named_for_what_the_theme_chose() {
     let colors = Settings::default().colors(Dark);
     let success = colors.success;

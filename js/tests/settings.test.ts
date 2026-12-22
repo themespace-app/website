@@ -119,6 +119,8 @@ test("every built-in theme has a code that finds it", async () => {
 test("search looks at names and authors", () => {
   assert.deepEqual(search(known, "MOCHA cat").map((t) => t.id), ["catppuccin-mocha"]);
   assert.ok(search(known, "Bram de Haan").length >= 10, "by author");
+  assert.ok(search(known, "rose pine").length > 0, "without the accent");
+  assert.deepEqual(search(known, "ROSE pine"), search(known, "rosé Pine"));
   assert.equal(search(known, " ").length, known.length);
 });
 
