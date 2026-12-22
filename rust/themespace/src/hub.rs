@@ -13,6 +13,10 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+mod board;
+
+pub use board::{Board, BoardApp, BoardGroup, Change};
+
 use crate::{Added, Error, Settings, Theme, app_name, private_file};
 
 /// The newest file this can read.
@@ -87,7 +91,7 @@ struct Group {
 }
 
 /// The themes chosen for light and dark.
-#[derive(PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Worn {
     light: Theme,
     dark: Theme,
@@ -155,6 +159,8 @@ enum Move<'a> {
     Stay,
     To(&'a At),
     Leave,
+    /// Anyone's, not only this app's.
+    Change(&'a Change),
 }
 
 /// What someone should know after [`Hub::sync`].
@@ -454,15 +460,19 @@ impl Hub {
             rest: Map::new(),
         });
         let wore = mark(&worn(settings));
-        if seen.folder != file.id {
+        let known = seen.folder == file.id;
+        if !known {
             // Nothing in it was removed: this app has never seen it.
             seen.themes.clear();
             seen.folder = file.id.clone();
             seen.worn.clone_from(&wore);
         }
+        if let Move::Change(change) = to {
+            file.change(change);
+        }
         match to {
             // Another app may have moved this one.
-            Move::Stay => {
+            Move::Stay | Move::Change(_) => {
                 if let Some(this) = file.apps.get(&self.program) {
                     seen.group.clone_from(&this.group);
                 }
@@ -477,6 +487,9 @@ impl Hub {
             }
         }
         let clashes = file.merge_themes(&mut seen, settings);
+        if known && seen.group.is_none() && !matches!(to, Move::Leave) {
+            file.take_worn(&self.program, &seen, settings, &wore);
+        }
         let left_group = file.merge_worn(&mut seen, settings, &wore);
         let wears = worn(settings);
         seen.worn = mark(&wears);
@@ -526,10 +539,15 @@ impl Shared {
         for group in self.apps.values().filter_map(|app| app.group.clone()) {
             *sizes.entry(group).or_insert(0) += 1;
         }
-        self.groups.retain(|id, _| sizes.get(id) > Some(&1));
         for app in self.apps.values_mut() {
-            app.group.take_if(|id| !self.groups.contains_key(id));
+            let ends = |id: &mut String| sizes.get(id) == Some(&1) || !self.groups.contains_key(id);
+            let ended = app.group.take_if(ends);
+            // It may not have heard what the group wore last.
+            if let Some(group) = ended.and_then(|id| self.groups.get(&id)) {
+                app.wears = group["wears"].clone();
+            }
         }
+        self.groups.retain(|id, _| sizes.get(id) > Some(&1));
     }
 
     /// The group there, which it starts if that's an app on its own. `None` if
@@ -659,6 +677,18 @@ impl Shared {
             .map(|n| format!("{id}-{n}"))
             .find(|id| settings.find(id).is_none() && !self.themes.contains_key(id))
             .expect("there's always another number")
+    }
+
+    /// Puts on what another app gave this one, unless it changed theme itself.
+    fn take_worn(&self, program: &str, seen: &Seen, settings: &mut Settings, wore: &str) {
+        let given = self.apps.get(program).and_then(|app| read(&app.wears));
+        let Some(given) = given.filter(|given: &Worn| mark(given) != seen.worn) else {
+            return;
+        };
+        if wore == seen.worn {
+            settings.light = given.light;
+            settings.dark = given.dark;
+        }
     }
 
     /// `wore` is the mark of what the app chose, before its themes were merged.
@@ -1167,6 +1197,129 @@ mod tests {
         assert_eq!(done, Synced::default());
         assert!(b.settings.is_grouped());
         assert_eq!(b.settings.dark.id, "nord");
+    }
+
+    /// The hub's window: an app that also moves the others.
+    fn change(hub: &mut App, change: impl FnOnce(&Board) -> Change) {
+        let change = change(&hub.hub.board().unwrap());
+        hub.hub.change(&mut hub.settings, &change).unwrap();
+    }
+
+    fn group(board: &Board, app: &str, with: &str) -> Change {
+        Change::Group {
+            app: board.named(app).program.clone(),
+            with: board.named(with).program.clone(),
+        }
+    }
+
+    #[test]
+    fn the_hub_groups_apps_and_gives_back_what_they_wore() {
+        let desk = Desk::new("board");
+        let [mut hub, mut a, mut b] = ["hub", "a", "b"].map(|name| desk.sharing(name));
+        a.settings.choose("dracula");
+        a.sync();
+        b.settings.choose("nord");
+        b.sync();
+        let before = hub.hub.board().unwrap();
+        assert_eq!(before.named("a").dark.id, "dracula");
+
+        change(&mut hub, |board| group(board, "a", "b"));
+        let grouped = hub.hub.board().unwrap();
+        assert_eq!(grouped.groups.len(), 1);
+        assert_eq!(grouped.named("a").dark.id, "nord");
+        // Neither was open. Both follow when they are.
+        a.sync();
+        b.sync();
+        assert_eq!((a.wears(), b.wears()), (["nord"; 2], ["nord"; 2]));
+        assert!(a.settings.is_grouped() && b.settings.is_grouped());
+        assert_eq!(hub.hub.board().unwrap(), grouped);
+
+        change(&mut hub, |_| Change::Back(before.clone()));
+        assert_eq!(hub.hub.board().unwrap(), before);
+        a.sync();
+        b.sync();
+        assert_eq!((a.wears(), b.wears()), (["dracula"; 2], ["nord"; 2]));
+        assert!(!a.settings.is_grouped() && !b.settings.is_grouped());
+        assert_eq!(hub.hub.board().unwrap(), before);
+    }
+
+    #[test]
+    fn the_hub_takes_apps_out_wearing_what_the_board_showed() {
+        let desk = Desk::new("out");
+        let mut hub = desk.sharing("hub");
+        let [mut a, mut b, mut c] = ["a", "b", "c"].map(|name| desk.sharing(name));
+        change(&mut hub, |board| group(board, "a", "b"));
+        change(&mut hub, |board| group(board, "c", "b"));
+        a.sync();
+        a.settings.choose("nord");
+        a.sync();
+        // B and C haven't heard of Nord yet.
+        change(&mut hub, |board| {
+            Change::Out(board.named("c").program.clone())
+        });
+        let board = hub.hub.board().unwrap();
+        assert_eq!(board.named("c").group, None);
+        assert_eq!(board.named("c").dark.id, "nord");
+        c.sync();
+        assert_eq!(c.wears(), ["nord"; 2]);
+
+        let whole = hub.hub.board().unwrap();
+        change(&mut hub, |board| Change::Split(board.groups[0].id.clone()));
+        let board = hub.hub.board().unwrap();
+        assert!(board.groups.is_empty());
+        b.sync();
+        assert_eq!(b.wears(), ["nord"; 2]);
+        change(&mut hub, |_| Change::Back(whole.clone()));
+        assert_eq!(hub.hub.board().unwrap(), whole);
+    }
+
+    #[test]
+    fn the_hub_can_be_grouped_itself() {
+        let desk = Desk::new("itself");
+        let [mut hub, mut a] = ["hub", "a"].map(|name| desk.sharing(name));
+        a.settings.choose("nord");
+        a.sync();
+        let before = hub.hub.board().unwrap();
+        change(&mut hub, |board| group(board, "hub", "a"));
+        assert_eq!(hub.wears(), ["nord"; 2]);
+        change(&mut hub, |_| Change::Back(before));
+        assert_ne!(hub.wears(), ["nord"; 2]);
+    }
+
+    #[test]
+    fn the_hub_names_a_group() {
+        let desk = Desk::new("called");
+        let [mut hub, mut a, _b] = ["hub", "a", "b"].map(|name| desk.sharing(name));
+        change(&mut hub, |board| group(board, "a", "b"));
+        let before = hub.hub.board().unwrap();
+        change(&mut hub, |board| Change::Name {
+            group: board.groups[0].id.clone(),
+            name: " Writing ".to_owned(),
+        });
+        assert_eq!(hub.hub.board().unwrap().groups[0].name, "Writing");
+        a.sync();
+        assert_eq!(a.hub.places()[0].name, "Writing");
+        change(&mut hub, |_| Change::Back(before));
+        assert_eq!(hub.hub.board().unwrap().groups[0].name, "");
+    }
+
+    #[test]
+    fn an_app_alone_keeps_its_own_when_both_changed() {
+        let desk = Desk::new("both");
+        let [mut hub, mut a, _b] = ["hub", "a", "b"].map(|name| desk.sharing(name));
+        let before = hub.hub.board().unwrap();
+        change(&mut hub, |board| group(board, "a", "b"));
+        change(&mut hub, |_| Change::Back(before));
+        let mut json = desk.json();
+        let program = desk.0.join("programs/a");
+        let nord = write(Theme::by_id("nord").unwrap());
+        json["apps"][program.to_str().unwrap()]["wears"] =
+            serde_json::json!({ "light": nord, "dark": nord });
+        fs::write(desk.folder().join("hub.json"), json.to_string()).unwrap();
+        a.settings.choose("dracula");
+        a.sync();
+        assert_eq!(a.wears(), ["dracula"; 2]);
+        assert_eq!(hub.hub.board().unwrap().named("a").dark.id, "dracula");
     }
 
     #[test]

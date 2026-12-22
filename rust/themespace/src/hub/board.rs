@@ -1,0 +1,216 @@
+//! Everything in the folder at once, and moving any app: what the hub's window does.
+use super::*;
+
+/// Every app that shares its themes, and their groups.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Board {
+    pub apps: Vec<BoardApp>,
+    pub groups: Vec<BoardGroup>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoardApp {
+    /// The path of its program, which tells it from the others.
+    pub program: String,
+    pub name: String,
+    pub group: Option<String>,
+    /// What it wears, or puts on when it next opens.
+    pub light: Theme,
+    pub dark: Theme,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoardGroup {
+    pub id: String,
+    /// What someone called it, or nothing.
+    pub name: String,
+    pub light: Theme,
+    pub dark: Theme,
+}
+
+/// Something to change on the [`Board`]. What's gone by then is skipped.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Change {
+    /// Puts one app in another's group, or starts one. It takes what they wear.
+    Group {
+        app: String,
+        with: String,
+    },
+    /// Takes an app out of its group. It keeps what it wears.
+    Out(String),
+    /// Ends a group. Every app keeps what it wears.
+    Split(String),
+    Name {
+        group: String,
+        name: String,
+    },
+    /// Puts the apps whose group changed since then back, in what they wore then.
+    Back(Board),
+}
+
+impl Board {
+    pub fn app(&self, program: &str) -> Option<&BoardApp> {
+        self.apps.iter().find(|app| app.program == program)
+    }
+
+    pub fn group(&self, id: &str) -> Option<&BoardGroup> {
+        self.groups.iter().find(|group| group.id == id)
+    }
+
+    /// The apps in a group, in order.
+    pub fn members<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a BoardApp> {
+        let within = move |app: &&BoardApp| app.group.as_deref() == Some(id);
+        self.apps.iter().filter(within)
+    }
+
+    /// What to call a group: its name, or its apps.
+    pub fn title(&self, id: &str) -> String {
+        match self.group(id) {
+            Some(group) if !group.name.is_empty() => group.name.clone(),
+            _ => listed(
+                &self
+                    .members(id)
+                    .map(|app| app.name.clone())
+                    .collect::<Vec<_>>(),
+            ),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn named(&self, name: &str) -> &BoardApp {
+        self.apps.iter().find(|app| app.name == name).unwrap()
+    }
+}
+
+impl Hub {
+    /// Everything that's in the folder now.
+    pub fn board(&self) -> Result<Board, Error> {
+        Ok(self
+            .open()?
+            .map(|shared| shared.board())
+            .unwrap_or_default())
+    }
+
+    /// Changes the board. The apps follow when they next look, or next open.
+    pub fn change(&mut self, settings: &mut Settings, change: &Change) -> Result<Synced, Error> {
+        let next = settings.clone();
+        self.commit(settings, next, &Move::Change(change))
+    }
+
+    /// Which of the board's apps this is.
+    pub fn program(&self) -> &str {
+        &self.program
+    }
+}
+
+impl Shared {
+    fn board(&self) -> Board {
+        let groups = self.groups.iter().filter_map(|(id, value)| {
+            let Group { name, wears, .. } = read(value)?;
+            let (light, dark) = (wears.light, wears.dark);
+            Some(BoardGroup {
+                id: id.clone(),
+                name,
+                light,
+                dark,
+            })
+        });
+        let groups: Vec<_> = groups.collect();
+        let mut apps: Vec<_> = self
+            .apps
+            .iter()
+            .filter_map(|(program, app)| {
+                let group = groups.iter().find(|g| Some(&g.id) == app.group.as_ref());
+                let Worn { light, dark } = match group {
+                    Some(group) => Worn {
+                        light: group.light.clone(),
+                        dark: group.dark.clone(),
+                    },
+                    None => read(&app.wears)?,
+                };
+                Some(BoardApp {
+                    program: program.clone(),
+                    name: app.name.clone(),
+                    group: group.map(|group| group.id.clone()),
+                    light,
+                    dark,
+                })
+            })
+            .collect();
+        apps.sort_by_key(|app: &BoardApp| (app.name.to_lowercase(), app.program.clone()));
+        Board { apps, groups }
+    }
+
+    pub(super) fn change(&mut self, change: &Change) {
+        match change {
+            Change::Group { app, with } => {
+                if app == with || !self.apps.contains_key(app) {
+                    return;
+                }
+                if let Some(group) = self.group_at(&At::App(with.clone())) {
+                    self.put(app, Some(group), None);
+                }
+            }
+            Change::Out(app) => self.put(app, None, None),
+            Change::Split(id) => {
+                let within = |app: &&SharingApp| app.group.as_ref() == Some(id);
+                let apps = self.apps.iter().filter(|(_, app)| within(app));
+                for app in apps.map(|(program, _)| program.clone()).collect::<Vec<_>>() {
+                    self.put(&app, None, None);
+                }
+            }
+            Change::Name { group, name } => self.call(group, name.trim()),
+            Change::Back(board) => {
+                for group in &board.groups {
+                    if self.groups.contains_key(&group.id) {
+                        self.call(&group.id, &group.name);
+                        continue;
+                    }
+                    let again = Group {
+                        name: group.name.clone(),
+                        wears: Worn {
+                            light: group.light.clone(),
+                            dark: group.dark.clone(),
+                        },
+                        rest: Map::new(),
+                    };
+                    self.groups.insert(group.id.clone(), write(&again));
+                }
+                for app in &board.apps {
+                    let now = self.apps.get(&app.program);
+                    if now.is_some_and(|now| now.group != app.group) {
+                        let wore = Worn {
+                            light: app.light.clone(),
+                            dark: app.dark.clone(),
+                        };
+                        self.put(&app.program, app.group.clone(), Some(&wore));
+                    }
+                }
+            }
+        }
+        self.tidy();
+    }
+
+    /// Moves an app. Without `wears`, it's what it wore in the group it leaves.
+    fn put(&mut self, program: &str, group: Option<String>, wears: Option<&Worn>) {
+        let Some(app) = self.apps.get_mut(program) else {
+            return;
+        };
+        let left = std::mem::replace(&mut app.group, group);
+        if let Some(wears) = wears {
+            app.wears = write(wears);
+        } else if let Some(left) = left.and_then(|id| self.groups.get(&id)) {
+            app.wears = left["wears"].clone();
+        }
+    }
+
+    fn call(&mut self, group: &str, name: &str) {
+        let Some(Value::Object(group)) = self.groups.get_mut(group) else {
+            return;
+        };
+        match name {
+            "" => group.remove("name"),
+            _ => group.insert("name".to_owned(), name.into()),
+        };
+    }
+}

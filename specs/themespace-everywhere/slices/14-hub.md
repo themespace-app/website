@@ -85,6 +85,8 @@ made or read. A developer leaves it out with `hub = None`.
   follows when it next looks, or next opens.
 - An app whose theme changed while it couldn't reach the others leaves its group and keeps its
   theme, if the group's changed too. It says so. Nothing asks which to keep.
+- **An app alone can be given a theme too**, by changing what the folder says it wears. It takes
+  that when it next looks, unless its own changed meanwhile; then its own stays.
 - The same theme *edited* in two places does ask which to keep, as the Companion's sync does.
 - A folder that was deleted takes its groups with it. Every app keeps what it wears.
 
@@ -132,7 +134,26 @@ Decided 2026-12-22. The groups are built, as above; the window isn't.
     itself. A closed app only gets what's accepted.
   - Grouping, moving and adding apps save at once, with Undo.
 
-Order: the window, then Add apps.
+Order: the Board, then Themes with waiting changes, then Add apps, then the account. A tab is
+in the sidebar once it does something.
+
+### The Board, as built
+
+- `themespace hub` opens it. Opening it connects the hub itself, so it's a piece called Hub.
+- Every app that shares its themes is there by itself. One leaves by turning sharing off in
+  its own panel.
+- Pieces and groups stay where they're put. A new one takes the first free place, and what's
+  under a dropped one moves down. **Tidy up** packs them. In a narrow window they're in rows,
+  in the same order, and dragging only groups.
+- Drag an app onto another app or group to group them, or out to take it out. Drag a group
+  by its name to move it. Escape stops a drag.
+- A piece's menu (right-click, Enter, or its **…**) does the same without dragging: group with,
+  take out. A group's menu renames it or splits it up.
+- The last changes can be undone with **Undo** or Ctrl+Z, until an app changes something on
+  the Board itself. An app gets back what it wore.
+- Where things are, and the hub's own theme and light or dark, are in
+  `$XDG_CONFIG_HOME/themespace/hub.json`.
+- It doesn't say which apps are open, or which are light or dark now: the folder doesn't know.
 
 ## Apps we don't make
 
