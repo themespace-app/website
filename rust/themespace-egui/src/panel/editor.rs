@@ -36,8 +36,6 @@ pub(super) struct Editor {
     minimized: Minimized,
     /// A colour that was just picked in the app, to scroll to.
     reveal: Option<&'static str>,
-    /// What the app shows meanwhile.
-    pub worn: Option<Settings>,
     #[cfg(feature = "files")]
     image: Option<Waiting<Option<Vec<u8>>>>,
 }
@@ -60,7 +58,6 @@ impl Editor {
             grown: Glide::at_rest(1.0, GROWING),
             minimized: Minimized::default(),
             reveal: None,
-            worn: None,
             #[cfg(feature = "files")]
             image: None,
         }
@@ -202,7 +199,7 @@ impl AppearancePanel {
         } else {
             editor.reveal = None;
         }
-        watch(ui, rect, &editor, settings);
+        watch(ui, rect, self.colors(ui, settings));
         self.finish(settings, editor, done);
     }
 
@@ -233,7 +230,7 @@ impl AppearancePanel {
         if spot.is_some() {
             ui.ctx().request_repaint();
         }
-        watch(ui, rect, &editor, settings);
+        watch(ui, rect, self.colors(ui, settings));
         self.finish(settings, editor, done);
     }
 
@@ -444,12 +441,11 @@ impl AppearancePanel {
 }
 
 /// Tells the inspector where the editor is, and what the app wears.
-fn watch(ui: &Ui, rect: Rect, editor: &Editor, settings: &Settings) {
+fn watch(ui: &Ui, rect: Rect, colors: Colors) {
     let inspector = ui.ctx().plugin_or_default::<Inspector>();
     let mut inspector = inspector.lock();
     inspector.editor = Some(rect);
-    let worn = editor.worn.as_ref().unwrap_or(settings);
-    inspector.colors = Some(worn.colors(dark_or_light(ui)));
+    inspector.colors = Some(colors);
 }
 
 /// What it is, and the buttons for how much of the window it takes. Dragging it

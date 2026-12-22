@@ -5,8 +5,8 @@ use egui::{
     Sense, Slider, Stroke, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 use themespace::{
-    Appearance, CONTROLS, Color, Colors, Draft, GROUPS, Mode, Pasted, ROLES, Settings, Shade, Tab,
-    Theme, show_code, theme_link, upload_link,
+    Added, Appearance, CONTROLS, Color, Colors, Draft, GROUPS, Mode, Pasted, ROLES, Settings,
+    Shade, Tab, Theme, show_code, theme_link, upload_link,
 };
 
 use crate::{
@@ -32,8 +32,10 @@ mod import;
 mod minimized;
 #[cfg(feature = "online")]
 mod sign_in;
+mod trying;
 
 use editor::Editor;
+use trying::Trying;
 
 /// Cards shown before "Show more".
 const PAGE: usize = 24;
@@ -74,7 +76,10 @@ pub struct AppearancePanel {
     pub login_file: Option<std::path::PathBuf>,
     browser: Option<Browser>,
     editor: Option<Box<Editor>>,
-    /// The app draws the editor itself, with `show_editor`.
+    trying: Option<Trying>,
+    /// What the app shows while someone makes or tries a theme.
+    worn: Option<Settings>,
+    /// The app draws the editor and the bar itself, with `show_editor`.
     floats: bool,
     interface_open: bool,
     message: Option<Message>,
@@ -132,6 +137,8 @@ struct Browser {
     query: String,
     shown: usize,
     import: Option<Import>,
+    /// What a code or link turned out to be.
+    found: Option<Added>,
     /// So typing goes to the search at once.
     focused: bool,
 }
@@ -235,6 +242,8 @@ impl Default for AppearancePanel {
             login_file: Login::file(),
             browser: None,
             editor: None,
+            trying: None,
+            worn: None,
             floats: false,
             interface_open: false,
             message: None,
@@ -262,8 +271,8 @@ impl AppearancePanel {
     /// Draws the panel. When something changed it applies it to the app and
     /// returns `true`, which is when to save `settings`.
     ///
-    /// While someone makes a theme the app wears it. It goes back to its own
-    /// when they cancel, or when neither this nor [`show_editor`](Self::show_editor)
+    /// While someone makes or tries a theme the app wears it. It goes back to its
+    /// own when they cancel or go back, or when neither this nor [`show_editor`](Self::show_editor)
     /// is called anymore.
     pub fn show(&mut self, ui: &mut Ui, settings: &mut Settings) -> bool {
         let before = settings.clone();
@@ -271,7 +280,7 @@ impl AppearancePanel {
         #[cfg(feature = "online")]
         {
             self.came_back(ui);
-            self.finish_lookup(settings);
+            self.finish_lookup();
             self.finish_sign_in(ui);
         }
         #[cfg(feature = "files")]
@@ -290,24 +299,31 @@ impl AppearancePanel {
         } else {
             self.main(ui, settings, &colors);
         }
+        if !self.floats {
+            self.trying_bar(ui, settings, &colors);
+        }
         let changed = *settings != before;
         self.wear(ui, settings, changed);
         changed
     }
 
-    /// Keeps the theme editor over every page while someone makes a theme, so they
-    /// can see it where it's used. Call it every frame, after your pages. Returns
+    /// Keeps the theme editor over every page while someone makes a theme, and the
+    /// bar to keep one they're trying, so they can see it where it's used. Call it every frame, after your pages. Returns
     /// `true` when to save `settings`, as [`show`](Self::show) does.
     ///
-    /// It draws nothing until someone makes or edits a theme.
+    /// It draws nothing until someone makes, edits or tries a theme.
     pub fn show_editor(&mut self, ui: &Ui, settings: &mut Settings) -> bool {
         self.floats = true;
-        if self.editor.is_none() || !self.popup {
+        let editing = self.editor.is_some() && self.popup;
+        if !editing && self.trying.is_none() {
             return false;
         }
         let before = settings.clone();
         let colors = self.colors(ui, settings);
-        self.editor_window(ui, settings, &colors);
+        if editing {
+            self.editor_window(ui, settings, &colors);
+        }
+        self.trying_bar(ui, settings, &colors);
         let changed = *settings != before;
         self.wear(ui, settings, changed);
         changed
@@ -315,26 +331,28 @@ impl AppearancePanel {
 
     /// What the app wears now.
     fn colors(&self, ui: &Ui, settings: &Settings) -> Colors {
-        let worn = self.editor.as_ref().and_then(|e| e.worn.as_ref());
-        worn.unwrap_or(settings).colors(dark_or_light(ui))
+        let worn = self.worn.as_ref().unwrap_or(settings);
+        worn.colors(dark_or_light(ui))
     }
 
-    /// Puts the theme being made on the app, or the chosen ones.
+    /// Puts the theme being made or tried on the app, or the chosen ones.
     fn wear(&mut self, ui: &Ui, settings: &Settings, changed: bool) {
         let ctx = ui.ctx();
-        if let Some(editor) = &mut self.editor {
-            let worn = editor.settings(settings);
+        let editing = self.editor.as_ref().map(|e| e.settings(settings));
+        let trying = || self.trying.as_ref().map(|t| t.settings(ui, settings));
+        if let Some(worn) = editing.or_else(trying) {
             let preview = ctx.plugin_or_default::<Preview>();
             let showing = preview.lock().real.is_some();
-            if !showing || editor.worn.as_ref() != Some(&worn) {
+            if !showing || self.worn.as_ref() != Some(&worn) {
                 crate::apply(ctx, &worn);
-                editor.worn = Some(worn);
+                self.worn = Some(worn);
             }
             let mut preview = preview.lock();
             preview.real = Some(settings.clone());
             preview.drawn = true;
             return;
         }
+        self.worn = None;
         let preview = ctx.plugin_opt::<Preview>();
         let showing = preview.is_some_and(|p| p.lock().real.take().is_some());
         if changed || showing {
@@ -343,8 +361,8 @@ impl AppearancePanel {
     }
 
     fn open_editor(&mut self, draft: Draft, ui: &Ui) {
-        self.browser = None;
-        self.message = None;
+        self.close_browser();
+        self.trying = None;
         self.editor = Some(Box::new(Editor::new(draft, dark_or_light(ui))));
     }
 

@@ -77,6 +77,7 @@ impl AppearancePanel {
                 if back.clicked() {
                     close = !importing || !self.has_more();
                     browser.import = None;
+                    browser.found = None;
                     self.message = None;
                 }
             }
@@ -103,6 +104,9 @@ impl AppearancePanel {
         let Some(browser) = &mut self.browser else {
             return;
         };
+        if browser.found.is_some() {
+            return self.found(ui, settings, colors);
+        }
         if let Some(import) = browser.import.take() {
             return self.import(ui, settings, colors, import, left(ui));
         }

@@ -220,6 +220,11 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained() {
     assert_eq!(h.state().saves, 0, "{:?}", h.state().settings.changes);
     let code = h.state().settings.code("dracula").unwrap().to_owned();
     add(&mut h, &code.to_lowercase());
+    // A code doesn't say what it is, so it shows before the app wears it.
+    assert!(h.query_by_label_contains("By ").is_some() && h.state().saves == 0);
+    click(&mut h, "Choose another");
+    add(&mut h, &code);
+    click(&mut h, "Add");
     h.get_by_label("Now using Dracula.");
     assert!(h.state().settings.uses("dracula", Dark));
     click(&mut h, "Add theme");
@@ -228,6 +233,7 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained() {
     mine.id = "mine".to_owned();
     mine.name = "My own".to_owned();
     add(&mut h, &mine.to_json());
+    click(&mut h, "Keep");
     h.get_by_label("Now using My own.");
     assert_eq!(h.state().settings.added()[0].theme, mine);
     click(&mut h, "Remove My own");
@@ -367,6 +373,93 @@ fn the_app_gets_its_theme_back_when_the_panel_goes_away() {
     h.run();
     assert_eq!(fill(&h), egui::Color32::from_rgb(0x10, 0x20, 0x30));
     assert_eq!(h.state().saves, 0);
+}
+
+/// Pastes a theme's JSON, which the app wears at once.
+fn try_json(h: &mut Harness<'_, App>, theme: &Theme) {
+    press(h, "Add theme");
+    press(h, "Import");
+    type_in(h, "Theme JSON", &theme.to_json());
+    click(h, "Import theme");
+}
+
+fn named(id: &str, name: &str) -> Theme {
+    let mut theme = shipped(id).clone();
+    theme.id = name.to_lowercase();
+    theme.name = name.to_owned();
+    theme
+}
+
+#[test]
+fn pasted_json_is_worn_and_saved_only_when_kept() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.state_mut().floats = true;
+    h.run();
+    let before = h.state().settings.clone();
+    let ember = named("zenburn", "Ember");
+    try_json(&mut h, &ember);
+    assert!(says(&h, "Trying Ember") && !says(&h, "Import a theme"));
+    assert_eq!(fill(&h), background(&ember, Dark));
+    assert!(h.state().settings == before && h.state().saves == 0);
+    // It stays on other pages, and the keyboard is on it.
+    h.state_mut().hidden = true;
+    h.run();
+    assert_eq!(h.state().drawn, background(&ember, Dark));
+    h.key_press(egui::Key::Tab);
+    h.run();
+    assert!(h.get_by_label("Go back").is_focused());
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert!(!says(&h, "Trying Ember"));
+    assert_eq!(fill(&h), background(shipped("comfy"), Dark));
+    assert!(h.state().settings == before && h.state().saves == 0);
+
+    h.state_mut().hidden = false;
+    h.run();
+    try_json(&mut h, &ember);
+    click(&mut h, "Keep");
+    h.get_by_label("Now using Ember.");
+    assert_eq!(h.state().settings.added()[0].theme, ember);
+    assert!(h.state().settings.uses("ember", Dark) && h.state().saves == 1);
+    assert_eq!(fill(&h), background(&ember, Dark));
+}
+
+/// Its only half shows, and keeping it keeps exactly that.
+#[test]
+fn a_dark_theme_turns_a_light_app_dark_while_its_tried() {
+    let mut h = harness(Mode::Light, 1200.0);
+    h.run();
+    let ember = named("zenburn", "Ember");
+    assert!(ember.palette(Light).is_none());
+    try_json(&mut h, &ember);
+    assert_eq!(fill(&h), background(&ember, Dark));
+    assert_eq!(h.state().settings.mode, Mode::Light);
+    click(&mut h, "Go back");
+    assert_eq!(fill(&h), background(shipped("comfy"), Light));
+    try_json(&mut h, &ember);
+    click(&mut h, "Keep");
+    assert_eq!(h.state().settings.mode, Mode::Dark);
+    assert_eq!(fill(&h), background(&ember, Dark));
+}
+
+#[test]
+fn using_or_making_another_theme_ends_the_trying() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    let ember = named("zenburn", "Ember");
+    try_json(&mut h, &ember);
+    click(&mut h, "Matcha");
+    assert!(!says(&h, "Trying Ember"));
+    assert_eq!(fill(&h), background(shipped("matcha"), Dark));
+    try_json(&mut h, &ember);
+    click(&mut h, "Create theme");
+    assert!(!says(&h, "Trying Ember"));
+    assert_eq!(fill(&h), background(shipped("matcha"), Dark));
+    // A theme being made isn't lost to one being tried.
+    try_json(&mut h, &ember);
+    assert!(says(&h, "Save or close the theme you're making first."));
+    assert!(!says(&h, "Trying Ember") && says(&h, "Save theme"));
+    assert!(h.state().settings.added().is_empty());
 }
 
 /// On a page without the panel, with the editor open.
@@ -657,7 +750,7 @@ mod files {
         drop_file(&mut h, vec![0xff, 0xfe, 0x00]);
         h.get_by_label("That file isn't a theme. Choose a ThemeSpace JSON file.");
         drop_file(&mut h, nord);
-        h.get_by_label("Now using Nord.");
+        h.get_by_label("Trying Nord");
     }
 
     #[test]
@@ -736,9 +829,13 @@ mod online {
                 let path = first.split(' ').nth(1).unwrap().to_owned();
                 let (status, body) = match path.as_str() {
                     "/api/codes/BBBBBBBC" => (200, entry.clone()),
-                    "/api/codes/KQMXHTZR" if signed_in => {
-                        (200, entry.replace("BBBBBBBC", "KQMXHTZR"))
-                    }
+                    "/api/codes/KQMXHTZR" if signed_in => (
+                        200,
+                        entry.replace(
+                            "\"code\":\"BBBBBBBC\"",
+                            r#""access":"private","code":"KQMXHTZR""#,
+                        ),
+                    ),
                     "/api/auth/device/code" => (
                         200,
                         format!(
@@ -872,7 +969,10 @@ mod online {
             wait_for(&mut h, then);
         };
         add("BBBB-BBBD", "No shared theme has the code BBBB-BBBD.");
-        add("bbbb-bbbc", "Now using Shared one.");
+        add("bbbb-bbbc", "By Ada");
+        press(&mut h, "Add");
+        h.run();
+        h.get_by_label("Now using Shared one.");
         assert!(h.state().settings.uses("shared", Light));
         assert_eq!(
             *asked.lock().unwrap(),
@@ -923,7 +1023,11 @@ mod online {
             click(&mut h, "Import");
             type_in(&mut h, "Theme code or link", link);
             press(&mut h, "Import theme");
-            wait_for(&mut h, &format!("Now using {name}."));
+            wait_for(&mut h, "Try it");
+            click(&mut h, "Try it");
+            h.get_by_label(&format!("Trying {name}"));
+            click(&mut h, "Keep");
+            h.get_by_label(&format!("Now using {name}."));
         }
         assert_eq!(
             *asked.lock().unwrap(),
@@ -1021,8 +1125,12 @@ mod online {
         );
         h.get_by_label("No shared theme has the code KQMX-HTZR.");
         press(&mut h, "Sign in");
-        wait_for(&mut h, "Now using Shared one.");
+        wait_for(&mut h, "Try it");
+        press(&mut h, "Try it");
+        assert_eq!(h.state().saves, 0);
+        press(&mut h, "Keep");
         assert_eq!(h.state().settings.code("shared"), Some("KQMXHTZR"));
+        assert!(h.state().settings.added()[0].private);
         assert!(h.state().saves > 0);
         let expected = [
             "/api/codes/KQMXHTZR",
@@ -1179,6 +1287,7 @@ mod online {
         let link = upload_link("https://themespace.app", &mine);
         type_in(&mut h, "Theme code or link", &link);
         click(&mut h, "Import theme");
+        click(&mut h, "Add");
         h.get_by_label("Now using Carried.");
         click(&mut h, "Copy Carried as JSON");
         h.get_by_label("Copied Carried as JSON.");
@@ -1235,8 +1344,13 @@ fn pictures() {
         type_in(&mut h, "Theme code or link", "hello");
         click(&mut h, "Import theme");
         save(&mut h, &format!("{name}-wrong"));
-        click(&mut h, "Cancel");
-        click(&mut h, "Close");
+        let code = h.state().settings.code("nord").unwrap().to_owned();
+        type_in(&mut h, "Theme code or link", &code);
+        click(&mut h, "Import theme");
+        save(&mut h, &format!("{name}-found"));
+        click(&mut h, "Try it");
+        save(&mut h, &format!("{name}-trying"));
+        click(&mut h, "Go back");
         click(&mut h, "Create theme");
         save(&mut h, &format!("{name}-create"));
         click(&mut h, "Advanced");
@@ -1273,6 +1387,13 @@ fn pictures() {
     h.set_size(egui::vec2(420.0, 900.0));
     h.run();
     save(&mut h, "narrow");
+    let long = named(
+        "nord",
+        "A name that goes on for much longer than the window is wide",
+    );
+    try_json(&mut h, &long);
+    save(&mut h, "narrow-trying");
+    click(&mut h, "Go back");
     click(&mut h, "Add theme");
     save(&mut h, "narrow-all");
     click(&mut h, "Close");

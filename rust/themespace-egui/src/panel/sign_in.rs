@@ -15,7 +15,7 @@ impl AppearancePanel {
         self.lookup = Some((wanted, answer));
     }
 
-    pub(super) fn finish_lookup(&mut self, settings: &mut Settings) {
+    pub(super) fn finish_lookup(&mut self) {
         let Some((wanted, answer)) = &self.lookup else {
             return;
         };
@@ -23,13 +23,14 @@ impl AppearancePanel {
             return;
         };
         self.lookup = None;
-        // Someone who left the page still gets the theme they asked for.
         self.message = Some(match (answer, wanted) {
             (Ok(Opened::Theme(found)), _) => {
-                let id = settings.insert_found(*found);
-                settings.choose(&id);
-                self.browser = None;
-                added(settings, &id)
+                // Someone who left the page still gets the theme they asked for.
+                return self.show_found(Added {
+                    theme: found.theme,
+                    code: Some(found.code),
+                    private: found.private,
+                });
             }
             (Ok(_), Wanted::Published(_)) => {
                 Message::Problem("That theme isn't public anymore.".to_owned())

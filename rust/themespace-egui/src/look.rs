@@ -122,6 +122,13 @@ pub(crate) fn primary<'a>(colors: &Colors, icon: Icon, text: &'a str) -> Button<
         .stroke(Stroke::NONE)
 }
 
+/// The same without an icon.
+pub(crate) fn primary_words<'a>(colors: &Colors, text: &'a str) -> Button<'a> {
+    Button::new(RichText::new(text).color(color32(colors.accent_foreground)))
+        .fill(color32(colors.accent_fill))
+        .stroke(Stroke::NONE)
+}
+
 /// Only an icon. `hint` says what it does, and `name` also to what.
 pub(crate) fn icon_button(ui: &mut Ui, icon: Icon, hint: &str, name: &str) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(23.0), Sense::click());

@@ -152,6 +152,7 @@ impl AppearancePanel {
         self.message = None;
         match act {
             Act::Use(appearance) => {
+                self.trying = None;
                 // A published one is kept here once someone uses it.
                 let id = match settings.find(&theme.id) {
                     Some(same) if same == theme => theme.id.clone(),
@@ -202,6 +203,31 @@ impl AppearancePanel {
             }
         }
     }
+}
+
+/// A theme someone brought: its circles, name and author.
+pub(super) fn found(ui: &mut Ui, theme: &Theme) {
+    let size = 72.0;
+    look::card(ui).inner_margin(16.0).show(ui, |ui| {
+        ui.vertical_centered(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            let has: Vec<Appearance> = [Appearance::Light, Appearance::Dark]
+                .into_iter()
+                .filter(|a| theme.palette(*a).is_some())
+                .collect();
+            let width = has.len() as f32 * (size + 8.0) - 8.0;
+            let (row, _) = ui.allocate_exact_size(vec2(width, size), Sense::hover());
+            for (i, appearance) in has.into_iter().enumerate() {
+                let left = row.left() + i as f32 * (size + 8.0);
+                let area = Rect::from_min_size(pos2(left, row.top()), vec2(size, size));
+                picture::circle(ui.painter(), area, theme, appearance);
+            }
+            ui.add_space(8.0);
+            ui.add(egui::Label::new(look::strong(&theme.name)).truncate());
+            let by = RichText::new(format!("By {}", theme.author)).small().weak();
+            ui.add(egui::Label::new(by).truncate());
+        });
+    });
 }
 
 /// Keeps a theme from ThemeSpace in this app. Returns the ID it has here.

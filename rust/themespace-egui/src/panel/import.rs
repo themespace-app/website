@@ -162,14 +162,74 @@ impl AppearancePanel {
         }
     }
 
-    /// Adds what was pasted: a code, a link, or a theme's JSON.
+    /// Shows what a code or link holds before the app wears it.
+    pub(super) fn show_found(&mut self, added: Added) {
+        if self.browser.is_none() {
+            self.open_browser();
+        }
+        if let Some(browser) = &mut self.browser {
+            browser.import.get_or_insert_default();
+            browser.found = Some(added);
+        }
+    }
+
+    /// The card of a theme someone brought, before they decide.
+    pub(super) fn found(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
+        let found = self.browser.as_ref().and_then(|b| b.found.clone());
+        let Some(found) = found else {
+            return;
+        };
+        if self.message.is_some() {
+            self.say(ui);
+            ui.add_space(6.0);
+        }
+        card::found(ui, &found.theme);
+        ui.add_space(12.0);
+        look::actions(ui, |ui| {
+            if ui.add(look::primary_words(colors, "Try it")).clicked() {
+                self.try_on(found);
+            } else if ui.add(look::button(icon::ADD, "Add")).clicked() {
+                let id = settings.insert_all(vec![found]).remove(0);
+                settings.choose(&id);
+                self.use_added(settings, &id);
+            } else if ui.button("Choose another").clicked() {
+                self.message = None;
+                if let Some(browser) = &mut self.browser {
+                    browser.found = None;
+                }
+            }
+        });
+    }
+
+    /// Adds a file's themes, without trying one first.
+    #[cfg(feature = "files")]
+    pub(super) fn add_all(&mut self, ui: &Ui, settings: &mut Settings, file: &str) {
+        match Pasted::read(file) {
+            Ok(Pasted::Theme(theme)) => {
+                let id = settings.add(*theme, None);
+                self.use_added(settings, &id);
+            }
+            _ => self.add(ui, settings, file),
+        }
+    }
+
+    /// Brings in what was pasted: a code, a link, or a theme's JSON.
     pub(super) fn add(&mut self, ui: &Ui, settings: &mut Settings, entry: &str) {
         let _ = ui;
+        let brought = |theme: Theme, code| Added {
+            theme,
+            code,
+            private: false,
+        };
         let problem = match Pasted::read(entry) {
             Err(error) => error.to_string(),
             Ok(Pasted::Theme(theme)) => {
-                let id = settings.add(*theme, None);
-                return self.use_added(settings, &id);
+                let added = brought(*theme, None);
+                // A link doesn't say what it holds, so its card shows first.
+                return match entry.trim_start().starts_with('{') {
+                    true => self.try_on(added),
+                    false => self.show_found(added),
+                };
             }
             Ok(Pasted::Themes(themes)) if themes.is_empty() => {
                 "This file has no themes.".to_owned()
@@ -188,8 +248,7 @@ impl AppearancePanel {
             }
             Ok(Pasted::Code(code)) => {
                 if let Some(theme) = Theme::by_code(&code) {
-                    settings.choose(&theme.id);
-                    return self.use_added(settings, &theme.id);
+                    return self.show_found(brought(theme.clone(), Some(code)));
                 }
                 #[cfg(feature = "online")]
                 if self.online {
@@ -213,6 +272,7 @@ impl AppearancePanel {
 
     fn use_added(&mut self, settings: &Settings, id: &str) {
         self.browser = None;
+        self.trying = None;
         self.message = Some(added(settings, id));
     }
 }

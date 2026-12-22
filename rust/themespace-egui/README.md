@@ -24,7 +24,7 @@ impl App {
     /// Every frame, after your pages.
     fn over_every_page(&mut self, ui: &mut egui::Ui) {
         if self.panel.show_editor(ui, &mut self.settings) {
-            // Someone saved a theme. Save `self.settings`.
+            // Someone saved or kept a theme. Save `self.settings`.
         }
     }
 }
@@ -32,11 +32,14 @@ impl App {
 
 The panel shows the catalogue's first six themes and the ones someone added or is
 using. "Add theme" opens the rest, and "Import" there takes a theme's code or link,
-a file or pasted JSON. "Create theme" starts from the theme in use or an image, and
+a file or pasted JSON. The app wears one from JSON at once, and a code or link shows
+the theme first; either way nothing is saved until someone presses **Keep** or
+**Add**. "Create theme" starts from the theme in use or an image, and
 the whole app wears the new theme until it's saved or cancelled.
 
 The editor sits in the bottom right corner, and `show_editor` keeps it there while
-people visit your other pages to see the theme. It can fill the window, or be
+people visit your other pages to see the theme. It does the same for the bar that
+keeps a theme they're trying. It can fill the window, or be
 minimized to a brush in the corner. **Inspect** lets them click something in your app to find its colour. That
 works for anything egui draws in a colour of the theme. Without `show_editor` the
 editor closes up when your settings page does, and is there again when it returns.

@@ -222,7 +222,7 @@ impl AppearancePanel {
         if let Some(answer) = self.opening.as_ref().and_then(Waiting::take) {
             self.opening = None;
             match answer {
-                Ok(Some(text)) => self.add(ui, settings, &text),
+                Ok(Some(text)) => self.add_all(ui, settings, &text),
                 Ok(None) => {}
                 Err(error) => self.message = Some(Message::Problem(error.to_string())),
             }
