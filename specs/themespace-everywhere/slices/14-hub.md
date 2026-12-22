@@ -104,8 +104,14 @@ Decided 2026-12-22, replacing the one linked group above. Not built yet.
   above it, one at a time, because each changes what clicking a theme does:
   - **Set for a group**: pick a group or app, then click a theme's name for both modes or one
     half for just that mode.
-  - **Try it on**: pick a theme, then point at an app to see it there. Clicking puts it on; by
-    touch, a tap shows it and Keep puts it on. **Put on**, on any theme, opens this.
+  - **Preview**: pick a theme, then point at an app to see its picture wear it. Only pictures
+    in the hub change; clicking holds one, with Clear and Put on.
+- **Putting a theme on is for now until Apply.** Set for a group, and Put on wherever it
+  appears, change the real apps at once but save nothing. A bar stays on every tab with **Go
+  back** and **Apply**. Several groups can be trying at once; both buttons act on all of them,
+  Go back returns to what was last saved, and undoing an Apply is one step. Closing the hub
+  without applying goes back, and so must an app that finds the hub gone. A closed app only
+  gets what's applied. Dropping a theme on the Board still saves at once, with Undo.
 
 Order: groups in the folder and both panels, the window, then Add apps.
 
