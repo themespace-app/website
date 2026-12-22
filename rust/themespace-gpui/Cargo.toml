@@ -15,8 +15,12 @@ default = ["files"]
 online = ["themespace/online"]
 # Making a theme from an image.
 files = ["image/gif", "image/jpeg", "image/png", "image/webp"]
+# Inspect in the theme editor. GPUI lets an app read what it drew only with its
+# benchmark support, which brings its profiler and criterion.
+inspect = ["dep:gpui"]
 
 [dependencies]
+gpui = { version = "0.3", default-features = false, features = ["bench-support"], optional = true }
 gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component"] }
 image = { version = "0.25", default-features = false }
 serde_json = "1"
@@ -29,14 +33,14 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 
 [[example]]
 name = "demo"
-required-features = ["online"]
+required-features = ["inspect", "online"]
 
 # Draws the panel offscreen; run by hand (see the file).
 [[test]]
 name = "pictures"
 path = "tests/pictures.rs"
 harness = false
-required-features = ["online"]
+required-features = ["inspect", "online"]
 test = false
 
 # Its own workspace: see ../Cargo.toml.

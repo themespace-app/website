@@ -1,11 +1,13 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui_kit::{
-    AnyWindowHandle, AppContext as _, Bounds, ClipboardItem, Context, Entity, IntoElement,
-    ParentElement as _, Pixels, Point, Render, Styled as _, TestAppContext, Window, WindowBounds,
+    AnyWindowHandle, AppContext as _, Bounds, ClipboardItem, Context, Entity,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Render, Role,
+    StatefulInteractiveElement as _, Styled as _, TestAppContext, Window, WindowBounds,
     WindowOptions,
+    base::TestSupportExt as _,
     component::{ActiveTheme as _, Root, ThemeMode, button::Button},
-    div, point, px, size,
+    div, point, px, rgb, size,
     test::{TestQueryExt as _, TestWindowExt as _},
 };
 use themespace_gpui::{
@@ -39,11 +41,24 @@ impl Render for Host {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.settings {
             true => div().child(self.panel.clone()),
-            false => div().child(Button::new("elsewhere").label("Elsewhere").on_click(
-                cx.listener(|this, _, _, _| {
-                    this.pressed.set(this.pressed.get() + 1);
-                }),
-            )),
+            false => {
+                // Text isn't drawn in these tests; tests/pictures.rs points at some.
+                let dot = |label: &'static str, color: gpui_kit::Hsla| {
+                    let dot = div().id(label).role(Role::Image).aria_label(label);
+                    dot.size(px(20.)).bg(color).test_support()
+                };
+                div()
+                    .child(
+                        Button::new("elsewhere")
+                            .outline()
+                            .label("Elsewhere")
+                            .on_click(cx.listener(|this, _, _, _| {
+                                this.pressed.set(this.pressed.get() + 1);
+                            })),
+                    )
+                    .child(dot("Went wrong", cx.theme().danger))
+                    .child(dot("Its own", rgb(0x12_ff_e3).into()))
+            }
         };
         let editor = self
             .floats
@@ -171,12 +186,37 @@ impl App {
     fn named(&self, cx: &mut TestAppContext) -> Vec<&'static str> {
         cx.update_window(self.window, |_, window, cx| {
             window.render_frame(cx);
-            ["Open", "Expand", "Close"]
+            ["Open", "Inspect", "Expand", "Close"]
                 .into_iter()
                 .filter(|name| !window.find_all(name_id(name)).is_empty())
                 .collect()
         })
         .unwrap()
+    }
+    /// What the editor's title says while it shows where a colour is used.
+    #[cfg(feature = "inspect")]
+    fn inspecting(&self, cx: &mut TestAppContext) -> String {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            let found = window.find_all("themespace-inspecting");
+            let label = found.first().and_then(|found| found.label());
+            label.unwrap_or_default().to_string()
+        })
+        .unwrap()
+    }
+    fn point_at(&self, to: Point<Pixels>, cx: &mut TestAppContext) {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.dispatch_event(
+                gpui_kit::PlatformInput::MouseMove(gpui_kit::MouseMoveEvent {
+                    position: to,
+                    ..Default::default()
+                }),
+                cx,
+            );
+        })
+        .unwrap();
+        cx.run_until_parked();
     }
     fn press(&self, keys: &str, cx: &mut TestAppContext) {
         cx.update_window(self.window, |_, window, cx| window.press(keys, cx))
@@ -573,7 +613,11 @@ fn a_tap_stretches_the_circle_and_one_elsewhere_closes_it(cx: &mut TestAppContex
     let brush = app.bounds("Open theme editor", cx).center();
     tap(brush, cx);
     assert!(app.shows("Close", cx) && !app.shows("Name", cx));
-    assert_eq!(app.named(cx), ["Open", "Expand", "Close"]);
+    let all = match cfg!(feature = "inspect") {
+        true => vec!["Open", "Inspect", "Expand", "Close"],
+        false => vec!["Open", "Expand", "Close"],
+    };
+    assert_eq!(app.named(cx), all);
     tap(point(px(300.), px(500.)), cx);
     assert!(!app.shows("Close", cx), "a tap elsewhere closes it");
     tap(brush, cx);
@@ -602,28 +646,14 @@ fn the_circle_stretches_under_the_pointer_to_show_its_buttons(cx: &mut TestAppCo
             .advance_clock(std::time::Duration::from_secs(1));
         cx.run_until_parked();
     };
-    let point_at = |to: Point<Pixels>, cx: &mut TestAppContext| {
-        cx.update_window(app.window, |_, window, cx| {
-            window.render_frame(cx);
-            window.dispatch_event(
-                gpui_kit::PlatformInput::MouseMove(gpui_kit::MouseMoveEvent {
-                    position: to,
-                    ..Default::default()
-                }),
-                cx,
-            );
-        })
-        .unwrap();
-        cx.run_until_parked();
-    };
     let away = point(px(300.), px(300.));
     app.click("Minimize", cx);
-    point_at(away, cx);
+    app.point_at(away, cx);
     settle(cx);
     assert!(!app.shows("Expand", cx) && !app.shows("Close", cx));
     let brush = app.bounds("Open theme editor", cx);
 
-    point_at(brush.center(), cx);
+    app.point_at(brush.center(), cx);
     assert!(app.shows("Open theme editor", cx));
     settle(cx);
     let close = app.bounds("Close", cx);
@@ -633,17 +663,17 @@ fn the_circle_stretches_under_the_pointer_to_show_its_buttons(cx: &mut TestAppCo
         "the brush stays put"
     );
     // The pointer can reach the furthest button without it closing.
-    point_at(close.center(), cx);
+    app.point_at(close.center(), cx);
     settle(cx);
     assert_eq!(app.bounds("Close", cx), close);
     assert_eq!(app.named(cx), ["Close"], "only what's under the pointer");
 
-    point_at(away, cx);
+    app.point_at(away, cx);
     app.shows("Close", cx);
     settle(cx);
     assert!(!app.shows("Close", cx), "it closes when the pointer leaves");
 
-    point_at(brush.center(), cx);
+    app.point_at(brush.center(), cx);
     app.shows("Close", cx);
     settle(cx);
     app.click("Expand", cx);
@@ -662,12 +692,91 @@ fn the_keyboard_reaches_the_minimized_buttons(cx: &mut TestAppContext) {
         assert!(tabs < 20, "the circle never took the focus");
         app.press("tab", cx);
     }
-    // Restore, then Expand.
-    app.press("tab", cx);
-    app.press("tab", cx);
+    // Open and maybe Inspect, then Expand.
+    for _ in 0..if cfg!(feature = "inspect") { 3 } else { 2 } {
+        app.press("tab", cx);
+    }
     assert!(app.shows("Close", cx));
     app.press("enter", cx);
     assert!(app.shows("Back to the corner", cx));
+}
+
+#[cfg(feature = "inspect")]
+#[gpui_kit::test]
+fn a_colour_can_be_found_by_clicking_the_app(cx: &mut TestAppContext) {
+    let app = elsewhere(cx);
+    let click_at = |at: Point<Pixels>, cx: &mut TestAppContext| {
+        app.point_at(at, cx);
+        app.drag(at, at, cx);
+    };
+    let pressed = |cx: &TestAppContext| app.host.read_with(cx, |host, _| host.pressed.get());
+    let beside = |bounds: Bounds<Pixels>, x: f32| point(bounds.left() + px(x), bounds.center().y);
+
+    app.click("Inspect", cx);
+    assert!(app.shows("Click something to find its color", cx));
+    // Something the theme doesn't decide leaves them choosing.
+    let own = app.bounds("Its own", cx);
+    app.point_at(beside(own, 4.), cx);
+    assert!(app.shows("Not from the theme", cx));
+    click_at(beside(own, 4.), cx);
+    assert!(app.shows("Stop inspecting", cx));
+
+    let wrong = app.bounds("Went wrong", cx);
+    click_at(beside(wrong, 4.), cx);
+    assert_eq!(app.inspecting(cx), "Error · 1 use");
+    assert!(!app.shows("Keywords", cx), "one of the eight");
+
+    app.click("Inspect", cx);
+    let button = app.bounds("Elsewhere", cx);
+    click_at(beside(button, 0.5), cx);
+    let found = app.inspecting(cx);
+    assert!(found.starts_with("Borders · "), "{found}");
+    assert!(app.shows("Keywords", cx), "not one of the eight");
+    let row = app.bounds("Borders", cx);
+    let (top, bottom) = (app.bounds("Minimize", cx), app.bounds("Save theme", cx));
+    assert!(
+        row.top() > top.bottom() + px(20.) && row.bottom() < bottom.top() - px(40.),
+        "{row:?}"
+    );
+    app.click("Inspect", cx);
+    click_at(point(px(200.), px(500.)), cx);
+    let found = app.inspecting(cx);
+    assert!(found.starts_with("Background · "), "{found}");
+    assert_eq!(pressed(cx), 0, "the app never saw those clicks");
+    click_at(button.center(), cx);
+    assert_eq!(pressed(cx), 1, "and sees them again now");
+
+    // A colour's name shows where it's used, and Escape stops choosing.
+    app.click("Background", cx);
+    assert_eq!(app.inspecting(cx), "");
+    app.click("Background", cx);
+    assert_eq!(app.inspecting(cx), found);
+    app.click("Inspect", cx);
+    app.press("escape", cx);
+    assert!(app.shows("Inspect", cx) && app.shows("Save theme", cx));
+}
+
+#[cfg(feature = "inspect")]
+#[gpui_kit::test]
+fn a_colour_can_be_found_while_the_editor_is_minimized(cx: &mut TestAppContext) {
+    let app = elsewhere(cx);
+    cx.update(|cx| cx.set_reduce_motion(true));
+    app.click("Minimize", cx);
+    app.point_at(app.bounds("Open theme editor", cx).center(), cx);
+    app.click("Inspect", cx);
+    let wrong = app.bounds("Went wrong", cx);
+    let wrong = point(wrong.left() + px(4.), wrong.center().y);
+    app.point_at(wrong, cx);
+    assert!(app.shows("Error", cx), "what's under the pointer");
+    assert!(app.shows("Stop inspecting", cx), "it stays stretched");
+    app.drag(wrong, wrong, cx);
+    assert_eq!(app.inspecting(cx), "Error · 1 use");
+    assert!(app.shows("Save theme", cx), "the editor is back");
+
+    // A full page leaves nothing to point at, so it goes back to the corner.
+    app.click("Expand", cx);
+    app.click("Inspect", cx);
+    assert!(app.shows("Expand", cx) && app.shows("Stop inspecting", cx));
 }
 
 #[cfg(feature = "files")]

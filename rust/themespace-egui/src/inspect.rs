@@ -6,14 +6,12 @@ use egui::{
     epaint::{ClippedShape, ColorMode},
     pos2, vec2,
 };
-use themespace::{Colors, GROUPS, Shade};
+use themespace::{Color, Colors, Shade, Use};
 
 use crate::color32;
 
 /// How near a line has to be to the pointer.
 const NEAR: f32 = 3.0;
-/// Rounding, when a see-through colour is worked back.
-const SAME: i32 = 3;
 
 #[derive(Default)]
 pub(crate) struct Inspector {
@@ -192,13 +190,6 @@ fn tag(ui: &Ui, painter: &egui::Painter, rect: Rect, at: Pos2, name: &str, color
     );
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Use {
-    Fill,
-    Line,
-    Text,
-}
-
 /// One coloured thing that was drawn.
 struct Drawn {
     rect: Rect,
@@ -362,51 +353,8 @@ fn each(shape: &Shape, at: Option<Pos2>, found: &mut dyn FnMut(Drawn)) {
     }
 }
 
-/// Where to look first, since a theme can use one colour for several things.
-fn usual(how: Use) -> &'static [&'static str] {
-    match how {
-        Use::Fill => &[
-            "background",
-            "surface",
-            "elevated",
-            "input",
-            "accentFill",
-            "accent",
-            "selection",
-            "hover",
-        ],
-        Use::Line => &["border", "focus", "accent", "muted"],
-        Use::Text => &["foreground", "muted", "accent"],
-    }
-}
-
 /// The theme's colour that something was drawn in.
 fn which(colors: &Colors, drawn: Color32, how: Use) -> Option<&'static Shade> {
     let [r, g, b, _] = drawn.to_srgba_unmultiplied();
-    let drawn = [r, g, b].map(i32::from);
-    let theme: Vec<(String, [i32; 3])> = colors
-        .iter()
-        .map(|(name, c)| (name, [c.r, c.g, c.b].map(i32::from)))
-        .collect();
-    let apart = |a: [i32; 3], b: [i32; 3]| (0..3).map(|i| (a[i] - b[i]).abs()).max().unwrap_or(0);
-    let all = || GROUPS.iter().flat_map(|group| group.shades);
-    let named = |name: &str| all().find(|shade| shade.name == name);
-    let is = |shade: &&Shade| {
-        let mut same = theme.iter().filter(|(name, _)| name == shade.name);
-        same.any(|(_, color)| apart(*color, drawn) <= SAME)
-    };
-    let usual = usual(how).iter().filter_map(|name| named(name));
-    if let Some(shade) = usual.chain(all()).find(is) {
-        return Some(shade);
-    }
-    // Buttons and cards are the background with a little of the text in it.
-    let of = |c: themespace::Color| [c.r, c.g, c.b].map(i32::from);
-    let (back, text) = (of(colors.background), of(colors.foreground));
-    let mixed = (0..=30).any(|step| {
-        let mix = |i: usize| back[i] + (text[i] - back[i]) * step / 100;
-        apart([mix(0), mix(1), mix(2)], drawn) <= SAME
-    });
-    (how == Use::Fill && mixed)
-        .then(|| named("background"))
-        .flatten()
+    colors.shade_of(Color { r, g, b }, how)
 }

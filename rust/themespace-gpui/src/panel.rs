@@ -35,6 +35,7 @@ mod browse;
 mod card;
 mod editor;
 mod import;
+mod inspector;
 #[cfg(feature = "online")]
 mod sign_in;
 
@@ -663,7 +664,7 @@ fn shown(cx: &App) -> Appearance {
 }
 
 /// Themes hold no transparency, so a picked one is left out.
-fn solid(color: Hsla) -> Color {
+pub(crate) fn solid(color: Hsla) -> Color {
     let c = color.to_rgb();
     let channel = |v: f32| (v * 255.0).round() as u8;
     Color {

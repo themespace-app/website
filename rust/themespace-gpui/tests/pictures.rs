@@ -1,5 +1,5 @@
 //! Draws the panel without opening a window, to look at.
-//! `cargo test --features online --test pictures -- <folder>`
+//! `cargo test --features inspect,online --test pictures -- <folder>`
 fn main() {
     #[cfg(target_os = "linux")]
     linux::run();
@@ -64,6 +64,31 @@ mod linux {
                     window.drag(at, at, cx);
                 })
                 .unwrap();
+        }
+        fn click_point(&mut self, at: Point<Pixels>) {
+            self.cx
+                .update_window(self.window, |_, window, cx| window.drag(at, at, cx))
+                .unwrap();
+        }
+        fn point_at(&mut self, position: Point<Pixels>) {
+            let moved = gpui_kit::MouseMoveEvent {
+                position,
+                ..Default::default()
+            };
+            self.cx
+                .update_window(self.window, |_, window, cx| {
+                    window.dispatch_event(gpui_kit::PlatformInput::MouseMove(moved), cx)
+                })
+                .unwrap();
+            self.settle();
+        }
+        fn bounds(&mut self, label: &str) -> Bounds<Pixels> {
+            self.cx
+                .update_window(self.window, |_, window, cx| {
+                    window.render_frame(cx);
+                    window.find_by_label(label).bounds()
+                })
+                .unwrap()
         }
         fn choose(&mut self, label: &str) {
             self.click(label);
@@ -240,8 +265,21 @@ mod linux {
             picture.choose("Open theme editor");
             picture.settle();
             picture.save(&format!("{name}-stretched"));
-            picture.choose("Open theme editor");
+            // A button's words, the edge of a card, then a heading.
+            picture.choose("Inspect");
+            let create = picture.bounds("Create theme").center();
+            let card = picture.bounds("Matcha").bottom_left();
+            for (part, at) in [
+                ("words", create),
+                ("line", card + point(px(40.), px(0.))),
+                ("heading", point(px(24.), px(30.))),
+            ] {
+                picture.point_at(at);
+                picture.save(&format!("{name}-inspect-{part}"));
+            }
+            picture.click_point(point(px(24.), px(30.)));
             picture.settle();
+            picture.save(&format!("{name}-picked"));
             picture.choose("Expand");
             picture.save(&format!("{name}-full"));
             picture.choose("Back to the corner");

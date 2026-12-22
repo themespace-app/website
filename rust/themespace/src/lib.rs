@@ -6,6 +6,7 @@ mod colors;
 mod controls;
 mod draft;
 mod image;
+mod inspect;
 mod library;
 mod link;
 #[cfg(feature = "online")]
@@ -25,6 +26,7 @@ pub use colors::Colors;
 pub use controls::{CONTROLS, Control, StyleChanges};
 pub use draft::{Draft, GROUPS, Group, ROLES, Role, Shade};
 pub use image::IMAGE_SIDE;
+pub use inspect::Use;
 pub use library::{Tab, read_code, show_code};
 pub use link::{Pasted, theme_link, upload_link};
 pub use settings::{Added, Mode, Settings};

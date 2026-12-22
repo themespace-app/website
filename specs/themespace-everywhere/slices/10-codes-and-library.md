@@ -117,16 +117,18 @@ gpui"), so GPUI follows, then React, which keeps the first layout until then. Af
      also opens it. On a touch screen the first tap stretches it, a second on the
      brush opens the editor, and one elsewhere closes it. The editor comes back
      where it was. With reduced motion it changes at once. Chosen on 2026-12-22
-     over a title bar and a plain circle. egui's has Inspect there too. **Expand**
+     over a title bar and a plain circle. Inspect is there too. **Expand**
      fills the app's window, with a sample of the theme beside every colour, and
      shrinks again.
    - **Inspect** picks a colour by pointing at the app: it outlines what's under
      the pointer and names its colour. A click selects that colour in the panel and
      doesn't reach the app; Escape stops. A selected colour is outlined everywhere
      it's used, with a count. Clicking a colour's name does the same. Something that
-     isn't from the theme says so. GPUI can't do this: it gives an app no way to
-     read what it drew (only its test and benchmark builds can), and its own
-     inspector is a developer tool. So GPUI's editor has no Inspect.
+     isn't from the theme says so. In GPUI it's a build option, `inspect`, off
+     until an app asks for it: GPUI lets an app read what it drew only with its
+     `bench-support` feature, which also brings its profiler and a benchmark
+     library. Without the option there's no Inspect button. GPUI hides the order
+     of shapes drawn as paths, such as charts, so Inspect can't find those.
 4. **Add a theme**: a popup, or in the page when the app sets `popup` to false.
    Search, the tabs **All** (the library and yours), **Mine** and **Explore**
    (what's published; slice 12 says when each shows), and

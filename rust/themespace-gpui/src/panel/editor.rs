@@ -6,8 +6,8 @@ use std::{
 };
 
 use gpui_kit::{
-    Anchor, Bounds, ClickEvent, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point, Size,
-    anchored, canvas,
+    Anchor, Bounds, ClickEvent, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point,
+    ScrollHandle, Size, anchored, canvas,
     component::{
         color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
         input::Input,
@@ -22,7 +22,7 @@ use {
     std::path::PathBuf,
 };
 
-use super::*;
+use super::{inspector::Inspector, *};
 
 const WIDTH: f32 = 400.;
 /// Between the editor and the edges of the app's window.
@@ -31,7 +31,7 @@ const MARGIN: f32 = 16.;
 const CIRCLE: f32 = 56.;
 const GROWING: Duration = Duration::from_millis(220);
 /// How much taller the circle gets when it stretches to show its buttons.
-const STRETCH: f32 = 110.;
+const STRETCH: f32 = 14. + (SPOT + SPOT_GAP) * Spot::ALL.len() as f32;
 /// The buttons there, and the space between them.
 const SPOT: f32 = 28.;
 const SPOT_GAP: f32 = 4.;
@@ -41,6 +41,8 @@ const STRETCHING: Duration = Duration::from_millis(260);
 /// A press sooner than this after the pointer arrives is a tap. Most desktops send
 /// taps as a mouse that moves and presses at once.
 const TAP: Duration = Duration::from_millis(100);
+/// Whether the app was built to say what it drew.
+const INSPECTS: bool = cfg!(feature = "inspect");
 
 /// Fast at first, then settling.
 fn ease(part: f32) -> f32 {
@@ -55,16 +57,22 @@ fn part(start: Instant, now: Instant, whole: Duration) -> f32 {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Spot {
     Open,
+    Inspect,
     Expand,
     Close,
 }
 
 impl Spot {
-    const ALL: [Self; 3] = [Self::Open, Self::Expand, Self::Close];
+    const ALL: &[Self] = match INSPECTS {
+        true => &[Self::Open, Self::Inspect, Self::Expand, Self::Close],
+        false => &[Self::Open, Self::Expand, Self::Close],
+    };
 
-    fn name(self) -> &'static str {
+    fn name(self, picking: bool) -> &'static str {
         match self {
             Self::Open => "Open",
+            Self::Inspect if picking => "Stop inspecting",
+            Self::Inspect => "Inspect",
             Self::Expand => "Expand",
             Self::Close => "Close",
         }
@@ -73,6 +81,7 @@ impl Spot {
     fn icon(self) -> Icon {
         match self {
             Self::Open => icon::open(),
+            Self::Inspect => icon::inspect(),
             Self::Expand => icon::expand(),
             Self::Close => icon::close(),
         }
@@ -113,7 +122,7 @@ impl Stretch {
 
 /// How much of the app's window the editor takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum View {
+pub(super) enum View {
     Corner,
     /// A circle in the corner, wherever it was dragged.
     Minimized,
@@ -144,6 +153,10 @@ pub(super) struct Editor {
     stretched: Option<Instant>,
     /// Whether the buttons were already there when the brush was pressed.
     ready: bool,
+    pub inspector: Inspector,
+    scroll: ScrollHandle,
+    /// The colour to scroll to, once it's drawn.
+    reveal: Option<&'static str>,
     /// Inside the circle, so the keyboard stretches it too.
     focus: FocusHandle,
     /// A picker and a typed code for each colour.
@@ -154,6 +167,16 @@ pub(super) struct Editor {
 }
 
 impl Editor {
+    pub fn view(&self) -> View {
+        self.view
+    }
+
+    /// Scrolls to a colour, which only `advanced` may show.
+    pub fn reveal(&mut self, shade: &Shade, advanced: bool) {
+        self.reveal = Some(shade.name);
+        self.advanced |= advanced;
+    }
+
     fn title(&self) -> &'static str {
         match self.draft.is_edit() {
             true => "Edit theme",
@@ -297,6 +320,9 @@ impl AppearancePanel {
             pointed: None,
             stretched: None,
             ready: false,
+            inspector: Inspector::default(),
+            scroll: ScrollHandle::new(),
+            reveal: None,
             focus: cx.focus_handle(),
             rows,
             #[cfg(feature = "files")]
@@ -313,6 +339,12 @@ impl AppearancePanel {
             let worn = editor.settings(settings(cx));
             crate::wear(&worn, cx);
         }
+    }
+
+    /// The colours the app wears meanwhile.
+    pub(super) fn worn_colors(&self, cx: &App) -> Option<Colors> {
+        let editor = self.editor.as_ref()?;
+        Some(editor.settings(settings(cx)).colors(editor.appearance))
     }
 
     /// Puts the app's own theme back.
@@ -399,6 +431,8 @@ impl AppearancePanel {
                     .into_any_element(),
             );
         }
+        let inspector = self.inspector_layer(window, cx);
+        let editor = self.editor.as_mut()?;
         let now = cx.background_executor().now();
         let tall = CIRCLE + STRETCH * editor.stretch.at(now);
         let grown = editor.grown(now);
@@ -473,17 +507,22 @@ impl AppearancePanel {
             }
             .into_any_element()
         };
+        let editor = deferred(
+            anchored()
+                .anchor(Anchor::BottomRight)
+                .position(corner)
+                .snap_to_window()
+                .child(boxed),
+        )
+        // Over the app's own menus and windows too.
+        .with_priority(1);
         Some(
-            deferred(
-                anchored()
-                    .anchor(Anchor::BottomRight)
-                    .position(corner)
-                    .snap_to_window()
-                    .child(boxed),
-            )
-            // Over the app's own menus and windows too.
-            .with_priority(1)
-            .into_any_element(),
+            // Taking no room in the app's own page.
+            div()
+                .absolute()
+                .children(inspector)
+                .child(editor)
+                .into_any_element(),
         )
     }
 
@@ -527,11 +566,13 @@ impl AppearancePanel {
         let mut open = 0.;
         let mut named = false;
         let mut pointed = None;
+        let mut picking = false;
         let mut focus = None;
         if let Some(editor) = &mut self.editor {
             let focused =
                 window.last_input_was_keyboard() && editor.focus.contains_focused(window, cx);
-            let to = if editor.hovered || editor.tapped || focused {
+            picking = editor.inspector.picking;
+            let to = if editor.hovered || editor.tapped || focused || picking {
                 1.
             } else {
                 0.
@@ -551,7 +592,7 @@ impl AppearancePanel {
             focus = Some(editor.focus.clone());
         }
         let ring = cx.theme().ring;
-        let spots = if open > 0. { &Spot::ALL[..] } else { &[] };
+        let spots = if open > 0. { Spot::ALL } else { &[] };
         let labels: Vec<_> = spots
             .iter()
             .enumerate()
@@ -568,13 +609,15 @@ impl AppearancePanel {
                         div()
                             .id(SharedString::from(format!(
                                 "themespace-{}-name",
-                                spot.name()
+                                spot.name(false)
                             )))
                             // A finger may land on the name instead.
                             .occlude()
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(move |this, _, _, cx| this.press(spot, cx)),
+                                cx.listener(move |this, _, window, cx| {
+                                    this.press(spot, window, cx)
+                                }),
                             )
                             .px_2()
                             .py(px(3.))
@@ -585,7 +628,7 @@ impl AppearancePanel {
                             .text_color(cx.theme().popover_foreground)
                             .text_xs()
                             .whitespace_nowrap()
-                            .child(spot.name())
+                            .child(spot.name(picking))
                             .test_support(),
                     )
             })
@@ -601,7 +644,7 @@ impl AppearancePanel {
                     div()
                         .id(SharedString::from(format!(
                             "themespace-{}-spot",
-                            spot.name()
+                            spot.name(false)
                         )))
                         .on_hover(cx.listener(move |this, on: &bool, _, cx| {
                             if let Some(editor) = &mut this.editor {
@@ -614,13 +657,16 @@ impl AppearancePanel {
                             }
                         }))
                         .child(
-                            Button::new(spot.name())
+                            Button::new(spot.name(false))
                                 .icon(spot.icon())
                                 .ghost()
                                 .with_size(px(SPOT))
                                 .rounded(px(SPOT / 2.))
-                                .accessibility_label(spot.name())
-                                .on_click(cx.listener(move |this, _, _, cx| this.press(spot, cx))),
+                                .selected(spot == Spot::Inspect && picking)
+                                .accessibility_label(spot.name(picking))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.press(spot, window, cx)
+                                })),
                         )
                 }))
         });
@@ -696,15 +742,16 @@ impl AppearancePanel {
         div().relative().child(pill).children(labels)
     }
 
-    fn press(&mut self, spot: Spot, cx: &mut Context<Self>) {
+    fn press(&mut self, spot: Spot, window: &Window, cx: &mut Context<Self>) {
         match spot {
             Spot::Open => self.set_view(View::Corner, cx),
+            Spot::Inspect => self.toggle_inspect(window, cx),
             Spot::Expand => self.set_view(View::Full, cx),
             Spot::Close => self.cancel(cx),
         }
     }
 
-    fn set_view(&mut self, view: View, cx: &mut Context<Self>) {
+    pub(super) fn set_view(&mut self, view: View, cx: &mut Context<Self>) {
         let animates = !cx.reduce_motion();
         let now = cx.background_executor().now();
         if let Some(editor) = &mut self.editor {
@@ -720,6 +767,10 @@ impl AppearancePanel {
                 editor.pointed = None;
                 editor.stretched = None;
             }
+            if view == View::Full {
+                // The page covers what it outlined.
+                editor.inspector = Inspector::default();
+            }
             editor.view = view;
         }
         cx.notify();
@@ -731,10 +782,7 @@ impl AppearancePanel {
         // Short enough to leave some of the app in view.
         let height =
             (window.viewport_size().height - px(MARGIN * 2. + 120.)).clamp(px(120.), px(460.));
-        let body = v_flex()
-            .id("themespace-edit")
-            .max_h(height)
-            .overflow_y_scrollbar()
+        let content = v_flex()
             .px_4()
             .pt_2()
             .pb_2()
@@ -742,6 +790,22 @@ impl AppearancePanel {
             .child(self.details(cx))
             .child(self.advanced_line(cx))
             .children(self.color_rows(cx));
+        let scroll = self
+            .editor
+            .as_ref()
+            .map(|e| e.scroll.clone())
+            .unwrap_or_default();
+        let body = div()
+            .relative()
+            .child(
+                div()
+                    .id("themespace-edit")
+                    .max_h(height)
+                    .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .child(content),
+            )
+            .vertical_scrollbar(&scroll);
         v_flex()
             .child(div().px_3().py_2().child(bar))
             .child(
@@ -828,19 +892,46 @@ impl AppearancePanel {
             return h_flex().id("themespace-editor-bar");
         };
         let full = editor.view == View::Full;
+        let picking = editor.inspector.picking;
         let (fill, fill_icon, fill_hint) = match full {
             true => (View::Corner, icon::shrink(), "Back to the corner"),
             false => (View::Full, icon::expand(), "Expand"),
         };
+        // While it's being used, the inspector needs the room.
+        let about = match (editor.inspector.selected, editor.inspector.uses.len()) {
+            _ if picking => Some("Click something to find its color".to_owned()),
+            (Some(shade), 1) => Some(format!("{} · 1 use", shade.label)),
+            (Some(shade), uses) => Some(format!("{} · {uses} uses", shade.label)),
+            _ => None,
+        };
+        let inspect = INSPECTS.then(|| {
+            let (label, name, hint) = match picking {
+                true => ("Stop", "Stop inspecting", "Go back to using the app"),
+                false => ("Inspect", "Inspect", "Pick a color from the app"),
+            };
+            Button::new("themespace-inspect")
+                .icon(icon::inspect())
+                .label(label)
+                .ghost()
+                .small()
+                .selected(picking)
+                .tooltip(hint)
+                .accessibility_label(name)
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_inspect(window, cx)))
+        });
         let go = |view: View| cx.listener(move |this: &mut Self, _, _, cx| this.set_view(view, cx));
         let bar = h_flex()
             .id("themespace-editor-bar")
             .min_h(px(28.))
             .gap_2()
-            .child(div().flex_1().min_w_0().child(heading(editor.title())))
+            .child(div().flex_1().min_w_0().truncate().map(|d| match about {
+                Some(about) => d.child(status("themespace-inspecting", about)),
+                None => d.child(heading(editor.title())),
+            }))
             .child(
                 h_flex()
                     .gap_1()
+                    .children(inspect)
                     .child(
                         icon_button("themespace-fold", icon::down(), "Minimize", "Minimize")
                             .on_click(go(View::Minimized)),
@@ -1052,6 +1143,55 @@ impl AppearancePanel {
             )
     }
 
+    /// What a colour is for. Clicking it shows where the app uses it.
+    fn shade_name(&self, shade: &'static Shade, selected: bool, cx: &Context<Self>) -> AnyElement {
+        let corner = self.editor.as_ref().is_some_and(|e| e.view == View::Corner);
+        if !INSPECTS || !corner {
+            return shade.label.into_any_element();
+        }
+        let hint = match selected {
+            true => "Stop showing",
+            false => "Show where it's used",
+        };
+        Button::new(SharedString::from(format!(
+            "themespace-uses-{}",
+            shade.name
+        )))
+        .label(shade.label)
+        .text()
+        .small()
+        .text_color(cx.theme().foreground)
+        .tooltip(hint)
+        .accessibility_label(shade.label)
+        .on_click(cx.listener(move |this, _, _, cx| this.select_shade(shade, cx)))
+        .into_any_element()
+    }
+
+    /// In a row, puts it in the middle of what's in view.
+    fn scroll_here(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let panel = cx.weak_entity();
+        canvas(
+            move |bounds: Bounds<Pixels>, window, cx| {
+                window.defer(cx, move |_, cx| {
+                    let _ = panel.update(cx, |this, cx| {
+                        if let Some(editor) = &mut this.editor {
+                            let scroll = &editor.scroll;
+                            let middle = scroll.bounds().center().y;
+                            let y = scroll.offset().y + middle - bounds.center().y;
+                            let top = y.clamp(-scroll.max_offset().y, px(0.));
+                            scroll.set_offset(point(px(0.), top));
+                            editor.reveal = None;
+                            cx.notify();
+                        }
+                    });
+                });
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full()
+    }
+
     fn color_rows(&self, cx: &mut Context<Self>) -> Vec<Div> {
         let Some(editor) = &self.editor else {
             return Vec::new();
@@ -1062,8 +1202,9 @@ impl AppearancePanel {
             Entity<InputState>,
         )| {
             editor.draft.shade(shade, editor.appearance)?;
-            Some(line(
-                shade.label,
+            let selected = editor.inspector.selected == Some(shade);
+            let shown = line(
+                self.shade_name(shade, selected, cx),
                 h_flex()
                     .gap_2()
                     .child(
@@ -1088,7 +1229,20 @@ impl AppearancePanel {
                                     .small(),
                             ),
                     ),
-            ))
+            );
+            Some(
+                shown
+                    .relative()
+                    .when(selected, |d| {
+                        d.mx(px(-6.))
+                            .px(px(6.))
+                            .rounded(cx.theme().radius)
+                            .bg(cx.theme().foreground.opacity(0.1))
+                    })
+                    .when(editor.reveal == Some(shade.name), |d| {
+                        d.child(self.scroll_here(cx))
+                    }),
+            )
         };
         if editor.advanced {
             let mut rows = Vec::new();
@@ -1256,7 +1410,7 @@ impl AppearancePanel {
 }
 
 /// What something is on the left, and what to do about it on the right.
-fn line(label: &'static str, control: impl IntoElement) -> Div {
+fn line(label: impl IntoElement, control: impl IntoElement) -> Div {
     h_flex()
         .min_h(px(32.))
         .justify_between()

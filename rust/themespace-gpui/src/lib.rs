@@ -4,6 +4,11 @@ mod config;
 #[cfg(feature = "files")]
 mod files;
 mod icon;
+#[cfg(feature = "inspect")]
+mod inspect;
+#[cfg(not(feature = "inspect"))]
+#[path = "no_inspect.rs"]
+mod inspect;
 mod panel;
 mod picture;
 
