@@ -98,11 +98,17 @@ Decided 2026-12-22, replacing the one linked group above. Not built yet.
   where the hub is installed. Sharing works without it.
 - The window's grouping tab is a pinboard: apps are pieces, a group is one plate, and themes
   are dragged up from a shelf. Themes are pictured with light on the left and dark on the
-  right. Tabs run down the left. The mock is `mocks/hub.html`; its Apps, Looks, History and
+  right. Tabs run down the left. The mock is `mocks/hub.html`; its Apps, History and
   Settings tabs are proposals.
 - **The Themes tab is a library**, and each theme has its own page. **Set for a group** folds
   out above it: pick a group or app, then click a theme's name for both modes or one half for
   just that mode.
+- **The hub is an app on its own Board**, so it can wear a theme or join a group. It can't be
+  taken off. Until it's given a theme it wears ThemeSpace's own neutral grays and violet.
+- **A light and dark switch sits at the bottom of the sidebar.** It's for the hub only, since
+  each app chooses for itself. The hub starts out following the computer, and Settings can
+  set it back to that.
+- **Looks** save the whole board, so every group can be switched at once. Built after the rest.
 - **Preview** on a theme makes the hub itself wear it. No app changes, and Stop ends it.
 - **Theme changes wait to be accepted**, like staged changes in Git, wherever they're made:
   Set for a group, Put on, or a theme dropped on the Board. The real apps show a change at
