@@ -80,6 +80,35 @@ then the folder isn't made or read. A developer leaves it out with `hub = None`.
   theme. It says so, and the switch links it again. Nothing asks which to keep.
 - The same theme *edited* in two places does ask which to keep, as the Companion's sync does.
 
+## Next: groups, and a window
+
+Decided 2026-12-22, replacing the one linked group above. Not built yet.
+
+- **Dragging one app onto another makes a group**, as with folders on a phone. There can be
+  many. A group has a name and one pair: a light theme and a dark one. Its apps wear that
+  pair; each still decides for itself whether it's light or dark now.
+- When two apps are combined, the one dropped onto keeps its pair and the other takes it. One
+  dropped onto a group takes the group's. One dragged out keeps what it wears. A group of one
+  is no group.
+- Everything dragging does can be done without it.
+- An app that changed theme while out of touch leaves its group, as it's unlinked now.
+- In an app's own panel, **Link this app** becomes the group it's in.
+- **The hub gets a window**, `themespace hub`, that shows every connected app and its group.
+  **Add apps** there lists what `themespace apps` finds. Each app's panel gets **Open hub**
+  where the hub is installed. Sharing works without it.
+- The window's grouping tab is a pinboard: apps are pieces, a group is one plate, and themes
+  are dragged up from a shelf. Themes are pictured with light on the left and dark on the
+  right. Tabs run down the left. The mock is `mocks/hub.html`; its Apps, Looks, History and
+  Settings tabs are proposals.
+- **The Themes tab is a library**, and each theme has its own page. Two tools fold in and out
+  above it, one at a time, because each changes what clicking a theme does:
+  - **Set for a group**: pick a group or app, then click a theme's name for both modes or one
+    half for just that mode.
+  - **Try it on**: pick a theme, then point at an app to see it there. Clicking puts it on; by
+    touch, a tap shows it and Keep puts it on. **Put on**, on any theme, opens this.
+
+Order: groups in the folder and both panels, the window, then Add apps.
+
 ## Apps we don't make
 
 The hub uses the same code as `themespace apply` for the apps that command themes. VS Code gets
@@ -112,5 +141,5 @@ Themes go up as private.
 
 ## Not in it
 
-A window of its own, an always-running service, and choosing which connected app sees
+An always-running service, and choosing which connected app sees
 which theme. Any program running as the person can read the folder.
