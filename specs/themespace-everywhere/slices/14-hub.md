@@ -105,8 +105,10 @@ Decided 2026-12-22, replacing the one linked group above. Not built yet.
   just that mode.
 - **The hub is an app on its own Board**, so it can wear a theme or join a group. It can't be
   taken off. Until it's given a theme it wears ThemeSpace's own neutral grays and violet.
-- **A light and dark switch sits at the bottom of the sidebar.** It's for the hub only, since
-  each app chooses for itself. The hub starts out following the computer, and Settings can
+- **The sidebar ends with a light and dark switch, Settings, then the account.** The account is
+  a round picture that opens a menu: sign in, or your page, signed-in apps, export, import and
+  sign out. The switch is for the hub only, since each app chooses for
+  itself. The hub starts out following the computer, and Settings can
   set it back to that.
 - **Looks** save the whole board, so every group can be switched at once. Built after the rest.
 - **Preview** on a theme makes the hub itself wear it. No app changes, and Stop ends it.

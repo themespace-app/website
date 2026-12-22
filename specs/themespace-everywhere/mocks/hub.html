@@ -376,13 +376,15 @@ kbd{font:inherit;font-weight:700}
 .lb-info .big{margin:14px 0 0}.lb-info .big+.big{margin:10px 0 13px}
 .lb-acts .key[aria-pressed=true]{background:var(--ink);color:var(--board);box-shadow:none}
 .toast span:last-child{margin-right:7px}
-.rail{grid-column:1;grid-row:1/4;display:flex;flex-direction:column;background:var(--shelf);z-index:11;min-height:0}
-.rail .tabs{flex:1;background:none;padding-bottom:4px}
-.ld{position:relative;width:52px;height:28px;margin:6px auto 14px;border:0;border-radius:14px;padding:0;background:var(--hole);box-shadow:inset 0 0 0 2px var(--line);flex:none}
+.rail{grid-column:1;grid-row:1/4;display:flex;flex-direction:column;gap:4px;padding:12px 8px;background:var(--shelf);z-index:11;min-height:0}
+.rail .tabs{display:contents}.tabs button{order:1}.tabs button:last-child{order:3;margin-top:0}
+.ld{order:2;position:relative;width:52px;height:28px;margin:auto auto 6px;border:0;border-radius:14px;padding:0;background:var(--hole);box-shadow:inset 0 0 0 2px var(--line);flex:none}
 .ld i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--plate);color:var(--ink);display:grid;place-items:center;box-shadow:0 1px 3px #0005;transition:translate .16s}.ld svg{width:14px;height:14px}
 .ld[aria-checked=true] i{translate:24px 0}.ld:disabled{opacity:.5;cursor:default}
-.narrow>.rail{grid-row:4;flex-direction:row;align-items:center}.narrow .rail .tabs{flex-direction:row;gap:0;padding:6px 0 8px 4px;min-width:0}.narrow .tabs button{flex:1;min-width:0;padding:6px 0 4px;font-size:11px;margin:0}.narrow .ld{margin:0 8px 0 4px;width:46px}.narrow .ld[aria-checked=true] i{translate:18px 0}
-@media (max-width:560px){.win>.rail{grid-row:4;flex-direction:row;align-items:center}.win .rail .tabs{flex-direction:row;gap:0;padding:6px 0 8px 4px;min-width:0}.win .tabs button{flex:1;min-width:0;padding:6px 0 4px;font-size:11px;margin:0}.win .ld{margin:0 8px 0 4px;width:46px}.win .ld[aria-checked=true] i{translate:18px 0}}
+.acct{order:4;flex:none;width:38px;height:38px;margin:6px auto 0;border:0;border-radius:50%;padding:0;display:grid;place-items:center;overflow:hidden;background:var(--plate);color:var(--ink2);box-shadow:0 3px 0 var(--side);font-weight:700;font-size:16px}
+.acct:hover{color:var(--ink)}.acct svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}.acct.in{background:var(--yel);color:var(--yelink);box-shadow:0 3px 0 var(--yelside)}
+.narrow>.rail{grid-row:4;flex-direction:row;align-items:center;gap:0;padding:6px 6px 8px 4px}.narrow .tabs button{flex:1;min-width:0;padding:6px 0 4px;font-size:10.5px;margin:0}.narrow .ld{margin:0 3px;width:44px}.narrow .ld[aria-checked=true] i{translate:16px 0}.narrow .acct{margin:0 0 0 3px;width:32px;height:32px}
+@media (max-width:560px){.win>.rail{grid-row:4;flex-direction:row;align-items:center;gap:0;padding:6px 6px 8px 4px}.win .tabs button{flex:1;min-width:0;padding:6px 0 4px;font-size:10.5px;margin:0}.win .ld{margin:0 3px;width:44px}.win .ld[aria-checked=true] i{translate:16px 0}.win .acct{margin:0 0 0 3px;width:32px;height:32px}}
 .li .seg{background:var(--board)}.li>.seg{flex:none;min-width:0}
 /* what isn't saved yet, and what the hub itself is trying */
 .dock{position:absolute;left:calc(50% + 42px);bottom:14px;translate:-50% 0;z-index:39;width:max-content;min-width:min(480px,calc(100% - 110px));max-width:min(620px,calc(100% - 110px));padding:3px 0;border-radius:15px;background:var(--ink);color:var(--board);box-shadow:0 5px 0 #0004,0 12px 30px #0005;font-weight:500}
@@ -417,13 +419,13 @@ kbd{font:inherit;font-weight:700}
 <body>
 <nav class="mock" aria-label="Mock controls, not part of the app"><div id="mScene"></div><div id="mMode"></div><div id="mSize"></div></nav>
 <main class="win" id="win">
-  <div class="rail"><div class="tabs" id="tabs" role="tablist" aria-orientation="vertical" aria-label="Parts of the Hub"></div><button class="ld" id="ld" role="switch" aria-label="Dark mode"><i></i></button></div>
+  <div class="rail"><div class="tabs" id="tabs" role="tablist" aria-orientation="vertical" aria-label="Parts of the Hub"></div><button class="ld" id="ld" role="switch" aria-label="Dark mode"><i></i></button><button class="acct" id="acct" aria-haspopup="menu"></button></div>
   <header>
     <div class="logo"><i></i>Hub</div>
     <button class="key go" id="bAttn" hidden></button>
     <button class="key hide-s" id="bTidy">Tidy up</button>
     <button class="key" id="bAdd">Add apps</button>
-    <button class="key icon" id="bHelp" aria-label="Help and account">?</button>
+    <button class="key icon" id="bHelp" aria-label="Help">?</button>
   </header>
   <div class="board" id="board"><div class="field" id="field"></div></div>
   <div class="page" id="page"></div>
@@ -1121,6 +1123,15 @@ let hubIn=null,hubLook='system';                      // hubLook: 'system', 'lig
 const hubNow=()=>hubLook=='system'?hubDark?'dark':'light':hubLook;
 function wearHub(id){hubIn=id&&T(id)?id:null;toast('');render()}
 $('#ld').onclick=e=>{e.stopPropagation();hubLook=hubNow()=='dark'?'light':'dark';render()};
+/* ---------- the account, at the foot of the sidebar ---------- */
+let account=null;const WHO='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c.6-4.600 3.800-7 8-7s7.400 2.400 8 7"/></svg>';
+function drawAccount(){const b=$('#acct');b.classList.toggle('in',!!account);b.innerHTML=account?esc(account.name[0]):WHO;const t=account?`${account.name}, signed in to ThemeSpace`:'Sign in to ThemeSpace';b.title=t;b.setAttribute('aria-label',t)}
+function signIn(on){account=on?{name:'Robin'}:null;drawAccount();if(tabNow!='board')drawPage();toast(on?'Signed in. Your themes will be on your other computers too.':'Signed out. Your themes stay on this computer.')}
+$('#acct').onclick=e=>{e.stopPropagation();const b=e.currentTarget;if(pop&&pop._acct)return closePop(true);
+  menu(b,account?[`${account.name}, signed in`,{t:'Your page on ThemeSpace',f:()=>toast('This would open your page in the browser.')},{t:'Signed-in apps',f:()=>toast('This would show the apps signed in to your account.')},'Your themes',{t:'Export all',f:()=>toast('This would save all your themes to one file.')},{t:'Import',f:()=>toast('This would take a theme code, link or file.')},'',{t:'Sign out',f:()=>{signIn(false);b.focus()}}].filter(x=>x!==''):['Not signed in. Your themes stay on this computer.',{t:'Sign in with your browser',f:()=>{signIn(true);b.focus()}},{t:'Export all themes',f:()=>toast('This would save all your themes to one file.')}],'Account');
+  pop._acct=true;pop.style.maxWidth='270px';const w=win.getBoundingClientRect(),r=b.getBoundingClientRect(),row=getComputedStyle($('.rail')).flexDirection=='row';
+  if(!row){pop.style.left=$('.rail').offsetWidth+4+'px';pop.style.top=r.bottom-w.top-pop.offsetHeight+'px'}else{pop.style.left=w.width-pop.offsetWidth-8+'px';pop.style.top=$('.rail').getBoundingClientRect().top-w.top-pop.offsetHeight-8+'px'}};
+drawAccount();
 function dressHub(){
   const t=hubIn&&T(hubIn),want=hubNow(),mode=t&&!t[want]?want=='dark'?'light':'dark':want,own=itemOf('hub')?.pair[want];
   const v=t?t[mode]:own?T(own)?.[want]:null;if(!t)hubIn=null;const d=mode=='dark',mix=(a,b,n)=>`color-mix(in oklab,${a},${b} ${n}%)`;
@@ -1156,7 +1167,7 @@ const PAGES={
   return `<div class="ph"><h1>History</h1></div>${LOG.map((l,n)=>`<div class="li"><div><b>${esc(l.m||'Moved something on the board.')}</b><span class="dim">${l.at}</span></div><button class="key small" data-back2="${n}">Go back to before this</button></div>`).join('')||'<p>Everything you or an app changes will be listed here, and you can go back to any point.</p>'}`},
  settings(){
   const r=(h,p,b)=>`<div class="li"><div><b>${h}</b><span class="dim">${p}</span></div>${b}</div>`;
-  return `<div class="ph"><h1>Settings</h1></div>${r('Light or dark','For the Hub only. Your apps each choose for themselves.',`<div class="seg" role="group" aria-label="Light or dark">${[['system','Same as computer'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button data-look2="${k}" aria-pressed="${hubLook==k}">${n}</button>`).join('')}</div>`)}${r('ThemeSpace account','Not signed in. Everything stays on this computer. Sign in to have your themes on your other computers too.','<button class="key small" data-say="This would open the ThemeSpace sign-in page.">Sign in</button>')}${r('Browser','Get the Companion to send a website’s colors to an app, or save them here as a theme.','<button class="key small" data-say="This would open the add-on’s page.">Get the Companion</button>')}${r('Remove the Hub','Puts back every settings file it changed, then uninstalls. Your apps keep working.','<button class="key small" data-say="This would ask first.">Remove</button>')}`}};
+  return `<div class="ph"><h1>Settings</h1></div>${r('Light or dark','For the Hub only. Your apps each choose for themselves.',`<div class="seg" role="group" aria-label="Light or dark">${[['system','Same as computer'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button data-look2="${k}" aria-pressed="${hubLook==k}">${n}</button>`).join('')}</div>`)}${r('ThemeSpace account',account?`Signed in as ${account.name}. Your themes are on your other computers too.`:'Not signed in. Everything stays on this computer. Sign in to have your themes on your other computers too.',`<button class="key small" data-acct>${account?'Sign out':'Sign in'}</button>`)}${r('Browser','Get the Companion to send a website’s colors to an app, or save them here as a theme.','<button class="key small" data-say="This would open the add-on’s page.">Get the Companion</button>')}${r('Remove the Hub','Puts back every settings file it changed, then uninstalls. Your apps keep working.','<button class="key small" data-say="This would ask first.">Remove</button>')}`}};
 function drawPage(){const p=$('#page'),t=p.scrollTop,ae=document.activeElement,q=ae?.id=='lq'?ae.selectionStart:null,fk=p.contains(ae)?ae.dataset.fk:null,keep={};
   $$('[data-keep]',p).forEach(n=>keep[n.dataset.keep]=[n.scrollLeft,n.scrollTop]);const had=$('.fold',p)?.className;
   p.innerHTML=PAGES[tabNow]();p.scrollTop=t;$$('[data-keep]',p).forEach(n=>{const o=keep[n.dataset.keep];if(o)[n.scrollLeft,n.scrollTop]=o});
@@ -1172,6 +1183,7 @@ $('#page').addEventListener('keydown',e=>{if(tabNow!='themes')return;const c=e.t
 $('#page').addEventListener('input',e=>{if(e.target.id=='lq'){lib.q=e.target.value;drawPage();toTop()}if(e.target.id=='lcut'){lib.cut=+e.target.value;$('.lb-win').style.setProperty('--cut',lib.cut+'%')}});
 const snap=()=>JSON.parse(JSON.stringify(S.items.map(({apps,pair,name})=>({apps,pair,name}))));
 $('#page').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button,[data-dress]');if(!b)return;const d=b.dataset;
+ if('acct'in d){signIn(!account);return $('[data-acct]')?.focus()}
  if(d.look2){hubLook=d.look2;render();return $(`[data-look2=${d.look2}]`)?.focus()}
  if(d.dress)return dress(d.dress,d.m);if(d.to)return choose(d.to);if(d.hub)return wearHub(hubIn==d.hub?null:d.hub);
  if(d.tool||'hide'in d){lib.was='set';return setMode(lib.mode?'':'set')}
