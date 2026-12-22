@@ -1483,7 +1483,7 @@ fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
         s.insert(called("nord", "Mine"), None);
     });
     app.click("Other apps", cx);
-    assert!(!app.shows("Link this app", cx));
+    assert!(!app.shows("Group with Paint", cx));
     cx.update(|cx| assert!(settings(cx).find("theirs").is_none()));
     let saves = app.saves.get();
     app.click("Share themes", cx);
@@ -1508,21 +1508,24 @@ fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
         assert!(settings(cx).find("theirs").is_some());
     });
     other.sync();
-    assert!(other.hub.others().is_empty());
+    assert!(other.hub.places().is_empty());
 }
 
 #[gpui_kit::test]
-fn a_linked_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppContext) {
-    let mut other = Elsewhere::new("link");
+fn a_grouped_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppContext) {
+    let mut other = Elsewhere::new("group");
     other.settings.choose("dracula");
-    other.hub.link(&mut other.settings).unwrap();
+    other.sync();
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
     app.click("Other apps", cx);
     app.click("Share themes", cx);
     cx.update(|cx| assert_ne!(cx.theme().background, background("dracula", Dark)));
-    app.click("Link this app", cx);
+    app.click("Group with Paint", cx);
     cx.update(|cx| assert_eq!(cx.theme().background, background("dracula", Dark)));
+    assert!(app.shows("Leave group", cx));
+    other.sync();
+    assert!(other.settings.is_grouped());
 
     app.click("Orchid", cx);
     other.sync();
@@ -1550,13 +1553,20 @@ fn a_linked_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppContex
     other.sync();
     alter(cx, |s| s.choose("gruvbox"));
     cx.update(|cx| {
-        assert!(!settings(cx).is_linked());
+        assert!(!settings(cx).is_grouped());
         assert_eq!(settings(cx).theme(Dark).id, "gruvbox");
     });
-    let why = "This app and the linked ones changed theme while apart. It kept its own, and isn't linked anymore.";
+    let why =
+        "This app and its group changed theme while apart. It kept its own, and left the group.";
     assert!(app.shows(why, cx));
-    app.click("Link this app", cx);
+    app.click("Group with Paint", cx);
     cx.update(|cx| assert_eq!(settings(cx).theme(Dark).id, "nord"));
+    app.click("Leave group", cx);
+    cx.update(|cx| {
+        assert!(!settings(cx).is_grouped());
+        assert_eq!(settings(cx).theme(Dark).id, "nord");
+    });
+    assert!(app.shows("Group with Paint", cx));
 }
 
 #[gpui_kit::test]

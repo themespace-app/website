@@ -5,7 +5,10 @@ use std::{
     time::Duration,
 };
 
-use themespace::{Error, hub::Synced};
+use themespace::{
+    Error,
+    hub::{Place, Synced},
+};
 
 use super::*;
 
@@ -25,7 +28,8 @@ pub(super) struct Sharing {
 /// What someone did in "Other apps".
 enum Did {
     Share(bool),
-    Link(bool),
+    Join(Place),
+    Leave,
     Settle(String, Keep),
 }
 
@@ -89,9 +93,9 @@ impl AppearancePanel {
 
     fn heard(&mut self, done: Result<Synced, Error>) {
         let problem = match done {
-            Ok(Synced { unlinked: false }) => return,
-            Ok(Synced { unlinked: true }) => "This app and the linked ones changed theme while \
-                apart. It kept its own, and isn't linked anymore."
+            Ok(Synced { left_group: false }) => return,
+            Ok(Synced { left_group: true }) => "This app and its group changed theme while apart. \
+                It kept its own, and left the group."
                 .to_owned(),
             Err(error) => error.to_string(),
         };
@@ -99,15 +103,15 @@ impl AppearancePanel {
     }
 
     pub(super) fn other_apps(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
-        let (shared, linked) = (settings.is_shared(), settings.is_linked());
+        let (shared, grouped) = (settings.is_shared(), settings.is_grouped());
         let Some(hub) = self.hub() else {
             return;
         };
-        let (others, clashes) = match shared {
-            true => (hub.others().to_vec(), hub.clashes().to_vec()),
+        let (places, clashes) = match shared {
+            true => (hub.places().to_vec(), hub.clashes().to_vec()),
             false => Default::default(),
         };
-        let hint = themespace::hub::summary(settings, &others, &clashes);
+        let hint = themespace::hub::summary(settings, &places, &clashes);
         let mut did = None;
         fold(ui, "Other apps", &hint, &mut self.sharing.open, |ui| {
             for clash in clashes {
@@ -131,19 +135,23 @@ impl AppearancePanel {
             if !shared {
                 return;
             }
-            let mut on = linked;
-            row(
-                ui,
-                "Link this app",
-                "Change theme together with your other linked apps",
-                |ui| {
-                    if look::bare_switch(ui, colors, &mut on, "Link this app").changed() {
-                        did = Some(Did::Link(on));
+            for place in places {
+                row(ui, &place.name, &place.about(grouped), |ui| {
+                    let (text, name) = match (place.joined, place.is_group()) {
+                        (true, _) => ("Leave group", "Leave group".to_owned()),
+                        _ if grouped => return,
+                        (_, true) => ("Join", format!("Join {}", place.name)),
+                        (_, false) => ("Group", format!("Group with {}", place.name)),
+                    };
+                    let button = ui.button(text);
+                    button.widget_info(|| WidgetInfo::labeled(Kind::Button, true, &name));
+                    if button.clicked() {
+                        did = Some(match place.joined {
+                            true => Did::Leave,
+                            false => Did::Join(place.clone()),
+                        });
                     }
-                },
-            );
-            for app in others {
-                row(ui, &app.name, app.about(linked), |_| {});
+                });
             }
         });
         let Some(hub) = self.hub() else {
@@ -153,8 +161,8 @@ impl AppearancePanel {
             None => return,
             Some(Did::Share(true)) => hub.share(settings),
             Some(Did::Share(false)) => hub.stop(settings).map(|()| Synced::default()),
-            Some(Did::Link(true)) => hub.link(settings),
-            Some(Did::Link(false)) => hub.unlink(settings),
+            Some(Did::Join(place)) => hub.join(settings, &place),
+            Some(Did::Leave) => hub.leave(settings),
             Some(Did::Settle(id, keep)) => hub.settle(settings, &id, keep),
         };
         self.sharing.synced = Some(settings.clone());

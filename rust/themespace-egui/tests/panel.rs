@@ -428,7 +428,7 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
     h.state_mut().settings.insert(named("nord", "Mine"), None);
     h.run();
     click(&mut h, "Other apps");
-    assert!(h.query_by_label("Link this app").is_none());
+    assert!(h.query_by_label("Group with Paint").is_none());
     assert!(h.state().settings.find("theirs").is_none());
     let saves = h.state().saves;
     click(&mut h, "Share themes");
@@ -452,14 +452,14 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
     assert!(!h.state().settings.is_shared());
     assert!(h.state().settings.find("theirs").is_some());
     other.sync();
-    assert!(other.hub.others().is_empty());
+    assert!(other.hub.places().is_empty());
 }
 
 #[test]
-fn a_linked_app_changes_theme_with_the_others_on_any_page() {
-    let mut other = Elsewhere::new("link");
+fn a_grouped_app_changes_theme_with_the_others_on_any_page() {
+    let mut other = Elsewhere::new("group");
     other.settings.choose("dracula");
-    other.hub.link(&mut other.settings).unwrap();
+    other.sync();
     let mut h = harness(Mode::Dark, 1400.0);
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().floats = true;
@@ -467,9 +467,11 @@ fn a_linked_app_changes_theme_with_the_others_on_any_page() {
     click(&mut h, "Other apps");
     click(&mut h, "Share themes");
     assert_ne!(fill(&h), background(shipped("dracula"), Dark));
-    click(&mut h, "Link this app");
+    click(&mut h, "Group with Paint");
     assert_eq!(fill(&h), background(shipped("dracula"), Dark));
-    assert!(says(&h, "Linked with Paint"));
+    assert!(says(&h, "Grouped with Paint"));
+    other.sync();
+    assert!(other.settings.is_grouped());
 
     click(&mut h, "Orchid");
     other.sync();
@@ -505,11 +507,15 @@ fn a_linked_app_changes_theme_with_the_others_on_any_page() {
     other.sync();
     h.state_mut().settings.choose("gruvbox");
     h.run();
-    assert!(!h.state().settings.is_linked());
+    assert!(!h.state().settings.is_grouped());
     assert_eq!(h.state().settings.theme(Dark).id, "gruvbox");
-    assert!(tells(&h, "isn't linked anymore"));
-    click(&mut h, "Link this app");
+    assert!(tells(&h, "left the group"));
+    click(&mut h, "Group with Paint");
     assert_eq!(h.state().settings.theme(Dark).id, "nord");
+    click(&mut h, "Leave group");
+    assert!(!h.state().settings.is_grouped());
+    assert_eq!(h.state().settings.theme(Dark).id, "nord");
+    assert!(says(&h, "Sharing themes with Paint"));
 }
 
 #[test]
@@ -1495,13 +1501,15 @@ fn pictures() {
         click(&mut h, "Interface");
         let mut other = Elsewhere::new(name);
         other.settings.insert(named("nord", "Rose"), None);
-        other.hub.link(&mut other.settings).unwrap();
+        other.sync();
         h.state_mut().panel.hub = Some(other.folder.clone());
         h.run();
         click(&mut h, "Other apps");
         save(&mut h, &format!("{name}-other-apps-off"));
         click(&mut h, "Share themes");
         save(&mut h, &format!("{name}-other-apps"));
+        click(&mut h, "Group with Paint");
+        save(&mut h, &format!("{name}-other-apps-grouped"));
         for (settings, text) in [
             (&mut other.settings, "theirs"),
             (&mut h.state_mut().settings, "mine"),

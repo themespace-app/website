@@ -83,9 +83,9 @@ impl AppearancePanel {
 
     fn heard(&mut self, done: Result<Synced, Error>) {
         let problem = match done {
-            Ok(Synced { unlinked: false }) => return,
-            Ok(Synced { unlinked: true }) => "This app and the linked ones changed theme while \
-                apart. It kept its own, and isn't linked anymore."
+            Ok(Synced { left_group: false }) => return,
+            Ok(Synced { left_group: true }) => "This app and its group changed theme while apart. \
+                It kept its own, and left the group."
                 .to_owned(),
             Err(error) => error.to_string(),
         };
@@ -103,12 +103,12 @@ impl AppearancePanel {
     }
 
     pub(super) fn other_apps(&mut self, cx: &mut Context<Self>) -> Div {
-        let (shared, linked) = (settings(cx).is_shared(), settings(cx).is_linked());
-        let (others, clashes) = match self.hub() {
-            Some(hub) if shared => (hub.others().to_vec(), hub.clashes().to_vec()),
+        let (shared, grouped) = (settings(cx).is_shared(), settings(cx).is_grouped());
+        let (places, clashes) = match self.hub() {
+            Some(hub) if shared => (hub.places().to_vec(), hub.clashes().to_vec()),
             _ => Default::default(),
         };
-        let hint = themespace::hub::summary(settings(cx), &others, &clashes);
+        let hint = themespace::hub::summary(settings(cx), &places, &clashes);
         let open = self.sharing.open;
         let header = fold("themespace-other-apps", "Other apps", hint, open, cx).on_click(
             cx.listener(|this, _, _, cx| {
@@ -154,20 +154,26 @@ impl AppearancePanel {
             }));
         let hint = "Use the ones you make or add in all your apps on this computer";
         rows.push(row("Share themes", hint, share, cx));
-        if shared {
-            let link = Switch::new("themespace-link")
-                .checked(linked)
-                .accessibility_label("Link this app")
-                .on_click(cx.listener(|this, on: &bool, _, cx| match on {
-                    true => this.choose_sharing(Hub::link, cx),
-                    false => this.choose_sharing(Hub::unlink, cx),
-                }));
-            let hint = "Change theme together with your other linked apps";
-            rows.push(row("Link this app", hint, link, cx));
-        }
-        for app in others {
-            let hint = app.about(linked);
-            rows.push(row(app.name, hint, div(), cx));
+        for place in places {
+            let (name, hint) = (place.name.clone(), place.about(grouped));
+            let (text, label) = match (place.joined, place.is_group()) {
+                (true, _) => ("Leave group", "Leave group".to_owned()),
+                (_, true) => ("Join", format!("Join {name}")),
+                (_, false) => ("Group", format!("Group with {name}")),
+            };
+            let button = (place.joined || !grouped).then(|| {
+                // Two apps can have one name.
+                Button::new(("themespace-place", rows.len()))
+                    .label(text)
+                    .accessibility_label(label)
+                    .outline()
+                    .small()
+                    .on_click(cx.listener(move |this, _, _, cx| match place.joined {
+                        true => this.choose_sharing(Hub::leave, cx),
+                        false => this.choose_sharing(|hub, s| hub.join(s, &place), cx),
+                    }))
+            });
+            rows.push(row(name, hint, div().flex_none().children(button), cx));
         }
         card.children(rows)
     }

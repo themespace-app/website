@@ -123,7 +123,7 @@ mod linux {
                 .clone();
             (rose.id, rose.name) = ("rose".to_owned(), "Rose".to_owned());
             theirs.insert(rose.clone(), None);
-            paint.link(&mut theirs).unwrap();
+            paint.share(&mut theirs).unwrap();
             let folder = shared.clone();
             self.panel.update(&mut self.cx, |panel, cx| {
                 panel.hub = Some(folder);
@@ -133,6 +133,8 @@ mod linux {
             self.save(&format!("{name}-other-apps-off"));
             self.choose("Share themes");
             self.save(&format!("{name}-other-apps"));
+            self.choose("Group with Paint");
+            self.save(&format!("{name}-other-apps-grouped"));
             rose.description = "theirs".to_owned();
             theirs.insert(rose.clone(), None);
             paint.sync(&mut theirs).unwrap();

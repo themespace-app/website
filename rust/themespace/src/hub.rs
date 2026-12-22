@@ -27,9 +27,10 @@ pub(crate) struct Seen {
     folder: String,
     /// The mark of each shared theme.
     themes: BTreeMap<String, String>,
-    /// While linked, the mark of what the linked apps wore.
+    /// The mark of what this app wore.
+    worn: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    linked: Option<String>,
+    group: Option<String>,
 }
 
 impl Settings {
@@ -38,9 +39,9 @@ impl Settings {
         self.seen.is_some()
     }
 
-    /// Whether this app changes theme together with the other linked ones.
-    pub fn is_linked(&self) -> bool {
-        self.seen.as_ref().is_some_and(|s| s.linked.is_some())
+    /// Whether this app is in a group, whose apps change theme together.
+    pub fn is_grouped(&self) -> bool {
+        self.seen.as_ref().is_some_and(|s| s.group.is_some())
     }
 }
 
@@ -51,46 +52,117 @@ struct Shared {
     /// By the path of each one's program.
     #[serde(default)]
     apps: BTreeMap<String, SharingApp>,
+    /// By an ID of its own. Kept as they came, as themes are.
+    #[serde(default)]
+    groups: BTreeMap<String, Value>,
     /// Kept as they came, so what a newer version adds to one isn't lost.
     #[serde(default)]
     themes: BTreeMap<String, Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    linked: Option<Value>,
     #[serde(flatten)]
     rest: Map<String, Value>,
 }
 
 /// An app that shares its themes.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SharingApp {
-    pub name: String,
-    pub linked: bool,
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct SharingApp {
+    name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    group: Option<String>,
+    /// So another app can start a group with what this one wears.
+    #[serde(default)]
+    wears: Value,
+    #[serde(flatten)]
+    rest: Map<String, Value>,
 }
 
-impl SharingApp {
-    /// What it does with the app that shows this, which is `linked` or not.
-    pub fn about(&self, linked: bool) -> &'static str {
-        match (self.linked, linked) {
-            (false, _) => "Shares themes",
-            (true, false) => "Shares themes, and can be linked with this app",
-            (true, true) => "Changes theme together with this app",
-        }
-    }
+/// Apps that change theme together.
+#[derive(Serialize, Deserialize)]
+struct Group {
+    /// What someone called it, if they did.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    name: String,
+    wears: Worn,
+    #[serde(flatten)]
+    rest: Map<String, Value>,
 }
 
-/// What linked apps wear.
+/// The themes chosen for light and dark.
 #[derive(PartialEq, Serialize, Deserialize)]
 struct Worn {
     light: Theme,
     dark: Theme,
 }
 
+/// Another app that shares its themes, or a group of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    /// What to call it: the app, what someone named the group, or the apps in it.
+    pub name: String,
+    /// The other apps in it.
+    pub apps: Vec<String>,
+    /// Whether this app is in it too.
+    pub joined: bool,
+    at: At,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum At {
+    /// The path of its program.
+    App(String),
+    Group(String),
+}
+
+impl Place {
+    pub fn is_group(&self) -> bool {
+        matches!(self.at, At::Group(_))
+    }
+
+    /// One line on what it is, or what joining does. `grouped` is whether the app
+    /// that shows this is in a group already.
+    pub fn about(&self, grouped: bool) -> String {
+        let apps = listed(&self.apps);
+        // A name someone chose says nothing about who's in it.
+        let named = self.name != apps;
+        match (&self.at, self.joined, grouped) {
+            (_, true, _) if named => format!("{apps} and this app change theme together"),
+            (_, true, _) => match self.apps.len() {
+                1 => "Changes theme together with this app".to_owned(),
+                _ => "Change theme together with this app".to_owned(),
+            },
+            (At::App(_), _, true) => "Shares themes".to_owned(),
+            (At::App(_), ..) => format!("Group to wear {apps}'s theme, and change theme together"),
+            (At::Group(_), _, true) if named => format!("{apps} change theme together"),
+            (At::Group(_), _, true) => "Change theme together".to_owned(),
+            (At::Group(_), ..) if named => {
+                format!("Join {apps} to wear their theme, and change theme together")
+            }
+            (At::Group(_), ..) => "Join to wear their theme, and change theme together".to_owned(),
+        }
+    }
+}
+
+fn listed(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [one, two] => format!("{one} and {two}"),
+        [one, two, more @ ..] => format!("{one}, {two} and {} more", more.len()),
+    }
+}
+
+/// Where an app goes when it syncs.
+enum Move<'a> {
+    Stay,
+    To(&'a At),
+    Leave,
+}
+
 /// What someone should know after [`Hub::sync`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Synced {
-    /// This app and the linked ones both changed theme while apart, so it kept its
-    /// own and is no longer linked.
-    pub unlinked: bool,
+    /// This app and its group both changed theme while apart, so it kept its own
+    /// and is no longer in the group.
+    pub left_group: bool,
 }
 
 /// A theme that was changed here and in another app. Each keeps its own until
@@ -112,7 +184,7 @@ pub struct Hub {
     name: String,
     /// The file as it was last read, if there was one. The outer `None` reads again.
     stamp: Option<Option<Stamp>>,
-    others: Vec<SharingApp>,
+    places: Vec<Place>,
     clashes: Vec<Clash>,
 }
 
@@ -124,7 +196,7 @@ pub enum Keep {
 }
 
 /// One line on how things stand, for the row that opens these settings.
-pub fn summary(settings: &Settings, others: &[SharingApp], clashes: &[Clash]) -> String {
+pub fn summary(settings: &Settings, places: &[Place], clashes: &[Clash]) -> String {
     if let [clash, ..] = clashes {
         return format!(
             "{} was changed in two apps. Choose which to keep.",
@@ -134,19 +206,20 @@ pub fn summary(settings: &Settings, others: &[SharingApp], clashes: &[Clash]) ->
     if !settings.is_shared() {
         return "Share your themes, or change theme together".to_owned();
     }
-    let linked: Vec<_> = others.iter().filter(|app| app.linked).collect();
-    let (what, apps) = match settings.is_linked() && !linked.is_empty() {
-        true => ("Linked with", linked),
-        false => ("Sharing themes with", others.iter().collect()),
-    };
+    if let Some(group) = places.iter().find(|place| place.joined) {
+        return format!("Grouped with {}", listed(&group.apps));
+    }
+    let mut apps: Vec<_> = places.iter().flat_map(|p| p.apps.clone()).collect();
+    apps.sort_by_key(|name| name.to_lowercase());
     match apps[..] {
         [] => "On. Now turn it on in another app too.".to_owned(),
-        [one] => format!("{what} {}", one.name),
-        [one, two] => format!("{what} {} and {}", one.name, two.name),
-        [one, two, ref more @ ..] => {
-            format!("{what} {}, {} and {} more", one.name, two.name, more.len())
-        }
+        _ => format!("Sharing themes with {}", listed(&apps)),
     }
+}
+
+/// A new ID that nothing else has.
+fn new_id() -> String {
+    format!("{:016x}", RandomState::new().build_hasher().finish())
 }
 
 /// A short mark of something, the same for the same JSON.
@@ -198,14 +271,15 @@ impl Hub {
             program: program.to_owned(),
             name: name.to_owned(),
             stamp: None,
-            others: Vec::new(),
+            places: Vec::new(),
             clashes: Vec::new(),
         }
     }
 
-    /// The other apps that share, as of the last sync.
-    pub fn others(&self) -> &[SharingApp] {
-        &self.others
+    /// The other apps that share and their groups, as of the last sync. The one
+    /// this app is in comes first.
+    pub fn places(&self) -> &[Place] {
+        &self.places
     }
 
     /// Themes to ask someone about.
@@ -239,32 +313,27 @@ impl Hub {
     pub fn share(&mut self, settings: &mut Settings) -> Result<Synced, Error> {
         let mut next = settings.clone();
         next.seen.get_or_insert_default();
-        self.commit(settings, next)
+        self.commit(settings, next, &Move::Stay)
     }
 
     /// Stops sharing. Every theme stays where it is.
     pub fn stop(&mut self, settings: &mut Settings) -> Result<(), Error> {
         let mut next = settings.clone();
         next.seen = None;
-        self.commit(settings, next).map(drop)
+        self.commit(settings, next, &Move::Stay).map(drop)
     }
 
-    /// Changes theme together with the linked apps from now on, starting with
-    /// theirs if there are any.
-    pub fn link(&mut self, settings: &mut Settings) -> Result<Synced, Error> {
-        let mut next = settings.clone();
-        // As if this were the last thing they agreed on, so theirs is the news.
-        let own = mark(&worn(&next));
-        next.seen.get_or_insert_default().linked = Some(own);
-        self.commit(settings, next)
+    /// Groups this app with another, or puts it in a group. It takes what they
+    /// wear, and changes theme together with them from now on.
+    pub fn join(&mut self, settings: &mut Settings, place: &Place) -> Result<Synced, Error> {
+        let next = settings.clone();
+        self.commit(settings, next, &Move::To(&place.at))
     }
 
-    pub fn unlink(&mut self, settings: &mut Settings) -> Result<Synced, Error> {
-        let mut next = settings.clone();
-        if let Some(seen) = &mut next.seen {
-            seen.linked = None;
-        }
-        self.commit(settings, next)
+    /// Takes this app out of its group. It keeps what it wears.
+    pub fn leave(&mut self, settings: &mut Settings) -> Result<Synced, Error> {
+        let next = settings.clone();
+        self.commit(settings, next, &Move::Leave)
     }
 
     /// Brings `settings` and the folder in step, if this app shares. Save the
@@ -274,7 +343,7 @@ impl Hub {
             return Ok(Synced::default());
         }
         let next = settings.clone();
-        self.commit(settings, next)
+        self.commit(settings, next, &Move::Stay)
     }
 
     /// Settles a clash.
@@ -294,7 +363,7 @@ impl Hub {
                 next.keep(theirs);
             }
         }
-        self.commit(settings, next)
+        self.commit(settings, next, &Move::Stay)
     }
 
     fn open(&self) -> Result<Option<Shared>, Error> {
@@ -319,12 +388,17 @@ impl Hub {
     }
 
     /// Merges `next` with the folder and, if that worked, makes it `settings`.
-    fn commit(&mut self, settings: &mut Settings, next: Settings) -> Result<Synced, Error> {
+    fn commit(
+        &mut self,
+        settings: &mut Settings,
+        next: Settings,
+        to: &Move,
+    ) -> Result<Synced, Error> {
         // Before reading, so a change during it is news.
         self.stamp = Some(self.look());
         let before = self.open()?;
         let mut merged = next.clone();
-        let mut done = self.merge(before.as_ref(), &mut merged);
+        let mut done = self.merge(before.as_ref(), &mut merged, to);
         if done.shared != before {
             let failed = |_| Error("Couldn't save the shared themes.".to_owned());
             private_file::folder(&self.folder).map_err(failed)?;
@@ -346,20 +420,20 @@ impl Hub {
             // Someone else may have been first.
             let before = self.open()?;
             merged = next;
-            done = self.merge(before.as_ref(), &mut merged);
+            done = self.merge(before.as_ref(), &mut merged, to);
             if let Some(shared) = done.shared.as_ref().filter(|s| Some(*s) != before.as_ref()) {
                 let text = serde_json::to_string(shared).expect("plain JSON");
                 private_file::write(&self.file(), &text).map_err(failed)?;
             }
             self.stamp = Some(self.look());
         }
-        self.others = done.others;
+        self.places = done.places;
         self.clashes = done.clashes;
         *settings = merged;
         Ok(done.synced)
     }
 
-    fn merge(&self, before: Option<&Shared>, settings: &mut Settings) -> Merged {
+    fn merge(&self, before: Option<&Shared>, settings: &mut Settings, to: &Move) -> Merged {
         let mut shared = before.cloned();
         let Some(mut seen) = settings.seen.take() else {
             if let Some(shared) = &mut shared {
@@ -373,39 +447,57 @@ impl Hub {
         };
         let mut file = shared.unwrap_or_else(|| Shared {
             version: VERSION,
-            id: format!("{:016x}", RandomState::new().build_hasher().finish()),
+            id: new_id(),
             apps: BTreeMap::new(),
             themes: BTreeMap::new(),
-            linked: None,
+            groups: BTreeMap::new(),
             rest: Map::new(),
         });
+        let wore = mark(&worn(settings));
         if seen.folder != file.id {
             // Nothing in it was removed: this app has never seen it.
             seen.themes.clear();
             seen.folder = file.id.clone();
+            seen.worn.clone_from(&wore);
         }
-        let wore = mark(&worn(settings));
+        match to {
+            // Another app may have moved this one.
+            Move::Stay => {
+                if let Some(this) = file.apps.get(&self.program) {
+                    seen.group.clone_from(&this.group);
+                }
+            }
+            Move::Leave => seen.group = None,
+            Move::To(at) => {
+                if let Some(group) = file.group_at(at) {
+                    seen.group = Some(group);
+                    // As if they had agreed on this, so what they wear is the news.
+                    seen.worn.clone_from(&wore);
+                }
+            }
+        }
         let clashes = file.merge_themes(&mut seen, settings);
-        let unlinked = file.merge_worn(&mut seen, settings, &wore);
+        let left_group = file.merge_worn(&mut seen, settings, &wore);
+        let wears = worn(settings);
+        seen.worn = mark(&wears);
+        let rest = file.apps.remove(&self.program).map(|this| this.rest);
         let this = SharingApp {
             name: self.name.clone(),
-            linked: seen.linked.is_some(),
+            group: seen.group.take(),
+            wears: write(&wears),
+            rest: rest.unwrap_or_default(),
         };
         file.apps.insert(self.program.clone(), this);
         file.tidy();
-        let mut others: Vec<_> = file
-            .apps
-            .iter()
-            .filter(|(program, _)| **program != self.program)
-            .map(|(_, app)| app.clone())
-            .collect();
-        others.sort_by_key(|app| app.name.to_lowercase());
+        // Its group ends with the last of the others.
+        let this = file.apps.get(&self.program);
+        seen.group = this.and_then(|this| this.group.clone());
         settings.seen = Some(seen);
         Merged {
+            places: file.places(&self.program),
             shared: Some(file),
-            others,
             clashes,
-            synced: Synced { unlinked },
+            synced: Synced { left_group },
         }
     }
 }
@@ -413,7 +505,7 @@ impl Hub {
 #[derive(Default)]
 struct Merged {
     shared: Option<Shared>,
-    others: Vec<SharingApp>,
+    places: Vec<Place>,
     clashes: Vec<Clash>,
     synced: Synced,
 }
@@ -427,12 +519,72 @@ fn worn(settings: &Settings) -> Worn {
 }
 
 impl Shared {
-    /// Forgets apps that are gone, and what linked apps wear once none are.
+    /// Forgets apps that are gone, and groups with fewer than two.
     fn tidy(&mut self) {
         self.apps.retain(|program, _| Path::new(program).exists());
-        if !self.apps.values().any(|app| app.linked) {
-            self.linked = None;
+        let mut sizes = BTreeMap::new();
+        for group in self.apps.values().filter_map(|app| app.group.clone()) {
+            *sizes.entry(group).or_insert(0) += 1;
         }
+        self.groups.retain(|id, _| sizes.get(id) > Some(&1));
+        for app in self.apps.values_mut() {
+            app.group.take_if(|id| !self.groups.contains_key(id));
+        }
+    }
+
+    /// The group there, which it starts if that's an app on its own. `None` if
+    /// it's gone.
+    fn group_at(&mut self, at: &At) -> Option<String> {
+        let program = match at {
+            At::Group(id) => return self.groups.contains_key(id).then(|| id.clone()),
+            At::App(program) => program,
+        };
+        let app = self.apps.get_mut(program)?;
+        if app.group.is_none() {
+            let group = Group {
+                name: String::new(),
+                wears: read(&app.wears)?,
+                rest: Map::new(),
+            };
+            let id = new_id();
+            self.groups.insert(id.clone(), write(&group));
+            app.group = Some(id);
+        }
+        app.group.clone()
+    }
+
+    /// Everything but the app whose program this is.
+    fn places(&self, program: &str) -> Vec<Place> {
+        let mut places: Vec<Place> = Vec::new();
+        for (path, app) in self.apps.iter().filter(|(path, _)| *path != program) {
+            let at = match &app.group {
+                Some(id) => At::Group(id.clone()),
+                None => At::App(path.clone()),
+            };
+            match places.iter_mut().find(|place| place.at == at) {
+                Some(place) => place.apps.push(app.name.clone()),
+                None => places.push(Place {
+                    name: String::new(),
+                    apps: vec![app.name.clone()],
+                    joined: false,
+                    at,
+                }),
+            }
+        }
+        let own = self.apps.get(program).and_then(|app| app.group.as_ref());
+        for place in &mut places {
+            place.apps.sort_by_key(|name| name.to_lowercase());
+            place.name = listed(&place.apps);
+            if let At::Group(id) = &place.at {
+                place.joined = own == Some(id);
+                let named = self.groups.get(id).and_then(|group| group["name"].as_str());
+                if let Some(name) = named.filter(|name| !name.is_empty()) {
+                    name.clone_into(&mut place.name);
+                }
+            }
+        }
+        places.sort_by_key(|place| (!place.joined, place.name.to_lowercase()));
+        places
     }
 
     fn merge_themes(&mut self, seen: &mut Seen, settings: &mut Settings) -> Vec<Clash> {
@@ -510,35 +662,30 @@ impl Shared {
     }
 
     /// `wore` is the mark of what the app chose, before its themes were merged.
-    /// Whether it had to unlink the app.
+    /// Whether it had to take the app out of its group.
     fn merge_worn(&mut self, seen: &mut Seen, settings: &mut Settings, wore: &str) -> bool {
-        let Some(last) = seen.linked.clone() else {
+        let Some(id) = &seen.group else {
+            return false;
+        };
+        // One this can't read is from a newer app.
+        let Some(mut group) = self.groups.get(id).and_then(read::<Group>) else {
             return false;
         };
         let mine = worn(settings);
-        let theirs = match &self.linked {
-            None => None,
-            Some(value) => match read::<Worn>(value) {
-                Some(worn) => Some(worn),
-                // From a newer app.
-                None => return false,
-            },
-        };
-        match theirs {
-            Some(theirs) if theirs == mine => {}
-            Some(theirs) if mark(&theirs) != last => {
-                if wore != last {
-                    seen.linked = None;
-                    return true;
-                }
-                seen.linked = Some(mark(&theirs));
-                settings.light = theirs.light;
-                settings.dark = theirs.dark;
-                return false;
-            }
-            _ => self.linked = Some(write(&mine)),
+        if group.wears == mine {
+            return false;
         }
-        seen.linked = Some(mark(&mine));
+        if mark(&group.wears) == seen.worn {
+            group.wears = mine;
+            self.groups.insert(id.clone(), write(&group));
+            return false;
+        }
+        if wore != seen.worn {
+            seen.group = None;
+            return true;
+        }
+        settings.light = group.wears.light;
+        settings.dark = group.wears.dark;
         false
     }
 }
@@ -604,6 +751,15 @@ mod tests {
             self.hub.sync(&mut self.settings).unwrap()
         }
 
+        /// Joins the app or group with this name.
+        fn join(&mut self, name: &str) {
+            self.sync();
+            let place = self.hub.places().iter().find(|place| place.name == name);
+            let place = place.unwrap().clone();
+            let done = self.hub.join(&mut self.settings, &place).unwrap();
+            assert_eq!(done, Synced::default());
+        }
+
         fn make(&mut self, name: &str) -> String {
             let mut draft: Draft = self.settings.create();
             draft.name = name.to_owned();
@@ -635,6 +791,17 @@ mod tests {
         }
     }
 
+    /// As an app sees it that hasn't taken in anything else.
+    fn a_place(desk: &Desk, name: &str) -> Place {
+        let program = desk.0.join("programs").join(name);
+        Place {
+            name: name.to_owned(),
+            apps: vec![name.to_owned()],
+            joined: false,
+            at: At::App(program.to_str().unwrap().to_owned()),
+        }
+    }
+
     #[test]
     fn nothing_is_made_or_read_until_someone_shares() {
         let desk = Desk::new("off");
@@ -643,7 +810,6 @@ mod tests {
         let before = app.settings.clone();
         assert_eq!(app.sync(), Synced::default());
         app.hub.stop(&mut app.settings).unwrap();
-        app.hub.unlink(&mut app.settings).unwrap();
         assert_eq!(app.settings, before);
         assert!(!desk.folder().exists());
         assert!(!serde_json::to_string(&before).unwrap().contains("seen"));
@@ -666,12 +832,10 @@ mod tests {
             (vec!["From a", "From b"], vec!["From a", "From b"])
         );
         assert_eq!(b.wears(), wears, "which is in use isn't shared");
+        let place = &a.hub.places()[0];
         assert_eq!(
-            a.hub.others(),
-            [SharingApp {
-                name: "b".into(),
-                linked: false
-            }]
+            (&*place.name, place.joined, place.is_group()),
+            ("b", false, false)
         );
 
         a.edit("from-b", 0x112233);
@@ -814,31 +978,32 @@ mod tests {
     }
 
     #[test]
-    fn linked_apps_change_theme_together() {
-        let desk = Desk::new("linked");
+    fn grouped_apps_change_theme_together() {
+        let desk = Desk::new("grouped");
         let (mut a, mut b, mut c) = (desk.sharing("a"), desk.sharing("b"), desk.sharing("c"));
-        a.settings.choose("nord");
-        b.settings.choose("dracula");
-        b.settings.mode = crate::Mode::Dark;
-        let c_wears = c.wears().map(str::to_owned);
-        a.hub.link(&mut a.settings).unwrap();
         a.make("Rose");
         a.sync();
-        b.hub.link(&mut b.settings).unwrap();
-        assert_eq!(b.wears(), ["rose"; 2], "one that joins takes theirs");
+        b.settings.choose("dracula");
+        b.settings.mode = crate::Mode::Dark;
+        c.sync();
+        let c_wears = c.wears().map(str::to_owned);
+        b.join("a");
+        assert_eq!(b.wears(), ["rose"; 2], "the one that joins takes theirs");
         assert_eq!(b.settings.mode, crate::Mode::Dark, "but keeps its own mode");
-        assert!(b.settings.is_linked());
+        assert_eq!(a.sync(), Synced::default());
+        assert!(a.settings.is_grouped(), "the other is put in the group too");
+        assert_eq!(a.wears(), ["rose"; 2], "and keeps what it wears");
 
         b.settings.choose("dracula");
         b.sync();
         assert_eq!(a.sync(), Synced::default());
         c.sync();
         assert_eq!(a.settings.dark.id, "dracula");
-        assert_eq!(c.wears(), c_wears, "it isn't linked");
+        assert_eq!(c.wears(), c_wears, "it isn't in the group");
         assert_eq!(a.sync(), Synced::default(), "and it stays");
-        assert!(a.settings.is_linked() && b.settings.is_linked());
+        assert!(a.settings.is_grouped() && b.settings.is_grouped());
 
-        // One that isn't linked changes a theme they wear.
+        // One outside the group changes a theme they wear.
         a.settings.choose("rose");
         a.sync();
         b.sync();
@@ -849,61 +1014,202 @@ mod tests {
             assert_eq!(app.sync(), Synced::default());
             let accent = app.settings.dark.palette(Appearance::Dark).unwrap().accent;
             assert_eq!(accent.to_u32(), 0x445566);
+            assert!(app.settings.is_grouped());
         }
-
-        // Once none are linked, the next to link starts over with its own.
-        a.hub.unlink(&mut a.settings).unwrap();
-        b.hub.stop(&mut b.settings).unwrap();
-        assert_eq!(b.names(), ["Rose"], "its themes stay");
-        c.settings.choose("nord");
-        c.hub.link(&mut c.settings).unwrap();
-        assert_eq!(c.settings.dark.id, "nord");
     }
 
     #[test]
-    fn an_app_that_changed_while_apart_is_unlinked() {
-        let desk = Desk::new("apart");
+    fn there_can_be_many_groups() {
+        let desk = Desk::new("many");
+        let [mut a, mut b, mut c, mut d, mut e] =
+            ["a", "b", "c", "d", "e"].map(|name| desk.sharing(name));
+        for (app, theme) in [(&mut a, "nord"), (&mut c, "dracula")] {
+            app.settings.choose(theme);
+            app.sync();
+        }
+        b.join("a");
+        d.join("c");
+        e.join("a and b");
+        for app in [&mut a, &mut b, &mut c, &mut d, &mut e] {
+            app.sync();
+        }
+        let dark = |app: &App| app.settings.dark.id.clone();
+        assert_eq!([&a, &b, &e].map(dark), ["nord"; 3]);
+        assert_eq!([&c, &d].map(dark), ["dracula"; 2]);
+        let seen: Vec<_> = e
+            .hub
+            .places()
+            .iter()
+            .map(|p| (&*p.name, p.joined))
+            .collect();
+        assert_eq!(seen, [("a and b", true), ("c and d", false)]);
+
+        // From one group to the other. The one it left still has two.
+        e.join("c and d");
+        a.sync();
+        assert_eq!(dark(&e), "dracula");
+        assert!(a.settings.is_grouped());
+        e.settings.choose("nord");
+        e.sync();
+        c.sync();
+        a.settings.choose("dracula");
+        a.sync();
+        c.sync();
+        assert_eq!((dark(&c), dark(&a)), ("nord".into(), "dracula".into()));
+    }
+
+    #[test]
+    fn a_group_of_one_is_no_group() {
+        let desk = Desk::new("one");
         let (mut a, mut b) = (desk.sharing("a"), desk.sharing("b"));
-        a.hub.link(&mut a.settings).unwrap();
-        b.hub.link(&mut b.settings).unwrap();
+        a.settings.choose("nord");
+        a.sync();
+        b.join("a");
+        a.sync();
+        b.hub.leave(&mut b.settings).unwrap();
+        assert!(!b.settings.is_grouped());
+        assert_eq!(b.settings.dark.id, "nord", "it keeps what it wears");
+        a.sync();
+        assert!(!a.settings.is_grouped());
+        assert_eq!(a.settings.dark.id, "nord");
+        assert_eq!(desk.json()["groups"], serde_json::json!({}));
+
+        // The same when one stops sharing, or its program is gone.
+        b.join("a");
+        a.sync();
+        b.hub.stop(&mut b.settings).unwrap();
+        a.sync();
+        assert!(!a.settings.is_grouped());
+        b.hub.share(&mut b.settings).unwrap();
+        b.join("a");
+        fs::remove_file(&b.hub.program).unwrap();
+        a.sync();
+        assert!(!a.settings.is_grouped() && a.hub.places().is_empty());
+        assert_eq!(desk.json()["groups"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn an_app_that_changed_while_apart_leaves_its_group() {
+        let desk = Desk::new("apart");
+        let (mut a, mut b, mut c) = (desk.sharing("a"), desk.sharing("b"), desk.sharing("c"));
+        b.join("a");
+        c.join("a and b");
+        a.sync();
         a.settings.choose("nord");
         b.settings.choose("dracula");
         a.sync();
-        assert_eq!(b.sync(), Synced { unlinked: true });
+        assert_eq!(b.sync(), Synced { left_group: true });
         assert_eq!(b.settings.dark.id, "dracula");
-        assert!(!b.settings.is_linked() && b.settings.is_shared());
+        assert!(!b.settings.is_grouped() && b.settings.is_shared());
         assert_eq!(b.sync(), Synced::default());
         a.sync();
-        assert_eq!(a.settings.dark.id, "nord");
-        b.hub.link(&mut b.settings).unwrap();
+        c.sync();
+        assert_eq!((a.wears(), c.wears()), (["nord"; 2], ["nord"; 2]));
+        b.join("a and c");
         assert_eq!(b.settings.dark.id, "nord");
     }
 
     #[test]
-    fn linking_with_news_waiting_still_links() {
+    fn a_change_the_others_have_not_heard_survives_being_grouped() {
+        let desk = Desk::new("unheard");
+        let (mut a, mut b) = (desk.sharing("a"), desk.sharing("b"));
+        a.settings.choose("nord");
+        b.join("a");
+        assert_eq!(a.sync(), Synced::default());
+        b.sync();
+        assert_eq!((a.wears(), b.wears()), (["nord"; 2], ["nord"; 2]));
+    }
+
+    #[test]
+    fn grouping_with_news_waiting_still_groups() {
         let desk = Desk::new("news");
         let (mut a, mut b) = (desk.sharing("a"), desk.sharing("b"));
         let id = b.make("Rose");
         b.sync();
         a.sync();
-        a.hub.link(&mut a.settings).unwrap();
+        a.settings.choose(&id);
         a.edit(&id, 0x010203);
         a.sync();
         // Its own theme changed under it, and it hasn't looked yet.
-        assert_eq!(b.hub.link(&mut b.settings).unwrap(), Synced::default());
-        assert!(b.settings.is_linked());
+        let place = a_place(&desk, "a");
+        assert_eq!(
+            b.hub.join(&mut b.settings, &place).unwrap(),
+            Synced::default()
+        );
+        assert!(b.settings.is_grouped());
         assert_eq!(b.wears(), a.wears());
     }
 
     #[test]
-    fn apps_that_are_gone_are_forgotten() {
-        let desk = Desk::new("gone");
+    fn a_place_that_is_gone_changes_nothing() {
+        let desk = Desk::new("no-place");
+        let (mut a, mut b, mut c) = (desk.sharing("a"), desk.sharing("b"), desk.sharing("c"));
+        b.join("a");
+        c.sync();
+        let group = c.hub.places()[0].clone();
+        assert!(group.is_group());
+        a.hub.stop(&mut a.settings).unwrap();
+        let wears = c.wears().map(str::to_owned);
+        c.hub.join(&mut c.settings, &group).unwrap();
+        assert!(!c.settings.is_grouped());
+        assert_eq!(c.wears(), wears);
+    }
+
+    #[test]
+    fn an_app_that_lost_its_settings_is_still_in_its_group() {
+        let desk = Desk::new("lost-group");
         let (mut a, mut b) = (desk.sharing("a"), desk.sharing("b"));
-        b.hub.link(&mut b.settings).unwrap();
-        fs::remove_file(&b.hub.program).unwrap();
+        a.settings.choose("nord");
         a.sync();
-        assert!(a.hub.others().is_empty());
-        assert_eq!(desk.json()["linked"], Value::Null);
+        b.join("a");
+        b.settings = Settings::default();
+        let done = b.hub.share(&mut b.settings).unwrap();
+        assert_eq!(done, Synced::default());
+        assert!(b.settings.is_grouped());
+        assert_eq!(b.settings.dark.id, "nord");
+    }
+
+    #[test]
+    fn a_group_is_called_by_its_name_or_its_apps() {
+        let desk = Desk::new("names");
+        let (mut a, mut b, mut c) = (
+            desk.sharing("Notes"),
+            desk.sharing("Paint"),
+            desk.sharing("c"),
+        );
+        c.sync();
+        assert_eq!(
+            summary(&c.settings, c.hub.places(), &[]),
+            "Sharing themes with Notes and Paint"
+        );
+        b.join("Notes");
+        c.sync();
+        assert_eq!(c.hub.places()[0].about(true), "Change theme together");
+        let mut json = desk.json();
+        let id = json["groups"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .next()
+            .unwrap()
+            .clone();
+        json["groups"][&id]["name"] = "Writing".into();
+        json["groups"][&id]["later"] = true.into();
+        fs::write(desk.folder().join("hub.json"), json.to_string()).unwrap();
+        c.sync();
+        let place = &c.hub.places()[0];
+        assert_eq!(place.name, "Writing");
+        assert_eq!(place.about(true), "Notes and Paint change theme together");
+        // Both stay when an app changes what the group wears.
+        a.sync();
+        a.settings.choose("nord");
+        a.sync();
+        assert_eq!(desk.json()["groups"][&id]["name"], "Writing");
+        assert_eq!(desk.json()["groups"][&id]["later"], true);
+        assert_eq!(
+            summary(&a.settings, a.hub.places(), &[]),
+            "Grouped with Paint"
+        );
     }
 
     #[test]

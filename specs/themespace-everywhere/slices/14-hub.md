@@ -16,12 +16,12 @@ Companion   ↔   the hub   ↔   desktop apps
   signs in to it, and signing in says that themes from every connected app will sync.
 - **Nothing is installed without asking.** The suggestion is one line in Import, can be
   dismissed for good, and a developer can turn it off.
-- **Themes are shared. Which one is in use isn't**, unless apps are linked.
+- **Themes are shared. Which one is in use isn't**, unless apps are grouped.
 
 ## What it is
 
 - **A folder** each app reads and watches: the shared themes, the apps that are connected,
-  the links between them, and (step 2) a place to leave a theme for one app. egui and GPUI
+  their groups, and (step 2) a place to leave a theme for one app. egui and GPUI
   apps need no code for this.
 - **The `themespace` program** (slice 16), run as `themespace hub`: one thing to install,
   update and remove. The browser starts it to talk to the Companion, and the system starts
@@ -50,12 +50,12 @@ card first (slice 13), since any website can open a `themespace://` link.
 
 ## Sharing, step 1
 
-In the panel, **Other apps** opens two switches: **Share themes**, then **Link this app**. It
-also names the other apps that share. Both are off until someone turns them on, and until
-then the folder isn't made or read. A developer leaves it out with `hub = None`.
+In the panel, **Other apps** opens a switch, **Share themes**, then lists the other apps that
+share and their groups. It's off until someone turns it on, and until then the folder isn't
+made or read. A developer leaves it out with `hub = None`.
 
 - The folder is `$XDG_DATA_HOME/themespace`, for the person only. `hub.json` in it holds the
-  apps, the themes, and what the linked ones wear. It's replaced whole, under a lock, and
+  apps and what each wears, the themes, and the groups. It's replaced whole, under a lock, and
   apps look at its date twice a second.
 - **What an app last saw is kept in that app's own settings**, not in the folder. So an app
   that lost its settings gets every theme back, and never looks like it deleted them all. A
@@ -71,18 +71,26 @@ then the folder isn't made or read. A developer leaves it out with `hub = None`.
   shared as what the panel changes is.
 - An app only takes part while it's running, and an egui app while it calls `show_editor`.
 
-## Linked apps
+## Groups
 
-- Changing the theme in one changes it in all of them. System, Light or Dark stays each
-  app's own, and so do the sliders.
-- There's one group. The first app in it brings its theme; one that joins takes the group's.
-- An app whose theme changed while it couldn't reach the others is unlinked and keeps its
-  theme. It says so, and the switch links it again. Nothing asks which to keep.
+- **Changing the theme in one app changes it in all of its group.** System, Light or Dark
+  stays each app's own, and so do the sliders.
+- There can be many groups. One has a pair, a light theme and a dark one, and may have a name.
+  Without one it's called by its apps.
+- **In an app's panel**, each other app has **Group** and each group has **Join**. The app
+  whose panel it is takes the other's pair. **Leave group** keeps what it wears.
+- **A group of one is no group.** When the second-last app leaves or is gone, it ends, and the
+  last keeps what it wears.
+- **Who is in which group is in the folder**, so one app can put another in a group. That app
+  follows when it next looks, or next opens.
+- An app whose theme changed while it couldn't reach the others leaves its group and keeps its
+  theme, if the group's changed too. It says so. Nothing asks which to keep.
 - The same theme *edited* in two places does ask which to keep, as the Companion's sync does.
+- A folder that was deleted takes its groups with it. Every app keeps what it wears.
 
-## Next: groups, and a window
+## Next: a window
 
-Decided 2026-12-22, replacing the one linked group above. Not built yet.
+Decided 2026-12-22. The groups are built, as above; the window isn't.
 
 - **Dragging one app onto another makes a group**, as with folders on a phone. There can be
   many. A group has a name and one pair: a light theme and a dark one. Its apps wear that
@@ -91,8 +99,6 @@ Decided 2026-12-22, replacing the one linked group above. Not built yet.
   dropped onto a group takes the group's. One dragged out keeps what it wears. A group of one
   is no group.
 - Everything dragging does can be done without it.
-- An app that changed theme while out of touch leaves its group, as it's unlinked now.
-- In an app's own panel, **Link this app** becomes the group it's in.
 - **The hub gets a window**, `themespace hub`, that shows every connected app and its group.
   **Add apps** there lists what `themespace apps` finds. Each app's panel gets **Open hub**
   where the hub is installed. Sharing works without it.
@@ -126,7 +132,7 @@ Decided 2026-12-22, replacing the one linked group above. Not built yet.
     itself. A closed app only gets what's accepted.
   - Grouping, moving and adding apps save at once, with Undo.
 
-Order: groups in the folder and both panels, the window, then Add apps.
+Order: the window, then Add apps.
 
 ## Apps we don't make
 
@@ -140,7 +146,8 @@ Themes go up as private.
 
 ## In order, each usable by itself
 
-1. Linux: the folder, shared themes and linked apps between egui and GPUI apps (built)
+1. Linux: the folder, shared themes and groups between egui and GPUI apps (built), then the
+   window
 2. The Companion: Try in, and Save to hub
 3. VS Code, then Ghostty, Zed, bat and tmux
 4. The account

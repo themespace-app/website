@@ -50,7 +50,7 @@ signs in by itself and keeps it in its own file, `Login::file()` or one you name
 ## Sharing with other apps
 
 `hub::Hub` shares the themes someone made or added with their other apps on the
-computer, and keeps linked apps in the same theme. Only `share` and `link` start that;
+computer, and keeps the apps in a group in the same theme. Only `share` starts that;
 call `sync` when `has_news` says another app changed something, and after changing the
 settings yourself. What the app last saw is part of `Settings`, so save them after each.
 It has been tried on Linux only, and `Hub::folder()` is `None` elsewhere.
