@@ -385,6 +385,10 @@ kbd{font:inherit;font-weight:700}
 .acct:hover{color:var(--ink)}.acct svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}.acct.in{background:var(--yel);color:var(--yelink);box-shadow:0 3px 0 var(--yelside)}
 .narrow>.rail{grid-row:4;flex-direction:row;align-items:center;gap:0;padding:6px 6px 8px 4px}.narrow .tabs button{flex:1;min-width:0;padding:6px 0 4px;font-size:10.5px;margin:0}.narrow .ld{margin:0 3px;width:44px}.narrow .ld[aria-checked=true] i{translate:16px 0}.narrow .acct{margin:0 0 0 3px;width:32px;height:32px}
 @media (max-width:560px){.win>.rail{grid-row:4;flex-direction:row;align-items:center;gap:0;padding:6px 6px 8px 4px}.win .tabs button{flex:1;min-width:0;padding:6px 0 4px;font-size:10.5px;margin:0}.win .ld{margin:0 3px;width:44px}.win .ld[aria-checked=true] i{translate:16px 0}.win .acct{margin:0 0 0 3px;width:32px;height:32px}}
+.acct[aria-current]{outline:3px solid var(--ink);outline-offset:2px}
+.ac{max-width:720px;margin:0 auto;padding-top:14px}.ac-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:20px}.ac-top>div{flex:1 1 220px;min-width:0}.page .ac-top h1{margin:0;font-size:25px;line-height:1.2}.page .ac-top p{margin:2px 0 0;color:var(--ink2)}
+.ac-pic{width:68px;height:68px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--plate);color:var(--ink2);box-shadow:0 4px 0 var(--side);font-weight:700;font-size:29px;overflow:hidden}.ac-pic svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}.ac-pic.in{background:var(--yel);color:var(--yelink);box-shadow:0 4px 0 var(--yelside)}
+.ac-in{background:var(--plate);border-radius:15px;box-shadow:0 5px 0 var(--side);padding:17px 19px 20px}.page .ac-in h2{margin:0 0 8px}.ac-in ul{margin:0 0 17px;padding-left:19px;line-height:1.65}.ac-in .key:not(.go){background:var(--board)}
 .li .seg{background:var(--board)}.li>.seg{flex:none;min-width:0}
 /* what isn't saved yet, and what the hub itself is trying */
 .dock{position:absolute;left:calc(50% + 42px);bottom:14px;translate:-50% 0;z-index:39;width:max-content;min-width:min(480px,calc(100% - 110px));max-width:min(620px,calc(100% - 110px));padding:3px 0;border-radius:15px;background:var(--ink);color:var(--board);box-shadow:0 5px 0 #0004,0 12px 30px #0005;font-weight:500}
@@ -399,7 +403,7 @@ kbd{font:inherit;font-weight:700}
 .dock .fd svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.dock .fd[aria-expanded=false] svg{rotate:180deg}
 .dock :focus-visible{outline-color:var(--yel)}
 .docked .toast.low{bottom:calc(var(--dock) + 24px)}.docked .shelf>.toast{bottom:calc(100% + var(--dock) + 24px)}.docked .page{padding-bottom:calc(var(--dock) + 50px)}
-.narrow>.dock{left:50%;bottom:70px}.narrow .dock{width:calc(100% - 20px);max-width:none;min-width:0}.narrow.docked .toast.low{bottom:calc(var(--dock) + 80px)}
+.narrow>.dock{left:50%;bottom:70px}.narrow .dock{width:calc(100% - 20px);max-width:none;min-width:0}.narrow .toast.low{bottom:76px}.narrow.docked .toast.low{bottom:calc(var(--dock) + 80px)}
 @media (max-width:560px){.win>.dock{left:50%;bottom:70px}.win .dock{width:calc(100% - 20px);max-width:none;min-width:0}}
 @container (max-width:720px){
   .page .tools{gap:8px}.tool{flex:1 1 0;justify-content:center;white-space:nowrap;padding:0 8px}.tools .wears{order:4;flex:1 1 100%;margin:2px 0 0}.tools .seg{order:3;flex:1 1 100%;margin:0}.tools .seg button{flex:1;padding:0 4px}
@@ -419,7 +423,7 @@ kbd{font:inherit;font-weight:700}
 <body>
 <nav class="mock" aria-label="Mock controls, not part of the app"><div id="mScene"></div><div id="mMode"></div><div id="mSize"></div></nav>
 <main class="win" id="win">
-  <div class="rail"><div class="tabs" id="tabs" role="tablist" aria-orientation="vertical" aria-label="Parts of the Hub"></div><button class="ld" id="ld" role="switch" aria-label="Dark mode"><i></i></button><button class="acct" id="acct" aria-haspopup="menu"></button></div>
+  <div class="rail"><div class="tabs" id="tabs" role="tablist" aria-orientation="vertical" aria-label="Parts of the Hub"></div><button class="ld" id="ld" role="switch" aria-label="Dark mode"><i></i></button><button class="acct" id="acct" data-go="account"></button></div>
   <header>
     <div class="logo"><i></i>Hub</div>
     <button class="key go" id="bAttn" hidden></button>
@@ -1007,7 +1011,7 @@ window.addEventListener('keydown',e=>{
 let tabNow='board',LOG=[],lib={page:null,q:'',f:'all',all:false,cut:50,app:'mail',cur:null,top:0,mode:'set',to:null},openApp=null;
 const TABS=[['board','Board'],['themes','Themes'],['apps','Apps'],['looks','Looks'],['history','History'],['settings','Settings']];
 const ICON={board:'<path d="M3 4h11v7H3zM17 4h4v7h-4zM3 14h4v6H3zM10 14h11v6H10z"/>',themes:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12 5v14M6 9h3M6 12h2M15 9h3M15 12h2"/>',apps:'<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><path d="M16.750 13.500v6.500M13.500 16.750h6.500"/>',looks:'<path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/>',history:'<path d="M3.500 12a8.500 8.500 0 1 0 2.600-6.100L3.500 8.300M3.500 3.500v4.800h4.800M12 7.500V12l3 2"/>',settings:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'};
-function drawTabs(){const t=$('#tabs');t.innerHTML=TABS.map(([k,n])=>`<button role="tab" data-go="${k}" aria-selected="${k==tabNow}" tabindex="${k==tabNow?0:-1}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('')}
+function drawTabs(){drawAccount();const t=$('#tabs');t.innerHTML=TABS.map(([k,n])=>`<button role="tab" data-go="${k}" aria-selected="${k==tabNow}" tabindex="${k==tabNow||tabNow=='account'&&k=='board'?0:-1}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('')}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){go(b.dataset.go);$(`[data-go=${tabNow}]`).focus()}});
 $('#tabs').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();const n=TABS.findIndex(t=>t[0]==tabNow);go(TABS[(n+d+TABS.length)%TABS.length][0]);$(`[data-go=${tabNow}]`).focus()});
 function go(k){tabNow=k;lib.page=null;still=null;closePop();UI.sel=null;win.classList.toggle('away',k!='board');const t=$('#toast');t.innerHTML='';t.classList.toggle('low',k!='board');(k=='board'?shelf:win).append(t);drawTabs();headKey=binKey='';render();$('#page').scrollTop=0}
@@ -1123,15 +1127,20 @@ let hubIn=null,hubLook='system';                      // hubLook: 'system', 'lig
 const hubNow=()=>hubLook=='system'?hubDark?'dark':'light':hubLook;
 function wearHub(id){hubIn=id&&T(id)?id:null;toast('');render()}
 $('#ld').onclick=e=>{e.stopPropagation();hubLook=hubNow()=='dark'?'light':'dark';render()};
-/* ---------- the account, at the foot of the sidebar ---------- */
-let account=null;const WHO='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c.6-4.600 3.800-7 8-7s7.400 2.400 8 7"/></svg>';
-function drawAccount(){const b=$('#acct');b.classList.toggle('in',!!account);b.innerHTML=account?esc(account.name[0]):WHO;const t=account?`${account.name}, signed in to ThemeSpace`:'Sign in to ThemeSpace';b.title=t;b.setAttribute('aria-label',t)}
-function signIn(on){account=on?{name:'Robin'}:null;drawAccount();if(tabNow!='board')drawPage();toast(on?'Signed in. Your themes will be on your other computers too.':'Signed out. Your themes stay on this computer.')}
-$('#acct').onclick=e=>{e.stopPropagation();const b=e.currentTarget;if(pop&&pop._acct)return closePop(true);
-  menu(b,account?[`${account.name}, signed in`,{t:'Your page on ThemeSpace',f:()=>toast('This would open your page in the browser.')},{t:'Signed-in apps',f:()=>toast('This would show the apps signed in to your account.')},'Your themes',{t:'Export all',f:()=>toast('This would save all your themes to one file.')},{t:'Import',f:()=>toast('This would take a theme code, link or file.')},'',{t:'Sign out',f:()=>{signIn(false);b.focus()}}].filter(x=>x!==''):['Not signed in. Your themes stay on this computer.',{t:'Sign in with your browser',f:()=>{signIn(true);b.focus()}},{t:'Export all themes',f:()=>toast('This would save all your themes to one file.')}],'Account');
-  pop._acct=true;pop.style.maxWidth='270px';const w=win.getBoundingClientRect(),r=b.getBoundingClientRect(),row=getComputedStyle($('.rail')).flexDirection=='row';
-  if(!row){pop.style.left=$('.rail').offsetWidth+4+'px';pop.style.top=r.bottom-w.top-pop.offsetHeight+'px'}else{pop.style.left=w.width-pop.offsetWidth-8+'px';pop.style.top=$('.rail').getBoundingClientRect().top-w.top-pop.offsetHeight-8+'px'}};
-drawAccount();
+/* ---------- the account: a picture at the foot of the sidebar, and its own page ---------- */
+let account=null,away=new Set();const WHO='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c.6-4.600 3.800-7 8-7s7.400 2.400 8 7"/></svg>';
+function drawAccount(){const b=$('#acct');b.classList.toggle('in',!!account);b.innerHTML=account?esc(account.name[0]):WHO;b.title=account?`Your account, ${account.name}`:'Account, not signed in';b.setAttribute('aria-label',b.title);tabNow=='account'?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
+function signIn(on){account=on?{name:'Robin'}:null;away.clear();drawAccount();drawPage();toast(on?'Signed in.':'Signed out. Your themes are still on this computer.')}
+$('#acct').onclick=e=>{e.stopPropagation();go('account')};
+function accountPage(){
+  const n=S.themes.filter(mine).length,li=(h,p,b='')=>`<div class="li"><div><b>${h}</b><span class="dim">${p}</span></div>${b}</div>`,say=(w,m)=>`<button class="key small" data-say="${m}">${w}</button>`;
+  const files=`<h2>Your themes as files</h2>${li('Export all',`Saves your ${n} themes to one file.`,say('Export','This would save all your themes to one file.'))}${li('Import','From a file, a code or a ThemeSpace link.',say('Import','This would take a theme code, link or file.'))}`;
+  if(!account)return `<div class="ac"><div class="ac-top"><span class="ac-pic">${WHO}</span><div><h1>You’re not signed in</h1><p>The Hub works fully without an account. Your themes stay on this computer.</p></div></div>
+   <div class="ac-in"><h2>Signing in adds</h2><ul><li>Your themes on your other computers</li><li>One sign-in for all your apps with ThemeSpace built in</li><li>Sharing and publishing themes on ThemeSpace</li></ul><div class="row"><button class="key go" data-acct>Sign in with your browser</button><button class="key" data-say="Copied the sign-in link.">Copy link</button></div></div>${files}</div>`;
+  const places=[['Hub on this computer','Your apps with ThemeSpace built in use this one. Signed in until March 22, 2027'],['Hub on your laptop','Last used yesterday'],['Companion in Firefox','Last used today']].filter(p=>!away.has(p[0]));
+  return `<div class="ac"><div class="ac-top"><span class="ac-pic in">${esc(account.name[0])}</span><div><h1>${esc(account.name)}</h1><p>Signed in to ThemeSpace</p></div><button class="key" data-say="This would open your page in the browser.">Open your page</button><button class="key" data-acct>Sign out</button></div>
+   <h2>Your themes online</h2>${li('Up to date',`${n} themes, checked just now. They’re private until you publish them.`,say('Check now','Everything is up to date.'))}
+   <h2>Where you’re signed in</h2>${places.map((p,k)=>li(p[0],p[1],k?`<button class="key small" data-out="${p[0]}" aria-label="Sign out ${p[0]}">Sign out</button>`:'')).join('')}${files}</div>`}
 function dressHub(){
   const t=hubIn&&T(hubIn),want=hubNow(),mode=t&&!t[want]?want=='dark'?'light':'dark':want,own=itemOf('hub')?.pair[want];
   const v=t?t[mode]:own?T(own)?.[want]:null;if(!t)hubIn=null;const d=mode=='dark',mix=(a,b,n)=>`color-mix(in oklab,${a},${b} ${n}%)`;
@@ -1156,6 +1165,7 @@ function dockClick(e){e.stopPropagation();const b=e.target.closest('button');if(
   if(!$('#dock'))($('.lb-open[tabindex="0"]',$('#page'))||$('#tabs [tabindex="0"]')).focus({preventScroll:true})}
 function putOnMenu(btn,id){const t=T(id);menu(btn,['Put '+t.name+' on',...inOrder().sort((a,b)=>b.apps.includes('hub')-a.apps.includes('hub')).map(i=>({t:label(i),pair:i.pair,f:()=>{if(i.apps.includes('hub'))hubIn=null;tryOn(i.id,id,'both')}}))],'Put '+t.name+' on')}
 const PAGES={
+ account:accountPage,
  themes(){const t=lib.page&&T(lib.page);if(!t)lib.page=null;return t?themePage(t):library()},
  apps(){
   const on=S.items.flatMap(i=>i.apps).map(A),row=a=>{const i=itemOf(a.id),o=openApp==a.id,dr=S.drift.find(d=>d.app==a.id);
@@ -1167,7 +1177,7 @@ const PAGES={
   return `<div class="ph"><h1>History</h1></div>${LOG.map((l,n)=>`<div class="li"><div><b>${esc(l.m||'Moved something on the board.')}</b><span class="dim">${l.at}</span></div><button class="key small" data-back2="${n}">Go back to before this</button></div>`).join('')||'<p>Everything you or an app changes will be listed here, and you can go back to any point.</p>'}`},
  settings(){
   const r=(h,p,b)=>`<div class="li"><div><b>${h}</b><span class="dim">${p}</span></div>${b}</div>`;
-  return `<div class="ph"><h1>Settings</h1></div>${r('Light or dark','For the Hub only. Your apps each choose for themselves.',`<div class="seg" role="group" aria-label="Light or dark">${[['system','Same as computer'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button data-look2="${k}" aria-pressed="${hubLook==k}">${n}</button>`).join('')}</div>`)}${r('ThemeSpace account',account?`Signed in as ${account.name}. Your themes are on your other computers too.`:'Not signed in. Everything stays on this computer. Sign in to have your themes on your other computers too.',`<button class="key small" data-acct>${account?'Sign out':'Sign in'}</button>`)}${r('Browser','Get the Companion to send a website’s colors to an app, or save them here as a theme.','<button class="key small" data-say="This would open the add-on’s page.">Get the Companion</button>')}${r('Remove the Hub','Puts back every settings file it changed, then uninstalls. Your apps keep working.','<button class="key small" data-say="This would ask first.">Remove</button>')}`}};
+  return `<div class="ph"><h1>Settings</h1></div>${r('Light or dark','For the Hub only. Your apps each choose for themselves.',`<div class="seg" role="group" aria-label="Light or dark">${[['system','Same as computer'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button data-look2="${k}" aria-pressed="${hubLook==k}">${n}</button>`).join('')}</div>`)}${r('Browser','Get the Companion to send a website’s colors to an app, or save them here as a theme.','<button class="key small" data-say="This would open the add-on’s page.">Get the Companion</button>')}${r('Remove the Hub','Puts back every settings file it changed, then uninstalls. Your apps keep working.','<button class="key small" data-say="This would ask first.">Remove</button>')}`}};
 function drawPage(){const p=$('#page'),t=p.scrollTop,ae=document.activeElement,q=ae?.id=='lq'?ae.selectionStart:null,fk=p.contains(ae)?ae.dataset.fk:null,keep={};
   $$('[data-keep]',p).forEach(n=>keep[n.dataset.keep]=[n.scrollLeft,n.scrollTop]);const had=$('.fold',p)?.className;
   p.innerHTML=PAGES[tabNow]();p.scrollTop=t;$$('[data-keep]',p).forEach(n=>{const o=keep[n.dataset.keep];if(o)[n.scrollLeft,n.scrollTop]=o});
@@ -1183,7 +1193,7 @@ $('#page').addEventListener('keydown',e=>{if(tabNow!='themes')return;const c=e.t
 $('#page').addEventListener('input',e=>{if(e.target.id=='lq'){lib.q=e.target.value;drawPage();toTop()}if(e.target.id=='lcut'){lib.cut=+e.target.value;$('.lb-win').style.setProperty('--cut',lib.cut+'%')}});
 const snap=()=>JSON.parse(JSON.stringify(S.items.map(({apps,pair,name})=>({apps,pair,name}))));
 $('#page').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button,[data-dress]');if(!b)return;const d=b.dataset;
- if('acct'in d){signIn(!account);return $('[data-acct]')?.focus()}
+ if('acct'in d){signIn(!account);return $('[data-acct]')?.focus()}if(d.out){away.add(d.out);drawPage();return toast(d.out+' is signed out.')}
  if(d.look2){hubLook=d.look2;render();return $(`[data-look2=${d.look2}]`)?.focus()}
  if(d.dress)return dress(d.dress,d.m);if(d.to)return choose(d.to);if(d.hub)return wearHub(hubIn==d.hub?null:d.hub);
  if(d.tool||'hide'in d){lib.was='set';return setMode(lib.mode?'':'set')}
