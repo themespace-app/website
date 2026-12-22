@@ -239,6 +239,9 @@ mod linux {
             picture.save(&format!("{name}-minimized"));
             picture.choose("Open theme editor");
             picture.settle();
+            picture.save(&format!("{name}-stretched"));
+            picture.choose("Open theme editor");
+            picture.settle();
             picture.choose("Expand");
             picture.save(&format!("{name}-full"));
             picture.choose("Back to the corner");

@@ -6,8 +6,8 @@ use std::{
 };
 
 use gpui_kit::{
-    Anchor, Bounds, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point, Size, anchored,
-    canvas,
+    Anchor, Bounds, ClickEvent, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point, Size,
+    anchored, canvas,
     component::{
         color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
         input::Input,
@@ -33,6 +33,9 @@ const GROWING: Duration = Duration::from_millis(220);
 /// How much wider the circle gets when it stretches to show its buttons.
 const STRETCH: f32 = 102.;
 const STRETCHING: Duration = Duration::from_millis(260);
+/// A press sooner than this after the pointer arrives is a tap. Most desktops send
+/// taps as a mouse that moves and presses at once.
+const TAP: Duration = Duration::from_millis(100);
 
 /// Fast at first, then settling.
 fn ease(part: f32) -> f32 {
@@ -100,6 +103,12 @@ pub(super) struct Editor {
     changing: Option<Instant>,
     stretch: Stretch,
     hovered: bool,
+    /// A tap stretched the circle, which stays so until one lands elsewhere.
+    tapped: bool,
+    /// When the circle last began to stretch.
+    stretched: Option<Instant>,
+    /// Whether the buttons were already there when the brush was pressed.
+    ready: bool,
     /// Inside the circle, so the keyboard stretches it too.
     focus: FocusHandle,
     /// A picker and a typed code for each colour.
@@ -249,6 +258,9 @@ impl AppearancePanel {
             changing: None,
             stretch: Stretch::default(),
             hovered: false,
+            tapped: false,
+            stretched: None,
+            ready: false,
             focus: cx.focus_handle(),
             rows,
             #[cfg(feature = "files")]
@@ -481,7 +493,15 @@ impl AppearancePanel {
         if let Some(editor) = &mut self.editor {
             let focused =
                 window.last_input_was_keyboard() && editor.focus.contains_focused(window, cx);
-            let to = if editor.hovered || focused { 1. } else { 0. };
+            let to = if editor.hovered || editor.tapped || focused {
+                1.
+            } else {
+                0.
+            };
+            match to > 0. {
+                true => _ = editor.stretched.get_or_insert(now),
+                false => editor.stretched = None,
+            }
             editor.stretch.go(to, now, animates);
             if editor.stretch.moving(now) {
                 window.request_animation_frame();
@@ -534,6 +554,13 @@ impl AppearancePanel {
             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                 if let Some(editor) = &mut this.editor {
                     editor.hovered = *hovered;
+                    editor.tapped &= *hovered;
+                    cx.notify();
+                }
+            }))
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                if let Some(editor) = &mut this.editor {
+                    (editor.hovered, editor.tapped) = (false, false);
                     cx.notify();
                 }
             }))
@@ -551,7 +578,26 @@ impl AppearancePanel {
                     .focus_visible(|d| d.border_color(ring))
                     .cursor_pointer()
                     .child(face)
-                    .on_click(cx.listener(|this, _, _, cx| this.set_view(View::Corner, cx)))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            let now = cx.background_executor().now();
+                            if let Some(editor) = &mut this.editor {
+                                editor.ready = editor.stretched.is_some_and(|start| {
+                                    now.saturating_duration_since(start) >= TAP
+                                });
+                            }
+                        }),
+                    )
+                    .on_click(cx.listener(
+                        |this, event: &ClickEvent, _, cx| match &mut this.editor {
+                            Some(editor) if !editor.ready && !event.is_keyboard() => {
+                                editor.tapped = true;
+                                cx.notify();
+                            }
+                            _ => this.set_view(View::Corner, cx),
+                        },
+                    ))
                     .test_support(),
             )
             .children(buttons)
@@ -570,6 +616,8 @@ impl AppearancePanel {
             if view == View::Minimized {
                 editor.stretch = Stretch::default();
                 editor.hovered = false;
+                editor.tapped = false;
+                editor.stretched = None;
             }
             editor.view = view;
         }

@@ -112,7 +112,8 @@ gpui"), so GPUI follows, then React, which keeps the first layout until then. Af
    - **Minimize** leaves a circle in the bottom right corner, wherever the editor was
      dragged: a brush ringed by the theme's colours. Under the pointer, or with the
      keyboard, it stretches smoothly to show Restore, Expand and Close; the brush stays
-     put and also restores. The editor comes back where it was. With reduced motion it
+     put and also restores. On a touch screen the first tap stretches it, a second on the
+     brush restores, and one elsewhere closes it. The editor comes back where it was. With reduced motion it
      changes at once. Chosen on 2026-12-22 over a title bar and a plain circle; egui
      still has the title bar. **Expand** fills the app's window,
      with a sample of the theme beside every colour, and shrinks again.

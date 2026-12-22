@@ -508,6 +508,10 @@ fn it_can_be_minimized_to_a_circle_that_grows_back(cx: &mut TestAppContext) {
         circle.bottom_right(),
         point(window.width - px(16.), window.height - px(16.))
     );
+    // The first press shows the buttons, the second opens it.
+    app.click("Open theme editor", cx);
+    settle(cx);
+    assert!(app.shows("Close", cx) && !app.shows("Name", cx));
     app.click("Open theme editor", cx);
     settle(cx);
     assert_eq!(app.bounds("Close", cx), moved);
@@ -516,6 +520,54 @@ fn it_can_be_minimized_to_a_circle_that_grows_back(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_reduce_motion(true));
     app.click("Minimize", cx);
     assert_eq!(app.bounds("Open theme editor", cx), circle);
+}
+
+#[gpui_kit::test]
+fn a_tap_stretches_the_circle_and_one_elsewhere_closes_it(cx: &mut TestAppContext) {
+    let app = elsewhere(cx);
+    let settle = |cx: &mut TestAppContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(1));
+        cx.run_until_parked();
+    };
+    let id = Cell::new(0);
+    let tap = |at: Point<Pixels>, cx: &mut TestAppContext| {
+        id.set(id.get() + 1);
+        for phase in [gpui_kit::TouchPhase::Started, gpui_kit::TouchPhase::Ended] {
+            cx.update_window(app.window, |_, window, cx| {
+                window.render_frame(cx);
+                window.dispatch_event(
+                    gpui_kit::PlatformInput::Touch(gpui_kit::TouchEvent {
+                        id: gpui_kit::TouchId(id.get()),
+                        phase,
+                        position: at,
+                        predicted_position: None,
+                        force: None,
+                    }),
+                    cx,
+                );
+            })
+            .unwrap();
+            cx.run_until_parked();
+        }
+        app.shows("Close", cx);
+        settle(cx);
+    };
+    app.click("Minimize", cx);
+    settle(cx);
+    let brush = app.bounds("Open theme editor", cx).center();
+    tap(brush, cx);
+    assert!(app.shows("Close", cx) && !app.shows("Name", cx));
+    tap(point(px(300.), px(500.)), cx);
+    assert!(!app.shows("Close", cx), "a tap elsewhere closes it");
+    tap(brush, cx);
+    tap(app.bounds("Expand", cx).center(), cx);
+    assert!(app.shows("Back to the corner", cx));
+    app.click("Minimize", cx);
+    settle(cx);
+    tap(brush, cx);
+    tap(brush, cx);
+    assert!(app.shows("Name", cx), "a second tap opens the editor");
 }
 
 #[gpui_kit::test]
