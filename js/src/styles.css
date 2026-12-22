@@ -344,6 +344,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .tsp-found {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 12px 12px;
+    text-align: center;
+  }
+  .tsp-found .tsp-picture {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+  }
   .tsp-tools {
     position: relative;
     z-index: 1;
@@ -821,6 +831,36 @@
   }
   .tsp-over > * {
     pointer-events: auto;
+  }
+  .tsp-trying {
+    position: fixed;
+    inset: auto auto 16px 50%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 32px);
+    margin: 0;
+    padding: 8px 8px 8px 16px;
+    overflow: hidden;
+    border: 1px solid var(--ts-border);
+    border-radius: var(--tsp-round);
+    background: var(--ts-background);
+    color: var(--ts-foreground);
+    box-shadow: var(--ts-shadow);
+    translate: -50%;
+  }
+  .tsp-trying:focus {
+    outline: none;
+  }
+  .tsp-trying > p {
+    min-width: 0;
+    margin: 0 8px 0 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tsp-trying > button {
+    flex: none;
   }
   .tsp-frame {
     container-type: inline-size;

@@ -524,6 +524,158 @@
    ]
   }
  ],
+ "adopted": [
+  {
+   "halves": [
+    "light"
+   ],
+   "mode": "system",
+   "systemIsDark": false,
+   "becomes": "system"
+  },
+  {
+   "halves": [
+    "light"
+   ],
+   "mode": "system",
+   "systemIsDark": true,
+   "becomes": "light"
+  },
+  {
+   "halves": [
+    "light"
+   ],
+   "mode": "light",
+   "systemIsDark": false,
+   "becomes": "light"
+  },
+  {
+   "halves": [
+    "light"
+   ],
+   "mode": "light",
+   "systemIsDark": true,
+   "becomes": "light"
+  },
+  {
+   "halves": [
+    "light"
+   ],
+   "mode": "dark",
+   "systemIsDark": false,
+   "becomes": "light"
+  },
+  {
+   "halves": [
+    "light"
+   ],
+   "mode": "dark",
+   "systemIsDark": true,
+   "becomes": "light"
+  },
+  {
+   "halves": [
+    "dark"
+   ],
+   "mode": "system",
+   "systemIsDark": false,
+   "becomes": "dark"
+  },
+  {
+   "halves": [
+    "dark"
+   ],
+   "mode": "system",
+   "systemIsDark": true,
+   "becomes": "system"
+  },
+  {
+   "halves": [
+    "dark"
+   ],
+   "mode": "light",
+   "systemIsDark": false,
+   "becomes": "dark"
+  },
+  {
+   "halves": [
+    "dark"
+   ],
+   "mode": "light",
+   "systemIsDark": true,
+   "becomes": "dark"
+  },
+  {
+   "halves": [
+    "dark"
+   ],
+   "mode": "dark",
+   "systemIsDark": false,
+   "becomes": "dark"
+  },
+  {
+   "halves": [
+    "dark"
+   ],
+   "mode": "dark",
+   "systemIsDark": true,
+   "becomes": "dark"
+  },
+  {
+   "halves": [
+    "light",
+    "dark"
+   ],
+   "mode": "system",
+   "systemIsDark": false,
+   "becomes": "system"
+  },
+  {
+   "halves": [
+    "light",
+    "dark"
+   ],
+   "mode": "system",
+   "systemIsDark": true,
+   "becomes": "system"
+  },
+  {
+   "halves": [
+    "light",
+    "dark"
+   ],
+   "mode": "light",
+   "systemIsDark": false,
+   "becomes": "light"
+  },
+  {
+   "halves": [
+    "light",
+    "dark"
+   ],
+   "mode": "light",
+   "systemIsDark": true,
+   "becomes": "light"
+  },
+  {
+   "halves": [
+    "light",
+    "dark"
+   ],
+   "mode": "dark",
+   "systemIsDark": false,
+   "becomes": "dark"
+  },
+  {
+   "halves": [
+    "light",
+    "dark"
+   ],
+   "mode": "dark",
+   "systemIsDark": true,
+   "becomes": "dark"
+  }
+ ],
  "edits": {
   "theme": {
    "schemaVersion": 1,

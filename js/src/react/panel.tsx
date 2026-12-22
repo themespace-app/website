@@ -79,7 +79,11 @@ export function AppearancePanel({
   const { message, say, editing } = session;
   const [browsing, setBrowsing] = useState<Browsing>();
   const reach = { online, server, signsIn: signIn === "code", openPage, appName };
-  const account = useAccount(reach, () => setBrowsing(undefined));
+  const account = useAccount(
+    reach,
+    () => close(),
+    () => setBrowsing((at) => ({ tab: at?.tab ?? "all", importing: true })),
+  );
   const heading = useId(),
     panel = useRef<HTMLDivElement>(null),
     file = useRef<HTMLInputElement>(null);
@@ -94,6 +98,10 @@ export function AppearancePanel({
   }, [page]);
   useEffect(() => () => say(undefined), [say]);
 
+  function close() {
+    setBrowsing(undefined);
+    account.forget();
+  }
   function browse(tab: Browsing["tab"]) {
     say(undefined);
     // Everything else is on the first page already.
@@ -113,6 +121,7 @@ export function AppearancePanel({
     }
   }
   async function use({ found, ...card }: Card, only?: Appearance) {
+    session.tryOut(undefined);
     if (!found) return update(choose(settings, card.theme, only));
     // A published one is kept here once someone uses it.
     await catalog.load().catch(() => {});
@@ -198,7 +207,7 @@ export function AppearancePanel({
                       label="Import themes"
                       accept=".json,application/json"
                       onFile={(chosen) =>
-                        void readFile(chosen).then(account.bring, (error: Error) =>
+                        void readFile(chosen).then(account.addAll, (error: Error) =>
                           say({ text: error.message, problem: true }),
                         )
                       }
@@ -227,10 +236,13 @@ export function AppearancePanel({
           message={said}
           at={browsing}
           actions={actions}
-          onMove={(to) => setBrowsing({ ...browsing, ...to })}
+          onMove={(to) => {
+            account.forget();
+            setBrowsing({ ...browsing, ...to });
+          }}
           onClose={() => {
             say(undefined);
-            setBrowsing(undefined);
+            close();
           }}
           onUse={(card, only) => void use(card, only)}
         />

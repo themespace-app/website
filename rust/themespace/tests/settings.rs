@@ -341,6 +341,25 @@ fn the_react_package_and_this_crate_agree() {
         })
         .collect();
     assert_eq!(serde_json::Value::from(controls), file["controls"]);
+    for case in file["adopted"].as_array().unwrap() {
+        let halves = case["halves"].as_array().unwrap();
+        let mut theme = serde_json::to_value(nord()).unwrap();
+        let modes = theme["modes"].as_object_mut().unwrap();
+        modes.retain(|half, _| halves.iter().any(|h| h == half));
+        theme["id"] = "tried".into();
+        theme["defaultAppearance"] = halves[0].clone();
+        let mut settings = Settings::default();
+        settings.mode = serde_json::from_value(case["mode"].clone()).unwrap();
+        let added = serde_json::from_value(serde_json::json!({ "theme": theme })).unwrap();
+        let dark = case["systemIsDark"].as_bool().unwrap();
+        let id = settings.adopt(added, dark);
+        assert_eq!(
+            serde_json::to_value(settings.mode).unwrap(),
+            case["becomes"],
+            "{case}"
+        );
+        assert!(settings.uses(&id, settings.appearance(dark)), "{case}");
+    }
     let groups: Vec<_> = themespace::GROUPS
         .iter()
         .map(|group| {

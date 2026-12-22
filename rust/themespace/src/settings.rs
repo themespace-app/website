@@ -152,6 +152,23 @@ impl Settings {
         id
     }
 
+    /// Keeps a theme and uses it so that it shows: one without the half on screen
+    /// brings its other half with it. To try a theme, do this to a copy of the
+    /// settings. Returns the ID it has here.
+    pub fn adopt(&mut self, added: Added, system_is_dark: bool) -> String {
+        let shown = self.appearance(system_is_dark);
+        let id = self.insert_all(vec![added]).remove(0);
+        self.choose(&id);
+        let has = |a| self.find(&id).is_some_and(|t| t.palette(a).is_some());
+        if !has(shown) {
+            self.mode = match shown {
+                Appearance::Dark => Mode::Light,
+                Appearance::Light => Mode::Dark,
+            };
+        }
+        id
+    }
+
     /// Keeps a theme without using it. A newer copy of one added before replaces
     /// it; any other with the same ID gets an ID of its own, so adding a theme
     /// never loses one. Returns the ID it has here.

@@ -325,9 +325,45 @@ try {
     await page.getByLabel("Theme JSON").fill(JSON.stringify({ ...presets[9], id: "pasted", name: "Pasted" }));
     await shot("import-json");
     await button("Import theme").click();
-    await says("Now using Pasted.");
+    // The app wears it, and nothing is saved until it's kept.
+    const tried = page.getByRole("region", { name: "Trying Pasted" });
+    await tried.waitFor();
     assert.equal(await page.getByRole("dialog").count(), 0);
-    assert.equal(await focused(), "Add theme", "the keyboard is back where it was");
+    const [ownAccent, own] = [await variable("--ts-accent"), await page.evaluate(() => localStorage.themespace)];
+    assert.notEqual(ownAccent, "#d6336c");
+    assert.ok(!own.includes("Pasted"));
+    await inWindow(tried, "the trying bar");
+    await shot("trying");
+    await go("Notes");
+    await page.getByRole("heading", { name: "Book club" }).waitFor();
+    await shot("trying-notes");
+    await page.keyboard.press("Tab");
+    await go("Appearance");
+    await button("Go back").click();
+    assert.equal(await tried.count(), 0);
+    assert.equal(await variable("--ts-accent"), "#d6336c", "it's as it was");
+    // Making one goes first, and isn't lost to trying another.
+    const paste = async () => {
+      await button("Add theme").click();
+      await button("Import").click();
+      await page.getByLabel("Theme JSON").fill(JSON.stringify({ ...presets[9], id: "pasted", name: "Pasted" }));
+      await button("Import theme").click();
+    };
+    if (width > 600) {
+      await button("Create theme").click();
+      await paste();
+      await says("Save or close the theme you're making first.");
+      await page.getByRole("dialog", { name: "Import a theme" }).getByRole("button", { name: "Close" }).click();
+      await button("Close").click();
+    }
+    await paste();
+    await tried.waitFor();
+    await page.keyboard.press("Tab");
+    assert.equal(await focused(), "Go back", "the bar is next for the keyboard");
+    await button("Keep").click();
+    await says("Now using Pasted.");
+    assert.equal(await variable("--ts-accent"), ownAccent);
+    assert.ok((await page.evaluate(() => localStorage.themespace)).includes("Pasted"));
     await button("Remove Pasted").click();
     await shot("remove");
     await item("Remove theme").click();
@@ -394,6 +430,11 @@ try {
     await says("Nothing was added.");
     await button("Import theme").click();
     await inPopup("Send");
+    // What a code holds shows before the app wears it.
+    await button("Try it").waitFor();
+    await page.getByText("Secret", { exact: true }).waitFor();
+    await shot("import-found");
+    await button("Add", { exact: true }).click();
     await says("Now using Secret.");
     await button("Share Secret").click();
     assert.equal(await item("Copy link").count(), 0, "a private theme has no link to share");
@@ -403,6 +444,12 @@ try {
     await button("Import").click();
     await themeCode.fill(`https://themespace.app/themes/${publishedId}`);
     await button("Import theme").click();
+    await button("Choose another").click();
+    await themeCode.waitFor();
+    await button("Import theme").click();
+    await button("Try it").click();
+    await page.getByRole("region", { name: "Trying Lantern" }).waitFor();
+    await button("Keep").click();
     await says("Now using Lantern.");
 
     // ---- In a desktop app, someone signs in instead.

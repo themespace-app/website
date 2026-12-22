@@ -11,9 +11,10 @@ import {
 } from "react";
 import type { Appearance } from "../../../web/lib/theme";
 import type { Draft } from "../core/draft";
-import { nearest, type Settings } from "../core/settings";
+import { nearest, type Added, type Settings } from "../core/settings";
 import { createThemeStore, type StoreOptions, type ThemeStore } from "../core/store";
 import { FloatingEditor } from "./floating";
+import { TryBar } from "./trying";
 
 const Store = createContext<ThemeStore | null>(null);
 // React 18 warns about a layout effect on the server, where neither runs.
@@ -45,6 +46,10 @@ type Session = {
   start: (draft: Draft, popup: boolean) => void;
   change: (edit: (editing: Editing) => Partial<Editing>) => void;
   stop: () => void;
+  /** A theme the app wears until someone keeps it or goes back. */
+  trying?: Added;
+  /** Wears a theme without saving it, or goes back. */
+  tryOut: (added?: Added) => void;
 };
 const Session = createContext<Session | null>(null);
 
@@ -57,11 +62,13 @@ export type ThemeSpaceProviderProps = StoreOptions & { children?: ReactNode };
 export function ThemeSpaceProvider({ children, ...options }: ThemeSpaceProviderProps) {
   const [store] = useState(() => createThemeStore(options));
   const [message, say] = useState<Message>(),
-    [editing, setEditing] = useState<Editing>();
+    [editing, setEditing] = useState<Editing>(),
+    [trying, tryOut] = useState<Added>();
   useBeforePaint(() => store.start(), [store]);
   const start = useCallback(
     (draft: Draft, popup: boolean) => {
       say(undefined);
+      tryOut(undefined);
       setEditing((old) => ({
         id: (old?.id ?? 0) + 1,
         draft,
@@ -78,13 +85,14 @@ export function ThemeSpaceProvider({ children, ...options }: ThemeSpaceProviderP
   );
   const stop = useCallback(() => setEditing(undefined), []);
   const session = useMemo(
-    () => ({ message, say, editing, start, change, stop }),
-    [message, editing, start, change, stop],
+    () => ({ message, say, editing, start, change, stop, trying, tryOut }),
+    [message, editing, start, change, stop, trying],
   );
   return (
     <Store.Provider value={store}>
       <Session.Provider value={session}>
         {children}
+        {trying && <TryBar trying={trying} />}
         {editing?.popup && <FloatingEditor key={editing.id} editing={editing} />}
       </Session.Provider>
     </Store.Provider>

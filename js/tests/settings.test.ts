@@ -18,6 +18,7 @@ import {
 } from "../src/core/draft";
 import {
   add,
+  adopt,
   choose,
   codeFor,
   defaultSettings,
@@ -85,6 +86,19 @@ test("adding never loses a theme", () => {
   assert.equal(settings.light.style.radius, 1);
   settings = adding(settings, mine("nord-2", { author: "Ada" }));
   assert.deepEqual(settings.added.map((a) => a.theme.id), ["nord-2", "nord-2-2"]);
+});
+
+test("a theme that's taken shows, whichever half it has", () => {
+  const light = { ...defaultSettings, mode: "light" as const };
+  const taken = adopt(light, { theme: darkOnly("night") }, false);
+  assert.equal(taken.settings.mode, "dark");
+  assert.equal(taken.settings.dark.id, "night");
+  assert.equal(taken.settings.light, light.light, "the other half stays");
+  // A dark computer shows it already, so it's still followed.
+  const system = { ...defaultSettings, mode: "system" as const };
+  assert.equal(adopt(system, { theme: darkOnly("night") }, true).settings.mode, "system");
+  assert.equal(adopt(system, { theme: darkOnly("night") }, false).settings.mode, "dark");
+  assert.equal(adopt(light, { theme: mine("both") }, true).settings.mode, "light");
 });
 
 test("removing the theme in use falls back", () => {

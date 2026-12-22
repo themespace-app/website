@@ -89,6 +89,31 @@ export function Cards({
   );
 }
 
+/** A theme someone brought, before they decide. */
+export function Found({ card: { theme } }: { card: Card }) {
+  return (
+    <div className="tsp-card tsp-found">
+      <div className="tsp-circles">
+        {appearances
+          .filter((a) => has(theme, a))
+          .map((a) => (
+            <span
+              key={a}
+              className="tsp-picture"
+              role="img"
+              aria-label={`${theme.name} in ${a}`}
+              style={circle(theme, a)}
+            />
+          ))}
+      </div>
+      <div className="tsp-name">
+        <strong>{theme.name}</strong>
+        <p>By {theme.author}</p>
+      </div>
+    </div>
+  );
+}
+
 export function Tool({
   hint,
   label = hint,

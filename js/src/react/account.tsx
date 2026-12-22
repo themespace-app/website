@@ -25,18 +25,23 @@ export type Online = {
   openPage: (address: string) => void;
   appName?: string;
 };
+/** What to say when something is done, and whether that's the end of it. */
+type Outcome = { said?: string; closes?: boolean };
+
 export const count = (themes: unknown[]) =>
   themes.length === 1 ? "1 theme" : `${themes.length} themes`;
 
 /** Bringing themes in, and the account that some of them need. */
-export function useAccount({ online, server, signsIn, openPage, appName }: Online, onDone: () => void) {
+export function useAccount({ online, server, signsIn, openPage, appName }: Online, onDone: () => void, onFound: () => void) {
   const store = useStore(),
-    { say } = useSession();
+    { say, editing, tryOut } = useSession();
   const here = server.replace(/\/+$/, "");
   const hasAccount = online && signsIn;
   const kept = useSyncExternalStore(store.subscribe, store.login, () => undefined);
   const login = hasAccount && kept?.server === here ? kept : undefined;
   const [busy, setBusy] = useState(false),
+    /** What a code or link turned out to be. */
+    [found, setFound] = useState<Added>(),
     [signingIn, setSigningIn] = useState<{ shown?: Code; cancel: () => void }>();
   const leaving = useRef<AbortController>(null);
   useEffect(() => {
@@ -56,20 +61,30 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
     store.set(settings);
     return `Now using ${theme.name}.`;
   }
-  const keep = ({ theme, code, private: own }: Found) =>
-    use({ theme, code, ...(own && { private: true }) });
+  /** The app wears it, until someone keeps it. */
+  function wear(added: Added): Outcome {
+    if (editing) throw new Error("Save or close the theme you're making first.");
+    // Together, so the window gives the keyboard back before the bar takes it.
+    onDone();
+    tryOut(added);
+    return {};
+  }
+  /** Shows what a code or link holds before the app wears it. */
+  function show({ theme, code, private: own }: Omit<Found, "code"> & { code?: string }): Outcome {
+    setFound({ theme, ...(code && { code }), ...(own && { private: true }) });
+    onFound();
+    return {};
+  }
 
   /** Does something that ends with a message, and says why when it can't. */
-  async function work(task: () => Promise<string | undefined>) {
+  async function work(task: () => Promise<Outcome>) {
     say(undefined);
     setBusy(true);
     try {
       // Someone who closed the window still gets the theme they asked for.
-      const said = await task();
-      if (said) {
-        onDone();
-        say({ text: said });
-      } else say({ text: "Nothing was added." });
+      const { said, closes } = await task();
+      if (closes) onDone();
+      if (said) say({ text: said });
     } catch (error) {
       const text = (error as Error).message;
       if (!(error instanceof NoTheme)) say({ text, problem: true });
@@ -83,28 +98,31 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
     setBusy(false);
   }
 
-  async function read(entered: string): Promise<string> {
+  async function read(entered: string, addOnly = false): Promise<Outcome> {
     const pasted = readPasted(entered);
-    if ("theme" in pasted) return use(pasted);
+    if ("theme" in pasted) {
+      if (addOnly) return { said: await use(pasted), closes: true };
+      // It may be one that ThemeSpace ships.
+      await store.catalog.load().catch(() => {});
+      return /^\s*\{/.test(entered) ? wear(pasted) : show(pasted);
+    }
     if ("themes" in pasted) {
       if (!pasted.themes.length) throw new Error("This file has no themes.");
       await store.catalog.load().catch(() => {});
       const { settings, themes } = insertAll(store.get(), pasted.themes, store.catalog);
       store.set(settings);
-      return `Added ${themes.length === 1 ? themes[0].name : count(themes)}.`;
+      const said = `Added ${themes.length === 1 ? themes[0].name : count(themes)}.`;
+      return { said, closes: true };
     }
     if ("published" in pasted) {
-      if (online) return keep(await lookUpPublished(pasted.published, server));
+      if (online) return show(await lookUpPublished(pasted.published, server));
       throw new Error(
         "This app is offline, so it can't open this link. Use the theme's JSON instead.",
       );
     }
     const theme = await store.catalog.byCode(pasted.code);
-    if (theme) {
-      store.set(choose(store.get(), theme));
-      return `Now using ${theme.name}.`;
-    }
-    if (online) return keep(await lookUp(pasted.code, server, login));
+    if (theme) return show({ theme, code: pasted.code });
+    if (online) return show(await lookUp(pasted.code, server, login));
     throw new Error(`This app has no theme with the code ${showCode(pasted.code)}.`);
   }
 
@@ -127,7 +145,7 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
       );
       if (login) void signOut(login);
       store.setLogin(next);
-      if (code) void work(async () => keep(await lookUp(code, server, next)));
+      if (code) void work(async () => show(await lookUp(code, server, next)));
     } catch (error) {
       if (!signal.aborted) say({ text: (error as Error).message, problem: true });
     }
@@ -145,12 +163,18 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
     enter,
     /** Adds what someone typed, pasted or chose. */
     bring: (entered: string) => work(() => read(entered)),
+    /** Adds a file's themes, without trying one first. */
+    addAll: (entered: string) => work(() => read(entered, true)),
+    found,
+    forget: () => setFound(undefined),
+    tryFound: () => void work(async () => wear(found!)),
+    addFound: () => void work(async () => ({ said: await use(found!), closes: true })),
     /** Asks for a private theme in a ThemeSpace window. Call it straight from a click. */
     askFor(code: string) {
       const asked = openPrivate(code, server, leaving.current!.signal);
       void work(async () => {
         const found = await asked;
-        return found ? keep(found) : undefined;
+        return found ? show(found) : { said: "Nothing was added." };
       });
     },
     /** Their sign-in turned out to have ended. */

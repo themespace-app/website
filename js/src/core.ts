@@ -45,6 +45,7 @@ export {
 } from "./core/online";
 export {
   add,
+  adopt,
   choose,
   codeFor,
   defaultSettings,

@@ -29,6 +29,9 @@ it's being made, and nothing is saved until the person says so. In the editor,
 reads elements and their styles, so it can't look inside images, canvases,
 frames, shadow roots or `::before` content.
 
+A theme pasted as JSON is worn at once, with a bar to keep it or go back. A code or link
+shows the theme first. Nothing is saved until someone presses **Keep** or **Add**.
+
 With `popup={false}` the editor and "Add a theme" take the panel's place instead.
 
 ## Choosing the themes

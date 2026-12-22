@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Appearance, Theme } from "../../../web/lib/theme";
-import { explore, savedThemes, type Found } from "../core/online";
+import { explore, savedThemes, type Found as Published } from "../core/online";
 import { search } from "../core/settings";
 import { AccountLine, Offer, SignInStep, Waiting, type Account, type Online } from "./account";
-import { cardOf, Cards, Tool, type Actions, type Card } from "./cards";
+import { cardOf, Cards, Found, Tool, type Actions, type Card } from "./cards";
 import { Add, Back, Close, Import, Search } from "./icons";
 import { useSession, useStore, useThemeSpace } from "./provider";
 
@@ -304,12 +304,48 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
     { catalog } = useStore();
   const [code, setCode] = useState(""),
     [json, setJson] = useState("");
+  const { found } = account;
   const waiting = account.busy || !!account.signingIn,
     entered = code.trim() || json.trim();
+  const trying = useRef<HTMLButtonElement>(null);
+  useEffect(() => trying.current?.focus(), [found]);
   const typing = (set: (text: string) => void) => (event: { target: { value: string } }) => {
     set(event.target.value);
     say(undefined);
   };
+  if (found)
+    return (
+      <div className="tsp-importing">
+        <div className="tsp-fields">
+          {message}
+          <Found card={found} />
+        </div>
+        <div className="tsp-row tsp-end">
+          <button
+            type="button"
+            className="tsp-button"
+            onClick={() => {
+              say(undefined);
+              account.forget();
+            }}
+          >
+            Choose another
+          </button>
+          <button type="button" className="tsp-button" onClick={account.addFound}>
+            <Add />
+            Add
+          </button>
+          <button
+            ref={trying}
+            type="button"
+            className="tsp-button tsp-primary"
+            onClick={account.tryFound}
+          >
+            Try it
+          </button>
+        </div>
+      </div>
+    );
   return (
     <form
       className="tsp-importing"
@@ -490,7 +526,7 @@ export function FilePicker({
 
 /** Searches what's published, once typing rests. Asks nothing until it's wanted. */
 function useExplore(wanted: boolean, query: string, server: string) {
-  type Answer = { query: string; found: Found[]; problem?: string };
+  type Answer = { query: string; found: Published[]; problem?: string };
   const [answer, setAnswer] = useState<Answer>(),
     [tries, setTries] = useState(0);
   const loaded = !!answer && answer.query === query;
@@ -526,7 +562,7 @@ function useExplore(wanted: boolean, query: string, server: string) {
 
 /** The themes of the account someone's signed in to, asked for once. */
 function useSaved(wanted: boolean, { login, ended }: Account) {
-  const [answer, setAnswer] = useState<{ token: string; found: Found[]; problem?: string }>();
+  const [answer, setAnswer] = useState<{ token: string; found: Published[]; problem?: string }>();
   const token = login?.token,
     loaded = !!answer && answer.token === token;
   useEffect(() => {

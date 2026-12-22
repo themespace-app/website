@@ -25,8 +25,8 @@ export function createThemeStore({
   const inBrowser = typeof window !== "undefined";
   const listeners = new Set<() => void>();
   let settings = load() ?? initial;
-  /** What to wear instead of the settings, while someone makes a theme. */
-  let instead: ((settings: Settings) => Settings) | undefined;
+  /** What to wear instead of the settings, while someone makes or tries a theme. */
+  let instead: ((settings: Settings, systemIsDark: boolean) => Settings) | undefined;
   let worn = settings;
 
   const loginKey = `${storageKey}:login`;
@@ -65,7 +65,7 @@ export function createThemeStore({
     return mode === "system" ? (isDark() ? "dark" : "light") : mode;
   };
   function show() {
-    worn = instead ? instead(settings) : settings;
+    worn = instead ? instead(settings, isDark()) : settings;
     wear(document.documentElement, snapshot(worn), isDark());
     tell();
   }
@@ -96,13 +96,15 @@ export function createThemeStore({
     },
     /**
      * Puts something else on the page without saving it, such as a theme that's being
-     * made. Nothing puts the settings back on.
+     * made or tried. Nothing puts the settings back on.
      */
-    wearInstead(next?: (settings: Settings) => Settings) {
+    wearInstead(next?: typeof instead) {
       if (next === instead) return;
       instead = next;
       show();
     },
+    /** What the computer asks for. */
+    systemIsDark: isDark,
     /** The person's ThemeSpace sign-in, in an app that isn't a website. */
     login: () => login,
     /** Keeps a sign-in apart from the settings, or forgets it. */

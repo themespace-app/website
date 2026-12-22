@@ -1,7 +1,7 @@
 import { extraRoles, presets, resolve, type Theme } from "../../web/lib/theme";
 import { change, controls, worn } from "../src/core/controls";
 import { editDraft, groups, roles, setColor } from "../src/core/draft";
-import { add, choose, defaultSettings } from "../src/core/settings";
+import { add, adopt, choose, defaultSettings } from "../src/core/settings";
 
 export const fixtureFile = new URL(
   "../../rust/themespace/tests/fixtures/settings.json",
@@ -16,6 +16,9 @@ export const mine = (id: string, more: Partial<Theme> = {}): Theme => ({
 });
 /** `nord` without its light version. */
 export const darkOnly = (id: string) => mine(id, { modes: { dark: nord.modes.dark } });
+
+const withOnly = (halves: readonly ("light" | "dark")[]) =>
+  mine("tried", { defaultAppearance: halves[0], modes: Object.fromEntries(halves.map((a) => [a, nord.modes[a]])) });
 
 /** Settings with something in every part, and what the Rust crate must make of them. */
 export function fixture(): string {
@@ -42,6 +45,18 @@ export function fixture(): string {
         },
         controls: controls.map(({ key: _, ...control }) => control),
         groups,
+        // Which mode an app is in after taking a theme with these halves.
+        adopted: ([["light"], ["dark"], ["light", "dark"]] as const).flatMap((halves) =>
+          (["system", "light", "dark"] as const).flatMap((mode) =>
+            [false, true].map((systemIsDark) => ({
+              halves,
+              mode,
+              systemIsDark,
+              becomes: adopt({ ...defaultSettings, mode }, { theme: withOnly(halves) }, systemIsDark)
+                .settings.mode,
+            })),
+          ),
+        ),
         edits: {
           theme,
           results: roles.map((role) => ({

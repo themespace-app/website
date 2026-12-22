@@ -148,6 +148,24 @@ export function add(settings: Settings, added: Added, catalog: Catalog = everyth
   return { ...kept, settings: choose(kept.settings, kept.theme) };
 }
 
+/**
+ * Adds a theme and uses it so that it shows: one without the half on screen brings its
+ * other half with it. Trying a theme wears this without saving it.
+ */
+export function adopt(
+  settings: Settings,
+  added: Added,
+  systemIsDark: boolean,
+  catalog: Catalog = everything,
+): Kept {
+  const kept = add(settings, added, catalog);
+  const mode = modeOf(settings);
+  const shown = mode === "system" ? (systemIsDark ? "dark" : "light") : mode;
+  return has(kept.theme, shown)
+    ? kept
+    : { ...kept, settings: { ...kept.settings, mode: nearest(kept.theme, shown) } };
+}
+
 /** Keeps themes without changing which are in use, as `insert` does each. */
 export function insertAll(
   settings: Settings,
