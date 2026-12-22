@@ -1,15 +1,21 @@
 import { headers } from "next/headers";
 import { betterAuth } from "better-auth/minimal";
+import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { deviceAuthorization } from "better-auth/plugins/device-authorization";
 import { getDb, getRuntimeConfig, getStorage } from "@/db";
 import * as schema from "@/db/schema";
 import authMigration from "@/drizzle/0001_accounts.sql?raw";
 import deviceMigration from "@/drizzle/0003_device_codes.sql?raw";
+import appMigration from "@/drizzle/0005_signed_in_apps.sql?raw";
 import type { AccountUser } from "./account";
+import { appName } from "./app-name";
 
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 const SESSION = 7 * DAY;
+/** An app can only read, and may be opened now and then. */
+const APP_SESSION = 90 * DAY;
 
 let initialized = false;
 async function initializeAuth() {
@@ -26,7 +32,15 @@ async function initializeAuth() {
         .replace(/^CREATE (UNIQUE )?INDEX /, "CREATE $1INDEX IF NOT EXISTS "),
     )
     .filter(Boolean);
-  await getStorage().batch(statements);
+  const db = getStorage();
+  await db.batch(statements);
+  // SQLite can't add a column only if it's missing.
+  const added = await db
+    .prepare(
+      "SELECT 1 FROM pragma_table_info('auth_session') WHERE name = 'app'",
+    )
+    .first();
+  if (!added) await db.batch([appMigration]);
   initialized = true;
 }
 
@@ -52,7 +66,42 @@ export async function getAuth() {
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
-    session: { expiresIn: SESSION / 1000, updateAge: DAY / 1000 },
+    session: {
+      expiresIn: SESSION / 1000,
+      updateAge: DAY / 1000,
+      additionalFields: {
+        app: { type: "string", required: false, input: false },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session, context) => {
+            if (context?.path !== "/device/token") return;
+            return {
+              data: {
+                ...session,
+                app: appName(context.body?.client_id),
+                expiresAt: new Date(Date.now() + APP_SESSION),
+              },
+            };
+          },
+        },
+      },
+    },
+    hooks: {
+      // The name an app gave is on its code, which is gone once it's used, and
+      // comes back only in this answer.
+      after: createAuthMiddleware(async (context) => {
+        const made = context.context.newSession;
+        if (context.path !== "/device/token" || !made) return;
+        const { scope } = context.context.returned as { scope?: string };
+        await context.context.internalAdapter.updateSession(
+          made.session.token,
+          { app: appName(context.body?.client_id, scope) },
+        );
+      }),
+    },
     rateLimit: { enabled: true, storage: "database" },
     advanced: {
       cookiePrefix: "themespace",
@@ -101,17 +150,45 @@ export async function getTokenUser(token: string): Promise<AccountUser | null> {
   const { internalAdapter } = await (await getAuth()).$context;
   const found = await internalAdapter.findSession(token);
   const now = Date.now();
-  if (!found || found.session.expiresAt.getTime() <= now) return null;
+  // A browser's session isn't a device's token.
+  if (!found?.session.app || found.session.expiresAt.getTime() <= now)
+    return null;
   // Using it keeps it, as it does in a browser.
-  if (found.session.expiresAt.getTime() - now < SESSION - DAY)
+  if (found.session.expiresAt.getTime() - now < APP_SESSION - HOUR)
     await internalAdapter.updateSession(token, {
-      expiresAt: new Date(now + SESSION),
+      expiresAt: new Date(now + APP_SESSION),
+      updatedAt: new Date(now),
     });
   return account(found.user);
 }
 export async function endTokenSession(token: string) {
   const { internalAdapter } = await (await getAuth()).$context;
   await internalAdapter.deleteSession(token);
+}
+
+export type SignedInApp = {
+  id: string;
+  name: string;
+  signedInAt: number;
+  usedAt: number;
+};
+/** The apps and terminals signed in to an account, without their tokens. */
+export async function signedInApps(userId: string) {
+  const { results } = await getStorage()
+    .prepare(
+      "SELECT id, app AS name, created_at AS signedInAt, updated_at AS usedAt FROM auth_session WHERE user_id = ? AND app IS NOT NULL AND expires_at > ? ORDER BY updated_at DESC",
+    )
+    .bind(userId, Date.now())
+    .all<SignedInApp>();
+  return results;
+}
+export async function signOutApp(userId: string, id: string) {
+  await getStorage()
+    .prepare(
+      "DELETE FROM auth_session WHERE id = ? AND user_id = ? AND app IS NOT NULL",
+    )
+    .bind(id, userId)
+    .run();
 }
 
 export async function getAccountUser(): Promise<AccountUser | null> {

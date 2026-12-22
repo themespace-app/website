@@ -26,8 +26,7 @@ A website shouldn't: it would keep a token where its other scripts can read it.
   and unreachable each say so.
 - While signed in, the page says "Signed in as <name>" with **Sign out**, on one line
   at every width. The name is asked for once, on signing in, and kept with the token.
-  Pointing at **Sign out** in the Rust panels says it ends the CLI's and other apps'
-  sign-in too.
+  Signing out of one app leaves the others, and the CLI, signed in.
 - The steps sit in a box of their own, apart from the themes.
 - A sign-in that has ended says "Your ThemeSpace sign-in ended." with **Sign in**.
 - With `online` off, none of it shows and nothing is requested.
@@ -39,13 +38,28 @@ A website shouldn't: it would keep a token where its other scripts can read it.
   anything. A device is no longer told your email address.
 - It isn't part of `Settings`, which apps copy, sync and share. Its `Debug` output
   hides it.
-- **Rust:** the CLI's file (`$XDG_CONFIG_HOME/themespace/auth.json`, default
-  `~/.config` on every system), readable only by you. So signing in once covers the
-  CLI and every app with a panel on that computer, and signing out ends it for all of
-  them. An app can name another file, or turn sign-in off.
+- **Each app signs in by itself** (decided 2026-12-22), as most apps do. While the
+  browser is signed in, that's one approval per app. This keeps apps from sharing
+  access by accident; it can't stop a program running as you from reading the files.
+- **Rust:** `$XDG_CONFIG_HOME/themespace/apps/<program>.json` (default `~/.config` on
+  every system), named after the running program and readable only by you. An app can
+  name another file, or turn sign-in off.
+- **It says which app it is**, in the device request's `scope`: the program's name in
+  Rust, or what the app sets (`app_name`, and `appName` in React). The app picks that
+  name itself, so `/device` says so and never relies on it. Without one it's "An app",
+  and the CLI is always "The themespace command".
+- It lasts 90 days from when it was last used. A browser's sign-in stays at 7.
 - **React:** `localStorage`, under the provider's key plus `:login`. With `storageKey={null}`
   it lasts until the app closes.
 - It's sent only to the server it came from, and never after a redirect.
+
+## Signed-in apps
+
+The account page lists every app and terminal that's signed in: its name, when it was
+last used (to the hour) and when it signed in, with **Sign out** for each. `GET
+/api/apps` and `DELETE /api/apps/<id>` serve it to the site itself only, and never
+send a token. `auth_session.app` holds the name; it's empty for browsers, and only a
+session that has one works as a token.
 
 ## The server
 
@@ -60,7 +74,9 @@ A website shouldn't: it would keep a token where its other scripts can read it.
 
 ## Verify
 
-- `test:api` and `test:production`: a panel's token opens a private code and can't
+- `test:api` and `test:production`: the list shows an app by name, only to its owner,
+  and signing one out ends its token alone; a token lasts 90 days and a browser 7;
+  a browser's session doesn't work as a token; a panel's token opens a private code and can't
   write; the routes above answer other origins, and `sign-in/email`, `device/approve`
   and writing to the library don't.
 - Rust: `online` tests against a local server for every outcome, the file's

@@ -11,6 +11,7 @@ import { UserProfile } from "@/components/auth/settings/account/user-profile";
 import { ChangePassword } from "@/components/auth/settings/security/change-password";
 import { Button } from "@/components/auth-ui/button";
 import { useAccountActions } from "./account-provider";
+import { SignedInApps } from "./signed-in-apps";
 import { authClient } from "@/lib/auth-client";
 import type { AccountUser } from "@/lib/account";
 
@@ -105,6 +106,7 @@ function AccountContent({ user, onUserChange }: AccountPageProps) {
       <div className="account-settings">
         <UserProfile />
         <ChangePassword />
+        <SignedInApps />
         <section className="panel account-card account-sign-out">
           <div>
             <h2>Done for now?</h2>

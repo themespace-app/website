@@ -23,12 +23,13 @@ export type Online = {
   /** Someone signs in with a code here, instead of a window that hands over one theme. */
   signsIn: boolean;
   openPage: (address: string) => void;
+  appName?: string;
 };
 export const count = (themes: unknown[]) =>
   themes.length === 1 ? "1 theme" : `${themes.length} themes`;
 
 /** Bringing themes in, and the account that some of them need. */
-export function useAccount({ online, server, signsIn, openPage }: Online, onDone: () => void) {
+export function useAccount({ online, server, signsIn, openPage, appName }: Online, onDone: () => void) {
   const store = useStore(),
     { say } = useSession();
   const here = server.replace(/\/+$/, "");
@@ -122,6 +123,7 @@ export function useAccount({ online, server, signsIn, openPage }: Online, onDone
           openPage(shown.page);
         },
         signal,
+        appName,
       );
       if (login) void signOut(login);
       store.setLogin(next);

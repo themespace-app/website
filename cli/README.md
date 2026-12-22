@@ -44,9 +44,9 @@ mode, so its settings and theme file are checked instead.
 code and approve it. No password goes through the terminal. The sign-in can
 read your saved themes and nothing else: it can't change or publish them, or
 touch your account. It's kept in `~/.config/themespace/auth.json`, readable
-only by you, and ends after 7 days without use or with `themespace logout`.
-Apps with ThemeSpace's egui or GPUI panel share it, so signing in or out here does so
-there too.
+only by you, and ends after 90 days without use or with `themespace logout`.
+Your account page on the website lists it with every other signed-in app, and can sign
+each one out.
 
 ## Themes for your own app
 

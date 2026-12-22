@@ -214,7 +214,7 @@ impl AppearancePanel {
         let Some(who) = self.who() else {
             return;
         };
-        let out = ui.button("Sign out").on_hover_text(SIGN_OUT_HINT);
+        let out = ui.button("Sign out");
         ui.add(egui::Label::new(RichText::new(who).weak()).truncate());
         if out.clicked() {
             self.sign_out();

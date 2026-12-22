@@ -7,7 +7,7 @@ import type { System } from "./apps";
 export type Login = {
   server: string;
   token: string;
-  /** Whose account it is, for the apps that share this sign-in. */
+  /** Whose account it is. */
   name?: string;
 };
 /** Sends a request; the one place that reaches the network is in main.ts. */

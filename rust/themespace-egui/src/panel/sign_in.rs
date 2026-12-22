@@ -48,7 +48,7 @@ impl AppearancePanel {
         });
     }
 
-    /// Another app may have signed in or out while this page wasn't open.
+    /// Another window of this app may have signed in or out while this page wasn't open.
     pub(super) fn came_back(&mut self, ui: &Ui) {
         let now = ui.ctx().cumulative_pass_nr();
         let before = self.drawn_at.replace(now);
@@ -122,8 +122,8 @@ impl AppearancePanel {
 
     /// `code` is what to open afterwards.
     pub(super) fn start_sign_in(&mut self, ctx: &egui::Context, code: Option<String>) {
-        let server = self.server.clone();
-        let step = Step::Starting(Waiting::start(ctx, move || SignIn::start(&server)));
+        let (server, app) = (self.server.clone(), self.app_name.clone());
+        let step = Step::Starting(Waiting::start(ctx, move || SignIn::start(&server, &app)));
         self.signing_in = Some(SigningIn { code, step });
         self.message = None;
     }

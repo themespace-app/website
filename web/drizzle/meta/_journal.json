@@ -36,6 +36,13 @@
       "when": 1797690721057,
       "tag": "0004_theme_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797954333199,
+      "tag": "0005_signed_in_apps",
+      "breakpoints": true
     }
   ]
 }

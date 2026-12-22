@@ -11,6 +11,7 @@ const panel = {
   server: asked.get("server") ?? undefined,
   // ?signIn=code is how it works in a desktop app.
   signIn: asked.get("signIn") === "code" ? ("code" as const) : ("window" as const),
+  appName: "Notebook",
   // ?popup=no keeps everything on the page.
   popup: asked.get("popup") !== "no",
 };

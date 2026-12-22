@@ -47,6 +47,11 @@ export type AppearancePanelProps = {
    * token in its storage.
    */
   signIn?: "window" | "code";
+  /**
+   * What people see your app called when they approve its sign-in, and in their account's
+   * list of signed-in apps.
+   */
+  appName?: string;
   /** Opens a page in the person's browser, where `window.open` doesn't. */
   openPage?: (address: string) => void;
   className?: string;
@@ -64,6 +69,7 @@ export function AppearancePanel({
   online = false,
   server = defaultServer,
   signIn = "window",
+  appName,
   openPage = openTab,
   className = "",
 }: AppearancePanelProps) {
@@ -72,7 +78,7 @@ export function AppearancePanel({
     session = useSession();
   const { message, say, editing } = session;
   const [browsing, setBrowsing] = useState<Browsing>();
-  const reach = { online, server, signsIn: signIn === "code", openPage };
+  const reach = { online, server, signsIn: signIn === "code", openPage, appName };
   const account = useAccount(reach, () => setBrowsing(undefined));
   const heading = useId(),
     panel = useRef<HTMLDivElement>(null),

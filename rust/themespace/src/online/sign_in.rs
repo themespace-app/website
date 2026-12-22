@@ -29,15 +29,27 @@ impl fmt::Debug for Login {
     }
 }
 
+/// What this program is called, from its own file's name. People see it when they
+/// approve a sign-in, and in their account's list of signed-in apps.
+pub fn app_name() -> String {
+    let program = env::current_exe().ok();
+    let name = program.as_deref().and_then(Path::file_stem);
+    let name = name.unwrap_or_default().to_string_lossy();
+    // Linux adds this once an update has replaced the running program.
+    let name = name.strip_suffix(" (deleted)").unwrap_or(&name);
+    if name.is_empty() { "app" } else { name }.to_owned()
+}
+
 impl Login {
-    /// Where the sign-in for this computer is kept. The `themespace` command and
-    /// every app with a panel share it.
+    /// Where this app's sign-in is kept, named after its program. Every app has its
+    /// own.
     pub fn file() -> Option<PathBuf> {
         let folder = match env::var_os("XDG_CONFIG_HOME") {
             Some(folder) if !folder.is_empty() => PathBuf::from(folder),
             _ => env::home_dir()?.join(".config"),
         };
-        Some(folder.join("themespace").join("auth.json"))
+        let file = format!("{}.json", app_name());
+        Some(folder.join("themespace").join("apps").join(file))
     }
 
     /// The sign-in kept in a file, if it's for this server.
@@ -185,13 +197,14 @@ pub enum Asked {
 }
 
 impl SignIn {
-    /// Asks the server for a code.
-    pub fn start(server: &str) -> Result<Self, Error> {
+    /// Asks the server for a code. `app` is the name people see when they approve
+    /// it, such as [`app_name`].
+    pub fn start(server: &str, app: &str) -> Result<Self, Error> {
         let server = server.trim_end_matches('/').to_owned();
         let answer = read(
             agent()
                 .post(address(&server, "/api/auth/device/code"))
-                .send_json(json!({ "client_id": CLIENT })),
+                .send_json(json!({ "client_id": CLIENT, "scope": app })),
         )?;
         let text = |key: &str| answer[key].as_str().map(str::to_owned);
         let seconds = |key: &str| answer[key].as_u64().map(Duration::from_secs);

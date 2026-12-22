@@ -102,7 +102,7 @@ Rejected:
 | Theme files for an app | `web/lib/exporters.ts` via the CLI's `cli/src/apps.ts` plans |
 | What was applied where, and how to undo it | the CLI's state records (`cli/src/apply.ts`, under `$XDG_STATE_HOME/themespace`) |
 | Which apps follow which theme | the same state records (slice 07 adds a field, not a new store) |
-| Signed-in token | one file, `$XDG_CONFIG_HOME/themespace/auth.json`, mode 0600 |
+| Signed-in tokens | `$XDG_CONFIG_HOME/themespace/`: `auth.json` for the CLI, `apps/<program>.json` for each Rust app, mode 0600 |
 | Saved themes | the website's `/api/library` (the Companion already syncs through it) |
 | Project design files | `designSystemFiles()` in `web/lib/exporters.ts` (DESIGN.md + tokens) |
 | Which skills and tools an agent gets | hashstack's `stack/connectors.json` |

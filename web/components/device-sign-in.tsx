@@ -11,6 +11,7 @@ import {
 } from "@/components/auth-ui/card";
 import { Input } from "@/components/auth-ui/input";
 import { Label } from "@/components/auth-ui/label";
+import { appName } from "@/lib/app-name";
 
 type Step = "enter" | "checking" | "review" | "approved" | "denied";
 
@@ -33,19 +34,26 @@ async function problem(response: Response) {
   return "That code isn't right, or it was already used. Check it, or start signing in again for a new one.";
 }
 
-/** Asks the server about a code. Says what's wrong with it, or nothing. */
-async function check(code: string) {
+/** Asks the server about a code: what's wrong with it, or which app it's for. */
+async function check(code: string): Promise<{ wrong?: string; app?: string }> {
   try {
     const response = await fetch(
       `/api/auth/device?user_code=${encodeURIComponent(code)}`,
     );
-    if (!response.ok) return await problem(response);
-    const { status } = (await response.json()) as { status?: string };
+    if (!response.ok) return { wrong: await problem(response) };
+    const { status, client_id, scope } = (await response.json()) as {
+      status?: string;
+      client_id?: string;
+      scope?: string;
+    };
     return status === "pending"
-      ? ""
-      : "That code was already used. Start signing in again for a new one.";
+      ? { app: appName(client_id, scope) }
+      : {
+          wrong:
+            "That code was already used. Start signing in again for a new one.",
+        };
   } catch {
-    return "Couldn't reach ThemeSpace. Try again.";
+    return { wrong: "Couldn't reach ThemeSpace. Try again." };
   }
 }
 
@@ -58,11 +66,13 @@ export function DeviceSignIn({
 }) {
   const [code, setCode] = useState(clean(given)),
     [step, setStep] = useState<Step>(name && given ? "checking" : "enter"),
+    [app, setApp] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
 
-  function checked(wrong: string) {
+  function checked({ wrong = "", app = "" }: { wrong?: string; app?: string }) {
     setError(wrong);
+    setApp(app);
     setStep(wrong ? "enter" : "review");
   }
   useEffect(() => {
@@ -180,9 +190,14 @@ export function DeviceSignIn({
           <>
             <p className="device-code">{shown(code)}</p>
             <p>
-              Approve it only if your app or terminal shows the same code right
-              now. It can then read all your saved themes and fonts, and see
-              your name. It can&apos;t change them or your account.
+              <strong>
+                Approve only if your app or terminal shows this code right now.
+              </strong>
+            </p>
+            <p>
+              It calls itself <strong>{app}</strong>, and will be able to read
+              your saved themes, fonts and name. It can&apos;t change them or
+              your account.
             </p>
             <p>
               You&apos;re signed in as <strong>{name}</strong>.

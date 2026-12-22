@@ -203,12 +203,14 @@ export type Code = {
 
 /**
  * Signs in with a code the person approves in their browser, for an app that isn't a
- * website. `show` gets the code; the sign-in comes when they've approved it.
+ * website. `show` gets the code; the sign-in comes when they've approved it. `app` is the
+ * name they see then, and in their account's list of signed-in apps.
  */
 export async function signIn(
   server: string,
   show: (code: Code) => void,
   signal?: AbortSignal,
+  app?: string,
 ): Promise<Login> {
   const post = (path: string, body: object) =>
     fetch(`${base(server)}/api/auth/device/${path}`, {
@@ -219,7 +221,7 @@ export async function signIn(
       body: JSON.stringify({ client_id: "themespace-panel", ...body }),
       signal: limited(signal),
     });
-  const asked = await post("code", {}).catch((error) => {
+  const asked = await post("code", { scope: app }).catch((error) => {
     throw signal?.aborted ? error : unreached();
   });
   if (!asked.ok) throw unanswered();

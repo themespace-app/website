@@ -7305,6 +7305,7 @@ body {
   margin: 0;
 }
 .account-sign-out p,
+.account-apps p,
 .draft-choice p {
   color: var(--app-muted);
   font-size: 12px;
@@ -7403,8 +7404,56 @@ body {
   flex-shrink: 0;
   min-height: 44px;
 }
-.account-sign-out .account-feedback {
+.account-sign-out .account-feedback,
+.account-apps .account-feedback {
   margin-top: 14px;
+}
+.account-apps {
+  grid-column: 1 / -1;
+}
+.account-apps h2:focus {
+  outline: none;
+}
+.account-apps .account-apps-none {
+  margin-top: 18px;
+  color: var(--app-fg);
+}
+.account-apps ul {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.account-apps li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--app-border);
+}
+.account-apps li:last-child {
+  padding-bottom: 0;
+}
+.account-apps li > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.account-apps strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.account-apps span {
+  color: var(--app-muted);
+  font-size: 12px;
+}
+.account-apps span > span {
+  display: inline-block;
+}
+.account-apps li > button {
+  flex-shrink: 0;
+  min-height: 44px;
 }
 .draft-choice {
   padding: 24px;

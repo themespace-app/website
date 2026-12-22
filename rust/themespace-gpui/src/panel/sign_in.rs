@@ -113,7 +113,6 @@ impl AppearancePanel {
                 .child(
                     Button::new("themespace-sign-out")
                         .label("Sign out")
-                        .tooltip(SIGN_OUT_HINT)
                         .outline()
                         .small()
                         .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
@@ -127,10 +126,11 @@ impl AppearancePanel {
         let Some(file) = self.login_file.clone() else {
             return;
         };
-        let server = self.server.clone();
+        let (server, app) = (self.server.clone(), self.app_name.clone());
         let task = cx.spawn(async move |this, cx| {
             let work = cx.background_executor().clone();
-            let mut answer = match work.spawn(async move { SignIn::start(&server) }).await {
+            let start = work.spawn(async move { SignIn::start(&server, &app) });
+            let mut answer = match start.await {
                 Ok(asked) => Asked::NotYet(asked),
                 Err(error) => Asked::Stopped(error),
             };

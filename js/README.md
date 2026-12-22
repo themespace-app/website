@@ -105,9 +105,15 @@ That window can't reach a desktop app made with Electron or Tauri. There, let
 people sign in with a code they approve in their browser:
 
 ```tsx
-<AppearancePanel online signIn="code" openPage={(address) => shell.openExternal(address)} />
+<AppearancePanel
+  online
+  signIn="code"
+  appName="Notebook"
+  openPage={(address) => shell.openExternal(address)}
+/>
 ```
 
+They see `appName` when they approve it, and in their account's list of signed-in apps.
 This keeps a token in `localStorage` that can read their saved themes, fonts and
 name, but change nothing. Don't use it on a website, where other scripts on the
 page could read the token.

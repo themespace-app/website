@@ -42,10 +42,6 @@ const SECTION_GAP: f32 = 22.0;
 #[cfg(feature = "online")]
 const REST: f64 = 0.35;
 
-#[cfg(feature = "online")]
-const SIGN_OUT_HINT: &str =
-    "Also signs out the themespace command and other apps that share this sign-in";
-
 /// The appearance settings for an app: light or dark, the themes, a browser
 /// and an editor for more, and the sliders. Keep one between frames.
 #[derive(Clone, Debug)]
@@ -67,9 +63,13 @@ pub struct AppearancePanel {
     /// Where codes and published themes come from.
     #[cfg(feature = "online")]
     pub server: String,
+    /// What people see this app called when they approve its sign-in, and in their
+    /// account's list of signed-in apps. It starts as the program's own name.
+    #[cfg(feature = "online")]
+    pub app_name: String,
     /// Where the person's ThemeSpace sign-in is kept, for the codes of their
-    /// private themes. It starts as the file the `themespace` command and other apps
-    /// on this computer use. `None` never asks anyone to sign in.
+    /// private themes. It starts as a file named after the program, so every app
+    /// has its own. `None` never asks anyone to sign in.
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
     browser: Option<Browser>,
@@ -229,6 +229,8 @@ impl Default for AppearancePanel {
             online: true,
             #[cfg(feature = "online")]
             server: online::SERVER.to_owned(),
+            #[cfg(feature = "online")]
+            app_name: online::app_name(),
             #[cfg(feature = "online")]
             login_file: Login::file(),
             browser: None,

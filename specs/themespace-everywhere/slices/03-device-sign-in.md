@@ -31,7 +31,7 @@
   account this is), and DELETE `/api/session` (sign this device out). Writing,
   publishing and account changes stay cookie and Companion only. A request
   with a token never falls back to a cookie.
-- A token lasts 7 days from when it was last used, like a browser sign-in.
+- A token lasts 90 days from when it was last used (slice 11).
 
 ## Prove first
 

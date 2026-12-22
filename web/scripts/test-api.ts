@@ -482,13 +482,13 @@ try {
 
   // Signing a device in with a code: the CLI asks, a person approves here.
   type Code = { device_code: string; user_code: string };
-  const askToSignIn = async (client = "themespace-cli") =>
-    authRequest("device/code", { client_id: client }, { Origin: "" });
-  const collect = (code: Code) =>
+  const askToSignIn = async (client = "themespace-cli", scope?: string) =>
+    authRequest("device/code", { client_id: client, scope }, { Origin: "" });
+  const collect = (code: Code, client = "themespace-cli") =>
     authRequest("device/token", {
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       device_code: code.device_code,
-      client_id: "themespace-cli",
+      client_id: client,
     });
   const decide = (code: Code, action: "approve" | "deny", with_ = cookie) =>
     authRequest(
@@ -568,6 +568,90 @@ try {
         `A device's token can't ${init.method ?? "GET"} ${path}: ${response.status}`,
       );
     }
+  }
+  // Every signed-in app is listed for its owner, who can sign one out.
+  const signApp = async (scope?: string) => {
+    const asked = (await json(
+      await askToSignIn("themespace-panel", scope),
+    )) as Code;
+    assert.equal((await open(asked, cookie)).status, 200);
+    assert.equal((await decide(asked, "approve")).status, 200);
+    const got = await json(await collect(asked, "themespace-panel"));
+    return { Authorization: `Bearer ${got.access_token as string}` };
+  };
+  const apps = async (with_ = cookie) =>
+    (
+      (await json(
+        await fetch(origin + "/api/apps", { headers: { Cookie: with_ } }),
+      )) as { apps: { id: string; name: string; usedAt: number }[] }
+    ).apps;
+  const notebook = await signApp(" Note\u202ebook\n" + "x".repeat(80));
+  const unnamed = await signApp();
+  const signedIn = await apps();
+  assert.deepEqual(signedIn.map((app) => app.name).sort(), [
+    "An app",
+    "Note book " + "x".repeat(50),
+    "The themespace command",
+  ]);
+  assert.ok(
+    signedIn.every((app) => Math.abs(Date.now() - app.usedAt) < 60_000),
+  );
+  assert.ok(!JSON.stringify(signedIn).includes(token), "No token is listed");
+  assert.deepEqual(await apps(otherCookie), [], "Only the owner sees them");
+  assert.equal((await fetch(origin + "/api/apps")).status, 401);
+  response = await fetch(origin + "/api/apps", { headers: notebook });
+  assert.equal(response.status, 401, "An app can't list the others");
+  const notebookId = signedIn.find((app) => app.name.startsWith("Note"))!.id;
+  const endApp = (with_: Record<string, string>) =>
+    fetch(`${origin}/api/apps/${notebookId}`, {
+      method: "DELETE",
+      headers: with_,
+    });
+  const appWorks = async (with_: Record<string, string>) =>
+    (await fetch(origin + "/api/library", { headers: with_ })).status;
+  await endApp({ Cookie: otherCookie });
+  assert.equal((await endApp(unnamed)).status, 401);
+  response = await endApp({ Cookie: cookie, Origin: "https://evil.example" });
+  assert.equal(response.status, 403);
+  assert.equal(await appWorks(notebook), 200, "Only its owner signs it out");
+  assert.equal((await endApp({ Cookie: cookie })).status, 200);
+  assert.equal(await appWorks(notebook), 401);
+  assert.equal(await appWorks(unnamed), 200, "The others stay signed in");
+  if (production) {
+    const db = new Database(join(temporaryData!, "themespace.sqlite"));
+    const days = (where: string) =>
+      (
+        db
+          .prepare(
+            `SELECT (expires_at - ?) / 86400000.0 AS days FROM auth_session WHERE ${where}`,
+          )
+          .all(Date.now()) as { days: number }[]
+      ).map((row) => Math.round(row.days));
+    assert.ok(days("app IS NOT NULL").every((left) => left === 90));
+    assert.ok(days("app IS NULL").every((left) => left === 7));
+    // Using an app keeps it, and says when; one left alone too long is out.
+    const appToken = unnamed.Authorization.slice(7);
+    const set = (expires: number) =>
+      db
+        .prepare(
+          "UPDATE auth_session SET expires_at = ?, updated_at = 1 WHERE token = ?",
+        )
+        .run(expires, appToken);
+    set(Date.now() + 86_400_000);
+    assert.equal(await appWorks(unnamed), 200);
+    assert.deepEqual(days(`token = '${appToken}' AND updated_at > 1`), [90]);
+    set(Date.now() - 1);
+    assert.equal(await appWorks(unnamed), 401);
+    assert.equal((await apps()).length, 1);
+    const browser = db
+      .prepare("SELECT token FROM auth_session WHERE app IS NULL")
+      .get() as { token: string };
+    db.close();
+    assert.equal(
+      await appWorks({ Authorization: `Bearer ${browser.token}` }),
+      401,
+      "A browser's session isn't an app's token",
+    );
   }
   // A saved theme's code opens it for its owner; sharing decides who else.
   const mine = {

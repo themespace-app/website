@@ -167,8 +167,7 @@ impl AppearancePanel {
         #[cfg(feature = "online")]
         if signed_in {
             ui.separator();
-            let out = ui.button("Sign out").on_hover_text(SIGN_OUT_HINT);
-            if out.clicked() {
+            if ui.button("Sign out").clicked() {
                 chosen = Some(Choice::SignOut);
             }
         }

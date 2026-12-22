@@ -1,7 +1,8 @@
 use themespace::{
+    Added,
     Appearance::{Dark, Light},
-    Added, CONTROLS, Catalog, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview, read_code, show_code,
-    theme_link, upload_link,
+    CONTROLS, Catalog, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview, read_code,
+    show_code, theme_link, upload_link,
 };
 
 fn nord() -> Theme {
@@ -407,7 +408,10 @@ fn a_drawn_colour_is_named_for_what_the_theme_chose() {
     let mut close = colors;
     [close.background, close.input] = [0x292329, 0x292429].map(Color::hex);
     for (color, name) in [(close.background, "background"), (close.input, "input")] {
-        assert_eq!(close.shade_of(color, themespace::Use::Fill).unwrap().name, name);
+        assert_eq!(
+            close.shade_of(color, themespace::Use::Fill).unwrap().name,
+            name
+        );
     }
 }
 

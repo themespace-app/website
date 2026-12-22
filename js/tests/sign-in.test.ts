@@ -8,9 +8,13 @@ import { nord } from "./shared";
 type Answer = [status: number, body: object, location?: string];
 let answers: Answer[] = [];
 let asked: string[] = [];
-const server = createServer((request, response) => {
+const server = createServer(async (request, response) => {
   const { authorization = "" } = request.headers;
-  asked.push(`${request.method} ${request.url} ${authorization}`.trim());
+  let sent = "";
+  for await (const part of request) sent += part;
+  const { scope } = JSON.parse(sent || "{}") as { scope?: string };
+  const app = scope ? `as ${scope}` : "";
+  asked.push([request.method, request.url, authorization, app].filter(Boolean).join(" "));
   const [status, body, location] = answers.shift()!;
   response
     .writeHead(status, location ? { Location: location } : {})
@@ -44,7 +48,7 @@ test("approving signs in, and the sign-in opens a private code", async () => {
     [200, { ok: true }],
   );
   let shown: Code | undefined;
-  const login = await signIn(`${address}/`, (code) => (shown = code));
+  const login = await signIn(`${address}/`, (code) => (shown = code), undefined, "Notebook");
   assert.deepEqual(shown, {
     code: "ABCD-EFGH",
     page: `${address}/device?user_code=ABCDEFGH`,
@@ -54,7 +58,7 @@ test("approving signs in, and the sign-in opens a private code", async () => {
   assert.equal((await lookUp("KQMXHTZR", address, login)).theme.id, nord.id);
   await signOut(login);
   assert.deepEqual(asked, [
-    ask,
+    `${ask} as Notebook`,
     wait,
     wait,
     wait,

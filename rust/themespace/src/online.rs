@@ -8,7 +8,7 @@ use serde_json::Value;
 use ureq::{Body, http::Response};
 
 mod sign_in;
-pub use sign_in::{Asked, Login, SignIn};
+pub use sign_in::{Asked, Login, SignIn, app_name};
 
 use crate::{Error, Theme, read_code, show_code};
 

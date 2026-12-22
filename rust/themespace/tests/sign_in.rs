@@ -38,8 +38,14 @@ fn server(answers: Vec<(u16, String)>) -> (String, thread::JoinHandle<Asks>) {
                     _ => {}
                 }
             }
-            reader.read_exact(&mut vec![0; length]).unwrap();
-            asks.push((first.rsplit_once(' ').unwrap().0.to_owned(), token));
+            let mut sent = vec![0; length];
+            reader.read_exact(&mut sent).unwrap();
+            let mut ask = first.rsplit_once(' ').unwrap().0.to_owned();
+            let sent: serde_json::Value = serde_json::from_slice(&sent).unwrap_or_default();
+            if let Some(app) = sent["scope"].as_str() {
+                ask += &format!(" as {app}");
+            }
+            asks.push((ask, token));
             let body = body.replace("SERVER", &here);
             write!(
                 stream,
@@ -101,7 +107,7 @@ fn approving_signs_in_and_the_token_opens_a_private_code() {
     let file = file("approved");
     assert_eq!(Login::load(&file, &address), None);
 
-    let waiting = SignIn::start(&format!("{address}/")).unwrap();
+    let waiting = SignIn::start(&format!("{address}/"), "Notebook").unwrap();
     assert_eq!(waiting.code(), "ABCD-EFGH");
     assert_eq!(
         waiting.page(),
@@ -128,13 +134,16 @@ fn approving_signs_in_and_the_token_opens_a_private_code() {
     assert!(matches!(opened, Opened::Theme(found) if found.theme == *nord));
 
     // Signing in again ends the earlier sign-in, and signing out the new one.
-    let login = finish(SignIn::start(&address).unwrap(), &file).unwrap();
+    let login = finish(SignIn::start(&address, "Notebook").unwrap(), &file).unwrap();
     assert_eq!(login.name(), None, "it's signed in all the same");
     login.sign_out(&file);
     assert!(!file.exists());
 
     let token = |name: &str| Some(format!("Bearer {name}"));
-    let (ask, wait) = ("POST /api/auth/device/code", "POST /api/auth/device/token");
+    let (ask, wait) = (
+        "POST /api/auth/device/code as Notebook",
+        "POST /api/auth/device/token",
+    );
     let expected = [
         (ask, None),
         (wait, None),
@@ -155,6 +164,18 @@ fn approving_signs_in_and_the_token_opens_a_private_code() {
 }
 
 #[test]
+fn each_app_keeps_its_own_sign_in() {
+    // This test's program is called sign_in and a hash.
+    let name = online::app_name();
+    assert!(name.starts_with("sign_in"), "{name}");
+    let file = Login::file().unwrap();
+    assert!(
+        file.ends_with(format!("themespace/apps/{name}.json")),
+        "{file:?}"
+    );
+}
+
+#[test]
 fn it_says_why_a_sign_in_stopped() {
     for (error, says) in [
         ("access_denied", "turned the sign-in down"),
@@ -163,13 +184,13 @@ fn it_says_why_a_sign_in_stopped() {
     ] {
         let (address, asked) = server(vec![code("SERVER/device"), no(error)]);
         let file = file(error);
-        let stopped = finish(SignIn::start(&address).unwrap(), &file).unwrap_err();
+        let stopped = finish(SignIn::start(&address, "Notebook").unwrap(), &file).unwrap_err();
         assert!(stopped.contains(says), "{stopped}");
         assert!(!file.exists());
         asked.join().unwrap();
     }
     let refused = |answer| {
-        SignIn::start(&server(vec![answer]).0)
+        SignIn::start(&server(vec![answer]).0, "Notebook")
             .unwrap_err()
             .to_string()
     };
@@ -182,7 +203,9 @@ fn it_says_why_a_sign_in_stopped() {
     ] {
         assert!(refused(code(page)).contains("can't read"), "{page}");
     }
-    let nobody = SignIn::start("http://127.0.0.1:1").unwrap_err().to_string();
+    let nobody = SignIn::start("http://127.0.0.1:1", "Notebook")
+        .unwrap_err()
+        .to_string();
     assert!(nobody.contains("Couldn't reach"));
 }
 

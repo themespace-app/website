@@ -97,10 +97,10 @@ one file, in the same format as `themespace catalog`, and imports such a file ag
 That works offline too. Online, it's also where they sign in.
 
 The code of a private theme opens once its owner signs in to ThemeSpace in their
-browser. That sign-in is shared with the `themespace` command and every other app
-with this panel on the computer, and can only read their saved themes, fonts and
-name. Set `login_file` to another file to keep your app's sign-in apart, or to
-`None` to never ask.
+browser. That sign-in is your app's alone, and can only read their saved themes,
+fonts and name. They see your app as its program's name when they approve it and
+in their account, so set `app_name` to its real one. `login_file` is where the
+sign-in is kept; set it to `None` to never ask.
 
 Most themes are from
 [Tinted Theming](https://github.com/tinted-theming/schemes), and the layout
