@@ -36,8 +36,8 @@ a file or pasted JSON. "Create theme" starts from the theme in use or an image, 
 the whole app wears the new theme until it's saved or cancelled.
 
 The editor sits in the bottom right corner, and `over_every_page` keeps it there
-while people visit your other pages to see the theme. It can be dragged, minimized,
-or fill the window. Without `over_every_page` it shows only on your settings page.
+while people visit your other pages to see the theme. It can be dragged, fill
+the window, or be minimized to a brush in the corner. Without `over_every_page` it shows only on your settings page.
 Unlike the egui panel it has no Inspect: GPUI gives an app no way to read what it
 drew.
 

@@ -235,8 +235,10 @@ mod linux {
             picture.click_beside("Accent code", px(-120.));
             picture.settle();
             picture.choose("Minimize");
-            picture.save(&format!("{name}-bar"));
-            picture.choose("Restore");
+            picture.settle();
+            picture.save(&format!("{name}-minimized"));
+            picture.choose("Open theme editor");
+            picture.settle();
             picture.choose("Expand");
             picture.save(&format!("{name}-full"));
             picture.choose("Back to the corner");

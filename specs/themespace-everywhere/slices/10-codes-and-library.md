@@ -109,7 +109,12 @@ gpui"), so GPUI follows, then React, which keeps the first layout until then. Af
    - It stays over every page of the app until it's closed, so people can go and
      look at the theme where it's used. It can be dragged, and keeps its distance
      from the corner when the window changes size.
-   - **Minimize** leaves only its title bar. **Expand** fills the app's window,
+   - **Minimize** leaves a circle in the bottom right corner, wherever the editor was
+     dragged: a brush ringed by the theme's colours. Under the pointer, or with the
+     keyboard, it stretches smoothly to show Restore, Expand and Close; the brush stays
+     put and also restores. The editor comes back where it was. With reduced motion it
+     changes at once. Chosen on 2026-12-22 over a title bar and a plain circle; egui
+     still has the title bar. **Expand** fills the app's window,
      with a sample of the theme beside every colour, and shrinks again.
    - **Inspect** picks a colour by pointing at the app: it outlines what's under
      the pointer and names its colour. A click selects that colour in the panel and

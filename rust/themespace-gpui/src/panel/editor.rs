@@ -1,8 +1,13 @@
 //! Making a theme while the app wears it.
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use gpui_kit::{
-    Anchor, Bounds, MouseButton, MouseDownEvent, Pixels, Point, Size, anchored, canvas,
+    Anchor, Bounds, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point, Size, anchored,
+    canvas,
     component::{
         color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
         input::Input,
@@ -22,13 +27,60 @@ use super::*;
 const WIDTH: f32 = 400.;
 /// Between the editor and the edges of the app's window.
 const MARGIN: f32 = 16.;
+/// Across the circle it's minimized to.
+const CIRCLE: f32 = 56.;
+const GROWING: Duration = Duration::from_millis(220);
+/// How much wider the circle gets when it stretches to show its buttons.
+const STRETCH: f32 = 102.;
+const STRETCHING: Duration = Duration::from_millis(260);
+
+/// Fast at first, then settling.
+fn ease(part: f32) -> f32 {
+    1. - (1. - part.clamp(0., 1.)).powi(3)
+}
+
+fn part(start: Instant, now: Instant, whole: Duration) -> f32 {
+    now.saturating_duration_since(start).as_secs_f32() / whole.as_secs_f32()
+}
+
+/// How far the circle has stretched, from 0 to 1. It can turn back halfway.
+#[derive(Clone, Copy, Default)]
+struct Stretch {
+    from: f32,
+    to: f32,
+    start: Option<Instant>,
+}
+
+impl Stretch {
+    fn at(&self, now: Instant) -> f32 {
+        match self.start {
+            Some(start) => self.from + (self.to - self.from) * ease(part(start, now, STRETCHING)),
+            None => self.to,
+        }
+    }
+
+    fn moving(&self, now: Instant) -> bool {
+        self.start
+            .is_some_and(|start| part(start, now, STRETCHING) < 1.)
+    }
+
+    fn go(&mut self, to: f32, now: Instant, animates: bool) {
+        if self.to != to {
+            *self = Self {
+                from: self.at(now),
+                to,
+                start: animates.then_some(now),
+            };
+        }
+    }
+}
 
 /// How much of the app's window the editor takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum View {
     Corner,
-    /// Only its title bar.
-    Bar,
+    /// A circle in the corner, wherever it was dragged.
+    Minimized,
     Full,
 }
 
@@ -44,6 +96,12 @@ pub(super) struct Editor {
     grabbed: Option<(Point<Pixels>, Point<Pixels>)>,
     /// How big it was drawn, to keep it in the window.
     drawn: Rc<Cell<Size<Pixels>>>,
+    /// When it began growing from the circle, or shrinking to it.
+    changing: Option<Instant>,
+    stretch: Stretch,
+    hovered: bool,
+    /// Inside the circle, so the keyboard stretches it too.
+    focus: FocusHandle,
     /// A picker and a typed code for each colour.
     rows: Vec<(&'static Shade, Entity<ColorPickerState>, Entity<InputState>)>,
     #[cfg(feature = "files")]
@@ -75,6 +133,19 @@ impl Editor {
 
     fn colors(&self) -> Option<Colors> {
         self.draft.theme().colors(self.appearance)
+    }
+
+    /// How far it has grown from the circle, from 0 to 1.
+    fn grown(&mut self, now: Instant) -> f32 {
+        let part = self.changing.map_or(1., |start| part(start, now, GROWING));
+        if part >= 1. {
+            self.changing = None;
+        }
+        let eased = ease(part);
+        match self.view {
+            View::Minimized => 1. - eased,
+            _ => eased,
+        }
     }
 
     /// Keeps it where it was dragged, and in the window.
@@ -175,6 +246,10 @@ impl AppearancePanel {
             moved: Point::default(),
             grabbed: None,
             drawn: Rc::default(),
+            changing: None,
+            stretch: Stretch::default(),
+            hovered: false,
+            focus: cx.focus_handle(),
             rows,
             #[cfg(feature = "files")]
             image: None,
@@ -276,36 +351,80 @@ impl AppearancePanel {
                     .into_any_element(),
             );
         }
-        editor.clamp(screen);
+        let now = cx.background_executor().now();
+        let small = CIRCLE + STRETCH * editor.stretch.at(now);
+        let grown = editor.grown(now);
+        if editor.changing.is_some() {
+            window.request_animation_frame();
+        }
+        if view == View::Corner && grown == 1. {
+            editor.clamp(screen);
+        }
         let corner = point(
-            screen.width - px(MARGIN) + editor.moved.x,
-            screen.height - px(MARGIN) + editor.moved.y,
+            screen.width - px(MARGIN) + editor.moved.x * grown,
+            screen.height - px(MARGIN) + editor.moved.y * grown,
         );
         let drawn = editor.drawn.clone();
+        let full = drawn.get();
         let width = px(WIDTH).min(screen.width - px(MARGIN * 2.));
-        let content = self.corner(window, cx);
-        let boxed = v_flex()
-            .id("themespace-editor")
-            .occlude()
-            .relative()
-            .w(width)
-            .rounded(cx.theme().radius_lg)
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
-            .shadow_lg()
-            .test_support()
-            .child(
-                // How big it is, to keep it in the window when it's dragged.
-                canvas(
-                    move |bounds: Bounds<Pixels>, _, _| drawn.set(bounds.size),
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full(),
-            )
-            .child(content);
+        let boxed = if grown == 0. {
+            self.minimized_circle(window, cx).into_any_element()
+        } else {
+            let content = self.corner(window, cx);
+            let face = (grown < 1.).then(|| self.face(cx));
+            let radius = cx.theme().radius_lg;
+            let between = |small: Pixels, big: Pixels| small + (big - small) * grown;
+            let frame = v_flex()
+                .id("themespace-editor")
+                .occlude()
+                .relative()
+                .border_1()
+                .border_color(cx.theme().border)
+                .bg(cx.theme().background)
+                .text_color(cx.theme().foreground)
+                .shadow_lg()
+                .test_support();
+            if grown < 1. {
+                // The whole editor, seen through an opening that grows from the circle.
+                frame
+                    .w(between(px(small), full.width))
+                    .h(between(px(CIRCLE), full.height))
+                    .rounded(between(px(CIRCLE / 2.), radius))
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .absolute()
+                            .right_0()
+                            .bottom_0()
+                            .w(width)
+                            .opacity(grown)
+                            .child(content),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .right_0()
+                            .bottom_0()
+                            .opacity(1. - grown)
+                            .children(face),
+                    )
+            } else {
+                frame
+                    .w(width)
+                    .rounded(radius)
+                    .child(
+                        // How big it is, to keep it in the window when it's dragged.
+                        canvas(
+                            move |bounds: Bounds<Pixels>, _, _| drawn.set(bounds.size),
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
+                    .child(content)
+            }
+            .into_any_element()
+        };
         Some(
             deferred(
                 anchored()
@@ -320,15 +439,146 @@ impl AppearancePanel {
         )
     }
 
-    /// In the corner of the app's window, or only the bar of that.
+    /// A brush, ringed by the theme being made.
+    fn face(&mut self, cx: &mut Context<Self>) -> Div {
+        let editor = self.editor.as_ref();
+        let picture = editor.and_then(|e| self.circles.get(e.draft.theme(), e.appearance));
+        div()
+            .relative()
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            // Inside the border.
+            .size(px(CIRCLE - 2.))
+            .children(picture.map(|image| gpui_kit::img(image).size(px(CIRCLE - 10.))))
+            .child(
+                div()
+                    .absolute()
+                    .inset(px(9.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .bg(cx.theme().background)
+                    .text_color(cx.theme().foreground)
+                    .child(icon::create().with_size(px(19.))),
+            )
+    }
+
+    /// The editor as a circle that opens it again. It stretches under the pointer, or
+    /// for the keyboard, to show the other buttons.
+    fn minimized_circle(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let animates = !cx.reduce_motion();
+        let now = cx.background_executor().now();
+        let face = self.face(cx);
+        let mut open = 0.;
+        let mut focus = None;
+        if let Some(editor) = &mut self.editor {
+            let focused =
+                window.last_input_was_keyboard() && editor.focus.contains_focused(window, cx);
+            let to = if editor.hovered || focused { 1. } else { 0. };
+            editor.stretch.go(to, now, animates);
+            if editor.stretch.moving(now) {
+                window.request_animation_frame();
+            }
+            open = editor.stretch.at(now);
+            focus = Some(editor.focus.clone());
+        }
+        let ring = cx.theme().ring;
+        let buttons = (open > 0.).then(|| {
+            let go =
+                |view: View| cx.listener(move |this: &mut Self, _, _, cx| this.set_view(view, cx));
+            h_flex()
+                .flex_none()
+                .flex_row_reverse()
+                .gap_1()
+                .opacity(open)
+                .child(
+                    icon_button("themespace-fold", icon::up(), "Restore", "Restore")
+                        .with_size(px(28.))
+                        .on_click(go(View::Corner)),
+                )
+                .child(
+                    icon_button("themespace-fill", icon::expand(), "Expand", "Expand")
+                        .with_size(px(28.))
+                        .on_click(go(View::Full)),
+                )
+                .child(
+                    icon_button("themespace-close-editor", icon::close(), "Close", "Close")
+                        .with_size(px(28.))
+                        .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
+                )
+        });
+        div()
+            .id("themespace-editor")
+            .occlude()
+            // The brush stays under the pointer, and comes first for the keyboard.
+            .flex()
+            .flex_row_reverse()
+            .items_center()
+            .w(px(CIRCLE + STRETCH * open))
+            .h(px(CIRCLE))
+            .overflow_hidden()
+            .rounded_full()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .shadow_lg()
+            .when_some(focus, |d, focus| d.track_focus(&focus))
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                if let Some(editor) = &mut this.editor {
+                    editor.hovered = *hovered;
+                    cx.notify();
+                }
+            }))
+            .child(
+                div()
+                    .id("themespace-open-editor")
+                    .role(Kind::Button)
+                    .aria_label("Open theme editor")
+                    .tab_index(0)
+                    .flex_none()
+                    .rounded_full()
+                    .border_1()
+                    .m(px(-1.))
+                    .border_color(gpui_kit::transparent_black())
+                    .focus_visible(|d| d.border_color(ring))
+                    .cursor_pointer()
+                    .child(face)
+                    .on_click(cx.listener(|this, _, _, cx| this.set_view(View::Corner, cx)))
+                    .test_support(),
+            )
+            .children(buttons)
+            .test_support()
+    }
+
+    fn set_view(&mut self, view: View, cx: &mut Context<Self>) {
+        let animates = !cx.reduce_motion();
+        let now = cx.background_executor().now();
+        if let Some(editor) = &mut self.editor {
+            let folding = matches!(
+                (editor.view, view),
+                (View::Minimized, View::Corner) | (View::Corner, View::Minimized)
+            );
+            editor.changing = (animates && folding).then_some(now);
+            if view == View::Minimized {
+                editor.stretch = Stretch::default();
+                editor.hovered = false;
+            }
+            editor.view = view;
+        }
+        cx.notify();
+    }
+
+    /// In the corner of the app's window.
     fn corner(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let bar = self.title_bar(cx);
-        let Some(editor) = &self.editor else {
-            return div();
-        };
-        if editor.view == View::Bar {
-            return div().px_3().py_2().child(bar);
-        }
         // Short enough to leave some of the app in view.
         let height =
             (window.viewport_size().height - px(MARGIN * 2. + 120.)).clamp(px(120.), px(460.));
@@ -433,44 +683,18 @@ impl AppearancePanel {
             true => (View::Corner, icon::shrink(), "Back to the corner"),
             false => (View::Full, icon::expand(), "Expand"),
         };
-        let (fold, fold_icon, fold_hint) = match editor.view {
-            View::Bar => (View::Corner, icon::up(), "Restore"),
-            _ => (View::Bar, icon::down(), "Minimize"),
-        };
-        let go = |view: View| {
-            cx.listener(move |this: &mut Self, _, _, cx| {
-                if let Some(editor) = &mut this.editor {
-                    editor.view = view;
-                }
-                cx.notify();
-            })
-        };
-        let name = (editor.view == View::Bar).then(|| {
-            div()
-                .min_w_0()
-                .truncate()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(editor.draft.name.clone())
-        });
+        let go = |view: View| cx.listener(move |this: &mut Self, _, _, cx| this.set_view(view, cx));
         let bar = h_flex()
             .id("themespace-editor-bar")
             .min_h(px(28.))
             .gap_2()
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_2()
-                    .child(heading(editor.title()))
-                    .children(name),
-            )
+            .child(div().flex_1().min_w_0().child(heading(editor.title())))
             .child(
                 h_flex()
                     .gap_1()
                     .child(
-                        icon_button("themespace-fold", fold_icon, fold_hint, fold_hint)
-                            .on_click(go(fold)),
+                        icon_button("themespace-fold", icon::down(), "Minimize", "Minimize")
+                            .on_click(go(View::Minimized)),
                     )
                     .child(
                         icon_button("themespace-fill", fill_icon, fill_hint, fill_hint)

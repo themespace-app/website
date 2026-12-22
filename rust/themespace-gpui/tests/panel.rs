@@ -459,18 +459,9 @@ fn the_editor_stays_while_people_look_at_other_pages(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_editor_can_be_a_bar_fill_the_window_or_be_moved(cx: &mut TestAppContext) {
+fn the_editor_can_fill_the_window_or_be_moved(cx: &mut TestAppContext) {
     let app = elsewhere(cx);
     let before = app.bounds("Close", cx);
-    app.click("Minimize", cx);
-    assert!(!app.shows("Name", cx) && app.shows("Restore", cx));
-    let bar = app.bounds("Close", cx);
-    assert!(
-        bar.top() > before.top() + px(300.) && bar.left() == before.left(),
-        "{bar:?}"
-    );
-    app.click("Restore", cx);
-    assert_eq!(app.bounds("Close", cx), before);
     app.click("Expand", cx);
     assert!(app.bounds("Close", cx).top() < px(60.));
     assert!(app.shows("New note", cx) || app.shows("Back to the corner", cx));
@@ -490,6 +481,116 @@ fn the_editor_can_be_a_bar_fill_the_window_or_be_moved(cx: &mut TestAppContext) 
     cx.simulate_window_resize(app.window, size(px(420.), px(600.)));
     cx.run_until_parked();
     assert!(app.bounds("Minimize", cx).left() > px(0.));
+}
+
+#[gpui_kit::test]
+fn it_can_be_minimized_to_a_circle_that_grows_back(cx: &mut TestAppContext) {
+    let app = elsewhere(cx);
+    let settle = |cx: &mut TestAppContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(1));
+        cx.run_until_parked();
+    };
+    let before = app.bounds("Close", cx);
+    let grip = point(before.left() - px(200.), before.center().y);
+    app.drag(grip, grip - point(px(200.), px(90.)), cx);
+    let moved = app.bounds("Close", cx);
+
+    app.click("Minimize", cx);
+    settle(cx);
+    assert!(!app.shows("Close", cx) && !app.shows("Name", cx));
+    let circle = app.bounds("Open theme editor", cx);
+    let window = cx
+        .update_window(app.window, |_, window, _| window.viewport_size())
+        .unwrap();
+    assert_eq!(circle.size, size(px(56.), px(56.)));
+    assert_eq!(
+        circle.bottom_right(),
+        point(window.width - px(16.), window.height - px(16.))
+    );
+    app.click("Open theme editor", cx);
+    settle(cx);
+    assert_eq!(app.bounds("Close", cx), moved);
+
+    // With less motion it's there at once.
+    cx.update(|cx| cx.set_reduce_motion(true));
+    app.click("Minimize", cx);
+    assert_eq!(app.bounds("Open theme editor", cx), circle);
+}
+
+#[gpui_kit::test]
+fn the_circle_stretches_under_the_pointer_to_show_its_buttons(cx: &mut TestAppContext) {
+    let app = elsewhere(cx);
+    let settle = |cx: &mut TestAppContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(1));
+        cx.run_until_parked();
+    };
+    let point_at = |to: Point<Pixels>, cx: &mut TestAppContext| {
+        cx.update_window(app.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.dispatch_event(
+                gpui_kit::PlatformInput::MouseMove(gpui_kit::MouseMoveEvent {
+                    position: to,
+                    ..Default::default()
+                }),
+                cx,
+            );
+        })
+        .unwrap();
+        cx.run_until_parked();
+    };
+    let away = point(px(300.), px(300.));
+    app.click("Minimize", cx);
+    point_at(away, cx);
+    settle(cx);
+    assert!(!app.shows("Expand", cx) && !app.shows("Close", cx));
+    let brush = app.bounds("Open theme editor", cx);
+
+    point_at(brush.center(), cx);
+    assert!(app.shows("Open theme editor", cx));
+    settle(cx);
+    let close = app.bounds("Close", cx);
+    assert_eq!(
+        app.bounds("Open theme editor", cx),
+        brush,
+        "the brush stays put"
+    );
+    // The pointer can reach the furthest button without it closing.
+    point_at(close.center(), cx);
+    settle(cx);
+    assert_eq!(app.bounds("Close", cx), close);
+
+    point_at(away, cx);
+    app.shows("Close", cx);
+    settle(cx);
+    assert!(!app.shows("Close", cx), "it closes when the pointer leaves");
+
+    point_at(brush.center(), cx);
+    app.shows("Close", cx);
+    settle(cx);
+    app.click("Expand", cx);
+    assert!(app.shows("Back to the corner", cx));
+}
+
+#[gpui_kit::test]
+fn the_keyboard_reaches_the_minimized_buttons(cx: &mut TestAppContext) {
+    let app = elsewhere(cx);
+    cx.update(|cx| cx.set_reduce_motion(true));
+    app.click("Minimize", cx);
+    assert!(!app.shows("Close", cx));
+    let mut tabs = 0;
+    while !app.shows("Close", cx) {
+        tabs += 1;
+        assert!(tabs < 20, "the circle never took the focus");
+        app.press("tab", cx);
+    }
+    // Restore, then Expand.
+    app.press("tab", cx);
+    app.press("tab", cx);
+    assert!(app.shows("Close", cx));
+    app.press("enter", cx);
+    assert!(app.shows("Back to the corner", cx));
 }
 
 #[cfg(feature = "files")]
