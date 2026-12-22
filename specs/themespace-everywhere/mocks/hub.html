@@ -323,7 +323,7 @@ kbd{font:inherit;font-weight:700}
 .lb-sw em{font-style:normal;color:var(--ink2);padding:5px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 .lb-sw .gap{grid-column:1/-1;height:5px}
 
-/* the two tools above the library: set it for someone, or try it on. Each folds away */
+/* setting themes for a group. It folds away */
 .win{--ring:#a06f00}.win.dark{--ring:var(--yel)}
 .page .lb-ph{margin-bottom:4px}
 .tools{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
@@ -361,69 +361,29 @@ kbd{font:inherit;font-weight:700}
 .two .mid{z-index:2;cursor:pointer}
 .tip{position:absolute;left:50%;top:8px;translate:-50% 0;background:var(--ink);color:var(--board);border-radius:7px;padding:2px 8px;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap;opacity:0;pointer-events:none;z-index:4}
 .hb:hover>.tip,.hb:focus-visible>.tip,.mid:hover+.tip,.set:has(.lb-open:hover,.lb-open:focus-visible) .two>.tip{opacity:1}
-.lb-acts .last{margin-left:auto}
-.lb-card.cur{box-shadow:0 0 0 3px var(--yel),0 6px 0 2px var(--yelside)}
-/* trying on: the library on the left, a small copy of the board on the right */
-.page:has(.fit){overflow:hidden;padding-bottom:0}
-.fit{height:100%;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 440px;gap:0 16px}
-.fit .lb-ph{grid-column:1/-1;position:static}
-.tl{overflow:hidden auto;padding:2px 6px 80px 4px;margin-left:-4px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.tl>section:first-child .lb-h{margin-top:0}
-.tl .lb-grid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:15px 12px}.tl .lb-pic{height:82px}.tl .lb-v{padding:11px 10px 0}
-.tl [data-try]{cursor:grab}.page{-webkit-tap-highlight-color:transparent}
-.th>div{flex:1;min-width:0}.tb{animation:side .16s ease-out}@keyframes side{from{opacity:0;transform:translateX(12px)}}
-.bdg{position:absolute;right:5px;bottom:5px;width:19px;height:19px;border-radius:50%;background:var(--plate);color:var(--ink);display:grid;place-items:center;pointer-events:none}
-.bdg svg{width:12px;height:12px}
-.tb{display:flex;flex-direction:column;min-height:0;margin-bottom:16px;border-radius:15px;overflow:hidden;background:var(--shelf)}
-.th{display:flex;align-items:center;gap:12px;padding:8px 12px;flex:none}
-.th .pic{display:flex;width:66px;border-radius:7px;overflow:hidden;flex:none}
-.th .half{height:42px;padding:9px 6px 0}.th .half s{height:3px;margin-bottom:4px}.th .half s+s+s{height:7px;margin-top:5px}
-.th h2{margin:0;font-size:16px;line-height:20px}.th p{margin:1px 0 0;font-size:13px;line-height:17px}
-.tf{flex:1;min-height:0;overflow:hidden auto;padding:9px 11px 9px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 11px;align-content:start;background:radial-gradient(circle at 11px 11px,var(--hole) 2.2px,transparent 2.7px) 0 0/22px 22px,var(--board);border:3px solid var(--shelf);border-top:0;border-radius:0 0 15px 15px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.tf.roomy{grid-template-columns:repeat(2,minmax(0,1fr))}.tf.roomy .hf{height:92px;padding-top:18px}
-.tp{background:var(--plate);border-radius:12px;box-shadow:0 4px 0 var(--side);padding:6px;min-width:0;cursor:pointer;transition:background-color .12s;touch-action:manipulation}
-.tp .pic{position:relative;display:flex}
-.hf{position:relative;flex:1;min-width:0;height:56px;border:0;padding:9px 9px 0;text-align:left;background:var(--bg);transition:background-color .18s}
-.hf:first-child{border-radius:7px 0 0 7px}.hf:nth-child(2){border-radius:0 7px 7px 0}
-.hf s{display:block;height:4px;border-radius:3px;margin-bottom:5px;width:88%;background:var(--t);transition:background-color .18s}.hf s+s{background:var(--q);width:58%}.hf s+s+s{background:var(--a);width:46%;height:11px;border-radius:4px;margin:8px 0 0}
-.hf.raw{--bg:var(--raw);--t:var(--rawline);--q:var(--rawline);--a:var(--rawline)}
-.hf.has{box-shadow:inset 0 0 0 3px var(--t)}.hf .bdg{display:none}.hf.has .bdg{display:grid}
-.hf:focus-visible{z-index:2}
 .mid{position:absolute;left:39%;width:22%;top:0;bottom:0}
-.bn{display:block;width:100%;border:0;background:none;padding:5px 1px 0;text-align:left;border-radius:7px;font-size:13px;line-height:17px}
-.bn>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bn .fs{display:flex;gap:3px;margin-bottom:2px}
-.fs i{width:18px;height:18px;border-radius:5px;font-style:normal;font-weight:700;font-size:11px;line-height:18px;text-align:center;background:var(--ka,var(--ink2));color:var(--kt,var(--plate));transition:background-color .18s}
-.bn small{font-size:12px;line-height:15px;color:var(--ink2)}
-.tp.trying{background:var(--yel);box-shadow:0 4px 0 var(--yelside);color:var(--yelink)}
-.trying .fs i{box-shadow:inset 0 0 0 1.5px #0006}
-.trying .bn small{color:var(--yelink);font-weight:700}
-.tp.trying :focus-visible{outline-color:var(--ink)}
-.tp.no .pic{cursor:not-allowed}
-.tb .bar{display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:9px 12px 12px;flex:none}.tb .bar span{flex:1 1 130px;line-height:18px}
-.tb .bar .key:not(.go){background:var(--plate)}
-.none-yet{padding:26px 22px;text-align:center}.none-yet p{margin:0 auto 14px;max-width:32ch}
-.lift{position:absolute;left:0;top:0;z-index:50;pointer-events:none;width:128px;color:var(--ink)}
-.lift .pic{display:flex;border-radius:9px;overflow:hidden;rotate:-3deg;box-shadow:0 10px 20px #0006}
-.lift.over .pic{display:none}
-.lift b{display:table;margin:9px auto 0;background:var(--ink);color:var(--board);font-size:13px;padding:3px 9px;border-radius:8px;white-space:nowrap}
-
-.trial{position:absolute;left:calc(50% + 42px);bottom:14px;translate:-50% 0;z-index:39;width:max-content;max-width:min(620px,calc(100% - 110px));display:flex;align-items:center;gap:9px;padding:9px 11px 12px 16px;border-radius:14px;background:var(--ink);color:var(--board);box-shadow:0 5px 0 #0004,0 12px 30px #0005}
-.trial span{flex:1;min-width:0;margin-right:8px;line-height:18px}.trial small{display:block;font-size:12.5px;opacity:.78}
-.trial .key:not(.go){background:var(--plate);color:var(--ink);box-shadow:none}
-.win:not(.away):not(.narrow)>.trial{bottom:auto;top:6px;padding:5px 7px 7px 14px;box-shadow:none}.win:not(.away)>.trial small{display:none}
+.page{-webkit-tap-highlight-color:transparent}
+.lb-info .big{margin:14px 0 0}.lb-info .big+.big{margin:10px 0 13px}
+.lb-acts .key[aria-pressed=true]{background:var(--ink);color:var(--board);box-shadow:none}
 .toast span:last-child{margin-right:7px}
-.trialing .toast.low{bottom:88px}.trialing .page{padding-bottom:120px}.trialing .page:has(.fit){padding-bottom:74px}
-.narrow>.trial{left:50%;bottom:70px;width:calc(100% - 20px);max-width:none}.narrow.trialing .toast.low{bottom:144px}
-@media (max-width:560px){.win>.trial{left:50%;bottom:70px;width:calc(100% - 20px);max-width:none}}
-.tp:not(.trying) .hf.has{box-shadow:inset 0 0 0 3px var(--ring)}
+/* what isn't saved yet, and what the hub itself is trying */
+.dock{position:absolute;left:calc(50% + 42px);bottom:14px;translate:-50% 0;z-index:39;width:max-content;min-width:min(480px,calc(100% - 110px));max-width:min(620px,calc(100% - 110px));padding:3px 0;border-radius:15px;background:var(--ink);color:var(--board);box-shadow:0 5px 0 #0004,0 12px 30px #0005;font-weight:500}
+.shelf>.dock{left:50%;bottom:calc(100% + 14px)}
+.dk{display:flex;align-items:center;gap:9px;padding:8px 11px 9px 13px}.dk+.dk,.dl .dk+.dk,.dk+.dl{border-top:1px solid color-mix(in srgb,var(--board),transparent 80%)}
+.dk>span:not(.dp){flex:1;min-width:0;margin:0 8px 0 3px;line-height:18px;overflow:hidden;text-overflow:ellipsis}.dk small{display:block;font-size:12.5px;line-height:16px;opacity:.78}
+.dl{max-height:212px;overflow:auto;scrollbar-width:thin}
+.dp{display:flex;align-items:center;gap:5px;flex:none}.dp .sw{width:50px;border-radius:6px;overflow:hidden}.dp .half{height:32px;padding:7px 5px 0}.dp .half s{height:3px;margin-bottom:3px}.dp .half s+s{display:none}.dp .half s+s+s{display:block;height:6px;margin-top:5px;border-radius:2px}.dp .half.none{background:var(--raw)}
+.dp svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.dock .key:not(.go){background:var(--plate);color:var(--ink);box-shadow:none}.dock .key{flex:none}
+.dock .ib{width:30px;height:30px;flex:none;border:0;border-radius:8px;padding:0;background:none;display:grid;place-items:center;color:inherit}.dock .ib svg{width:16px;height:16px}.dock .ib[aria-pressed=true]{background:var(--board);color:var(--ink)}
+.dock .fd svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.dock .fd[aria-expanded=false] svg{rotate:180deg}
+.dock :focus-visible{outline-color:var(--yel)}
+.docked .toast.low{bottom:calc(var(--dock) + 24px)}.docked .shelf>.toast{bottom:calc(100% + var(--dock) + 24px)}.docked .page{padding-bottom:calc(var(--dock) + 50px)}
+.narrow>.dock{left:50%;bottom:70px}.narrow .dock{width:calc(100% - 20px);max-width:none;min-width:0}.narrow.docked .toast.low{bottom:calc(var(--dock) + 80px)}
+@media (max-width:560px){.win>.dock{left:50%;bottom:70px}.win .dock{width:calc(100% - 20px);max-width:none;min-width:0}}
 @container (max-width:720px){
   .page .tools{gap:8px}.tool{flex:1 1 0;justify-content:center;white-space:nowrap;padding:0 8px}.tools .wears{order:4;flex:1 1 100%;margin:2px 0 0}.tools .seg{order:3;flex:1 1 100%;margin:0}.tools .seg button{flex:1;padding:0 4px}
-  .whos{flex-wrap:nowrap;overflow:auto hidden;margin:0 -12px;padding:3px 12px 10px;scrollbar-width:none;scroll-padding:0 40px}.fold{margin-bottom:8px}
-  .fit{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}
-  .tl{display:flex;overflow:auto hidden;gap:11px;padding:4px 4px 12px;margin-right:-12px;scrollbar-width:none}.tl section,.tl .lb-grid{display:contents}.tl .lb-h{display:none}
-  .tl .lb-card{flex:0 0 142px}.tl .lb-pic{height:52px}.tl .lb-v{padding-top:8px}.tl .lb-v s{margin-bottom:4px}.tl .lb-v s+s+s{margin-top:6px;height:9px}.tl .lb-by,.tl .lb-m,.tl .lb-acts{display:none}
-  .fit .seg{display:none}.tb{margin-bottom:10px}.th{padding:8px 11px}.tf{grid-template-columns:repeat(2,minmax(0,1fr))}.tf.roomy .hf{height:56px;padding-top:9px}}
+  .whos{flex-wrap:nowrap;overflow:auto hidden;margin:0 -12px;padding:3px 12px 10px;scrollbar-width:none;scroll-padding:0 40px}.fold{margin-bottom:8px}}
 @container (max-width:720px){.page{padding:6px 12px 70px}
   .lb-ph{position:static;margin:0;padding:4px 0 8px}.lb-page{grid-template-columns:minmax(0,1fr)}.lb-win{height:384px}.lb-info{display:contents}.lb-info .hd{order:-1}.page .lb-info h2:first-child{margin-top:0}}
 @container (max-width:470px){
@@ -563,7 +523,7 @@ const T=id=>S.themes.find(t=>t.id===id), A=id=>S.apps[id], I=id=>S.items.find(i=
 let uid=1;
 const it=(apps,l,d,x,y,name='')=>({id:'i'+uid++,apps:apps.split(' '),pair:{light:l,dark:d},x,y,name,ghosts:[]});
 function setScene(n){
-  trial={};  scene=n;hist=[];closePop();cancelDrag();if(tabNow!='board'){S={items:[],themes:[],apps:{},order:[],found:[],conflicts:[],drift:[]};UI={};tabNow='board';win.classList.remove('away');$('#toast').classList.remove('low');shelf.append($('#toast'));drawTabs()}$$('.veil').forEach(v=>v.remove());
+  trial={};steps=[];hubIn=null;  scene=n;hist=[];closePop();cancelDrag();if(tabNow!='board'){S={items:[],themes:[],apps:{},order:[],found:[],conflicts:[],drift:[]};UI={};tabNow='board';win.classList.remove('away');$('#toast').classList.remove('low');shelf.append($('#toast'));drawTabs()}$$('.veil').forEach(v=>v.remove());
   const themes=makeThemes(),apps={};
   for(const k in CAT)apps[k]={id:k,...CAT[k],mode:ALWAYS_DARK.includes(k)?'dark':hubDark?'dark':'light',follows:!ALWAYS_DARK.includes(k)};
   S={themes,apps,items:[],order:[],found:[],conflicts:[],drift:[]};
@@ -600,7 +560,8 @@ const label=i=>i.name||names(i.apps);
 function commit0(msg,fn,extra){
   hist.push(JSON.stringify(S));if(hist.length>60)hist.shift();
   const was=hist[hist.length-1];fn();normalize();LOG.unshift({m:msg,at:'Just now',was});render();if(msg)toast(msg,true,extra)}
-function undo(){if(tried().length)return goBack();if(!hist.length)return;S=JSON.parse(hist.pop());LOG.shift();normalize();render();toast('Undone.')}
+function undo(){if(steps.length)return unstage();undoSaved()}
+function undoSaved(){const now=staged();if(!hist.length)return;S=JSON.parse(hist.pop());LOG.shift();restage(now);normalize();render();toast('Undone.')}
 function normalize(){
   S.items=S.items.filter(i=>i.apps.length);
   for(const i of S.items){if(i.apps.length==1){i.name='';i.ghosts=[]}}
@@ -761,7 +722,7 @@ function wear(item,id,target,exact){
   const i=I(item);let both=target=='both';
   if(!exact&&!both&&!i.pair.light&&!i.pair.dark&&t.light&&t.dark)both=true;
   if(both?i.pair.light==id&&i.pair.dark==id:i.pair[target]==id)return;
-  commit(`${label(i)} ${i.name||i.apps.length==1?'now wears':'now wear'} ${t.name}${both?' in light and dark mode':` in ${target} mode`}.`,()=>{const i=I(item);if(both)i.pair={light:id,dark:id};else i.pair[target]=id;markPending(i)})}
+  return tryOn(item,id,both?'both':target)}
 function detach(app){const i=itemOf(app);if(i){i.apps=i.apps.filter(a=>a!=app)}S.found=S.found.filter(f=>f!=app);
   S.drift=S.drift.filter(d=>{if(d.app!=app)return true;const g=I(d.item);if(g)g.ghosts=g.ghosts.filter(x=>x!=app);return false});return i}
 function join(app,item,idx){
@@ -818,7 +779,7 @@ function snapFx(item){const p=nodes['p'+item];if(p){p.classList.remove('snap');p
 let toastT;
 function toast(m,canUndo,extra){const t=$('#toast');clearTimeout(toastT);t.innerHTML='';if(!m)return;if(canUndo&&LOG[0]&&!LOG[0].m)LOG[0].m=m;t.append(el('span','',esc(m)));
   if(extra){const b=el('button','',esc(extra[0]));b.onclick=()=>{t.innerHTML='';extra[1]()};t.append(b)}
-  if(canUndo){const b=el('button','','Undo');b.onclick=undo;t.append(b)}
+  if(canUndo){const b=el('button','','Undo');b.onclick=undoSaved;t.append(b)}
   toastT=setTimeout(()=>{if(!t.matches(':hover,:focus-within'))t.innerHTML=''},7000)}
 
 /* ================= menus and panels ================= */
@@ -956,7 +917,7 @@ function cancelDrag(){if(!drag)return;const d=endDrag();landing(d);render()}
 function finish(){
   const d=endDrag(),o=d.drop||{t:'none'};
   if(o.t=='none'){landing(d);return render()}
-  if(o.t=='paint'){const n=hist.length;wear(o.item,d.theme,o.lane);if(hist.length==n)render();else snapFx(o.item);return}
+  if(o.t=='paint'){if(!wear(o.item,d.theme,o.lane))render();else snapFx(o.item);return}
   if(o.t=='shelf'){render();return removeApp(d.app)}
   if(d.kind=='new'){if(o.t=='join'){render();return connect(d.app,()=>join(d.app,o.item,o.idx))}render();return addAlone(d.app,o.x==null?null:{x:o.x,y:o.y},o.at)}
   landing(d);
@@ -1022,7 +983,7 @@ window.addEventListener('keydown',e=>{
     if(/^[a-z0-9]$/i.test(e.key)&&!e.ctrlKey&&!e.metaKey){const l=S.items.flatMap(i=>i.apps),c=l.indexOf(app),n=[...l.slice(c+1),...l.slice(0,c+1)].find(a=>A(a).name[0].toLowerCase()==e.key.toLowerCase());if(n)focusKey('a'+n)}}});
 
 /* ================= the other tabs ================= */
-let tabNow='board',LOG=[],lib={page:null,q:'',f:'all',all:false,cut:50,app:'mail',cur:null,top:0,mode:'set',to:null,id:null,spot:null},openApp=null;
+let tabNow='board',LOG=[],lib={page:null,q:'',f:'all',all:false,cut:50,app:'mail',cur:null,top:0,mode:'set',to:null},openApp=null;
 const TABS=[['board','Board'],['themes','Themes'],['apps','Apps'],['looks','Looks'],['history','History'],['settings','Settings']];
 const ICON={board:'<path d="M3 4h11v7H3zM17 4h4v7h-4zM3 14h4v6H3zM10 14h11v6H10z"/>',themes:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12 5v14M6 9h3M6 12h2M15 9h3M15 12h2"/>',apps:'<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><path d="M16.750 13.500v6.500M13.500 16.750h6.500"/>',looks:'<path d="M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/>',history:'<path d="M3.500 12a8.500 8.500 0 1 0 2.600-6.100L3.500 8.300M3.500 3.500v4.800h4.800M12 7.500V12l3 2"/>',settings:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'};
 function drawTabs(){const t=$('#tabs');t.innerHTML=TABS.map(([k,n])=>`<button role="tab" data-go="${k}" aria-selected="${k==tabNow}" tabindex="${k==tabNow?0:-1}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('')}
@@ -1031,7 +992,7 @@ $('#tabs').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,Arro
 function go(k){tabNow=k;lib.page=null;still=null;closePop();UI.sel=null;win.classList.toggle('away',k!='board');const t=$('#toast');t.innerHTML='';t.classList.toggle('low',k!='board');(k=='board'?shelf:win).append(t);drawTabs();headKey=binKey='';render();$('#page').scrollTop=0}
 const duo=(p,x)=>{const l=x?p.light:p.light&&T(p.light)?.light,d=x?p.dark:p.dark&&T(p.dark)?.dark;return `<span class="sw">${half(l)}${half(d)}</span>`};
 const face=a=>{const i=itemOf(a.id),p=i?a.stuck||i.pair:{},t=p[a.mode]&&T(p[a.mode])[a.mode];return `<span class="ic"${t?` style="--ka:${t.a};--kt:${t.at}"`:''}>${esc(a.name[0].toUpperCase())}</span>`};
-const render0=render;render=function(f){render0(f);drawTrial();if(tabNow!='board')drawPage()};
+const render0=render;render=function(f){render0(f);dressHub();drawDock();if(tabNow!='board')drawPage()};
 /* ---------- themes: the library, a theme's own page, and putting it on ---------- */
 const OWN=['plum','fern-soft','cobalt','apricot','denim'],mine=t=>t.own||scene!='first'&&OWN.includes(t.id);
 const wearing=(id,m)=>S.items.filter(i=>i.pair[m]==id),worn=t=>wearing(t.id,'light').length+wearing(t.id,'dark').length>0;
@@ -1042,25 +1003,25 @@ const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${G[k]}</svg>`;
 const letters=(apps,n)=>apps.slice(0,n).map(a=>`<i class="lb-l">${esc(A(a).name[0].toUpperCase())}</i>`).join('')+(apps.length>n?`<span>+${apps.length-n}</span>`:'');
 function side(t,m,by){const v=t[m];if(!v)return `<span class="lb-no">No ${m}<br>version</span>`;
   const apps=by?wearing(t.id,m).flatMap(i=>i.apps):[];
-  return `<span class="lb-v" style="${vs(v)}"><s></s><s></s><s></s>${apps.length?`<span class="lb-by">${m=='light'?SUN:MOON}${letters(apps,modeNow()=='try'?apps.length>2?1:2:shelfNarrow()?apps.length==3?3:2:apps.length==4?4:3)}</span>`:''}</span>`}
+  return `<span class="lb-v" style="${vs(v)}"><s></s><s></s><s></s>${apps.length?`<span class="lb-by">${m=='light'?SUN:MOON}${letters(apps,shelfNarrow()?apps.length==3?3:2:apps.length==4?4:3)}</span>`:''}</span>`}
 const pic=(t,by)=>`<span class="lb-pic" aria-hidden="true">${side(t,'light',by)}${side(t,'dark',by)}</span>`;
 const wornText=t=>['light','dark'].map(m=>[m,wearing(t.id,m)]).filter(x=>x[1].length).map(([m,l])=>`Worn in ${m} mode by ${l.map(label).join(', ')}.`).join(' ');
 function acts(t,big){const n=esc(t.name),b=(k,word,lab,x)=>`<button class="${big?'lb-t':'lb-i'}" ${x} data-fk="${k}-${t.id}" aria-label="${lab}" title="${lab}">${ico(k)}${big?word:''}</button>`;
   return b('copy','Copy',`Make a copy of ${n}`,`data-dup="${t.id}"`)+(mine(t)?b('edit','Edit',`Edit ${n}`,'data-say="This would open the theme editor."'):'')+b('share','Share',`Share ${n}`,`data-say="This would copy a link or code for ${n}."`)+(mine(t)?b('del','Delete',`Delete ${n}`,`data-del="${t.id}"`):'')}
-const openBtn=t=>`<button class="lb-i last" data-th="${t.id}" data-fk="open-${t.id}" aria-label="Open ${esc(t.name)}" title="Open ${esc(t.name)}">${ico('open')}</button>`;
+const hubBtn=t=>`<button class="key small" data-hub="${t.id}" data-fk="hub-${t.id}" aria-pressed="${hubIn==t.id}" aria-label="${hubIn==t.id?'Stop previewing':'Preview'} ${esc(t.name)}">${hubIn==t.id?'Stop':'Preview'}</button>`;
+const openBtn=t=>`<button class="lb-i" data-th="${t.id}" data-fk="open-${t.id}" aria-label="Open ${esc(t.name)}" title="Open ${esc(t.name)}">${ico('open')}</button>`;
 function card(t){
   const n=esc(t.name),from=mine(t)?'Yours':'Made in '+esc(t.by),mode=modeNow(),name=`<span class="lb-n">${n}</span><span class="lb-m">${from}</span>`,box=(c,x)=>`<div class="lb-card ${c}" role="group" aria-label="${n}" data-card="${t.id}">${x}</div>`;
   if(mode=='set'){
     const p=chosen().pair,both=t.light&&t.dark,L=p.light==t.id,D=p.dark==t.id;
     const h=m=>t[m]?`<button class="hb${p[m]==t.id?' on':''}" data-dress="${t.id}" data-m="${m}" data-fk="${m}-${t.id}" aria-pressed="${p[m]==t.id}" aria-label="${n}, ${m} mode only">${side(t,m,1)}<span class="tip">${m=='light'?'Light':'Dark'} only</span></button>`:side(t,m);
-    return box('set',`<div class="lb-pic two${L&&D?' all':''}">${h('light')}${h('dark')}${both?`<span class="mid" data-dress="${t.id}" data-m="both"></span>`:''}<span class="tip">${only(t)||'Light and dark'}</span></div><button class="lb-open" data-dress="${t.id}" data-m="both" data-fk="th-${t.id}" aria-pressed="${both?L&&D:L||D}" aria-label="${n}, ${both?'light and dark mode':(only(t)).toLowerCase()}">${name}</button><div class="lb-acts">${acts(t)}${openBtn(t)}</div>`)}
-  if(mode=='try')return box(t==trying()?'cur':'',`<button class="lb-open" data-try="${t.id}" data-fk="th-${t.id}" aria-pressed="${t==trying()}" aria-label="Preview ${n}. ${only(t)||'Light and dark'}. ${esc(wornText(t))}">${pic(t,1)}${name}</button><div class="lb-acts">${acts(t)}${openBtn(t)}</div>`);
-  return box('',`<button class="lb-open" data-th="${t.id}" data-fk="th-${t.id}" aria-label="${n}. ${only(t)||'Light and dark'}. ${esc(wornText(t))} Open it">${pic(t,1)}${name}</button><div class="lb-acts">${acts(t)}<button class="key small" data-wear="${t.id}" data-fk="wear-${t.id}" aria-haspopup="menu" aria-label="Put on ${n}">Put on</button></div>`)}
+    return box('set',`<div class="lb-pic two${L&&D?' all':''}">${h('light')}${h('dark')}${both?`<span class="mid" data-dress="${t.id}" data-m="both"></span>`:''}<span class="tip">${only(t)||'Light and dark'}</span></div><button class="lb-open" data-dress="${t.id}" data-m="both" data-fk="th-${t.id}" aria-pressed="${both?L&&D:L||D}" aria-label="${n}, ${both?'light and dark mode':(only(t)).toLowerCase()}">${name}</button><div class="lb-acts">${acts(t)}${openBtn(t)}${hubBtn(t)}</div>`)}
+  return box('',`<button class="lb-open" data-th="${t.id}" data-fk="th-${t.id}" aria-label="${n}. ${only(t)||'Light and dark'}. ${esc(wornText(t))} Open it">${pic(t,1)}${name}</button><div class="lb-acts">${acts(t)}${hubBtn(t)}</div>`)}
 const grid=l=>`<div class="lb-grid">${l.map(card).join('')}</div>`;
 G.open='<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>';G.down='<path d="M6 9.500l6 6 6-6"/>';
 const inOrder=()=>S.items.slice().sort((a,b)=>a.y-b.y||a.x-b.x);
-const modeNow=()=>S.items.length&&!lib.page?lib.mode:'';                       // '', 'set' or 'try'
-const chosen=()=>I(lib.to)||inOrder()[0],trying=()=>T(lib.id)||S.themes[0];
+const modeNow=()=>S.items.length&&!lib.page?lib.mode:'';                       // '' or 'set'
+const chosen=()=>I(lib.to)||inOrder()[0];
 // what's worn, as it was when the page opened, so cards stay put while you put themes on
 let still=null;
 function calm(){if(!still){const c=chosen(),p=modeNow()=='set'&&c?[c.pair.light,c.pair.dark]:[];
@@ -1068,30 +1029,22 @@ function calm(){if(!still){const c=chosen(),p=modeNow()=='set'&&c?[c.pair.light,
 function library(){
   const mode=modeNow(),c=calm(),was=t=>c.n.get(t.id)||0,w=lib.q.toLowerCase().split(/\s+/).filter(Boolean),F={all:()=>1,use:was,mine,light:t=>t.light,dark:t=>t.dark};
   const l=S.themes.filter(t=>F[lib.f](t)&&w.every(k=>(t.name.toLowerCase()+' '+hueWords(t)+' '+t.by.toLowerCase()).includes(k)));
-  if(mode=='try'&&!T(lib.id))lib.id=l.slice().sort((a,b)=>was(b)-was(a))[0]?.id;
   const head=(n,c,x='')=>`<div class="lb-h"><h2>${n}</h2><span class="dim">${c}</span>${x}</div>`;let body='';
   if(!l.length)body=`<section class="lb-zero"><p>${lib.q?`No theme matches “${esc(lib.q)}”. Try a color, like green.`:lib.f=='use'?'No app is wearing a theme yet.':'Nothing here yet. Copy a theme to make it your own.'}</p><button class="key" data-clear data-fk="clear">Show all themes</button></section>`;
   else if(w.length)body=`<section>${head('Found',l.length)}${grid(l.sort((a,b)=>b.name.toLowerCase().startsWith(w[0])-a.name.toLowerCase().startsWith(w[0])))}</section>`;
-  else{const left=new Set(l),cap=mode=='try'?6:8;
+  else{const left=new Set(l),cap=8;
     for(const [n,f] of [['Worn now',was],['Yours',mine],['Light and dark',t=>!only(t)],['Light only',t=>t.light],['Dark only',t=>t.dark]]){
       let g=[...left].filter(f);if(!g.length)continue;g.forEach(t=>left.delete(t));const k=g.length;let x='';
-      if(n=='Worn now'){g.sort((a,b)=>c.first.includes(b.id)-c.first.includes(a.id)||was(b)-was(a));if(k>cap&&lib.f!='use'&&!(mode=='try'&&win.clientWidth<=720)){x=`<button class="lb-link" data-all data-fk="all" aria-expanded="${lib.all}">${lib.all?'Show fewer':'Show all '+k}</button>`;if(!lib.all)g=g.slice(0,cap)}}
+      if(n=='Worn now'){g.sort((a,b)=>c.first.includes(b.id)-c.first.includes(a.id)||was(b)-was(a));if(k>cap&&lib.f!='use'){x=`<button class="lb-link" data-all data-fk="all" aria-expanded="${lib.all}">${lib.all?'Show fewer':'Show all '+k}</button>`;if(!lib.all)g=g.slice(0,cap)}}
       body+=`<section aria-label="${n}">${head(n,k,x)}${grid(g)}</section>`}}
   const to=chosen(),nm=m=>T(to.pair[m])?esc(T(to.pair[m]).name):'Own colors',tool=(k,n)=>`<button class="tool" data-tool="${k}" data-fk="tool-${k}" aria-expanded="${mode==k}">${n}${ico('down')}</button>`;
   const top=`<div class="ph lb-ph"><h1>Themes</h1><input class="search" id="lq" type="search" value="${esc(lib.q)}" placeholder="Search by name or color" aria-label="Search themes" autocomplete="off"><button class="key" data-fk="import" data-say="This would take a theme code, link or file.">Import</button><button class="key go" data-fk="new" data-say="This would open the theme editor.">New theme</button>
-  <div class="tools">${to?tool('set','Set for a group')+tool('try','Preview'):''}${mode=='set'?`<div class="wears" role="status"><b>${esc(label(to))}</b> ${trial[to.id]?isOne(to)?'is trying':'are trying':isOne(to)?'wears':'wear'} <span>${SUN}<i class="sr">light mode:</i><u>${nm('light')}</u></span><span>${MOON}<i class="sr">dark mode:</i><u>${nm('dark')}</u></span></div>`:''}<div class="seg" role="group" aria-label="Show">${[['all','All'],['use','In use'],['mine','Yours'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button data-f="${k}" data-fk="f-${k}" aria-pressed="${lib.f==k}">${n}</button>`).join('')}</div></div></div>`;
-  if(mode=='try')return `<div class="fit">${top}<div class="tl" data-keep="l">${body}</div>${tryBoard()}</div>`;
+  <div class="tools">${to?tool('set','Set for a group'):''}${mode=='set'?`<div class="wears" role="status"><b>${esc(label(to))}</b> ${trial[to.id]?isOne(to)?'is trying':'are trying':isOne(to)?'wears':'wear'} <span>${SUN}<i class="sr">light mode:</i><u>${nm('light')}</u></span><span>${MOON}<i class="sr">dark mode:</i><u>${nm('dark')}</u></span></div>`:''}<div class="seg" role="group" aria-label="Show">${[['all','All'],['use','In use'],['mine','Yours'],['light','Light'],['dark','Dark']].map(([k,n])=>`<button data-f="${k}" data-fk="f-${k}" aria-pressed="${lib.f==k}">${n}</button>`).join('')}</div></div></div>`;
   return top+(mode=='set'?strip():'')+body}
 const isOne=i=>i.name||i.apps.length==1;
 function strip(){
   const to=chosen(),who=i=>{const g=i.apps.length>1,on=i==to;return `<button class="who1${g?'':' solo1'}" role="radio" aria-checked="${on}" tabindex="${on?0:-1}" data-to="${i.id}" data-fk="to-${i.id}" title="${esc(i.apps.map(a=>A(a).name).join(', '))}: ${esc(pairText(i.pair))}" aria-label="${esc(label(i))}, ${g?i.apps.length+' apps, ':''}wearing ${esc(pairText(i.pair))}">${g?`<span class="wt">${esc(label(i))}</span>`:''}<span class="wp">${i.apps.map(a=>`<span class="wf">${duo(A(a).stuck||i.pair)}<span class="wk">${face(A(a))}${g?'':esc(A(a).name)}</span></span>`).join('')}</span></button>`};
   return `<section class="fold"><div class="fh"><h2 id="forh">Who is it for?</h2><span class="dim">Then click a theme’s name for both modes, or one half for just that mode.</span><button class="lb-link" data-hide data-fk="hide">Hide</button></div><div class="whos" data-keep="w" role="radiogroup" aria-labelledby="forh">${inOrder().map(who).join('')}</div></section>`}
-function tryBoard(){
-  const t=trying(),items=inOrder(),bt=m=>`<span class="bdg">${m=='light'?SUN:MOON}</span>`;lib.id=t.id;
-  if(!items.some(i=>lib.spot?.startsWith(i.id+':')))lib.spot=items[0].id+':both';
-  const h=(i,m)=>`<button class="hf" data-m="${m}" data-fk="p:${i.id}:${m}" tabindex="${lib.spot==i.id+':'+m?0:-1}"><s></s><s></s><s></s>${bt(m)}</button>`,hov=matchMedia('(hover:hover)').matches?'Click':'Tap';
-  return `<section class="tb" aria-label="Your apps"><div class="th"><span class="pic">${half(t.light)}${half(t.dark)}</span><div><h2>Preview ${esc(t.name)}</h2><p>${only(t)?`It’s ${only(t).toLowerCase()}, so it goes on the ${t.light?'light':'dark'} half.`:`Only pictures. ${hov} a half for one mode, or the name for both.`}</p></div><button class="lb-link" data-hide data-fk="hide">Hide</button></div>
-  <div class="tf${items.length<5?' roomy':''}" data-keep="b">${items.map(i=>`<div class="tp" role="group" aria-label="${esc(label(i))}" data-it="${i.id}" data-m="both"><div class="pic">${h(i,'light')}${h(i,'dark')}<span class="mid" data-m="both"></span></div><button class="bn" data-m="both" data-fk="p:${i.id}:both" tabindex="${lib.spot==i.id+':both'?0:-1}"><span class="fs"></span><b>${esc(label(i))}</b><small></small></button></div>`).join('')}</div><div class="bar" role="status" hidden></div></section>`}
 const FAKE={
  mail:`<div class="bar">Mail</div><div class="nav"><div class="on">Inbox <span>3</span></div><div>Drafts</div><div>Sent</div><div>Archive</div></div><div class="main"><h3>Saturday’s hike</h3><div class="q">Nora Lind, 9:12</div><p>The weather looks good until four. I put the route and the train times below. <span class="a">See the map</span> if you want the short way down.</p><div class="file ok"><i></i><u>Route.pdf</u>Saved</div><div class="file wa"><i></i><u>Train times</u>Changed</div><div class="file er"><i></i><u>Photos.zip</u>Too big</div><div style="margin-top:15px"><span class="btn">Reply</span><span class="btn">Forward</span></div></div>`,
  code:`<div class="bar">hike.js</div><div class="nav"><div>index.html</div><div class="on">hike.js</div><div>map.js</div><div>style.css</div></div><div class="main"><pre><b>1</b><span class="q">// How long will the walk take?</span>
@@ -1113,39 +1066,61 @@ function themePage(t){
   return `<div class="lb-top"><button class="key" data-home data-fk="home"><span style="display:flex;width:14px">${ico('back').replace('<svg','<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"')}</span>All themes</button><div class="seg sp" role="group" aria-label="Show it on">${[['mail','Mail'],['code','Code']].map(([k,n])=>`<button data-fake="${k}" data-fk="fake-${k}" aria-pressed="${lib.app==k}">${n}</button>`).join('')}</div></div>
   <div class="lb-page"><div><div class="lb-win" style="--cut:${lib.cut}%">${two?lay(t.light,'')+lay(t.dark,'top')+`<input type="range" id="lcut" data-fk="cut" min="0" max="100" value="${lib.cut}" aria-label="How much of the light version to show"><div class="lb-cut"><span>${SUN}${MOON}</span></div>`:lay(t.light||t.dark,'')}</div>
   <div class="lb-h" style="margin-top:24px"><h2>Colors</h2><span class="dim">Click one to copy it</span></div><div class="lb-sw">${strip('light')}${strip('dark')}<span></span>${PARTS.map(p=>`<em>${p[1]}</em>`).join('')}</div></div>
-  <div class="lb-info"><div class="hd"><h1 tabindex="-1" data-fk="name">${esc(t.name)}</h1><div class="dim">${mine(t)?'Yours':'Made in '+esc(t.by)}. ${only(t)||'Light and dark'}</div><button class="key go big" data-wear="${t.id}" data-fk="wear-${t.id}" aria-haspopup="dialog">Put on</button><div class="lb-ts">${acts(t,1)}</div></div><div>${who('light')}${who('dark')}</div></div></div>
+  <div class="lb-info"><div class="hd"><h1 tabindex="-1" data-fk="name">${esc(t.name)}</h1><div class="dim">${mine(t)?'Yours':'Made in '+esc(t.by)}. ${only(t)||'Light and dark'}</div><button class="key go big" data-wear="${t.id}" data-fk="wear-${t.id}" aria-haspopup="menu">Put on</button><button class="key big" data-hub="${t.id}" data-fk="hub-${t.id}" aria-pressed="${hubIn==t.id}">${hubIn==t.id?'Stop previewing':'Preview'}</button><div class="lb-ts">${acts(t,1)}</div></div><div>${who('light')}${who('dark')}</div></div></div>
   <section><div class="lb-h" style="margin-top:26px"><h2>More like this</h2></div>${grid(near)}</section>`}
 function openTheme(id){if(!lib.page)lib.top=$('#page').scrollTop;lib.page=id;drawPage();$('#page').scrollTop=0;$('.lb-info h1').focus({preventScroll:true})}
 function closeTheme(){const id=lib.page;lib.page=null;lib.cur=id;drawPage();$('#page').scrollTop=lib.top;($(`[data-th="${id}"]`)||$('#lq'))?.focus({preventScroll:true});document.activeElement.scrollIntoView({block:'nearest'})}
 function rove(){const c=$$('.lb-card');if(!c.length)return;const cur=c.find(x=>x.dataset.card==lib.cur)||c[0];c.forEach(x=>$$('button',x).forEach(b=>b.tabIndex=x==cur?0:-1))}
-function toTop(){$('#page').scrollTop=0;$('.tl')?.scrollTo(0,0)}
-function setMode(m,id){lib.mode=m;lib.page=null;still=null;tr=null;if(id)lib.id=lib.cur=id;const p=$('#page');drawPage();toTop();
-  if(id){const c=$(`.lb-card[data-card="${id}"]`,p);if(c){c.scrollIntoView({block:'center',inline:'center'});$('.lb-open',c).focus({preventScroll:true})}}}
+const fits=(t,m)=>m=='both'?t.light&&t.dark?'both':t.light?'light':'dark':t[m]?m:null;
+const wears=(i,id,m)=>m=='both'?i.pair.light==id&&i.pair.dark==id:i.pair[m]==id;
+function toTop(){$('#page').scrollTop=0}
+function setMode(m){lib.mode=m;lib.page=null;still=null;drawPage();toTop()}
 function choose(id){lib.to=id;still=null;drawPage();$('.who1[aria-checked=true]').scrollIntoView({block:'nearest',inline:'nearest'})}
-function dress(id,m){const i=chosen(),t=T(id);if(!t.light)m='dark';if(!t.dark)m='light';
-  if(wears(i,id,m))return toast(`${label(i)} already ${isOne(i)?'has':'have'} ${t.name} on${m=='both'?'':` in ${m} mode`}.`);
-  lib.to=i.id;tryOn(i.id,id,m)}
-/* ---------- wearing something for now: the real apps change, and it's only saved by Apply ---------- */
-let trial={};   // item id -> the pair to go back to
+function dress(id,m){const i=chosen(),t=T(id);if(!t.light)m='dark';if(!t.dark)m='light';lib.to=i.id;tryOn(i.id,id,m)}
+/* ---------- changes that aren't saved yet: the apps show them, and each is accepted or rejected ---------- */
+let trial={},steps=[],dockOpen=true;   // trial: item id -> its saved pair. steps: for Ctrl Z
 const tried=()=>S.items.filter(i=>trial[i.id]),same=(a,b)=>a.light==b.light&&a.dark==b.dark;
-// other changes are made and remembered without what's only being tried
+const staged=()=>new Map(tried().map(i=>[i.id,{...i.pair}]));
+function restage(now){for(const [id,p] of now){const i=I(id);if(i&&trial[id]&&same(i.pair,trial[id]))i.pair=p;else delete trial[id]}}
+// saved changes are made and remembered without the ones still waiting
 function commit(msg,fn,extra){
-  const now=new Map(tried().map(i=>[i.id,{...i.pair}]));for(const i of tried())i.pair={...trial[i.id]};
-  commit0(msg,()=>{fn();for(const [id,p] of now){const i=I(id);if(i&&same(i.pair,trial[id]))i.pair=p;else delete trial[id]}},extra)}
+  const now=staged();for(const i of tried())i.pair={...trial[i.id]};steps=[];
+  commit0(msg,()=>{fn();restage(now)},extra)}
 function tryOn(item,id,mode){
   const i=I(item),t=T(id),m=fits(t,mode);if(!m)return toast(`${t.name} has no ${mode} version.`);
   if(wears(i,id,m))return toast(`${label(i)} already ${isOne(i)?'has':'have'} ${t.name} on${m=='both'?'':` in ${m} mode`}.`);
-  trial[item]??={...i.pair};i.pair={light:m=='dark'?i.pair.light:id,dark:m=='light'?i.pair.dark:id};if(same(i.pair,trial[item]))delete trial[item];
-  tr=null;toast('');render()}
-function goBack(){for(const i of tried())i.pair={...trial[i.id]};trial={};render();toast('Everything is back to how it was.')}
-function applyTrial(){
-  const l=tried().map(i=>[i.id,{...i.pair}]);for(const i of tried())i.pair={...trial[i.id]};trial={};
-  const f=I(l[0][0]);commit0(l.length==1?`${label(f)} ${isOne(f)?'now wears':'now wear'} ${pairText(l[0][1])}.`:`Applied to ${names2(l.map(x=>label(I(x[0]))))}.`,()=>{for(const [id,p] of l){const i=I(id);i.pair=p;markPending(i)}})}
-const names2=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
-function drawTrial(){
-  const l=tried();win.classList.toggle('trialing',!!l.length);let b=$('#trial');if(!l.length)return b?.remove();
-  if(!b){b=el('div','trial');b.id='trial';b.setAttribute('role','status');b.onclick=e=>{const k=e.target.closest('button')?.dataset.t;if(!k)return;e.stopPropagation();k=='yes'?applyTrial():goBack();($('.lb-open[tabindex="0"]',$('#page'))||$('#tabs [tabindex="0"]')).focus({preventScroll:true})};win.append(b)}
-  b.innerHTML=`<span>${l.length==1?`<b>${esc(label(l[0]))}</b> ${isOne(l[0])?'is':'are'} trying ${esc(pairText(l[0].pair))}`:`Trying new themes on <b>${esc(names2(l.map(label)))}</b>`}<small>Your apps show it now. It isn’t saved until you apply.</small></span><button class="key" data-t="no">Go back</button><button class="key go" data-t="yes">Apply</button>`}
+  steps.push([item,{...i.pair}]);trial[item]??={...i.pair};
+  i.pair={light:m=='dark'?i.pair.light:id,dark:m=='light'?i.pair.dark:id};if(same(i.pair,trial[item]))delete trial[item];
+  toast('');render();return true}
+function unstage(){const [id,p]=steps.pop(),i=I(id);if(!i)return render();trial[id]??={...i.pair};i.pair=p;if(same(p,trial[id]))delete trial[id];toast('');render()}
+function reject(ids){for(const id of ids){I(id).pair={...trial[id]};delete trial[id]}steps=steps.filter(s=>!ids.includes(s[0]));render();toast(ids.length==1?`${label(I(ids[0]))} ${isOne(I(ids[0]))?'is':'are'} back in ${pairText(I(ids[0]).pair)}.`:'Everything is back to how it was.')}
+function accept(ids){
+  const l=ids.map(id=>[id,{...I(id).pair}]);for(const [id] of l){I(id).pair={...trial[id]};delete trial[id]}
+  const f=I(ids[0]);commit(l.length==1?`${label(f)} ${isOne(f)?'now wears':'now wear'} ${pairText(l[0][1])}.`:`Accepted ${l.length} changes.`,()=>{for(const [id,p] of l){const i=I(id);i.pair=p;markPending(i)}})}
+/* ---------- the hub itself in a theme, just to look ---------- */
+let hubIn=null,hubMode='light';
+function wearHub(id){const t=id&&T(id);hubIn=t?id:null;if(t)hubMode=t[hubDark?'dark':'light']?hubDark?'dark':'light':hubDark?'light':'dark';toast('');render()}
+function dressHub(){
+  const t=hubIn&&T(hubIn),v=t&&t[hubMode];if(!t)hubIn=null;const d=v?hubMode=='dark':hubDark,mix=(a,b,n)=>`color-mix(in oklab,${a},${b} ${n}%)`;
+  win.classList.toggle('dark',d);
+  const c=v?{board:v.bg,hole:mix(v.bg,v.t,16),plate:v.pn,side:d?mix(v.bg,'#000',45):mix(v.bg,v.t,30),ink:v.t,ink2:v.q,shelf:d?mix(v.bg,'#000',28):mix(v.bg,v.t,12),field:v.pn,line:mix(v.bg,v.t,45),raw:mix(v.bg,v.t,16),rawline:mix(v.bg,v.t,42),bad:v.er,yel:v.a,yelink:v.at,yelside:mix(v.a,'#000',28),ring:v.a}:{};
+  for(const k of ['board','hole','plate','side','ink','ink2','shelf','field','line','raw','rawline','bad','yel','yelink','yelside','ring'])c[k]?win.style.setProperty('--'+k,c[k]):win.style.removeProperty('--'+k)}
+function drawDock(){
+  const l=tried(),n=l.length,t=hubIn&&T(hubIn);win.classList.toggle('docked',!!(n||t));let b=$('#dock');if(!n&&!t)return b?.remove();
+  if(!b){b=el('div','dock');b.id='dock';b.setAttribute('role','region');b.setAttribute('aria-label','Not saved yet');b.addEventListener('click',dockClick)}
+  const home=tabNow=='board'?shelf:win;if(b.parentNode!=home)home.append(b);
+  const k=b.contains(document.activeElement)&&document.activeElement.dataset.k,top=$('.dl',b)?.scrollTop||0,arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
+  const btn=(k,w,c='')=>`<button class="key small${c}" data-k="${k}">${w}</button>`;
+  const row=i=>`<div class="dk"><span class="dp">${duo(trial[i.id])}${arrow}${duo(i.pair)}</span><span><b>${esc(label(i))}</b><small>${esc(pairText(trial[i.id]))} to ${esc(pairText(i.pair))}</small></span>${btn('no:'+i.id,'Reject').replace('<button',`<button aria-label="Reject the change to ${esc(label(i))}"`)}${btn('yes:'+i.id,'Accept',' go').replace('<button',`<button aria-label="Accept the change to ${esc(label(i))}"`)}</div>`;
+  b.innerHTML=(t?`<div class="dk"><span class="dp">${duo(t,1)}</span><span>Previewing <b>${esc(t.name)}</b><small>Only the hub wears it.</small></span>${t.light&&t.dark?['light','dark'].map(m=>`<button class="ib" data-k="hm:${m}" aria-pressed="${hubMode==m}" aria-label="${m=='light'?'Light':'Dark'} version">${m=='light'?SUN:MOON}</button>`).join(''):''}${S.items.length?btn('puton','Put on'):''}${btn('stop','Stop')}</div>`:'')
+   +(n>1?`<div class="dk"><button class="ib fd" data-k="fold" aria-expanded="${dockOpen}" aria-label="${dockOpen?'Hide':'Show'} the changes">${ico('down')}</button><span><b>${n} changes</b><small>Your apps show them, but they aren’t saved.</small></span>${btn('no','Reject all')}${btn('yes','Accept all',' go')}</div>`:'')
+   +(n==1||n&&dockOpen?`<div class="dl">${l.map(row).join('')}</div>`:'');
+  if($('.dl',b))$('.dl',b).scrollTop=top;win.style.setProperty('--dock',b.offsetHeight+'px');if(k)($(`[data-k="${k}"]`,b)||$('button',b))?.focus({preventScroll:true})}
+function dockClick(e){e.stopPropagation();const b=e.target.closest('button');if(!b)return;const [k,id]=b.dataset.k.split(':');
+  if(k=='hm'){hubMode=id;return render()}if(k=='stop')wearHub(null);if(k=='fold'){dockOpen=!dockOpen;return drawDock()}
+  if(k=='puton')return putOnMenu(b,hubIn);
+  if(k=='yes')accept(id?[id]:tried().map(i=>i.id));if(k=='no')reject(id?[id]:tried().map(i=>i.id));
+  if(!$('#dock'))($('.lb-open[tabindex="0"]',$('#page'))||$('#tabs [tabindex="0"]')).focus({preventScroll:true})}
 function putOnMenu(btn,id){const t=T(id);menu(btn,['Put '+t.name+' on',...inOrder().map(i=>({t:label(i),pair:i.pair,f:()=>tryOn(i.id,id,'both')}))],'Put '+t.name+' on')}
 const PAGES={
  themes(){const t=lib.page&&T(lib.page);if(!t)lib.page=null;return t?themePage(t):library()},
@@ -1161,52 +1136,12 @@ const PAGES={
   const r=(h,p,b)=>`<div class="li"><div><b>${h}</b><span class="dim">${p}</span></div>${b}</div>`;
   return `<div class="ph"><h1>Settings</h1></div>${r('ThemeSpace account','Not signed in. Everything stays on this computer. Sign in to have your themes on your other computers too.','<button class="key small" data-say="This would open the ThemeSpace sign-in page.">Sign in</button>')}${r('Browser','Get the Companion to send a website’s colors to an app, or save them here as a theme.','<button class="key small" data-say="This would open the add-on’s page.">Get the Companion</button>')}${r('Remove the Hub','Puts back every settings file it changed, then uninstalls. Your apps keep working.','<button class="key small" data-say="This would ask first.">Remove</button>')}`}};
 function drawPage(){const p=$('#page'),t=p.scrollTop,ae=document.activeElement,q=ae?.id=='lq'?ae.selectionStart:null,fk=p.contains(ae)?ae.dataset.fk:null,keep={};
-  $$('[data-keep]',p).forEach(n=>keep[n.dataset.keep]=[n.scrollLeft,n.scrollTop]);const had=$('.fold,.tb',p)?.className;
+  $$('[data-keep]',p).forEach(n=>keep[n.dataset.keep]=[n.scrollLeft,n.scrollTop]);const had=$('.fold',p)?.className;
   p.innerHTML=PAGES[tabNow]();p.scrollTop=t;$$('[data-keep]',p).forEach(n=>{const o=keep[n.dataset.keep];if(o)[n.scrollLeft,n.scrollTop]=o});
-  const f=$('.fold,.tb',p);if(f&&f.className==had)f.style.animation='none';   // slides in once, not on every change
+  const f=$('.fold',p);if(f&&f.className==had)f.style.animation='none';   // slides in once, not on every change
   if(q!=null&&$('#lq')){$('#lq').focus();$('#lq').setSelectionRange(q,q)}
-  if(tabNow=='themes'){rove();if($('.tb',p))drawTry();else tr=null;if(fk)($(`[data-fk="${fk}"]`,p)||$('.lb-info h1',p)||$(`[data-fk="tool-${lib.was}"]`,p)||$('#lq')).focus({preventScroll:true})}else tr=null}
+  if(tabNow=='themes'){rove();if(fk)($(`[data-fk="${fk}"]`,p)||$('.lb-info h1',p)||$(`[data-fk="tool-${lib.was}"]`,p)||$('#lq')).focus({preventScroll:true})}}
 $('#page').addEventListener('keydown',e=>{if(!e.target.dataset.to||!e.key.startsWith('Arrow'))return;e.preventDefault();e.stopPropagation();const l=$$('.who1'),n=l.indexOf(e.target)+(/Right|Down/.test(e.key)?1:-1);choose(l[(n+l.length)%l.length].dataset.to);$('.who1[aria-checked=true]').focus({preventScroll:true})});
-
-/* ---------- trying a theme on ---------- */
-// tr: the piece showing the picked theme right now. held means a tap put it there, so it stays until Clear or Put on
-let tr=null,lift=null,touching=false;
-const fits=(t,m)=>m=='both'?t.light&&t.dark?'both':t.light?'light':'dark':t[m]?m:null;
-const wears=(i,id,m)=>m=='both'?i.pair.light==id&&i.pair.dark==id:i.pair[m]==id;
-const MODE={light:'Light mode',dark:'Dark mode',both:'Light and dark'};
-function paintTry(p){
-  const i=I(p.dataset.it),t=T(lib.id),on=tr&&tr.item==i.id,m=on?fits(t,tr.mode):null,go=m&&!wears(i,t.id,m),pair={...i.pair};
-  if(go){if(m!='dark')pair.light=t.id;if(m!='light')pair.dark=t.id}
-  p.classList.toggle('trying',!!go);p.classList.toggle('no',!!on&&!m);
-  for(const k of ['light','dark']){const h=$(`.hf[data-m=${k}]`,p),v=pair[k]&&T(pair[k])[k];vset(h,v);h.classList.toggle('has',pair[k]==t.id);
-    h.setAttribute('aria-disabled',!t[k]);h.setAttribute('aria-label',!t[k]?`${label(i)}, ${k} mode. ${t.name} has no ${k} version`:i.pair[k]==t.id?`${label(i)}, ${k} mode. ${t.name} is on`:`Preview ${t.name} on ${label(i)} in ${k} mode only. Now ${i.pair[k]?T(i.pair[k]).name:'its own colors'}`)}
-  const f=fits(t,'both');$('.bn',p).setAttribute('aria-label',wears(i,t.id,f)?`${label(i)}. ${t.name} is on in ${f=='both'?'light and dark':f} mode`:`Preview ${t.name} on ${label(i)} in ${f=='both'?'light and dark':f} mode. Now ${pairText(i.pair)}`);
-  $('.fs',p).innerHTML=i.apps.slice(0,i.apps.length>5?4:5).map(a=>{const x=A(a),v=pair[x.mode]&&T(pair[x.mode])[x.mode];return `<i${v?` style="--ka:${v.a};--kt:${v.at}"`:''}>${esc(x.name[0].toUpperCase())}</i>`}).join('')+(i.apps.length>5?`<i>+${i.apps.length-4}</i>`:'');
-  $('small',p).textContent=on&&!m?`No ${tr.mode} version`:go?MODE[m]:on?'Already on':pairText(i.pair);p.title=label(i)+': '+pairText(i.pair)}
-function drawTry(){
-  if(tr&&(!I(tr.item)||tr.held&&(!fits(T(lib.id),tr.mode)||wears(I(tr.item),lib.id,fits(T(lib.id),tr.mode)))))tr=null;
-  $$('#page .tp').forEach(paintTry);const b=$('#page .bar');if(!b)return;b.hidden=!tr?.held;b.style.display=tr?.held?'':'none';
-  b.innerHTML=tr?.held?`<span>Only a picture. ${esc(label(I(tr.item)))} ${isOne(I(tr.item))?'hasn’t':'haven’t'} changed.</span><button class="key" data-drop>Clear</button><button class="key go" data-keepit>Put on</button>`:''}
-function setTry(n){if(tr?.item==n?.item&&tr?.mode==n?.mode&&!tr?.held==!n?.held)return;tr=n;drawTry();if(n?.held){toast('');$(`#page [data-it="${n.item}"]`)?.scrollIntoView({block:'nearest'})}}
-const spotAt=n=>{const p=n?.closest?.('#page .tp');return p&&{item:p.dataset.it,mode:n.closest('[data-m]').dataset.m}};
-const pin=s=>{const m=fits(T(lib.id),s.mode);setTry({...s,held:!!m&&!wears(I(s.item),lib.id,m)})};
-{const page=$('#page');
-page.addEventListener('pointerover',e=>{if(e.pointerType!='touch'&&!lift&&!tr?.held&&tabNow=='themes')setTry(spotAt(e.target))});
-page.addEventListener('pointerleave',()=>{if(!lift&&!tr?.held)setTry(null)});
-page.addEventListener('focusin',e=>{const k=e.target.dataset.fk;if(k?.startsWith('p:')){const o=$(`#page [data-fk="p:${lib.spot}"]`);if(o)o.tabIndex=-1;e.target.tabIndex=0;lib.spot=k.slice(2);if(e.target.matches(':focus-visible')&&!tr?.held&&!touching)setTry(spotAt(e.target))}});
-page.addEventListener('focusout',e=>{if(e.target.isConnected&&spotAt(e.target)&&!tr?.held&&!spotAt(e.relatedTarget))setTry(null)});
-page.addEventListener('keydown',e=>{const a=e.target,set=a.matches('.hf,.bn')?'.hf,.bn':'';
-  if(e.key=='Escape'&&tr){e.preventDefault();return setTry(null)}
-  if(set&&e.key.startsWith('Arrow')&&!e.altKey){e.preventDefault();const n=nearest($$(set,page),a,e.key);if(n)n.focus()}});
-/* carrying a theme over with the mouse. Touch keeps scrolling, and taps instead */
-page.addEventListener('pointerdown',e=>{touching=e.pointerType=='touch';const c=e.target.closest('[data-try]');if(c&&!e.button&&!touching)lift={id:c.dataset.try,x:e.clientX,y:e.clientY}});
-const drop=put=>{const l=lift;lift=null;if(!l?.n)return;l.n.remove();blockClick=true;setTimeout(()=>blockClick=false,60);const s=tr;if(put&&s)pin(s);else setTry(null)};
-window.addEventListener('pointermove',e=>{if(!lift)return;if(!e.buttons)return drop(false);
-  if(!lift.n){if(Math.hypot(e.clientX-lift.x,e.clientY-lift.y)<6)return;tr=null;lib.id=lift.id;drawPage();const t=T(lift.id);lift.n=el('div','lift',`<span class="pic">${half(t.light)}${half(t.dark)}</span><b></b>`);win.append(lift.n)}
-  const w=win.getBoundingClientRect();lift.n.style.transform=`translate(${e.clientX-w.left-64}px,${e.clientY-w.top+14}px)`;
-  const s=spotAt(document.elementFromPoint(e.clientX,e.clientY));setTry(s||null);lift.n.classList.toggle('over',!!s);const m=s&&fits(T(lib.id),s.mode);$('b',lift.n).textContent=!s?'Drop it on an app':m?MODE[m]:`No ${s.mode} version`});
-window.addEventListener('pointerup',()=>drop(true));window.addEventListener('pointercancel',()=>drop(false));window.addEventListener('blur',()=>drop(false));
-window.addEventListener('keydown',e=>{if(lift?.n&&e.key=='Escape'){e.preventDefault();e.stopPropagation();drop(false)}},true)}
 $('#page').addEventListener('focusin',e=>{const c=e.target.closest('.lb-card');if(c&&lib.cur!=c.dataset.card){lib.cur=c.dataset.card;rove()}});
 $('#page').addEventListener('keydown',e=>{if(tabNow!='themes')return;const c=e.target.closest('.lb-card');
   if(e.key=='Escape'&&lib.page&&!pop){e.preventDefault();e.stopPropagation();return closeTheme()}
@@ -1214,12 +1149,9 @@ $('#page').addEventListener('keydown',e=>{if(tabNow!='themes')return;const c=e.t
   if(c&&e.key.startsWith('Arrow')){e.preventDefault();const n=nearest($$('.lb-open'),$('.lb-open',c),e.key);if(n){n.focus({preventScroll:true});n.closest('.lb-card').scrollIntoView({block:'nearest'})}else if(e.key=='ArrowUp')$('#lq')?.focus()}});
 $('#page').addEventListener('input',e=>{if(e.target.id=='lq'){lib.q=e.target.value;drawPage();toTop()}if(e.target.id=='lcut'){lib.cut=+e.target.value;$('.lb-win').style.setProperty('--cut',lib.cut+'%')}});
 const snap=()=>JSON.parse(JSON.stringify(S.items.map(({apps,pair,name})=>({apps,pair,name}))));
-$('#page').addEventListener('click',e=>{e.stopPropagation();const s=spotAt(e.target);
- if(s)return pin(s);
- const b=e.target.closest('button,[data-dress]');if(!b)return;const d=b.dataset;
- if('keepit'in d||'drop'in d){const k=`p:${tr.item}:${tr.mode}`;if('drop'in d)setTry(null);else tryOn(tr.item,lib.id,tr.mode);return $(`[data-fk="${k}"]`)?.focus({preventScroll:true})}
- if(d.dress)return dress(d.dress,d.m);if(d.to)return choose(d.to);if(d.try){lib.id=d.try;return drawPage()}
- if(d.tool){lib.was=d.tool;return setMode(lib.mode==d.tool?'':d.tool)}if('hide'in d){lib.was=lib.mode;return setMode('')}
+$('#page').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button,[data-dress]');if(!b)return;const d=b.dataset;
+ if(d.dress)return dress(d.dress,d.m);if(d.to)return choose(d.to);if(d.hub)return wearHub(hubIn==d.hub?null:d.hub);
+ if(d.tool||'hide'in d){lib.was='set';return setMode(lib.mode?'':'set')}
  if(d.say)return toast(d.say);if(d.th)return openTheme(d.th);if(d.f){lib.f=d.f;still=null;drawPage();return toTop()}
  if(d.wear)return S.items.length?putOnMenu(b,d.wear):toast('Add an app first, then pick its theme.');if('home'in d)return closeTheme();if(d.fake){lib.app=d.fake;return drawPage()}if('all'in d){lib.all=!lib.all;return drawPage()}
  if('clear'in d){lib.q='';lib.f='all';drawPage();return $('#lq').focus()}
@@ -1233,7 +1165,7 @@ $('#page').addEventListener('click',e=>{e.stopPropagation();const s=spotAt(e.tar
    for(const i of k.items){const apps=i.apps.filter(a=>here.has(a));if(!apps.length)continue;apps.forEach(a=>{done.add(a);A(a).stuck=null});out.push({id:'l'+Date.now().toString(36)+uid++,apps,pair:{...i.pair},name:i.name,x:0,y:0,ghosts:[]})}
    for(const i of S.items){const apps=i.apps.filter(a=>!done.has(a));if(apps.length)out.push({...i,apps,ghosts:[]})}
    S.items=out;S.drift=[];S.order=[];out.forEach(markPending);pack()});
- if(d.back2){trial={};const l=LOG[d.back2],m=l.m;hist.push(JSON.stringify(S));S=JSON.parse(l.was);normalize();LOG.unshift({m:'Went back to before: '+m,at:'Just now',was:hist[hist.length-1]});render();toast('Went back.',true)}});
+ if(d.back2){trial={};steps=[];const l=LOG[d.back2],m=l.m;hist.push(JSON.stringify(S));S=JSON.parse(l.was);normalize();LOG.unshift({m:'Went back to before: '+m,at:'Just now',was:hist[hist.length-1]});render();toast('Went back.',true)}});
 function seed(n){still=null;S.looks=[];if(['first','few','add'].includes(n))return;
  const all=snap(),pairs=(name,ps)=>({name,items:all.map((i,n)=>({...i,pair:{light:ps[n%ps.length][0],dark:ps[n%ps.length][1]}}))});
  S.looks=[{name:'Weekday',items:snap()},pairs('Quiet',[['chalk','coal'],['fog','raven'],['paper','coal']]),pairs('Warm evening',[['peach','umber'],['honey','ember'],['biscuit','rust']])];
@@ -1251,7 +1183,7 @@ function mockbar(){
 let lastW=0;new ResizeObserver(()=>{const w=win.clientWidth;if(w!=lastW){lastW=w;if(!drag){render()}}else if(!drag)field.style.height=Math.max(Math.max(0,...Object.values(rects()).map(r=>(r.y+r.h)*P))+34,board.clientHeight)+'px'}).observe(board);
 const h=location.hash.slice(1).split(',');if(h.includes('dark'))hubDark=true;if(h.includes('light'))hubDark=false;if(h.includes('narrow'))win.classList.add('narrow');
 lastW=win.clientWidth;drawTabs();setScene(SC.find(s=>h.includes(s[0]))?.[0]||'many');
-for(const x of h)if(['set','try','plain'].includes(x))lib.mode=x=='plain'?'':x;
+for(const x of h)if(['set','plain'].includes(x))lib.mode=x=='plain'?'':x;
 for(const x of h)if(TABS.some(t=>t[0]==x))go(x);
 </script>
 </body>

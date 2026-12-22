@@ -100,18 +100,20 @@ Decided 2026-12-22, replacing the one linked group above. Not built yet.
   are dragged up from a shelf. Themes are pictured with light on the left and dark on the
   right. Tabs run down the left. The mock is `mocks/hub.html`; its Apps, Looks, History and
   Settings tabs are proposals.
-- **The Themes tab is a library**, and each theme has its own page. Two tools fold in and out
-  above it, one at a time, because each changes what clicking a theme does:
-  - **Set for a group**: pick a group or app, then click a theme's name for both modes or one
-    half for just that mode.
-  - **Preview**: pick a theme, then point at an app to see its picture wear it. Only pictures
-    in the hub change; clicking holds one, with Clear and Put on.
-- **Putting a theme on is for now until Apply.** Set for a group, and Put on wherever it
-  appears, change the real apps at once but save nothing. A bar stays on every tab with **Go
-  back** and **Apply**. Several groups can be trying at once; both buttons act on all of them,
-  Go back returns to what was last saved, and undoing an Apply is one step. Closing the hub
-  without applying goes back, and so must an app that finds the hub gone. A closed app only
-  gets what's applied. Dropping a theme on the Board still saves at once, with Undo.
+- **The Themes tab is a library**, and each theme has its own page. **Set for a group** folds
+  out above it: pick a group or app, then click a theme's name for both modes or one half for
+  just that mode.
+- **Preview** on a theme makes the hub itself wear it. No app changes, and Stop ends it.
+- **Theme changes wait to be accepted**, like staged changes in Git, wherever they're made:
+  Set for a group, Put on, or a theme dropped on the Board. The real apps show a change at
+  once, but it isn't saved. A bar on every tab lists each one, what it was and what it would
+  be, with **Accept** and **Reject**, and both for all of them.
+  - There's one change per group or app, always against what was last saved.
+  - Undo steps back through waiting changes, then through saved ones. Undoing a saved change
+    leaves the waiting ones alone.
+  - Closing the hub rejects what's waiting, and an app that finds the hub gone goes back by
+    itself. A closed app only gets what's accepted.
+  - Grouping, moving and adding apps save at once, with Undo.
 
 Order: groups in the folder and both panels, the window, then Add apps.
 
