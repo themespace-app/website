@@ -793,6 +793,13 @@ try {
       await ui.locator("#picked-result").waitFor({ state: "visible" });
       assert.equal(await ui.locator("#picked-name").inputValue(), "127.0.0.1");
       await ui.locator("#picked-name").fill("Local Demo");
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await ui.getByRole("button", { name: "Copy for app" }).click();
+      await ui.getByText(/Copied Local Demo/).waitFor();
+      const copied = await ui.evaluate(() => navigator.clipboard.readText());
+      assert.equal(JSON.parse(copied).name, "Local Demo");
+      assert.ok(!copied.includes("127.0.0.1") && !copied.includes("127-0-0-1"));
+      await ui.screenshot({ path: join(shots, "5a-popup-picked.png") });
       await ui.getByRole("button", { name: "Save", exact: true }).click();
       await ui.getByText(/Saved Local Demo/).waitFor();
       // Close any existing studio tab so Open in ThemeSpace opens a fresh tab with ?companion=import.

@@ -1,6 +1,7 @@
 import { resolve, slugify, type Theme } from "../../../web/lib/theme";
 import { parseFontChoice } from "../../../web/lib/fonts";
 import { settle } from "../core/looks";
+import { appJson } from "../core/scan";
 import { Faces } from "../ui/faces";
 import { FontsView, fontUiCss, newId } from "../ui/fonts";
 import type {
@@ -1052,6 +1053,14 @@ $("search").addEventListener("input", () => {
   filterQuery = $<HTMLInputElement>("search").value;
   renderList();
 });
+$("copy-app").addEventListener(
+  "click",
+  guard(async () => {
+    if (!picked) return;
+    await navigator.clipboard.writeText(appJson(picked));
+    toast(`Copied ${picked.name}. Paste it into an app's Import.`);
+  }),
+);
 $("copy-css").addEventListener(
   "click",
   guard(async () => {

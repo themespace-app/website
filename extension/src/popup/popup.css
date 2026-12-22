@@ -305,6 +305,10 @@ input[type="checkbox"] {
   border-radius: 8px;
   background: var(--bg);
 }
+.picked .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
 .picked .secondary {
   background: var(--line);
 }

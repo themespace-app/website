@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { presets, resolve, parseTheme } from "../../web/lib/theme";
 import { semanticVariables } from "../../web/lib/exporters";
+import { readPasted } from "../../js/src/core/link";
 import { parseColor, formatColor } from "../src/core/color";
 import {
+  appJson,
   themeFromScan,
   knownTokens,
   tokenChannel,
@@ -56,6 +58,16 @@ const everyColor = (s: ScanSample) => [
     .map((x) => x.hex),
   ...s.borders.map((x) => x.hex),
 ];
+
+test("a theme copied for an app is read by its Import, and doesn't name the site", () => {
+  const { theme } = themeFromScan(lightSite);
+  const text = appJson({ ...theme, name: "Morning paper" });
+  const pasted = readPasted(text);
+  assert.ok("theme" in pasted);
+  assert.equal(pasted.theme.name, "Morning paper");
+  assert.deepEqual(pasted.theme.modes, parseTheme(theme).modes);
+  assert.doesNotMatch(text, /example/i);
+});
 
 test("scanning a site and applying the result back changes nothing", () => {
   const scan = themeFromScan(lightSite);

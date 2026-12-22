@@ -16,7 +16,8 @@ website's colors as a theme, and syncs with [themespace.app](https://themespace.
   clock. Use it anywhere a theme goes.
 - **Pick up this site's theme** reads the page's own colors into a ThemeSpace
   theme. Save it, preview it elsewhere, or open it in ThemeSpace to refine and
-  publish.
+  publish. **Copy for app** puts it on the clipboard for an app that uses
+  ThemeSpace themes; its Import wears it at once.
 
 ## Principles
 

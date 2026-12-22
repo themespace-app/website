@@ -397,3 +397,15 @@ export function themeFromScan(sample: ScanSample): ScanResult {
   };
   return { theme, appearance, anchors, tokens, customTokens, styleTokens };
 }
+
+/** What an app's Import takes. Past its name, it doesn't say which site it's from. */
+export const appJson = (theme: Theme) =>
+  JSON.stringify(
+    {
+      ...theme,
+      id: slugify(theme.name),
+      description: "Picked up with ThemeSpace Companion.",
+    },
+    null,
+    2,
+  );
