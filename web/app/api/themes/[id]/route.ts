@@ -1,4 +1,4 @@
-import { apiFailure, database } from "@/lib/store";
+import { apiFailure, database, forAnySite } from "@/lib/store";
 import {
   publishedColumns,
   stillPublic,
@@ -6,10 +6,10 @@ import {
   type PublishedRow,
 } from "@/lib/theme-codes";
 export const dynamic = "force-dynamic";
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+type Context = { params: Promise<{ id: string }> };
+export const GET = async (_request: Request, context: Context) =>
+  forAnySite(await published(context));
+async function published({ params }: Context) {
   try {
     const { id } = await params,
       db = await database();

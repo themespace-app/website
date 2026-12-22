@@ -52,19 +52,17 @@ A website shouldn't: it would keep a token where its other scripts can read it.
 - `/device` speaks of "the app or terminal", as either may have shown the code, and
   says what it grants.
 - `POST /api/auth/device/code`, `POST /api/auth/device/token`, `GET` and `DELETE
-  /api/session` and `GET /api/codes/<code>` answer other origins: `*`, no
-  credentials, and only the headers they need. Cookies never count there. No
-  other route answers a preflight, which the Companion's guard depends on.
-
-## Not in this slice
-
-A list of all your saved themes in the panel (slices 04 and 07).
+  /api/session`, `GET /api/codes/<code>` and, since 2026-12-22, `GET /api/library`
+  answer other origins: `*`, no credentials, and only the headers they need. Cookies
+  never count there. A desktop app's web page needs the library to show the account's
+  themes; it takes only a token, which could already read them. No other route answers
+  a preflight, and none that writes, which the Companion's guard depends on.
 
 ## Verify
 
 - `test:api` and `test:production`: a panel's token opens a private code and can't
   write; the routes above answer other origins, and `sign-in/email`, `device/approve`
-  and the library don't.
+  and writing to the library don't.
 - Rust: `online` tests against a local server for every outcome, the file's
   permissions, and that a token goes to no other server. Panel tests in both
   toolkits: refused code, sign in, theme arrives, sign out.

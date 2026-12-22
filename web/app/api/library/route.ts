@@ -1,8 +1,20 @@
-import { apiFailure, database, requireLibraryReader } from "@/lib/store";
+import {
+  allowHeaders,
+  apiFailure,
+  database,
+  forAnySite,
+  requireLibraryReader,
+} from "@/lib/store";
 import { sharingOf } from "@/lib/theme-codes";
 import { parseLibraryItem, type LibraryKind } from "@/lib/library";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
+  // With a token it's an app asking, whose page may be anywhere. A cookie is this site's.
+  const answer = await list(request);
+  return request.headers.has("authorization") ? forAnySite(answer) : answer;
+}
+export const OPTIONS = () => allowHeaders("Authorization");
+async function list(request: Request) {
   try {
     const user = await requireLibraryReader(request),
       db = await database();

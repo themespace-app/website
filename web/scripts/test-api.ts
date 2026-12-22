@@ -636,12 +636,18 @@ try {
   for (const [path, allowed] of [
     ["/api/themes", "*"],
     ["/api/codes/" + myCode, "*"],
+    ["/api/themes/not-one", "*"],
     ["/api/library", null],
   ] as const) {
     const r: Response = await fetch(origin + path, { headers: elsewhere });
     assert.equal(r.headers.get("Access-Control-Allow-Origin"), allowed, path);
     assert.equal(r.headers.get("Access-Control-Allow-Credentials"), null);
   }
+  const theirs = await fetch(origin + "/api/library", {
+    headers: { ...elsewhere, ...device },
+  });
+  assert.equal(theirs.status, 200);
+  assert.equal(theirs.headers.get("Access-Control-Allow-Origin"), "*");
   // A desktop app's page may sign in and use its token, and nothing else.
   if (production)
     for (const [path, method, allowed] of [
@@ -651,7 +657,7 @@ try {
       ["/api/codes/" + myCode, "GET", true],
       ["/api/auth/device/approve", "POST", false],
       ["/api/auth/sign-in/email", "POST", false],
-      ["/api/library", "GET", false],
+      ["/api/library", "GET", true],
       ["/api/library/theme/" + mine.id, "PUT", false],
       ["/api/sharing/" + mine.id, "PUT", false],
       ["/api/draft", "PUT", false],
