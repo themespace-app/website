@@ -281,8 +281,16 @@ fn new_id() -> String {
     format!("{:016x}", RandomState::new().build_hasher().finish())
 }
 
+fn uncoded(added: &Added) -> Added {
+    Added {
+        theme: added.theme.clone(),
+        code: None,
+        private: false,
+    }
+}
+
 /// A short mark of something, the same for the same JSON.
-fn mark(value: &impl Serialize) -> String {
+pub(crate) fn mark(value: &impl Serialize) -> String {
     let text = serde_json::to_string(value).expect("a theme is plain JSON");
     let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
         (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
@@ -724,6 +732,11 @@ impl Shared {
                 (Some(mine), Some(theirs)) if was(&theirs) => {
                     self.themes.insert(id.clone(), write(&mine));
                 }
+                // A code came with it when it was saved online, which is no edit.
+                (Some(mine), Some(theirs)) if was(&uncoded(&mine)) => settings.keep(theirs),
+                (Some(mine), Some(theirs)) if was(&uncoded(&theirs)) => {
+                    self.themes.insert(id.clone(), write(&mine));
+                }
                 (Some(mine), Some(_)) => {
                     clashes.push(Clash {
                         id,
@@ -1031,6 +1044,34 @@ mod tests {
                 (Some(chosen), Some(chosen))
             );
             assert!(a.hub.clashes().is_empty() && b.hub.clashes().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_code_that_comes_with_saving_online_is_no_edit() {
+        for code_first in [true, false] {
+            let desk = Desk::new(&format!("code-{code_first}"));
+            let (mut a, mut b) = (desk.sharing("a"), desk.sharing("b"));
+            a.make("Rose");
+            a.sync();
+            b.sync();
+            let saved = &mut a.settings.added[0];
+            saved.code = Some("KQMXHTZR".to_owned());
+            saved.private = true;
+            b.edit("rose", 0x0000bb);
+            let order = match code_first {
+                true => [&mut a, &mut b],
+                false => [&mut b, &mut a],
+            };
+            for app in order {
+                app.sync();
+            }
+            a.sync();
+            assert!(a.hub.clashes().is_empty() && b.hub.clashes().is_empty());
+            assert_eq!(
+                (a.accent("rose"), b.accent("rose")),
+                (Some(0x0000bb), Some(0x0000bb))
+            );
         }
     }
 

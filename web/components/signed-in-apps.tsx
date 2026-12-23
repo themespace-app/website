@@ -57,9 +57,9 @@ export function SignedInApps() {
         Signed-in apps
       </h2>
       <p>
-        Apps you sign in to can read your saved themes, fonts and name, but
-        can&apos;t change anything. They&apos;re signed out after 90 days
-        without use.
+        Apps you sign in to can read your saved themes, fonts and name, but only
+        the ThemeSpace hub can add and change themes. They&apos;re signed out
+        after 90 days without use.
       </p>
       {error && (
         <p className="account-feedback error" role="alert">

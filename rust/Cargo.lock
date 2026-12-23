@@ -2872,6 +2872,7 @@ dependencies = [
  "image",
  "jiff",
  "lexopt",
+ "rfd",
  "serde",
  "serde_json",
  "tempfile",

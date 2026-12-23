@@ -43,6 +43,13 @@
       "when": 1797954333199,
       "tag": "0005_signed_in_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797990282518,
+      "tag": "0006_hub_saves",
+      "breakpoints": true
     }
   ]
 }

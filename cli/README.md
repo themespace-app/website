@@ -67,15 +67,21 @@ themespace catalog themes.json
 Drop one app on another and they change theme together from then on; drag it off to take
 it out. **Themes** holds every theme: put one on a group or app and it shows there at once,
 but it isn't saved until you accept it. Reject it, or close the hub, and the app goes back.
-**Preview** shows a theme on the hub alone. An app is there once someone turns on **Share themes** in its own appearance
-settings.
+**Preview** shows a theme on the hub alone. An app is there once someone turns on
+**Share themes** in its own appearance settings.
 
 **Apps** adds Ghostty, VS Code, Zed, bat and tmux. Nothing changes in them until you give
 them a theme and accept it, and **Use its own theme** or **Take off the hub** puts their
 settings back as they were. They change only while the hub is open, and catch up when it
 opens. This is apart from `apply`: `undo` and `status` don't cover it.
 
-The hub sends nothing anywhere, and no app needs it. It works on Linux only for
+The round picture at the foot of the sidebar is your ThemeSpace account. Sign in there and the
+themes in your apps are saved to it privately, and the account's themes come to your apps,
+for as long as the hub is open. Nothing is ever deleted by it, and a theme that changed on both
+sides waits for you to choose. This sign-in is apart from `themespace login`. **Export** and
+**Import** keep your themes in a file, with no account.
+
+Signed out, the hub sends nothing anywhere, and no app needs it. It works on Linux only for
 now, and needs a desktop.
 
 ## For programs

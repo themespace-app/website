@@ -9,9 +9,10 @@ use serde_json::{Value, json};
 use super::{address, agent, read, unreadable};
 use crate::{Error, app_name, private_file, show_code};
 
-/// What the website knows a panel as, and the `themespace` command.
+/// What the website knows a panel as, the `themespace` command and its hub.
 const PANEL: &str = "themespace-panel";
 const COMMAND: &str = "themespace-cli";
+const HUB: &str = "themespace-hub";
 
 /// A person's sign-in to ThemeSpace. It can read their saved themes, so keep it
 /// out of settings and logs.
@@ -189,6 +190,11 @@ impl SignIn {
     /// The same for the `themespace` command, which the website knows by name.
     pub fn for_command(server: &str) -> Result<Self, Error> {
         Self::begin(server, COMMAND, None)
+    }
+
+    /// The same for the hub, the only one that may save themes to the account.
+    pub fn for_hub(server: &str) -> Result<Self, Error> {
+        Self::begin(server, HUB, None)
     }
 
     fn begin(server: &str, client: &'static str, app: Option<&str>) -> Result<Self, Error> {

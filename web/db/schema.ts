@@ -31,6 +31,8 @@ export const session = sqliteTable(
     userAgent: text("user_agent"),
     /** The app or terminal that signed in with a code. Browsers have none. */
     app: text("app"),
+    /** Whether its token may save themes. Only the hub's may. */
+    canSave: integer("can_save", { mode: "boolean" }),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

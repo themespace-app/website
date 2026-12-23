@@ -90,6 +90,20 @@ export async function requireLibraryOwner(request: Request) {
     throw new ApiError("Your account changed. Sync again.", 409);
   return { ...user, userId: user.id };
 }
+/**
+ * Saving to the library: as above, or the hub with its token. That's for themes
+ * alone, and never from a web page, which would send its origin.
+ */
+export async function requireLibrarySaver(request: Request, kind: string) {
+  if (!request.headers.has("authorization"))
+    return requireLibraryOwner(request);
+  const token = bearerToken(request);
+  const user = token && (await getTokenUser(token));
+  if (!user) throw new ApiError("Sign in again.", 401);
+  if (!user.canSave || kind !== "theme" || request.headers.has("origin"))
+    throw new ApiError("This app can't save that.", 403);
+  return { ...user, userId: user.id };
+}
 export async function readJson(request: Request): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) throw new ApiError("Choose a theme to save.", 400);

@@ -11,7 +11,7 @@ import {
 } from "@/components/auth-ui/card";
 import { Input } from "@/components/auth-ui/input";
 import { Label } from "@/components/auth-ui/label";
-import { appName } from "@/lib/app-name";
+import { appName, HUB } from "@/lib/app-name";
 
 type Step = "enter" | "checking" | "review" | "approved" | "denied";
 
@@ -34,8 +34,15 @@ async function problem(response: Response) {
   return "That code isn't right, or it was already used. Check it, or start signing in again for a new one.";
 }
 
+type Checked = {
+  wrong?: string;
+  app?: string;
+  /** Whether it could save themes, as the server decides by the same ID. */
+  saves?: boolean;
+};
+
 /** Asks the server about a code: what's wrong with it, or which app it's for. */
-async function check(code: string): Promise<{ wrong?: string; app?: string }> {
+async function check(code: string): Promise<Checked> {
   try {
     const response = await fetch(
       `/api/auth/device?user_code=${encodeURIComponent(code)}`,
@@ -47,7 +54,7 @@ async function check(code: string): Promise<{ wrong?: string; app?: string }> {
       scope?: string;
     };
     return status === "pending"
-      ? { app: appName(client_id, scope) }
+      ? { app: appName(client_id, scope), saves: client_id === HUB }
       : {
           wrong:
             "That code was already used. Start signing in again for a new one.",
@@ -67,12 +74,14 @@ export function DeviceSignIn({
   const [code, setCode] = useState(clean(given)),
     [step, setStep] = useState<Step>(name && given ? "checking" : "enter"),
     [app, setApp] = useState(""),
+    [saves, setSaves] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
 
-  function checked({ wrong = "", app = "" }: { wrong?: string; app?: string }) {
+  function checked({ wrong = "", app = "", saves = false }: Checked) {
     setError(wrong);
     setApp(app);
+    setSaves(saves);
     setStep(wrong ? "enter" : "review");
   }
   useEffect(() => {
@@ -130,7 +139,7 @@ export function DeviceSignIn({
         {!name ? (
           <>
             <p>
-              An app or terminal wants to read your saved themes and fonts. Sign
+              An app or terminal wants to use your saved themes and fonts. Sign
               in to ThemeSpace first, then check that this code matches the one
               it shows.
             </p>
@@ -196,8 +205,15 @@ export function DeviceSignIn({
             </p>
             <p>
               It calls itself <strong>{app}</strong>, and will be able to read
-              your saved themes, fonts and name. It can&apos;t change them or
-              your account.
+              your saved themes, fonts and name.{" "}
+              {saves ? (
+                <>
+                  It can also <strong>add and change your saved themes</strong>.
+                  It can&apos;t delete or publish them, or change your account.
+                </>
+              ) : (
+                <>It can&apos;t change them or your account.</>
+              )}
             </p>
             <p>
               You&apos;re signed in as <strong>{name}</strong>.

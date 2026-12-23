@@ -569,6 +569,88 @@ try {
       );
     }
   }
+  // The hub's sign-in is the only one that saves themes, and it only does that.
+  const hubCode = (await json(await askToSignIn("themespace-hub"))) as Code;
+  assert.equal((await open(hubCode, cookie)).status, 200);
+  assert.equal((await decide(hubCode, "approve")).status, 200);
+  assert.equal(
+    (await collect(hubCode, "themespace-panel")).status,
+    400,
+    "Another app can't collect the hub's sign-in",
+  );
+  await delay(5_100);
+  const hub = {
+    Authorization: `Bearer ${(await json(await collect(hubCode, "themespace-hub"))).access_token as string}`,
+  };
+  const hubTheme = {
+    ...structuredClone(source),
+    id: "hub-" + crypto.randomUUID(),
+  };
+  const hubSaves = (
+    revision: number | null,
+    path = "theme/" + hubTheme.id,
+    item: unknown = hubTheme,
+    more = {},
+  ) =>
+    fetch(`${origin}/api/library/${path}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...hub, ...more },
+      body: JSON.stringify({ item, revision }),
+    });
+  response = await hubSaves(null);
+  assert.equal(response.status, 200, await response.clone().text());
+  const hubRevision = (await json(response)).revision as number;
+  assert.equal(
+    (await hubSaves(null)).status,
+    409,
+    "It never saves over blindly",
+  );
+  assert.equal((await hubSaves(hubRevision)).status, 200);
+  assert.equal(
+    (
+      (await json(await fetch(origin + "/api/library", { headers: hub })))
+        .items as { id: string; sharing?: { access: string } }[]
+    ).find((item) => item.id === hubTheme.id)?.sharing?.access,
+    "private",
+  );
+  assert.equal(
+    (await hubSaves(null, "fonts/" + pack.id, pack)).status,
+    403,
+    "The hub saves themes, not fonts",
+  );
+  assert.equal(
+    (
+      await hubSaves(null, undefined, undefined, {
+        Origin: "https://evil.example",
+      })
+    ).status,
+    403,
+    "Not from a web page",
+  );
+  for (const [path, init] of [
+    [
+      `/api/library/theme/${hubTheme.id}?revision=${hubRevision + 1}`,
+      { method: "DELETE" },
+    ],
+    ["/api/apps", {}],
+    ["/api/draft", {}],
+    ["/api/draft", { method: "PUT", body: JSON.stringify(source) }],
+    ["/api/themes", { method: "POST", body: JSON.stringify(source) }],
+  ] as [string, RequestInit][]) {
+    response = await fetch(origin + path, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...hub },
+    });
+    assert.ok(
+      [401, 403].includes(response.status),
+      `The hub can't ${init.method ?? "GET"} ${path}: ${response.status}`,
+    );
+  }
+  response = await fetch(
+    `${origin}/api/library/theme/${hubTheme.id}?revision=${hubRevision + 1}`,
+    { method: "DELETE", headers },
+  );
+  assert.equal(response.status, 200, await response.clone().text());
   // Every signed-in app is listed for its owner, who can sign one out.
   const signApp = async (scope?: string) => {
     const asked = (await json(
@@ -591,6 +673,7 @@ try {
   assert.deepEqual(signedIn.map((app) => app.name).sort(), [
     "An app",
     "Note book " + "x".repeat(50),
+    "The ThemeSpace hub",
     "The themespace command",
   ]);
   assert.ok(
@@ -642,7 +725,7 @@ try {
     assert.deepEqual(days(`token = '${appToken}' AND updated_at > 1`), [90]);
     set(Date.now() - 1);
     assert.equal(await appWorks(unnamed), 401);
-    assert.equal((await apps()).length, 1);
+    assert.equal((await apps()).length, 2, "The command and the hub are left");
     const browser = db
       .prepare("SELECT token FROM auth_session WHERE app IS NULL")
       .get() as { token: string };

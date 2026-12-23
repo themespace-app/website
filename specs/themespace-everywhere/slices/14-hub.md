@@ -62,7 +62,7 @@ made or read. A developer leaves it out with `hub = None`.
   folder that was deleted or replaced counts as a new one, and deletes nothing.
 - A theme made, changed or removed in one app is in all of them. One that's removed stays on
   any app wearing it. One changed in two places at once asks which to
-  keep, this app's or the other's. One changed here and removed there stays.
+  keep, this app's or the other's. The code a theme gets when it's saved online isn't a change. One changed here and removed there stays.
 - Two different themes with one ID both stay; the newcomer gets an ID of its own.
 - An app's catalogue wins over a shared theme with the same ID.
 - Turning sharing off leaves every theme where it is.
@@ -119,9 +119,8 @@ Settings are built.
   each app chooses for itself. The hub starts out following the computer, and Settings can
   set it back to that.
 - **The account page** says what signing in adds and offers it, with a link to copy. Signed in,
-  it shows whether your themes are up to date online, where you're signed in, with a way to
-  sign each out, and your own page on ThemeSpace. Exporting and importing themes are there
-  either way.
+  it shows whether your themes are up to date online, and opens your account on ThemeSpace.
+  Exporting and importing themes are there either way. See Account.
 - **Looks** save the whole board, so every group can be switched at once. Built after the rest.
 - **Preview** on a theme makes the hub itself wear it. No app changes, and Stop ends it.
 - **Theme changes wait to be accepted**, like staged changes in Git, wherever they're made:
@@ -180,7 +179,7 @@ in the sidebar once it does something.
   changes the one it has.
 - **Preview** of a theme with one mode shows that mode, so the light and dark switch waits.
 
-Not built yet: making, importing, editing and deleting themes in the hub (each app's panel
+Not built yet: making, editing and deleting themes in the hub (each app's panel
 does these), and the Board's shelf. **Change theme…** in a Board menu opens Themes for it.
 
 ## Apps we don't make
@@ -221,16 +220,51 @@ one, or the only one a theme has.
 
 ## Account
 
-The hub signs in once (90 days, slice 11), so connected apps need no sign-in of their own.
-Themes go up as private.
+The round picture at the foot of the sidebar opens its page. The hub does everything else
+without one, and contacts ThemeSpace only while someone is signed in, or signing in.
+
+### Signing in
+
+- As in an app's panel (slice 11): a code to approve in the browser, with the address to copy.
+  The page says first what it does: every theme in the apps that share here is saved to the
+  account, privately, and the account's themes come here.
+- The hub has a sign-in of its own, apart from `themespace login` and each app's. It's in
+  `$XDG_CONFIG_HOME/themespace/apps/themespace-hub.json` and lasts 90 days from its last use.
+- **It's the only one that can save.** Its client ID is `themespace-hub`, and `/device` says
+  what approving it allows. Its token adds and changes themes in the account's library. It
+  can't delete, publish or share one, save fonts, or see drafts, other apps or the email address.
+- Signing out leaves every theme where it is, here and online.
+
+### Keeping themes the same
+
+- It happens when the hub opens, when a theme here changes, every five minutes while the hub is
+  open, and with **Check now**. The hub isn't running otherwise. Apps with `online` off take part
+  through the folder and still contact nobody.
+- **Nothing is ever deleted by it.** A theme removed here stays in the account and doesn't come
+  back here. One removed from the account stays here and isn't saved again unless asked.
+- A theme changed on one side since the last time changes on the other. One changed on both waits,
+  and the page shows both and asks which to keep. So does a different theme with the same ID.
+- New ones go up private. A published one's public copy doesn't change until someone publishes it
+  again on the website.
+- What was last the same is in `$XDG_STATE_HOME/themespace/account.json`: each theme's revision
+  online and a mark of the copy here. It's for one account, and starts over with another.
+- A theme that can't be saved is named with the reason, and the rest still go.
+
+### The rest of the page
+
+- **Your account online** opens the website's own page, which lists where you're signed in and
+  signs each out. The hub doesn't show that list, since its token would have to be able to end
+  other sign-ins.
+- **Export** saves every theme here to one file, and **Import** takes such a file, or one theme.
+  Both work without an account.
 
 ## In order, each usable by itself
 
 1. Linux: the folder, shared themes and groups between egui and GPUI apps (built), then the
-   window (the Board, Themes and Add apps are built)
+   window (the Board, Themes, Add apps and the account are built)
 2. The Companion: Try in, and Save to hub
 3. VS Code, Ghostty, Zed, bat and tmux (built, with Add apps)
-4. The account
+4. The account (built)
 5. Tauri and Electron
 6. Windows and macOS
 

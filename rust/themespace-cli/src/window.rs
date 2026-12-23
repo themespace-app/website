@@ -1,5 +1,6 @@
 //! The hub's window. What it does is in
 //! `specs/themespace-everywhere/slices/14-hub.md`.
+mod account;
 mod apps;
 mod board;
 mod keeper;
@@ -30,6 +31,7 @@ use crate::{
     apps::App,
     system::{self, System},
 };
+use account::Account;
 use board::Drag;
 use keeper::Keeper;
 use look::Look;
@@ -41,7 +43,7 @@ use waiting::Changes;
 const LOOK: Duration = Duration::from_millis(500);
 const TOAST: Duration = Duration::from_secs(8);
 
-pub fn open(system: System) -> Result<(), Error> {
+pub fn open(system: System, server: &str) -> Result<(), Error> {
     let Some(folder) = Hub::folder() else {
         return Err(Error("The hub only works on Linux for now.".to_owned()));
     };
@@ -53,7 +55,7 @@ pub fn open(system: System) -> Result<(), Error> {
             "The hub is a window, and there's no desktop here to show it.".to_owned(),
         ));
     }
-    let window = Window::new(Hub::new(&folder, "Hub"), system)?;
+    let window = Window::new(Hub::new(&folder, "Hub"), system, server)?;
     let mut watcher = window.hub.clone();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -103,6 +105,7 @@ enum Page {
     Themes,
     Apps,
     Settings,
+    Account,
 }
 
 /// How things were, to go back to.
@@ -161,6 +164,7 @@ enum Act {
     SetFor(String),
     /// Copies the text, and says what it was.
     Copy(String, String),
+    Account(account::Do),
 }
 
 pub struct Window {
@@ -195,10 +199,11 @@ pub struct Window {
     columns: i32,
     /// For the clipboard.
     copied: Option<String>,
+    account: Account,
 }
 
 impl Window {
-    fn new(hub: Hub, system: System) -> Result<Self, Error> {
+    fn new(hub: Hub, system: System, server: &str) -> Result<Self, Error> {
         let file = system.config.join("themespace/hub.json");
         let kept: Option<Saved> = match system::read(&file)? {
             Some(text) => Some(serde_json::from_str(&text).map_err(|_| {
@@ -217,6 +222,7 @@ impl Window {
         let mut window = Self {
             file,
             keeper: Keeper::new(system.clone()),
+            account: Account::new(&system, server),
             system,
             hub,
             found: Vec::new(),
@@ -246,6 +252,7 @@ impl Window {
         }
         window.show_waiting();
         window.keep();
+        window.account.heard(&window.now.settings);
         Ok(window)
     }
 
@@ -275,9 +282,12 @@ impl Window {
 
     /// Takes in what apps changed.
     fn hear(&mut self) {
-        if !self.hub.has_news() {
-            return;
+        if self.hub.has_news() {
+            self.listen();
         }
+    }
+
+    fn listen(&mut self) {
         let before = self.board.clone();
         let done = self.hub.sync(&mut self.now.settings);
         let left = matches!(done, Ok(Synced { left_group: true }));
@@ -292,6 +302,7 @@ impl Window {
             self.give_way(&before);
         }
         self.show_waiting();
+        self.account.heard(&self.now.settings);
         if left {
             self.say(
                 "The hub and its group both changed theme, so it left the group.",
@@ -355,7 +366,7 @@ impl Window {
         self.took(done)
     }
 
-    fn act(&mut self, act: Act) {
+    fn act(&mut self, ctx: &Context, act: Act) {
         let before = Before {
             board: self.board.clone(),
             places: self.now.places.clone(),
@@ -384,6 +395,10 @@ impl Window {
             Act::Apps => {
                 self.find_apps();
                 self.page = Page::Apps;
+                return;
+            }
+            Act::Account(what) => {
+                self.do_account(ctx, what);
                 return;
             }
             Act::Again(app) => {
@@ -575,6 +590,7 @@ impl Window {
                 Page::Themes => look::themes_icon(painter, icon, color),
                 Page::Apps => look::apps_icon(painter, icon, color),
                 Page::Settings => look::settings_icon(painter, icon, color, behind),
+                Page::Account => {}
             }
             let text = look::line(ui, name, 12.0, true, color, width);
             look::write_middle(painter, at.center() + vec2(0.0, 14.0), text);
@@ -613,14 +629,15 @@ impl Window {
         }
         if tab(
             ui,
-            place(whole.bottom() - 54.0),
+            place(whole.bottom() - 106.0),
             Page::Settings,
             "Settings",
             self.page,
         ) {
             self.page = Page::Settings;
         }
-        let middle = pos2(whole.center().x, whole.bottom() - 84.0);
+        self.picture(ui, look, pos2(whole.center().x, whole.bottom() - 22.0));
+        let middle = pos2(whole.center().x, whole.bottom() - 136.0);
         if self.switch(ui, look, middle).clicked() {
             self.now.settings.mode = match look.appearance {
                 Appearance::Dark => Mode::Light,
@@ -777,6 +794,7 @@ impl Window {
     fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.hear();
+        self.keep_in_step(&ctx);
         for (id, error) in self.keeper.hear() {
             let name = keeper::known(id).map_or(id, |app| app.name);
             self.say(format!("Couldn't change {name}. {error}"), false);
@@ -814,13 +832,14 @@ impl Window {
                     Page::Themes => self.themes(ui, &look),
                     Page::Apps => self.apps(ui, &look),
                     Page::Settings => self.settings(ui, &look),
+                    Page::Account => self.account(ui, &look),
                 };
                 act = act.take().or(did);
             });
         let did = self.dock(&ctx, &look);
         let act = act.or(did).or(self.toast(&ctx, &look));
         if let Some(act) = act {
-            self.act(act);
+            self.act(&ctx, act);
             if let Some(text) = self.copied.take() {
                 ctx.copy_text(text);
             }

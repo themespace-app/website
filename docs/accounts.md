@@ -8,6 +8,14 @@ sign-up, profile, and password forms. The app authorizes drafts and publishing b
 user ID. A separate fleet-management service can integrate later; this app does
 not include an admin dashboard or connect to Better Auth's managed infrastructure.
 
+## Signed-in programs
+
+Desktop apps, the `themespace` command and the hub sign in with a code approved at
+`/device`, each on its own. Their tokens open the account's themes and nothing else, with one
+exception: only the hub's (`themespace-hub`) can also add and change saved themes. That's
+marked on the session when it's made, so an earlier sign-in never gains it. No token can
+delete, publish or change the account.
+
 ## Local setup
 
 From `web/`, run `npm run auth:setup`, then start the development server. The

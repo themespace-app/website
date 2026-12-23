@@ -5,6 +5,8 @@ use egui_kittest::{Harness, kittest::Queryable as _};
 use themespace::Theme;
 
 use super::*;
+
+mod account;
 use crate::follow::tests::computer;
 
 const MINE: &str = "font-size = 12\n";
@@ -39,7 +41,15 @@ impl Desk {
     }
 
     fn window(&self) -> Window {
-        Window::new(Self::hub(&self.folder, "Hub"), self.computer(&[])).unwrap()
+        self.window_of("http://127.0.0.1:1")
+    }
+
+    /// With this website. It never opens a browser.
+    fn window_of(&self, server: &str) -> Window {
+        let hub = Self::hub(&self.folder, "Hub");
+        let mut window = Window::new(hub, self.computer(&[]), server).unwrap();
+        window.account.browse = |_| {};
+        window
     }
 
     /// With these programs, besides the ones it has.
@@ -64,7 +74,10 @@ impl Desk {
     }
 
     fn open_at(&self, size: egui::Vec2) -> Harness<'static, Window> {
-        let mut window = self.window();
+        Self::show(self.window(), size)
+    }
+
+    fn show(mut window: Window, size: egui::Vec2) -> Harness<'static, Window> {
         window.now.settings.mode = Mode::Dark;
         let mut started = false;
         let mut h = Harness::builder()
@@ -411,7 +424,7 @@ fn what_it_remembers_is_never_lost_to_damage() {
     let file = desk.computer(&[]).config.join("themespace/hub.json");
     drop(desk.window());
     fs::write(&file, "{ broken").unwrap();
-    assert!(Window::new(Desk::hub(&desk.folder, "Hub"), desk.computer(&[])).is_err());
+    assert!(Window::new(Desk::hub(&desk.folder, "Hub"), desk.computer(&[]), "").is_err());
     assert_eq!(fs::read_to_string(&file).unwrap(), "{ broken");
 }
 

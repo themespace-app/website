@@ -5,6 +5,7 @@ import {
   database,
   readJson,
   requireLibraryOwner,
+  requireLibrarySaver,
   valid,
 } from "@/lib/store";
 import { parseLibraryItem, type LibraryKind } from "@/lib/library";
@@ -22,8 +23,8 @@ async function address({ params }: Context) {
 /** Save over exactly the revision the sender last saw, or create when there is none. */
 export async function PUT(request: Request, context: Context) {
   try {
-    const user = await requireLibraryOwner(request),
-      { kind, id } = await address(context),
+    const { kind, id } = await address(context),
+      user = await requireLibrarySaver(request, kind),
       raw = (await readJson(request)) as {
         item?: unknown;
         revision?: unknown;

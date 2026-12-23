@@ -247,7 +247,9 @@ pub fn key(ui: &Ui, at: Rect, text: &str, name: &str, kind: Key, look: &Look) ->
     painter.rect_filled(at, 9, side);
     painter.rect_filled(face, 9, fill);
     if response.hovered() && kind != Key::On {
-        painter.rect_filled(face, 9, ink.gamma_multiply(0.09));
+        // On a card, a plain one is as dark as the board, and 0.09 would be the card.
+        let more = if kind == Key::Plain { 0.18 } else { 0.09 };
+        painter.rect_filled(face, 9, ink.gamma_multiply(more));
     }
     let text = line(ui, text, 13.5, true, ink, at.width() - 12.0);
     write_middle(painter, face.center(), text);
@@ -448,6 +450,17 @@ pub fn settings_icon(painter: &Painter, at: Pos2, color: Color32, behind: Color3
         painter.hline(at.x - 9.0..=at.x + 9.0, at.y + y, stroke);
         painter.circle(at + vec2(knob, y), 3.0, behind, stroke);
     }
+}
+
+/// Someone's head and shoulders, in a circle.
+pub fn person(painter: &Painter, at: Pos2, radius: f32, color: Color32) {
+    let stroke = Stroke::new((radius * 0.11).max(1.7), color);
+    painter.circle_stroke(at - vec2(0.0, radius * 0.24), radius * 0.26, stroke);
+    let shoulders = (0..=12).map(|i| {
+        let way = Vec2::angled(std::f32::consts::PI * (1.0 + i as f32 / 12.0));
+        at + vec2(way.x * radius * 0.48, radius * 0.56 + way.y * radius * 0.4)
+    });
+    painter.line(shoulders.collect(), stroke);
 }
 
 pub fn sun(painter: &Painter, at: Pos2, color: Color32) {

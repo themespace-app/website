@@ -289,3 +289,46 @@ fn the_accounts_themes_can_be_listed() {
     assert_eq!(settings.code(&id), Some("KQMXHTZR"));
     assert!(settings.added()[0].private);
 }
+
+#[test]
+fn the_hub_saves_themes_to_the_account() {
+    use themespace::online::account::{self, Known, Saved};
+    let library = |items: &str| (200, format!(r#"{{"owner":"a","items":[{items}]}}"#));
+    let no = |status: u16, why: &str| (status, format!(r#"{{"error":"{why}"}}"#));
+    let (address, asked) = server(vec![
+        code("SERVER/device"),
+        library(""),
+        (200, r#"{"revision":7}"#.to_owned()),
+        no(409, "This preset changed somewhere else."),
+        no(409, "You can keep 200 presets. Delete one to make room."),
+        no(401, "Sign in again."),
+        no(503, "Down."),
+        library(r#"{"kind":"theme","revision":1,"item":{"from":"the future"}}"#),
+        no(401, "Sign in again."),
+    ]);
+    SignIn::for_hub(&address).unwrap();
+    let file = file("saves");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, format!(r#"{{"server":"{address}","token":"mine"}}"#)).unwrap();
+    let login = Login::load(&file, &address).unwrap();
+    let mut settings = themespace::Settings::default();
+    let mut mine = Theme::all()[10].clone();
+    mine.id = "mine".to_owned();
+    settings.insert(mine, None);
+    let online = account::account(&login).unwrap().unwrap();
+    let met = Known::default().meet(&mut settings, &online);
+    let save = || account::save(&login, &met.unsaved[0]);
+    assert_eq!(save(), Ok(Saved::Yes(7)));
+    assert_eq!(save(), Ok(Saved::ChangedOnline));
+    assert!(matches!(save(), Ok(Saved::Refused(why)) if why.0.contains("200")));
+    assert_eq!(save(), Ok(Saved::SignInEnded));
+    assert!(save().unwrap_err().0.contains("couldn't answer"));
+    // One it can't read isn't taken for one that was deleted.
+    assert!(account::account(&login).is_err());
+    assert!(account::account(&login).unwrap().is_none());
+    let put = (
+        "PUT /api/library/theme/mine".to_owned(),
+        Some("Bearer mine".to_owned()),
+    );
+    assert_eq!(asked.join().unwrap()[2], put);
+}

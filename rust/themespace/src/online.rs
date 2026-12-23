@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::Value;
 use ureq::{Body, http::Response};
 
+pub mod account;
 mod sign_in;
 pub use crate::app_name;
 pub use sign_in::{Asked, Login, SignIn, Stopped};

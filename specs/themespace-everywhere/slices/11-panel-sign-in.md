@@ -35,7 +35,7 @@ A website shouldn't: it would keep a token where its other scripts can read it.
 
 - It's the kind the CLI gets, with client ID `themespace-panel`. It reads your saved
   themes and fonts and your name, and signs itself out. It can't change or publish
-  anything. A device is no longer told your email address.
+  anything. Only the hub's own sign-in can save themes (slice 14). A device is no longer told your email address.
 - It isn't part of `Settings`, which apps copy, sync and share. Its `Debug` output
   hides it.
 - **Each app signs in by itself** (decided 2026-12-22), as most apps do. While the

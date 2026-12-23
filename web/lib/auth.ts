@@ -8,13 +8,14 @@ import * as schema from "@/db/schema";
 import authMigration from "@/drizzle/0001_accounts.sql?raw";
 import deviceMigration from "@/drizzle/0003_device_codes.sql?raw";
 import appMigration from "@/drizzle/0005_signed_in_apps.sql?raw";
+import saveMigration from "@/drizzle/0006_hub_saves.sql?raw";
 import type { AccountUser } from "./account";
-import { appName } from "./app-name";
+import { appName, HUB } from "./app-name";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const SESSION = 7 * DAY;
-/** An app can only read, and may be opened now and then. */
+/** An app can do little, and may be opened now and then. */
 const APP_SESSION = 90 * DAY;
 
 let initialized = false;
@@ -35,12 +36,16 @@ async function initializeAuth() {
   const db = getStorage();
   await db.batch(statements);
   // SQLite can't add a column only if it's missing.
-  const added = await db
-    .prepare(
-      "SELECT 1 FROM pragma_table_info('auth_session') WHERE name = 'app'",
-    )
-    .first();
-  if (!added) await db.batch([appMigration]);
+  for (const [column, migration] of [
+    ["app", appMigration],
+    ["can_save", saveMigration],
+  ]) {
+    const added = await db
+      .prepare("SELECT 1 FROM pragma_table_info('auth_session') WHERE name = ?")
+      .bind(column)
+      .first();
+    if (!added) await db.batch([migration]);
+  }
   initialized = true;
 }
 
@@ -71,6 +76,7 @@ export async function getAuth() {
       updateAge: DAY / 1000,
       additionalFields: {
         app: { type: "string", required: false, input: false },
+        canSave: { type: "boolean", required: false, input: false },
       },
     },
     databaseHooks: {
@@ -82,6 +88,7 @@ export async function getAuth() {
               data: {
                 ...session,
                 app: appName(context.body?.client_id),
+                canSave: context.body?.client_id === HUB,
                 expiresAt: new Date(Date.now() + APP_SESSION),
               },
             };
@@ -115,7 +122,7 @@ export async function getAuth() {
         expiresIn: "10m",
         verificationUri: "/device",
         validateClient: (id) =>
-          id === "themespace-cli" || id === "themespace-panel",
+          ["themespace-cli", "themespace-panel", HUB].includes(id),
       }),
     ],
   });
@@ -146,7 +153,9 @@ export const bearerToken = (request: Request) =>
  * this accept a token: what a device may do is decided there, not by Better
  * Auth's bearer plugin, which would accept one everywhere.
  */
-export async function getTokenUser(token: string): Promise<AccountUser | null> {
+export async function getTokenUser(
+  token: string,
+): Promise<(AccountUser & { canSave: boolean }) | null> {
   const { internalAdapter } = await (await getAuth()).$context;
   const found = await internalAdapter.findSession(token);
   const now = Date.now();
@@ -159,7 +168,7 @@ export async function getTokenUser(token: string): Promise<AccountUser | null> {
       expiresAt: new Date(now + APP_SESSION),
       updatedAt: new Date(now),
     });
-  return account(found.user);
+  return { ...account(found.user), canSave: found.session.canSave === true };
 }
 export async function endTokenSession(token: string) {
   const { internalAdapter } = await (await getAuth()).$context;
