@@ -2,8 +2,8 @@
 use std::{f32::consts::FRAC_PI_4, sync::Arc};
 
 use eframe::egui::{
-    Color32, CornerRadius, FontSelection, Galley, Painter, Pos2, Rect, RichText, Shape, Stroke,
-    StrokeKind, TextWrapMode, Ui, Vec2, WidgetText, pos2, vec2,
+    Color32, CornerRadius, FontSelection, Galley, Painter, Pos2, Rect, Response, RichText, Role,
+    Sense, Shape, Stroke, StrokeKind, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, pos2, vec2,
 };
 use themespace::{Appearance, Color, Settings, Theme};
 use themespace_egui::color32;
@@ -118,18 +118,9 @@ pub fn dashed(painter: &Painter, rect: Rect, color: Color32) {
 /// What an app looks like in light, on the left, and in dark.
 pub fn tile(painter: &Painter, rect: Rect, light: &Theme, dark: &Theme) {
     let half = vec2(rect.width() / 2.0, rect.height());
-    let (l, r) = (
-        CornerRadius {
-            nw: 9,
-            sw: 9,
-            ..CornerRadius::ZERO
-        },
-        CornerRadius {
-            ne: 9,
-            se: 9,
-            ..CornerRadius::ZERO
-        },
-    );
+    let scale = (rect.height() / 74.0).min(1.0);
+    let round = if scale < 0.6 { 6 } else { 9 };
+    let (l, r) = halves(round);
     for (theme, appearance, x, corners) in [
         (light, Appearance::Light, 0.0, l),
         (dark, Appearance::Dark, half.x, r),
@@ -144,13 +135,162 @@ pub fn tile(painter: &Painter, rect: Rect, light: &Theme, dark: &Theme) {
             (0.62, 0.36, 13.0, c.accent),
         ] {
             let at = area.min + vec2(area.width() * 0.17, area.height() * y);
+            let h: f32 = (h * scale).max(2.5);
             let bar = Rect::from_min_size(at, vec2(area.width() * w, h));
             painter.rect_filled(bar, h.min(8.0) / 2.0, color32(color));
         }
     }
     // Some are the color of what they're on.
     let edge = Stroke::new(1.0, Color32::from_gray(128).gamma_multiply(0.3));
-    painter.rect_stroke(rect, 9, edge, StrokeKind::Inside);
+    painter.rect_stroke(rect, round, edge, StrokeKind::Inside);
+}
+
+/// Rounded on the left, and on the right.
+pub fn halves(round: u8) -> (CornerRadius, CornerRadius) {
+    let left = CornerRadius {
+        nw: round,
+        sw: round,
+        ..CornerRadius::ZERO
+    };
+    let right = CornerRadius {
+        ne: round,
+        se: round,
+        ..CornerRadius::ZERO
+    };
+    (left, right)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Key {
+    Plain,
+    /// The one most people want.
+    Accent,
+    /// Pressed in, or open.
+    On,
+}
+
+pub fn key_width(ui: &Ui, text: &str) -> f32 {
+    line(ui, text, 13.5, true, Color32::WHITE, f32::INFINITY)
+        .size()
+        .x
+        + 24.0
+}
+
+/// A button. `name` says what it does when `text` alone doesn't.
+pub fn key(ui: &Ui, at: Rect, text: &str, name: &str, kind: Key, look: &Look) -> Response {
+    let response = ui.interact(at, ui.scope_id().with(("key", name)), Sense::click());
+    response.widget_info(|| match kind {
+        Key::On => WidgetInfo::selected(Role::Button, true, true, name),
+        _ => WidgetInfo::labeled(Role::Button, true, name),
+    });
+    let (fill, side, ink) = match kind {
+        Key::Plain => (look.plate, look.side, look.ink),
+        Key::Accent => (look.accent, look.accent_side, look.on_accent),
+        Key::On => (look.ink, look.ink, look.board),
+    };
+    let painter = ui.painter();
+    let down = response.is_pointer_button_down_on() || kind == Key::On;
+    let face = at.with_max_y(at.bottom() - 3.0);
+    let face = if down {
+        face.translate(vec2(0.0, 2.0))
+    } else {
+        face
+    };
+    painter.rect_filled(at, 9, side);
+    painter.rect_filled(face, 9, fill);
+    if response.hovered() && kind != Key::On {
+        painter.rect_filled(face, 9, ink.gamma_multiply(0.09));
+    }
+    let text = line(ui, text, 13.5, true, ink, at.width() - 12.0);
+    write_middle(painter, face.center(), text);
+    if response.has_focus() {
+        focus(painter, at.shrink(1.0), look);
+    }
+    response
+}
+
+/// A button that's only a picture, over something of the color `behind`.
+pub fn icon_button(
+    ui: &Ui,
+    at: Rect,
+    name: &str,
+    color: Color32,
+    behind: Color32,
+    look: &Look,
+    icon: impl FnOnce(&Painter, Pos2, Color32),
+) -> Response {
+    let response = ui.interact(at, ui.scope_id().with(("icon", name)), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+    let painter = ui.painter();
+    if response.hovered() {
+        painter.rect_filled(at, 8, behind.lerp_to_gamma(color, 0.16));
+    }
+    icon(painter, at.center(), color);
+    if response.has_focus() {
+        painter.rect_stroke(at, 8, Stroke::new(2.0, look.ink), StrokeKind::Inside);
+    }
+    response.on_hover_text(name)
+}
+
+/// One of a few to choose from. Which was clicked.
+pub fn segment(ui: &Ui, at: Rect, options: &[&str], now: usize, look: &Look) -> Option<usize> {
+    let painter = ui.painter();
+    painter.rect_filled(at, 10, look.rail);
+    let widths: Vec<_> = options
+        .iter()
+        .map(|text| key_width(ui, text) - 2.0)
+        .collect();
+    let spare = (at.width() - 6.0 - widths.iter().sum::<f32>()) / options.len() as f32;
+    let (mut left, mut clicked) = (at.left() + 3.0, None);
+    for (i, (text, width)) in options.iter().zip(widths).enumerate() {
+        let area = Rect::from_min_size(
+            pos2(left, at.top() + 3.0),
+            vec2(width + spare, at.height() - 6.0),
+        );
+        left = area.right();
+        let response = ui.interact(area, ui.scope_id().with(("segment", text)), Sense::click());
+        response.widget_info(|| WidgetInfo::selected(Role::Button, true, i == now, text));
+        if i == now {
+            painter.rect_filled(area, 8, look.plate);
+        }
+        let color = if i == now || response.hovered() {
+            look.ink
+        } else {
+            look.quiet
+        };
+        write_middle(
+            painter,
+            area.center(),
+            line(ui, text, 13.0, true, color, area.width()),
+        );
+        if response.has_focus() {
+            painter.rect_stroke(area, 8, Stroke::new(2.0, look.ink), StrokeKind::Inside);
+        }
+        if response.clicked() {
+            clicked = Some(i);
+        }
+    }
+    clicked
+}
+
+/// Text that's a button, underlined.
+pub fn link(ui: &Ui, right: Pos2, text: &str, look: &Look) -> Response {
+    let text_ = line(ui, text, 13.5, true, look.ink, 300.0);
+    let size = text_.size();
+    let at = Rect::from_min_size(right - vec2(size.x + 6.0, 14.0), vec2(size.x + 6.0, 28.0));
+    let response = ui.interact(at, ui.scope_id().with(("link", text)), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, text));
+    let left = at.left_center() + vec2(3.0, 0.0);
+    write(ui.painter(), left, text_);
+    let width = if response.hovered() { 2.0 } else { 1.0 };
+    let y = left.y + size.y / 2.0;
+    ui.painter()
+        .hline(left.x..=left.x + size.x, y, Stroke::new(width, look.ink));
+    if response.has_focus() {
+        ui.painter()
+            .rect_stroke(at, 6, Stroke::new(2.0, look.ink), StrokeKind::Inside);
+    }
+    response
 }
 
 pub fn focus(painter: &Painter, rect: Rect, look: &Look) {
@@ -167,6 +307,79 @@ pub fn board_icon(painter: &Painter, at: Pos2, color: Color32) {
     ] {
         let area = Rect::from_min_size(at + vec2(x, y), vec2(w, h));
         painter.rect_stroke(area, 1, Stroke::new(1.7, color), StrokeKind::Middle);
+    }
+}
+
+pub fn themes_icon(painter: &Painter, at: Pos2, color: Color32) {
+    let stroke = Stroke::new(1.7, color);
+    let area = Rect::from_center_size(at, vec2(19.0, 15.0));
+    painter.rect_stroke(area, 2, stroke, StrokeKind::Middle);
+    painter.vline(at.x, area.y_range(), stroke);
+    for y in [-3.0, 1.0] {
+        painter.hline(at.x - 6.5..=at.x - 3.0, at.y + y, stroke);
+        painter.hline(at.x + 3.0..=at.x + 6.5, at.y + y, stroke);
+    }
+}
+
+pub fn chevron(painter: &Painter, at: Pos2, color: Color32, up: bool) {
+    let way = if up { -1.0 } else { 1.0 };
+    let points = [(-4.5, -2.3), (0.0, 2.3), (4.5, -2.3)];
+    let points = points.map(|(x, y)| at + vec2(x, y * way)).to_vec();
+    painter.line(points, Stroke::new(2.0, color));
+}
+
+pub fn back(painter: &Painter, at: Pos2, color: Color32) {
+    let points = [(2.3, -4.5), (-2.3, 0.0), (2.3, 4.5)];
+    let points = points.map(|(x, y)| at + vec2(x, y)).to_vec();
+    painter.line(points, Stroke::new(2.0, color));
+}
+
+pub fn arrow(painter: &Painter, at: Pos2, color: Color32) {
+    let stroke = Stroke::new(1.7, color);
+    painter.hline(at.x - 6.0..=at.x + 6.0, at.y, stroke);
+    let points = [(2.0, -4.0), (6.0, 0.0), (2.0, 4.0)];
+    painter.line(points.map(|(x, y)| at + vec2(x, y)).to_vec(), stroke);
+}
+
+pub fn copy_icon(painter: &Painter, at: Pos2, color: Color32) {
+    let stroke = Stroke::new(1.5, color);
+    let front = Rect::from_min_size(at + vec2(-2.5, -2.5), vec2(9.0, 9.0));
+    painter.rect_stroke(front, 2, stroke, StrokeKind::Middle);
+    let behind = [
+        (-4.0, 3.0),
+        (-6.5, 3.0),
+        (-6.5, -6.5),
+        (3.0, -6.5),
+        (3.0, -4.0),
+    ];
+    painter.line(behind.map(|(x, y)| at + vec2(x, y)).to_vec(), stroke);
+}
+
+/// Out of a tray: a link to give someone.
+pub fn share_icon(painter: &Painter, at: Pos2, color: Color32) {
+    let stroke = Stroke::new(1.5, color);
+    painter.vline(at.x, at.y - 6.5..=at.y + 2.5, stroke);
+    for path in [
+        &[(-3.5, -3.2), (0.0, -6.7), (3.5, -3.2)][..],
+        &[(-6.0, 1.5), (-6.0, 6.5), (6.0, 6.5), (6.0, 1.5)],
+    ] {
+        painter.line(
+            path.iter().map(|(x, y)| at + vec2(*x, *y)).collect(),
+            stroke,
+        );
+    }
+}
+
+pub fn open_icon(painter: &Painter, at: Pos2, color: Color32) {
+    let stroke = Stroke::new(1.5, color);
+    for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+        let corner = at + vec2(x, y) * 6.0;
+        let path = vec![
+            corner - vec2(x * 3.8, 0.0),
+            corner,
+            corner - vec2(0.0, y * 3.8),
+        ];
+        painter.line(path, stroke);
     }
 }
 
@@ -196,24 +409,9 @@ pub fn mark(painter: &Painter, at: Pos2, look: &Look) {
     let area = Rect::from_center_size(at, vec2(30.0, 22.0));
     let (left, right) = area.split_left_right_at_x(area.center().x);
     painter.rect_filled(area.translate(vec2(0.0, 3.0)), 6, look.side);
-    painter.rect_filled(
-        left,
-        CornerRadius {
-            nw: 6,
-            sw: 6,
-            ..CornerRadius::ZERO
-        },
-        look.accent,
-    );
-    painter.rect_filled(
-        right,
-        CornerRadius {
-            ne: 6,
-            se: 6,
-            ..CornerRadius::ZERO
-        },
-        look.ink,
-    );
+    let (l, r) = halves(6);
+    painter.rect_filled(left, l, look.accent);
+    painter.rect_filled(right, r, look.ink);
 }
 
 pub fn outline(painter: &Painter, middle: Pos2, look: &Look) {

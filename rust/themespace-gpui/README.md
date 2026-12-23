@@ -114,7 +114,8 @@ are in a folder of their own on the computer (`$XDG_DATA_HOME/themespace`).
 
 The panel does this by itself, on any page, for as long as it exists. So make it when
 your app starts, keep it, and save on every `Changed`. Those also come when another app
-changed something. Set `app_name` to what people call your app, and `hub` to `None` to
+changed something. A theme someone tries from ThemeSpace's hub shows without a save, until
+they accept it there. Set `app_name` to what people call your app, and `hub` to `None` to
 leave sharing out.
 
 Most themes are from

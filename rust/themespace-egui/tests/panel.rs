@@ -8,7 +8,7 @@ use themespace_egui::{
     themespace::{
         Appearance::{self, Dark, Light},
         CONTROLS, Mode, Settings, Theme,
-        hub::Hub,
+        hub::{Change, Hub, Pair},
     },
 };
 
@@ -453,6 +453,59 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
     assert!(h.state().settings.find("theirs").is_some());
     other.sync();
     assert!(other.hub.places().is_empty());
+}
+
+#[test]
+fn a_change_that_waits_in_the_hub_is_worn_and_not_saved() {
+    let mut other = Elsewhere::new("waiting");
+    let mut h = harness(Mode::Dark, 1400.0);
+    h.state_mut().panel.hub = Some(other.folder.clone());
+    h.state_mut().floats = true;
+    h.run();
+    click(&mut h, "Other apps");
+    click(&mut h, "Share themes");
+    let own = fill(&h);
+    let (before, saves) = (h.state().settings.clone(), h.state().saves);
+    let board = other.hub.board().unwrap();
+    let app = board.apps.iter().find(|app| app.name != "Paint").unwrap();
+    let pairs = |id: &str| {
+        let theme = shipped(id).clone();
+        let pair = Pair {
+            light: theme.clone(),
+            dark: theme,
+        };
+        [(app.program.clone(), pair)].into()
+    };
+    let waiting = other.hub.wait().unwrap();
+    waiting.show(&pairs("nord")).unwrap();
+    h.run();
+    assert_eq!(fill(&h), background(shipped("nord"), Dark));
+    assert!(says(&h, "Trying Nord from the hub. It isn't saved yet."));
+
+    // A page without the panel wears it too, and goes back.
+    h.state_mut().hidden = true;
+    h.run();
+    assert_eq!(fill(&h), background(shipped("nord"), Dark));
+    waiting.show(&pairs("dracula")).unwrap();
+    h.run();
+    assert_eq!(fill(&h), background(shipped("dracula"), Dark));
+    drop(waiting);
+    h.run();
+    assert_eq!(fill(&h), own);
+    assert_eq!(h.state().settings, before);
+    assert_eq!(h.state().saves, saves);
+
+    // Once accepted, it's the app's own.
+    let waiting = other.hub.wait().unwrap();
+    waiting.show(&pairs("nord")).unwrap();
+    h.run();
+    let change = Change::Wear(pairs("nord"));
+    other.hub.change(&mut other.settings, &change).unwrap();
+    drop(waiting);
+    h.run();
+    assert_eq!(fill(&h), background(shipped("nord"), Dark));
+    assert_eq!(h.state().settings.theme(Dark).id, "nord");
+    assert_eq!(h.state().saves, saves + 1);
 }
 
 #[test]

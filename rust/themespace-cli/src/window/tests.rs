@@ -41,11 +41,15 @@ impl Desk {
     }
 
     fn open(&self, width: f32) -> Harness<'static, Window> {
+        self.open_at(vec2(width, 750.0))
+    }
+
+    fn open_at(&self, size: egui::Vec2) -> Harness<'static, Window> {
         let mut window = self.window();
         window.now.settings.mode = Mode::Dark;
         let mut started = false;
         let mut h = Harness::builder()
-            .with_size(vec2(width, 750.0))
+            .with_size(size)
             .with_max_steps(60)
             .build_ui_state(
                 move |ui, window: &mut Window| {
@@ -68,6 +72,15 @@ impl Desk {
         settings.theme(Appearance::Dark).id.clone()
     }
 
+    /// What the app shows on its light and dark side, saved or not.
+    fn shows(&mut self, name: &str) -> [String; 2] {
+        let (_, hub, settings) = self.apps.iter_mut().find(|(n, ..)| *n == name).unwrap();
+        hub.sync(settings).unwrap();
+        let shown = hub.waiting(settings).map(|pair| pair.on(settings));
+        let shown = shown.as_ref().unwrap_or(settings);
+        [Appearance::Light, Appearance::Dark].map(|a| shown.theme(a).id.clone())
+    }
+
     fn choose(&mut self, name: &str, theme: &str) {
         let (_, hub, settings) = self.apps.iter_mut().find(|(n, ..)| *n == name).unwrap();
         settings.choose(theme);
@@ -82,6 +95,42 @@ fn click(h: &mut Harness<'_, Window>, label: &str) {
 
 fn says(h: &Harness<'_, Window>, label: &str) -> bool {
     h.query_all_by_label_contains(label).next().is_some()
+}
+
+fn undo(h: &mut Harness<'_, Window>) {
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    h.run();
+}
+
+/// Opens Themes, with a group or app to set themes for.
+fn set_for(h: &mut Harness<'_, Window>, title: &str) {
+    click(h, "Themes");
+    if h.query_by_label("Who is it for?").is_none() && h.query_by_label("Hide").is_none() {
+        click(h, "Set for a group");
+    }
+    click(h, &format!("For {title}"));
+}
+
+fn search(h: &mut Harness<'_, Window>, text: &str) {
+    h.key_press_modifiers(Modifiers::COMMAND, Key::F);
+    h.run();
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    match text {
+        "" => h.key_press(Key::Delete),
+        _ => h.event(Event::Text(text.to_owned())),
+    }
+    h.run();
+}
+
+fn copied(h: &Harness<'_, Window>) -> Option<String> {
+    h.output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            egui::OutputCommand::CopyText(text) => Some(text.clone()),
+            _ => None,
+        })
 }
 
 fn button(h: &mut Harness<'_, Window>, at: Pos2, pressed: bool) {
@@ -264,7 +313,7 @@ fn what_an_app_changes_shows_and_is_never_undone() {
     assert_eq!(h.state().undo.len(), 1);
     desk.choose("Paint", "matcha");
     h.run();
-    assert_eq!(h.state().board.groups[0].dark.id, "matcha");
+    assert_eq!(h.state().board.groups[0].wears.dark.id, "matcha");
     assert!(h.state().undo.is_empty());
     assert!(h.query_by_label("Undo").is_none());
 
@@ -335,12 +384,223 @@ fn what_it_remembers_is_never_lost_to_damage() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "{ broken");
 }
 
+#[test]
+fn a_theme_waits_on_the_apps_until_it_is_accepted() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    let before = desk.shows("Notes");
+    set_for(&mut h, "Notes");
+    search(&mut h, "gruvbox");
+    click(&mut h, "Gruvbox, light and dark mode");
+    assert_eq!(desk.shows("Notes"), ["gruvbox"; 2]);
+    assert_eq!(desk.wears("Notes"), "dracula", "not saved");
+    assert_eq!(desk.wears("Paint"), "nord");
+    assert!(says(&h, "Reject the change to Notes"));
+
+    // It's there on every page, and only one change for each.
+    click(&mut h, "Settings");
+    assert!(says(&h, "Accept the change to Notes"));
+    click(&mut h, "Themes");
+    search(&mut h, "nord");
+    click(&mut h, "Nord, light mode only");
+    assert_eq!(desk.shows("Notes"), ["nord", "gruvbox"]);
+    assert!(h.query_by_label("Accept all").is_none());
+
+    click(&mut h, "Reject the change to Notes");
+    assert_eq!(desk.shows("Notes"), before);
+    click(&mut h, "Undo");
+    assert_eq!(desk.shows("Notes"), ["nord", "gruvbox"]);
+    click(&mut h, "Accept the change to Notes");
+    assert!(says(&h, "Notes now wears Nord / Gruvbox."));
+    assert!(!says(&h, "Accept the change"));
+    assert_eq!(desk.wears("Notes"), "gruvbox");
+    click(&mut h, "Undo");
+    assert_eq!(desk.shows("Notes"), before);
+    assert_eq!(desk.wears("Notes"), "dracula");
+}
+
+#[test]
+fn undo_goes_through_what_waits_and_then_what_was_saved() {
+    let mut desk = Desk::new(&[("Mail", "matcha"), ("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    set_for(&mut h, "Mail");
+    search(&mut h, "gruvbox");
+    click(&mut h, "Gruvbox, light and dark mode");
+    click(&mut h, "Accept the change to Mail");
+    click(&mut h, "For Notes");
+    click(&mut h, "Gruvbox, light and dark mode");
+    click(&mut h, "For Paint");
+    click(&mut h, "Gruvbox, light and dark mode");
+    assert_eq!(desk.shows("Paint"), ["gruvbox"; 2]);
+    undo(&mut h);
+    assert_eq!(desk.shows("Paint")[1], "nord");
+    assert_eq!(desk.shows("Notes"), ["gruvbox"; 2]);
+    undo(&mut h);
+    assert_eq!(desk.shows("Notes")[1], "dracula");
+    assert_eq!(desk.wears("Mail"), "gruvbox");
+    undo(&mut h);
+    assert_eq!(desk.wears("Mail"), "matcha");
+
+    // Accept all is one step, and undoing something saved leaves the rest waiting.
+    click(&mut h, "Gruvbox, light and dark mode");
+    click(&mut h, "For Notes");
+    click(&mut h, "Gruvbox, light and dark mode");
+    click(&mut h, "Accept all");
+    assert_eq!(
+        (desk.wears("Notes"), desk.wears("Paint")),
+        ("gruvbox".into(), "gruvbox".into())
+    );
+    undo(&mut h);
+    assert_eq!(
+        (desk.wears("Notes"), desk.wears("Paint")),
+        ("dracula".into(), "nord".into())
+    );
+
+    click(&mut h, "Gruvbox, light and dark mode");
+    click(&mut h, "Board");
+    drag(&mut h, "Paint, on its own", pos2(760.0, 420.0));
+    undo(&mut h);
+    assert_eq!(desk.shows("Notes"), ["gruvbox"; 2]);
+}
+
+#[test]
+fn closing_the_hub_rejects_what_waits() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    let to = over(&h, "Paint, on its own");
+    drag(&mut h, "Notes, on its own", to);
+    click(&mut h, "Group: Notes and Paint");
+    click(&mut h, "Change theme…");
+    search(&mut h, "argonaut");
+    click(&mut h, "Argonaut, for the mode it has");
+    assert_eq!(desk.shows("Notes")[1], "argonaut");
+    assert_eq!(desk.shows("Paint")[1], "argonaut");
+    drop(h);
+    assert_eq!(desk.shows("Notes")[1], "nord");
+    let h = desk.open(1100.0);
+    assert!(!says(&h, "Accept"));
+}
+
+#[test]
+fn an_app_that_changes_theme_itself_is_not_overruled() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    set_for(&mut h, "Notes");
+    search(&mut h, "gruvbox");
+    click(&mut h, "Gruvbox, light and dark mode");
+    desk.choose("Notes", "matcha");
+    h.run();
+    assert!(says(&h, "Notes changed theme by itself"));
+    assert!(!says(&h, "Accept the change"));
+    assert_eq!(desk.shows("Notes")[1], "matcha");
+}
+
+#[test]
+fn what_waits_for_an_app_stays_with_the_group_made_on_it() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    set_for(&mut h, "Paint");
+    search(&mut h, "gruvbox");
+    click(&mut h, "Gruvbox, light and dark mode");
+    click(&mut h, "Board");
+    let to = over(&h, "Paint, on its own");
+    drag(&mut h, "Notes, on its own", to);
+    assert_eq!(desk.shows("Notes"), ["gruvbox"; 2]);
+    click(&mut h, "Reject the change to Notes and Paint");
+    assert_eq!(desk.shows("Notes")[1], "nord");
+}
+
+#[test]
+fn a_preview_is_only_on_the_hub() {
+    let mut desk = Desk::new(&[("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    let fill = |h: &Harness<'_, Window>| h.ctx.global_style().visuals.panel_fill;
+    let own = fill(&h);
+    let saved = h.state().now.clone();
+    click(&mut h, "Themes");
+    search(&mut h, "gruvbox");
+    click(&mut h, "Preview Gruvbox");
+    assert_ne!(fill(&h), own);
+    assert_eq!(desk.shows("Paint")[1], "nord");
+    click(&mut h, "Stop previewing Gruvbox");
+    assert_eq!(fill(&h), own);
+    assert!(h.state().now == saved);
+
+    // From its page and the bar, it can go on an app.
+    click(&mut h, "Open Gruvbox, light and dark mode");
+    click(&mut h, "Preview");
+    h.get_all_by_label("Put on").next().unwrap().click();
+    h.run();
+    click(&mut h, "Paint");
+    assert_eq!(desk.shows("Paint"), ["gruvbox"; 2]);
+    click(&mut h, "Stop");
+    assert_eq!(fill(&h), own);
+    click(&mut h, "All themes");
+    assert!(says(&h, "Search themes"));
+
+    // One with a single mode shows that one.
+    search(&mut h, "argonaut");
+    click(&mut h, "Dark hub");
+    click(&mut h, "Preview Argonaut");
+    assert!(h.state().outfit().mode == Mode::Dark);
+    click(&mut h, "Dark hub");
+    assert!(h.state().now.settings.mode == Mode::Light);
+}
+
+#[test]
+fn the_library_finds_and_copies_themes() {
+    let desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    click(&mut h, "Themes");
+    assert!(says(&h, "Open Dracula") && says(&h, "Open Nord"));
+    search(&mut h, "zzz");
+    click(&mut h, "Show all themes");
+    click(&mut h, "Yours");
+    assert!(!says(&h, "Open "));
+    click(&mut h, "In use");
+    assert!(says(&h, "Open Dracula") && !says(&h, "Open Gruvbox"));
+    click(&mut h, "All");
+    search(&mut h, "purple");
+    assert!(says(&h, "Open Dracula"));
+    search(&mut h, "nord");
+    let nord = h
+        .query_all_by_label_contains("Copy the code of Nord,")
+        .next();
+    nord.unwrap().click();
+    h.step();
+    let code = Settings::default().code("nord").unwrap().to_owned();
+    assert_eq!(copied(&h), Some(code.clone()));
+    h.run();
+    click(&mut h, "Open Nord, light and dark mode");
+    h.get_by_label("Copy a link to Nord").click();
+    h.step();
+    assert_eq!(
+        copied(&h),
+        Some(format!("https://themespace.app/themes/{code}"))
+    );
+}
+
+#[test]
+fn a_second_hub_says_why_it_cannot_change_themes() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let (mut first, mut second) = (desk.open(1100.0), desk.open(1100.0));
+    for h in [&mut first, &mut second] {
+        set_for(h, "Notes");
+        search(h, "gruvbox");
+        click(h, "Gruvbox, light and dark mode");
+    }
+    assert!(says(&second, "Another hub window has changes waiting."));
+    assert!(!says(&second, "Accept the change"));
+    drop(first);
+    assert_eq!(desk.shows("Notes")[1], "dracula");
+}
+
 /// `SHOTS=<folder> cargo test -p themespace-cli pictures -- --ignored`
 #[test]
 #[ignore = "makes pictures to look at"]
 fn pictures() {
     let out = PathBuf::from(std::env::var("SHOTS").unwrap());
-    let save = |h: &mut Harness<'_, Window>, name: &str| {
+    let mut save = |h: &mut Harness<'static, Window>, name: &str| {
         h.render()
             .unwrap()
             .save(out.join(format!("{name}.png")))
@@ -394,6 +654,8 @@ fn pictures() {
     save(&mut h, "app-menu");
     h.key_press(Key::Escape);
     h.run();
+    themes_pictures(&mut h, &mut save);
+    click(&mut h, "Board");
     click(&mut h, "Dark hub");
     save(&mut h, "many-light");
     click(&mut h, "Hub, on its own");
@@ -402,5 +664,62 @@ fn pictures() {
     click(&mut h, "Settings");
     save(&mut h, "settings");
     drop(h);
-    save(&mut desk.open(400.0), "many-narrow");
+    let mut h = desk.open(400.0);
+    save(&mut h, "many-narrow");
+    drop(h);
+    let mut h = desk.open_at(vec2(400.0, 1200.0));
+    set_for(&mut h, "Planning");
+    save(&mut h, "themes-narrow");
+    search(&mut h, "gruvbox");
+    click(&mut h, "Gruvbox, light and dark mode");
+    save(&mut h, "themes-narrow-change");
+    click(&mut h, "Hide");
+    click(&mut h, "Open Gruvbox, light and dark mode");
+    save(&mut h, "theme-narrow");
+}
+
+fn themes_pictures(
+    h: &mut Harness<'static, Window>,
+    save: &mut dyn FnMut(&mut Harness<'static, Window>, &str),
+) {
+    click(h, "Themes");
+    save(h, "themes");
+    set_for(h, "Marrow Mail");
+    save(h, "themes-set");
+    search(h, "gruvbox");
+    click(h, "Gruvbox, light and dark mode");
+    save(h, "themes-change");
+    search(h, "blue");
+    save(h, "themes-blue");
+    click(h, "For Planning");
+    search(h, "matcha");
+    click(h, "Matcha, light mode only");
+    search(h, "");
+    save(h, "themes-changes");
+    click(h, "Board");
+    save(h, "board-changes");
+    click(h, "Themes");
+    click(h, "Hide");
+    search(h, "gruvbox");
+    click(h, "Open Gruvbox, light and dark mode");
+    save(h, "theme");
+    click(h, "Code");
+    click(h, "Preview");
+    save(h, "theme-preview");
+    h.get_all_by_label("Put on").next().unwrap().click();
+    h.run();
+    save(h, "theme-put-on");
+    h.key_press(Key::Escape);
+    h.run();
+    click(h, "Stop");
+    click(h, "All themes");
+    search(h, "argonaut");
+    click(h, "Open Argonaut, dark mode only");
+    save(h, "theme-dark-only");
+    click(h, "Reject all");
+    click(h, "Dark hub");
+    click(h, "Themes");
+    search(h, "");
+    save(h, "themes-light");
+    click(h, "Dark hub");
 }

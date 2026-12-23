@@ -2,9 +2,10 @@
 //! `specs/themespace-everywhere/slices/14-hub.md`.
 use std::{
     collections::{BTreeMap, BTreeSet},
-    env, fs,
+    env,
+    fs::{self, File},
     hash::{BuildHasher as _, Hasher as _, RandomState},
-    io::ErrorKind,
+    io::{self, ErrorKind},
     path::{Path, PathBuf},
     thread,
     time::{Duration, SystemTime},
@@ -14,8 +15,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 mod board;
+mod waiting;
 
 pub use board::{Board, BoardApp, BoardGroup, Change};
+pub use waiting::Waiting;
 
 use crate::{Added, Error, Settings, Theme, app_name, private_file};
 
@@ -85,16 +88,26 @@ struct Group {
     /// What someone called it, if they did.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     name: String,
-    wears: Worn,
+    wears: Pair,
     #[serde(flatten)]
     rest: Map<String, Value>,
 }
 
 /// The themes chosen for light and dark.
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
-struct Worn {
-    light: Theme,
-    dark: Theme,
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Pair {
+    pub light: Theme,
+    pub dark: Theme,
+}
+
+impl Pair {
+    /// Both names, or the one they share.
+    pub fn name(&self) -> String {
+        match self.light.name == self.dark.name {
+            true => self.light.name.clone(),
+            false => format!("{} / {}", self.light.name, self.dark.name),
+        }
+    }
 }
 
 /// Another app that shares its themes, or a group of them.
@@ -192,6 +205,7 @@ pub struct Hub {
     stamp: Option<Option<Stamp>>,
     places: Vec<Place>,
     clashes: Vec<Clash>,
+    waiting: waiting::Heard,
 }
 
 /// Which of two changed copies of a theme to keep.
@@ -237,6 +251,11 @@ fn mark(value: &impl Serialize) -> String {
     format!("{hash:016x}")
 }
 
+fn stamp(file: &Path) -> Option<Stamp> {
+    let about = fs::metadata(file).ok()?;
+    Some(Stamp(about.modified().ok()?, about.len()))
+}
+
 fn read<T: for<'a> Deserialize<'a>>(value: &Value) -> Option<T> {
     T::deserialize(value).ok()
 }
@@ -279,6 +298,7 @@ impl Hub {
             stamp: None,
             places: Vec::new(),
             clashes: Vec::new(),
+            waiting: waiting::Heard::default(),
         }
     }
 
@@ -298,8 +318,7 @@ impl Hub {
     }
 
     fn look(&self) -> Option<Stamp> {
-        let about = fs::metadata(self.file()).ok()?;
-        Some(Stamp(about.modified().ok()?, about.len()))
+        stamp(&self.file())
     }
 
     /// Whether another app changed something since the last sync. It only looks at
@@ -308,11 +327,12 @@ impl Hub {
         Some(self.look()) != self.stamp
     }
 
-    /// The same since the last glance, for a thread that only wakes the app.
+    /// Whether there's news since the last glance, or a change that waits came or
+    /// went. For a thread that only wakes the app.
     pub fn glance(&mut self) -> bool {
         let news = self.has_news();
         self.stamp = Some(self.look());
-        news
+        self.glance_waiting() || news
     }
 
     /// Starts sharing this app's themes.
@@ -393,6 +413,19 @@ impl Hub {
         })
     }
 
+    /// `None` when another program keeps it.
+    fn lock(&self, name: &str) -> io::Result<Option<File>> {
+        private_file::folder(&self.folder)?;
+        let lock = private_file::open(&self.folder.join(name))?;
+        for _ in 0..20 {
+            if lock.try_lock().is_ok() {
+                return Ok(Some(lock));
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        Ok(None)
+    }
+
     /// Merges `next` with the folder and, if that worked, makes it `settings`.
     fn commit(
         &mut self,
@@ -407,22 +440,13 @@ impl Hub {
         let mut done = self.merge(before.as_ref(), &mut merged, to);
         if done.shared != before {
             let failed = |_| Error("Couldn't save the shared themes.".to_owned());
-            private_file::folder(&self.folder).map_err(failed)?;
-            let lock = private_file::open(&self.folder.join("hub.lock")).map_err(failed)?;
             // It's held for a moment. An app that draws can't wait for one that's stuck.
-            let taken = (0..20).any(|_| {
-                let taken = lock.try_lock().is_ok();
-                if !taken {
-                    thread::sleep(Duration::from_millis(5));
-                }
-                taken
-            });
-            if !taken {
+            let Some(_lock) = self.lock("hub.lock").map_err(failed)? else {
                 self.stamp = None;
                 return Err(Error(
                     "Another app is saving the shared themes. Try again.".to_owned(),
                 ));
-            }
+            };
             // Someone else may have been first.
             let before = self.open()?;
             merged = next;
@@ -524,8 +548,8 @@ struct Merged {
 }
 
 /// What an app's settings have chosen for light and dark.
-fn worn(settings: &Settings) -> Worn {
-    Worn {
+fn worn(settings: &Settings) -> Pair {
+    Pair {
         light: settings.light.clone(),
         dark: settings.dark.clone(),
     }
@@ -682,7 +706,7 @@ impl Shared {
     /// Puts on what another app gave this one, unless it changed theme itself.
     fn take_worn(&self, program: &str, seen: &Seen, settings: &mut Settings, wore: &str) {
         let given = self.apps.get(program).and_then(|app| read(&app.wears));
-        let Some(given) = given.filter(|given: &Worn| mark(given) != seen.worn) else {
+        let Some(given) = given.filter(|given: &Pair| mark(given) != seen.worn) else {
             return;
         };
         if wore == seen.worn {
@@ -1221,12 +1245,12 @@ mod tests {
         b.settings.choose("nord");
         b.sync();
         let before = hub.hub.board().unwrap();
-        assert_eq!(before.named("a").dark.id, "dracula");
+        assert_eq!(before.named("a").wears.dark.id, "dracula");
 
         change(&mut hub, |board| group(board, "a", "b"));
         let grouped = hub.hub.board().unwrap();
         assert_eq!(grouped.groups.len(), 1);
-        assert_eq!(grouped.named("a").dark.id, "nord");
+        assert_eq!(grouped.named("a").wears.dark.id, "nord");
         // Neither was open. Both follow when they are.
         a.sync();
         b.sync();
@@ -1259,7 +1283,7 @@ mod tests {
         });
         let board = hub.hub.board().unwrap();
         assert_eq!(board.named("c").group, None);
-        assert_eq!(board.named("c").dark.id, "nord");
+        assert_eq!(board.named("c").wears.dark.id, "nord");
         c.sync();
         assert_eq!(c.wears(), ["nord"; 2]);
 
@@ -1271,6 +1295,103 @@ mod tests {
         assert_eq!(b.wears(), ["nord"; 2]);
         change(&mut hub, |_| Change::Back(whole.clone()));
         assert_eq!(hub.hub.board().unwrap(), whole);
+    }
+
+    /// The pair an app or group would get, both halves the same.
+    fn pairs<const N: usize>(all: [(&str, &str); N]) -> BTreeMap<String, Pair> {
+        let pairs = all.map(|(id, theme)| {
+            let theme = Theme::by_id(theme).unwrap().clone();
+            let pair = Pair {
+                light: theme.clone(),
+                dark: theme,
+            };
+            (id.to_owned(), pair)
+        });
+        pairs.into()
+    }
+
+    #[test]
+    fn a_change_that_waits_is_worn_and_never_saved() {
+        let desk = Desk::new("waiting");
+        let (mut hub, mut a, mut b) = (desk.sharing("hub"), desk.sharing("a"), desk.sharing("b"));
+        let mut c = desk.sharing("c");
+        change(&mut hub, |board| group(board, "a", "b"));
+        a.sync();
+        b.sync();
+        let board = hub.hub.board().unwrap();
+        let id = board.named("a").group.clone().unwrap();
+        let (before, json) = (a.settings.clone(), desk.json());
+        let wears = |app: &mut App| app.hub.waiting(&app.settings).map(|pair| pair.dark.id);
+
+        assert_eq!(wears(&mut a), None);
+        a.hub.glance();
+        let waiting = hub.hub.wait().unwrap();
+        waiting.show(&pairs([(&id, "nord")])).unwrap();
+        assert!(a.hub.glance() && !a.hub.glance(), "it wakes the app once");
+        assert_eq!(wears(&mut a).as_deref(), Some("nord"));
+        assert_eq!(wears(&mut b).as_deref(), Some("nord"));
+        assert_eq!(wears(&mut c), None);
+        a.sync();
+        assert_eq!((&a.settings, desk.json()), (&before, json));
+        assert!(b.hub.wait().is_err(), "one at a time");
+
+        waiting.show(&pairs([(c.hub.program(), "nord")])).unwrap();
+        assert_eq!(wears(&mut a), None);
+        assert_eq!(wears(&mut c).as_deref(), Some("nord"));
+        c.hub.glance();
+        drop(waiting);
+        assert!(c.hub.glance());
+        assert_eq!(wears(&mut c), None);
+    }
+
+    #[test]
+    fn what_a_crashed_hub_left_is_not_worn() {
+        let desk = Desk::new("crashed");
+        let (hub, mut a) = (desk.sharing("hub"), desk.sharing("a"));
+        let waiting = hub.hub.wait().unwrap();
+        waiting.show(&pairs([(a.hub.program(), "nord")])).unwrap();
+        assert!(a.hub.waiting(&a.settings).is_some());
+        a.hub.glance();
+        let left = fs::read(desk.folder().join("waiting.json")).unwrap();
+        drop(waiting);
+        fs::write(desk.folder().join("waiting.json"), left).unwrap();
+        assert!(a.hub.glance());
+        assert!(a.hub.waiting(&a.settings).is_none());
+        // And a new hub doesn't bring it back.
+        let _waiting = hub.hub.wait().unwrap();
+        assert!(a.hub.waiting(&a.settings).is_none());
+    }
+
+    #[test]
+    fn the_hub_gives_groups_and_apps_a_theme_and_takes_it_back() {
+        let desk = Desk::new("give");
+        let (mut hub, mut a, mut b) = (desk.sharing("hub"), desk.sharing("a"), desk.sharing("b"));
+        let mut c = desk.sharing("c");
+        change(&mut hub, |board| group(board, "a", "b"));
+        a.sync();
+        let before = hub.hub.board().unwrap();
+        let wore = c.wears().map(str::to_owned);
+        let id = before.named("a").group.clone().unwrap();
+        let program = c.hub.program().to_owned();
+        change(&mut hub, |_| {
+            Change::Wear(pairs([
+                (&id, "nord"),
+                (&program, "dracula"),
+                ("gone", "nord"),
+            ]))
+        });
+        for app in [&mut a, &mut b, &mut c] {
+            app.sync();
+        }
+        assert_eq!((a.wears(), b.wears()), (["nord"; 2], ["nord"; 2]));
+        assert_eq!(c.wears(), ["dracula"; 2]);
+        change(&mut hub, |_| Change::Back(before.clone()));
+        for app in [&mut a, &mut b, &mut c] {
+            app.sync();
+        }
+        assert_eq!(c.wears(), wore);
+        assert_eq!(a.wears(), wore);
+        assert_eq!(hub.hub.board().unwrap(), before);
     }
 
     #[test]
@@ -1319,7 +1440,7 @@ mod tests {
         a.settings.choose("dracula");
         a.sync();
         assert_eq!(a.wears(), ["dracula"; 2]);
-        assert_eq!(hub.hub.board().unwrap().named("a").dark.id, "dracula");
+        assert_eq!(hub.hub.board().unwrap().named("a").wears.dark.id, "dracula");
     }
 
     #[test]

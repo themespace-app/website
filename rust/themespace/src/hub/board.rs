@@ -15,8 +15,7 @@ pub struct BoardApp {
     pub name: String,
     pub group: Option<String>,
     /// What it wears, or puts on when it next opens.
-    pub light: Theme,
-    pub dark: Theme,
+    pub wears: Pair,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -24,8 +23,7 @@ pub struct BoardGroup {
     pub id: String,
     /// What someone called it, or nothing.
     pub name: String,
-    pub light: Theme,
-    pub dark: Theme,
+    pub wears: Pair,
 }
 
 /// Something to change on the [`Board`]. What's gone by then is skipped.
@@ -44,7 +42,10 @@ pub enum Change {
         group: String,
         name: String,
     },
-    /// Puts the apps whose group changed since then back, in what they wore then.
+    /// Gives groups, and apps on their own, what to wear. It's by the group's ID or
+    /// the app's program.
+    Wear(BTreeMap<String, Pair>),
+    /// Puts the groups, and what everyone wore, back as they were then.
     Back(Board),
 }
 
@@ -107,12 +108,10 @@ impl Shared {
     fn board(&self) -> Board {
         let groups = self.groups.iter().filter_map(|(id, value)| {
             let Group { name, wears, .. } = read(value)?;
-            let (light, dark) = (wears.light, wears.dark);
             Some(BoardGroup {
                 id: id.clone(),
                 name,
-                light,
-                dark,
+                wears,
             })
         });
         let groups: Vec<_> = groups.collect();
@@ -121,19 +120,15 @@ impl Shared {
             .iter()
             .filter_map(|(program, app)| {
                 let group = groups.iter().find(|g| Some(&g.id) == app.group.as_ref());
-                let Worn { light, dark } = match group {
-                    Some(group) => Worn {
-                        light: group.light.clone(),
-                        dark: group.dark.clone(),
-                    },
+                let wears = match group {
+                    Some(group) => group.wears.clone(),
                     None => read(&app.wears)?,
                 };
                 Some(BoardApp {
                     program: program.clone(),
                     name: app.name.clone(),
                     group: group.map(|group| group.id.clone()),
-                    light,
-                    dark,
+                    wears,
                 })
             })
             .collect();
@@ -160,31 +155,27 @@ impl Shared {
                 }
             }
             Change::Name { group, name } => self.call(group, name.trim()),
+            Change::Wear(pairs) => {
+                for (id, pair) in pairs {
+                    self.dress(id, pair);
+                }
+            }
             Change::Back(board) => {
                 for group in &board.groups {
                     if self.groups.contains_key(&group.id) {
                         self.call(&group.id, &group.name);
+                        self.dress(&group.id, &group.wears);
                         continue;
                     }
                     let again = Group {
                         name: group.name.clone(),
-                        wears: Worn {
-                            light: group.light.clone(),
-                            dark: group.dark.clone(),
-                        },
+                        wears: group.wears.clone(),
                         rest: Map::new(),
                     };
                     self.groups.insert(group.id.clone(), write(&again));
                 }
                 for app in &board.apps {
-                    let now = self.apps.get(&app.program);
-                    if now.is_some_and(|now| now.group != app.group) {
-                        let wore = Worn {
-                            light: app.light.clone(),
-                            dark: app.dark.clone(),
-                        };
-                        self.put(&app.program, app.group.clone(), Some(&wore));
-                    }
+                    self.put(&app.program, app.group.clone(), Some(&app.wears));
                 }
             }
         }
@@ -192,7 +183,7 @@ impl Shared {
     }
 
     /// Moves an app. Without `wears`, it's what it wore in the group it leaves.
-    fn put(&mut self, program: &str, group: Option<String>, wears: Option<&Worn>) {
+    fn put(&mut self, program: &str, group: Option<String>, wears: Option<&Pair>) {
         let Some(app) = self.apps.get_mut(program) else {
             return;
         };
@@ -201,6 +192,15 @@ impl Shared {
             app.wears = write(wears);
         } else if let Some(left) = left.and_then(|id| self.groups.get(&id)) {
             app.wears = left["wears"].clone();
+        }
+    }
+
+    /// Gives a group, or an app on its own, what to wear.
+    fn dress(&mut self, id: &str, pair: &Pair) {
+        if let Some(Value::Object(group)) = self.groups.get_mut(id) {
+            group.insert("wears".to_owned(), write(pair));
+        } else if let Some(app) = self.apps.get_mut(id).filter(|app| app.group.is_none()) {
+            app.wears = write(pair);
         }
     }
 

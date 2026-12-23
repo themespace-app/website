@@ -5,7 +5,7 @@ use eframe::egui::{
     TextEdit, Ui, Vec2, WidgetInfo, WidgetText, pos2, text::TextWrapping, vec2,
 };
 use themespace::{
-    Appearance, Theme,
+    Appearance,
     hub::{Board, BoardApp},
 };
 use themespace_egui::color32;
@@ -33,13 +33,6 @@ pub struct Drag {
 enum What {
     App(String),
     Group(String),
-}
-
-pub fn pair(light: &Theme, dark: &Theme) -> String {
-    match light.name == dark.name {
-        true => light.name.clone(),
-        false => format!("{} / {}", light.name, dark.name),
-    }
 }
 
 /// Goes to its new place over a moment. `from` puts it somewhere at once.
@@ -91,10 +84,10 @@ fn draw_app(
     look: &Look,
 ) {
     let tile = Rect::from_min_size(cell.min + vec2(4.0, 9.0), vec2(102.0, 74.0));
-    look::tile(painter, tile, &app.light, &app.dark);
+    look::tile(painter, tile, &app.wears.light, &app.wears.dark);
     let theme = match look.appearance {
-        Appearance::Light => &app.light,
-        Appearance::Dark => &app.dark,
+        Appearance::Light => &app.wears.light,
+        Appearance::Dark => &app.wears.dark,
     };
     let colors = theme.colors(theme.nearest(look.appearance));
     let c = colors.expect("a theme has the nearest");
@@ -125,15 +118,11 @@ fn draw_app(
             return;
         }
         write(painter, left - vec2(0.0, 7.0), name);
-        let own = look::own().id;
-        let pair = match app.light.id == own && app.dark.id == own {
-            true => "Own colors".to_owned(),
-            false => pair(&app.light, &app.dark),
-        };
+        let pair = app.wears.name();
         write(
             painter,
             left + vec2(0.0, 8.0),
-            line(ui, &pair, 11.5, false, quiet, room),
+            line(ui, &pair, 11.5, false, quiet, room + 6.0),
         );
         return;
     }
@@ -173,14 +162,7 @@ fn draw_tab(
     let room = plate.width() - 26.0;
     let name = (!group.name.is_empty()).then(|| line(ui, &group.name, 13.0, true, ink, room * 0.6));
     let used = name.as_ref().map_or(0.0, |name| name.size().x + 8.0);
-    let wears = line(
-        ui,
-        &pair(&group.light, &group.dark),
-        13.0,
-        false,
-        quiet,
-        room - used,
-    );
+    let wears = line(ui, &group.wears.name(), 13.0, false, quiet, room - used);
     let size = vec2(used + wears.size().x + 24.0, PEG + 2.0);
     let tab = Rect::from_min_size(plate.min, size);
     let corners = CornerRadius {
@@ -199,7 +181,7 @@ fn draw_tab(
 }
 
 /// What someone can do with something on the board. It opens on a click.
-fn menu(response: &Response, title: &str, wears: &str, add: impl FnOnce(&mut Ui)) {
+pub fn menu(response: &Response, title: &str, wears: &str, add: impl FnOnce(&mut Ui)) {
     if response.secondary_clicked() {
         Popup::toggle_id(&response.ctx, Popup::default_response_id(response));
     }
@@ -207,6 +189,7 @@ fn menu(response: &Response, title: &str, wears: &str, add: impl FnOnce(&mut Ui)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         // Beside it, so it stays in sight.
         .align(RectAlign::RIGHT_START)
+        .gap(6.0)
         .show(|ui| {
             ui.set_min_width(210.0);
             // egui stops at 400 otherwise, however tall the window is.
@@ -218,7 +201,7 @@ fn menu(response: &Response, title: &str, wears: &str, add: impl FnOnce(&mut Ui)
         });
 }
 
-fn item(ui: &mut Ui, text: String) -> bool {
+pub fn item(ui: &mut Ui, text: String) -> bool {
     let button = Button::new(&*text).frame_when_inactive(false);
     let size = [ui.available_width(), 28.0];
     // Text on the right, though empty, keeps its own on the left.
@@ -240,7 +223,7 @@ impl Window {
         let title = line(ui, "Hub", 19.0, true, look.ink, 200.0);
         write(ui.painter(), mark + vec2(26.0, 0.0), title);
         let tidy = Rect::from_min_size(header.right_top() + vec2(-98.0, 11.0), vec2(84.0, 32.0));
-        if self.board.apps.len() > 1 && ui.put(tidy, Button::new("Tidy up")).clicked() {
+        if self.shown.apps.len() > 1 && ui.put(tidy, Button::new("Tidy up")).clicked() {
             act = Some(Act::Tidy);
         }
         let mut below = ui.new_child(eframe::egui::UiBuilder::new().max_rect(rest));
@@ -269,7 +252,7 @@ impl Window {
             false => places::rows(&items, &self.now.places, columns),
         };
         let lowest = areas.values().map(|a| a.y + a.h + 2).max().unwrap_or(0);
-        let height = (lowest as f32 * PEG).max(ui.available_height());
+        let height = (lowest as f32 * PEG + self.changes.height).max(ui.available_height());
         let (whole, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
         let field = whole.min + vec2((width - columns as f32 * PEG) / 2.0, 0.0);
         self.holes(ui, whole, field, look);
@@ -293,12 +276,12 @@ impl Window {
             let moves_app = matches!(drag.what, What::App(_));
             match under {
                 Some((id, _)) if *id != home && moves_app => onto = Some(id.clone()),
-                Some((id, _)) if *id == home && moves_app && self.board.group(id).is_some() => {}
+                Some((id, _)) if *id == home && moves_app && self.shown.group(id).is_some() => {}
                 _ if wide => {
                     let apps = if moves_app {
                         1
                     } else {
-                        self.board.members(&home).count()
+                        self.shown.members(&home).count()
                     };
                     let (w, h) = places::size(apps, columns);
                     let peg = (pointer - drag.grab - field) / PEG;
@@ -334,7 +317,7 @@ impl Window {
             let did = self.item(ui, id, plate, columns, hot, look);
             act = act.or(did);
         }
-        if self.board.apps.len() < 2 {
+        if self.shown.apps.len() < 2 {
             self.empty(ui, whole, look);
         }
         if let (Some(drag), Some(pointer)) = (&self.drag, pointer) {
@@ -347,7 +330,7 @@ impl Window {
             act = match (drag.what, onto) {
                 (What::App(app), Some(onto)) => {
                     let with = self
-                        .board
+                        .shown
                         .members(&onto)
                         .next()
                         .map(|app| app.program.clone());
@@ -357,7 +340,7 @@ impl Window {
                     })
                 }
                 (What::App(app), None) => {
-                    let grouped = self.board.app(&app).is_some_and(|app| app.group.is_some());
+                    let grouped = self.shown.app(&app).is_some_and(|app| app.group.is_some());
                     let outside = !areas.values().any(|area| rect(area).contains(pointer));
                     glide(&ctx, Id::unique(&app), from, Some(from));
                     match place {
@@ -401,7 +384,7 @@ impl Window {
         look: &Look,
     ) -> Option<Act> {
         let mut act = None;
-        let group = self.board.group(id).is_some();
+        let group = self.shown.group(id).is_some();
         let dragged = self.drag.as_ref().map(|drag| drag.what.clone());
         let faded = |ui: &Ui, what: &What| {
             let mut painter = ui.painter().clone();
@@ -421,8 +404,8 @@ impl Window {
             act = self.tab(ui, &painter, id, plate, hot, look);
         }
         let apps: Vec<BoardApp> = match group {
-            true => self.board.members(id).cloned().collect(),
-            false => self.board.app(id).cloned().into_iter().collect(),
+            true => self.shown.members(id).cloned().collect(),
+            false => self.shown.app(id).cloned().into_iter().collect(),
         };
         let across = places::across(apps.len(), columns);
         for (i, app) in apps.iter().enumerate() {
@@ -438,7 +421,7 @@ impl Window {
             let sense = Sense::click_and_drag();
             let response = ui.interact(reach, ui.scope_id().with(("app", &app.program)), sense);
             let label = match group {
-                true => format!("{}, in {}", app.name, self.board.title(id)),
+                true => format!("{}, in {}", app.name, self.shown.title(id)),
                 false => format!("{}, on its own", app.name),
             };
             response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
@@ -452,7 +435,7 @@ impl Window {
             }
             act = act.or(self.app_menu(&response, app, id));
             if !Popup::is_any_open(ui.ctx()) {
-                let wears = pair(&app.light, &app.dark);
+                let wears = app.wears.name();
                 let how = match group {
                     true => "Drag it off to take it out of the group.",
                     false => "Drag it onto another app to group them.",
@@ -485,13 +468,13 @@ impl Window {
         if self.naming.as_ref().is_some_and(|(naming, _)| naming == id) {
             return self.name(ui, id, plate, look);
         }
-        let tab = draw_tab(ui, painter, plate, &self.board, id, hot, look);
+        let tab = draw_tab(ui, painter, plate, &self.shown, id, hot, look);
         let response = ui.interact(
             tab,
             ui.scope_id().with(("group", id)),
             Sense::click_and_drag(),
         );
-        let title = self.board.title(id);
+        let title = self.shown.title(id);
         let label = format!("Group: {title}");
         response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
         if response.has_focus() {
@@ -502,13 +485,16 @@ impl Window {
         }
         let mut act = None;
         let wears = self
-            .board
+            .shown
             .group(id)
-            .map_or(String::new(), |g| pair(&g.light, &g.dark));
+            .map_or(String::new(), |g| g.wears.name());
         menu(&response, &title, &wears, |ui| {
+            if item(ui, "Change theme…".to_owned()) {
+                act = Some(Act::SetFor(id.to_owned()));
+            }
             if item(ui, "Rename".to_owned()) {
                 let name = self
-                    .board
+                    .shown
                     .group(id)
                     .map_or(String::new(), |g| g.name.clone());
                 self.naming = Some((id.to_owned(), name));
@@ -547,7 +533,10 @@ impl Window {
 
     fn app_menu(&self, response: &Response, app: &BoardApp, id: &str) -> Option<Act> {
         let mut act = None;
-        menu(response, &app.name, &pair(&app.light, &app.dark), |ui| {
+        menu(response, &app.name, &app.wears.name(), |ui| {
+            if item(ui, "Change theme…".to_owned()) {
+                act = Some(Act::SetFor(id.to_owned()));
+            }
             if app.group.is_some() {
                 if item(ui, "Take out of its group".to_owned()) {
                     act = Some(Act::Out {
@@ -556,17 +545,17 @@ impl Window {
                     });
                 }
             } else {
-                act = self.nudge(ui, id);
+                act = act.take().or(self.nudge(ui, id));
             }
             let others = self.items().into_iter().filter(|(other, _)| other != id);
             let mut others: Vec<_> = others
                 .filter_map(|(other, _)| {
-                    let with = match self.board.group(&other) {
-                        Some(_) => self.board.members(&other).next()?,
-                        None => self.board.app(&other)?,
+                    let with = match self.shown.group(&other) {
+                        Some(_) => self.shown.members(&other).next()?,
+                        None => self.shown.app(&other)?,
                     };
-                    let title = match self.board.group(&other) {
-                        Some(_) => self.board.title(&other),
+                    let title = match self.shown.group(&other) {
+                        Some(_) => self.shown.title(&other),
                         None => with.name.clone(),
                     };
                     Some((title, with.program.clone()))
@@ -626,8 +615,8 @@ impl Window {
             .ctx()
             .layer_painter(LayerId::new(Order::Tooltip, Id::unique("carried")));
         let (id, apps, group): (_, Vec<&BoardApp>, _) = match &drag.what {
-            What::App(app) => (app, self.board.app(app).into_iter().collect(), false),
-            What::Group(id) => (id, self.board.members(id).collect(), true),
+            What::App(app) => (app, self.shown.app(app).into_iter().collect(), false),
+            What::Group(id) => (id, self.shown.members(id).collect(), true),
         };
         let (w, h) = places::size(apps.len(), columns);
         let plate = Rect::from_min_size(pointer - drag.grab, vec2(w as f32, h as f32) * PEG);
@@ -635,7 +624,7 @@ impl Window {
         painter.rect_filled(body(plate).translate(vec2(0.0, 12.0)), 16, shade);
         draw_plate(&painter, plate, group, false, look);
         if group {
-            draw_tab(ui, &painter, plate, &self.board, id, false, look);
+            draw_tab(ui, &painter, plate, &self.shown, id, false, look);
         }
         let across = places::across(apps.len(), columns);
         for (i, app) in apps.into_iter().enumerate() {

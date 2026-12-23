@@ -1,0 +1,463 @@
+//! Theme changes that wait to be accepted, and the bar that lists them.
+use std::collections::BTreeMap;
+
+use eframe::egui::{Align2, Area, Context, Frame, Order, Rect, ScrollArea, Sense, Ui, vec2};
+use themespace::{
+    Appearance, Mode, Settings, Theme,
+    hub::{Board, Change, Pair, Waiting},
+};
+
+use super::{
+    Act, Look, Window,
+    board::{item, menu},
+    look::{self, Key, line, write},
+};
+
+/// By the group, or the app on its own.
+pub type Pairs = BTreeMap<String, Pair>;
+
+/// What waits, and how to go back.
+#[derive(Default)]
+pub struct Changes {
+    pub pairs: Pairs,
+    /// What waited before each step since something was last saved.
+    pub steps: Vec<Pairs>,
+    /// What the apps show, while there's something.
+    shown: Option<(Waiting, Pairs)>,
+    folded: bool,
+    /// How much of the window the bar covers.
+    pub height: f32,
+}
+
+pub fn has(theme: &Theme, appearance: Appearance) -> bool {
+    theme.palette(appearance).is_some()
+}
+
+/// Which modes it's for, if not both.
+pub fn only(theme: &Theme) -> Option<Appearance> {
+    match (has(theme, Appearance::Light), has(theme, Appearance::Dark)) {
+        (true, false) => Some(Appearance::Light),
+        (false, true) => Some(Appearance::Dark),
+        _ => None,
+    }
+}
+
+/// What a group or an app on its own wears.
+fn worn(board: &Board, id: &str) -> Option<Pair> {
+    match board.group(id) {
+        Some(group) => Some(group.wears.clone()),
+        None => {
+            let app = board.app(id).filter(|app| app.group.is_none())?;
+            Some(app.wears.clone())
+        }
+    }
+}
+
+impl Window {
+    /// What to call a group or an app on its own.
+    pub(super) fn title(&self, id: &str) -> String {
+        match self.board.app(id) {
+            Some(app) => app.name.clone(),
+            None => self.board.title(id),
+        }
+    }
+
+    /// Whether its title is a name, not a list of apps.
+    pub(super) fn is_one(&self, id: &str) -> bool {
+        self.board.group(id).is_none_or(|g| !g.name.is_empty())
+    }
+
+    /// Groups and apps on their own, as they are on the board from the top.
+    pub(super) fn in_order(&self) -> Vec<String> {
+        let mut ids: Vec<_> = self.items().into_iter().map(|(id, _)| id).collect();
+        let place = |id: &String| self.now.places.get(id).map(|[x, y]| (*y, *x));
+        ids.sort_by_key(|id| (place(id).is_none(), place(id), id.clone()));
+        ids
+    }
+
+    /// What it wears now, saved or not.
+    pub(super) fn wears(&self, id: &str) -> Option<Pair> {
+        worn(&self.shown, id)
+    }
+
+    /// What the hub wears: its own, what waits for it, or the theme it previews.
+    pub(super) fn outfit(&self) -> Settings {
+        let settings = &self.now.settings;
+        let itself = self.item_of(self.hub.program());
+        let mut outfit = match self.changes.pairs.get(&itself) {
+            Some(pair) => pair.on(settings),
+            None => settings.clone(),
+        };
+        if let Some(theme) = &self.preview {
+            outfit.wear(theme.clone(), theme.clone());
+            match only(theme) {
+                Some(Appearance::Light) => outfit.mode = Mode::Light,
+                Some(Appearance::Dark) => outfit.mode = Mode::Dark,
+                None => {}
+            }
+        }
+        outfit
+    }
+
+    /// Makes the apps show what waits. What's saved already, or is for something
+    /// that's gone, no longer does.
+    pub(super) fn show_waiting(&mut self) {
+        let board = &self.board;
+        let news = |id: &String, pair: &mut Pair| worn(board, id).is_some_and(|w| w != *pair);
+        self.changes.pairs.retain(news);
+        let pairs = self.changes.pairs.clone();
+        let done = match (&mut self.changes.shown, pairs.is_empty()) {
+            (shown, true) => {
+                *shown = None;
+                Ok(())
+            }
+            (Some((_, shown)), _) if *shown == pairs => Ok(()),
+            (Some((waiting, shown)), _) => waiting.show(&pairs).map(|()| *shown = pairs),
+            (shown, _) => self.hub.wait().and_then(|waiting| {
+                waiting.show(&pairs)?;
+                *shown = Some((waiting, pairs));
+                Ok(())
+            }),
+        };
+        if let Err(error) = done {
+            let height = self.changes.height;
+            self.changes = Changes {
+                height,
+                ..Changes::default()
+            };
+            self.say(error.to_string(), false);
+        }
+        self.shown = self.board.clone();
+        for (id, pair) in &self.changes.pairs {
+            for group in self.shown.groups.iter_mut().filter(|g| g.id == *id) {
+                group.wears = pair.clone();
+            }
+            for app in &mut self.shown.apps {
+                if app.program == *id || app.group.as_ref() == Some(id) {
+                    app.wears = pair.clone();
+                }
+            }
+        }
+    }
+
+    /// Drops what waits for anything that changed theme by itself since `before`.
+    pub(super) fn give_way(&mut self, before: &Board) {
+        let ids: Vec<_> = self.changes.pairs.keys().cloned().collect();
+        for id in ids {
+            let (was, now) = (worn(before, &id), worn(&self.board, &id));
+            if now.is_none() || was == now {
+                continue;
+            }
+            self.changes.pairs.remove(&id);
+            self.changes.steps.clear();
+            let text = format!(
+                "{} changed theme by itself, so the change waiting for it is gone.",
+                self.title(&id)
+            );
+            self.say(text, false);
+        }
+    }
+
+    /// Puts a theme on for both modes, or the one it has or someone chose.
+    pub(super) fn put_on(&mut self, id: &str, theme: &Theme, mode: Option<Appearance>) {
+        let Some(wears) = self.wears(id) else {
+            return;
+        };
+        let mode = mode.or(only(theme));
+        let mut pair = wears.clone();
+        if mode != Some(Appearance::Dark) {
+            pair.light = theme.clone();
+        }
+        if mode != Some(Appearance::Light) {
+            pair.dark = theme.clone();
+        }
+        if pair == wears {
+            let has = if self.is_one(id) { "has" } else { "have" };
+            let (title, name) = (self.title(id), &theme.name);
+            self.say(format!("{title} already {has} {name} on."), false);
+            return;
+        }
+        self.changes.steps.push(self.changes.pairs.clone());
+        self.changes.pairs.insert(id.to_owned(), pair);
+        self.toast = None;
+        self.show_waiting();
+    }
+
+    /// Goes back one step among what waits, if there is one.
+    pub(super) fn unstage(&mut self) -> bool {
+        let Some(step) = self.changes.steps.pop() else {
+            return false;
+        };
+        self.changes.pairs = step;
+        self.toast = None;
+        self.show_waiting();
+        true
+    }
+
+    /// The change to save, and what to say about it.
+    pub(super) fn accepting(&self, ids: &[String]) -> Option<(Change, String)> {
+        let pairs: Pairs = ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), self.changes.pairs.get(id)?.clone())))
+            .collect();
+        let (id, pair) = pairs.first_key_value()?;
+        let said = match pairs.len() {
+            1 => {
+                let wears = if self.is_one(id) { "wears" } else { "wear" };
+                format!("{} now {wears} {}.", self.title(id), pair.name())
+            }
+            n => format!("Accepted {n} changes."),
+        };
+        Some((Change::Wear(pairs), said))
+    }
+
+    pub(super) fn reject(&mut self, ids: &[String]) {
+        self.changes.steps.push(self.changes.pairs.clone());
+        for id in ids {
+            self.changes.pairs.remove(id);
+        }
+        let said = match ids {
+            [id] => {
+                let is = if self.is_one(id) { "is" } else { "are" };
+                let pair = worn(&self.board, id).map_or(String::new(), |p| p.name());
+                format!("{} {is} back in {pair}.", self.title(id))
+            }
+            _ => "Everything is back to how it was.".to_owned(),
+        };
+        self.show_waiting();
+        self.say(said, true);
+    }
+
+    /// The groups and apps someone can put a theme on.
+    pub(super) fn put_on_menu(
+        &self,
+        response: &eframe::egui::Response,
+        theme: &Theme,
+    ) -> Option<Act> {
+        let mut act = None;
+        let which = match only(theme) {
+            None => "For light and dark mode",
+            Some(Appearance::Light) => "For light mode. It has no dark version.",
+            Some(Appearance::Dark) => "For dark mode. It has no light version.",
+        };
+        menu(response, &format!("Put {} on", theme.name), which, |ui| {
+            for id in self.in_order() {
+                if item(ui, self.title(&id)) {
+                    act = Some(Act::PutOn {
+                        id,
+                        theme: Box::new(theme.clone()),
+                        mode: None,
+                    });
+                }
+            }
+        });
+        act
+    }
+
+    /// What isn't saved, at the foot of every page.
+    pub(super) fn dock(&mut self, ctx: &Context, look: &Look) -> Option<Act> {
+        if self.changes.pairs.is_empty() && self.preview.is_none() {
+            self.changes.height = 0.0;
+            return None;
+        }
+        let mut act = None;
+        let width = (ctx.content_rect().width() - 84.0 - 28.0).min(620.0);
+        let area = Area::new(eframe::egui::Id::unique("dock")).order(Order::Middle);
+        let shown = area
+            .anchor(Align2::CENTER_BOTTOM, vec2(42.0, -14.0))
+            .show(ctx, |ui| {
+                Frame::new()
+                    .fill(look.ink)
+                    .corner_radius(14)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.set_width(width);
+                        if let Some(theme) = &self.preview {
+                            act = self.previewing(ui, theme, width, look);
+                        }
+                        let did = self.staged(ui, width, look);
+                        act = act.take().or(did);
+                    });
+            });
+        let height = shown.response.rect.height() + 14.0;
+        if height != self.changes.height {
+            self.changes.height = height;
+            ctx.request_repaint();
+        }
+        act
+    }
+
+    fn previewing(&self, ui: &mut Ui, theme: &Theme, width: f32, look: &Look) -> Option<Act> {
+        let mut act = None;
+        let row = ui.allocate_exact_size(vec2(width, 54.0), Sense::hover()).0;
+        let mut right = row.right() - 12.0;
+        let mut button = |name: &str, kind| {
+            let wide = look::key_width(ui, name);
+            right -= wide;
+            let at = Rect::from_min_size(
+                eframe::egui::pos2(right, row.center().y - 15.0),
+                vec2(wide, 30.0),
+            );
+            right -= 8.0;
+            look::key(ui, at, name, name.trim_end_matches('…'), kind, look)
+        };
+        if button("Stop", Key::Plain).clicked() {
+            act = Some(Act::Preview(None));
+        }
+        let put_on = button("Put on…", Key::Accent);
+        act = act.or(self.put_on_menu(&put_on, theme));
+        let mut left = row.left() + 14.0;
+        if width > 420.0 {
+            let tile = Rect::from_min_size(
+                eframe::egui::pos2(left, row.center().y - 16.0),
+                vec2(52.0, 32.0),
+            );
+            look::tile(ui.painter(), tile, theme, theme);
+            left = tile.right() + 12.0;
+        }
+        let what = format!("Previewing {}", theme.name);
+        words(ui, left, right, row, &what, "Only the hub wears it.", look);
+        act
+    }
+
+    fn staged(&mut self, ui: &mut Ui, width: f32, look: &Look) -> Option<Act> {
+        let order: Vec<_> = self.in_order();
+        let ids: Vec<_> = order
+            .into_iter()
+            .filter(|id| self.changes.pairs.contains_key(id))
+            .collect();
+        let mut act = None;
+        if ids.is_empty() {
+            return None;
+        }
+        if ids.len() > 1 {
+            let row = ui.allocate_exact_size(vec2(width, 56.0), Sense::hover()).0;
+            divide(ui, row, self.preview.is_some(), look);
+            let fold =
+                Rect::from_center_size(row.left_center() + vec2(28.0, 0.0), vec2(30.0, 30.0));
+            let name = if self.changes.folded {
+                "Show the changes"
+            } else {
+                "Hide the changes"
+            };
+            let open = !self.changes.folded;
+            if look::icon_button(
+                ui,
+                fold,
+                name,
+                look.board,
+                look.ink,
+                look,
+                |p, at, color| {
+                    look::chevron(p, at, color, !open);
+                },
+            )
+            .clicked()
+            {
+                self.changes.folded = open;
+            }
+            let (right, did) = answers(ui, row, "Reject all", "Accept all", "", look);
+            act = did.map(|yes| answer(yes, ids.clone()));
+            let text = format!("{} changes", ids.len());
+            let why = "Your apps show them, but they aren't saved.";
+            words(ui, fold.right() + 8.0, right, row, &text, why, look);
+            if self.changes.folded {
+                return act;
+            }
+        }
+        let most = (ui.ctx().content_rect().height() * 0.4).max(110.0);
+        let mut rows = |ui: &mut Ui| {
+            for (i, id) in ids.iter().enumerate() {
+                let row = ui.allocate_exact_size(vec2(width, 52.0), Sense::hover()).0;
+                let first = i == 0 && ids.len() == 1 && self.preview.is_none();
+                divide(ui, row, !first, look);
+                let (Some(was), Some(now)) = (worn(&self.board, id), self.changes.pairs.get(id))
+                else {
+                    continue;
+                };
+                let title = self.title(id);
+                let (right, did) = answers(
+                    ui,
+                    row,
+                    "Reject",
+                    "Accept",
+                    &format!(" the change to {title}"),
+                    look,
+                );
+                act = act.take().or(did.map(|yes| answer(yes, vec![id.clone()])));
+                let mut left = row.left() + 14.0;
+                if width > 420.0 {
+                    let tile = |ui: &Ui, x: f32, pair: &Pair| {
+                        let at = eframe::egui::pos2(x, row.center().y - 16.0);
+                        let at = Rect::from_min_size(at, vec2(52.0, 32.0));
+                        look::tile(ui.painter(), at, &pair.light, &pair.dark);
+                        at.right()
+                    };
+                    left = tile(ui, left, &was) + 6.0;
+                    let middle = eframe::egui::pos2(left + 7.0, row.center().y);
+                    look::arrow(ui.painter(), middle, look.board);
+                    left = tile(ui, left + 20.0, now) + 12.0;
+                }
+                let how = format!("{} to {}", was.name(), now.name());
+                words(ui, left, right, row, &title, &how, look);
+            }
+        };
+        // An area never grows for what scrolls, so only scroll when it must.
+        let all = ids.len() as f32 * 52.0;
+        if all <= most {
+            rows(ui);
+        } else {
+            let scroll = ScrollArea::vertical().max_height(most);
+            scroll.min_scrolled_height(most).show(ui, rows);
+        }
+        act
+    }
+}
+
+fn answer(yes: bool, ids: Vec<String>) -> Act {
+    match yes {
+        true => Act::Accept(ids),
+        false => Act::Reject(ids),
+    }
+}
+
+/// The two buttons at the end of a row. Where they start, and what was chosen.
+fn answers(
+    ui: &mut Ui,
+    row: Rect,
+    no: &str,
+    yes: &str,
+    about: &str,
+    look: &Look,
+) -> (f32, Option<bool>) {
+    let mut right = row.right() - 12.0;
+    let mut did = None;
+    for (text, kind, answer) in [(yes, Key::Accent, true), (no, Key::Plain, false)] {
+        let wide = look::key_width(ui, text);
+        right -= wide;
+        let at = eframe::egui::pos2(right, row.center().y - 15.0);
+        let at = Rect::from_min_size(at, vec2(wide, 30.0));
+        if look::key(ui, at, text, &format!("{text}{about}"), kind, look).clicked() {
+            did = Some(answer);
+        }
+        right -= 8.0;
+    }
+    (right, did)
+}
+
+fn divide(ui: &Ui, row: Rect, wanted: bool, look: &Look) {
+    if wanted {
+        let stroke = eframe::egui::Stroke::new(1.0, look.board.gamma_multiply(0.2));
+        ui.painter().hline(row.x_range(), row.top(), stroke);
+    }
+}
+
+fn words(ui: &Ui, left: f32, right: f32, row: Rect, name: &str, about: &str, look: &Look) {
+    let room = right - left;
+    let at = eframe::egui::pos2(left, row.center().y);
+    let name = line(ui, name, 14.0, true, look.board, room);
+    write(ui.painter(), at - vec2(0.0, 8.5), name);
+    let soft = look.ink.lerp_to_gamma(look.board, 0.8);
+    let about = line(ui, about, 12.5, false, soft, room);
+    write(ui.painter(), at + vec2(0.0, 9.0), about);
+}

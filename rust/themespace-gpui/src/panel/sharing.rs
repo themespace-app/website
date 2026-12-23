@@ -2,7 +2,10 @@
 use std::time::Duration;
 
 use gpui_kit::component::switch::Switch;
-use themespace::{Error, hub::Synced};
+use themespace::{
+    Error,
+    hub::{Pair, Synced},
+};
 
 use super::*;
 
@@ -15,6 +18,8 @@ pub(super) struct Sharing {
     open: bool,
     /// The settings as of the last sync, to notice what the app changed itself.
     synced: Option<Settings>,
+    /// What the hub's window has on this app before someone accepts it.
+    pub waiting: Option<Pair>,
     /// Looks at the folder while this app shares.
     looking: Option<Task<()>>,
 }
@@ -37,6 +42,7 @@ impl AppearancePanel {
         let now = settings(cx);
         if !now.is_shared() {
             self.sharing.looking = None;
+            self.wait_for(None, cx);
             return;
         }
         let changed = self.sharing.synced.as_ref() != Some(now);
@@ -48,6 +54,10 @@ impl AppearancePanel {
         if changed || hub.has_news() {
             self.sync(now, Hub::sync, cx);
         }
+        // After that, so what's accepted is saved before it stops waiting.
+        let now = settings(cx).clone();
+        let waiting = self.hub().and_then(|hub| hub.waiting(&now));
+        self.wait_for(waiting, cx);
         if self.sharing.looking.is_none() {
             self.sharing.looking = Some(cx.spawn(async |this, cx| {
                 loop {
@@ -58,6 +68,17 @@ impl AppearancePanel {
                 }
             }));
         }
+    }
+
+    fn wait_for(&mut self, waiting: Option<Pair>, cx: &mut Context<Self>) {
+        if self.sharing.waiting == waiting {
+            return;
+        }
+        self.sharing.waiting = waiting;
+        // Its own, and then whatever goes over it.
+        apply(settings(cx).clone(), cx);
+        self.wear(cx);
+        cx.notify();
     }
 
     /// Makes `next` the app's settings, in step with the other apps.
@@ -108,7 +129,10 @@ impl AppearancePanel {
             Some(hub) if shared => (hub.places().to_vec(), hub.clashes().to_vec()),
             _ => Default::default(),
         };
-        let hint = themespace::hub::summary(settings(cx), &places, &clashes);
+        let hint = match &self.sharing.waiting {
+            Some(pair) => pair.waits(),
+            None => themespace::hub::summary(settings(cx), &places, &clashes),
+        };
         let open = self.sharing.open;
         let header = fold("themespace-other-apps", "Other apps", hint, open, cx).on_click(
             cx.listener(|this, _, _, cx| {

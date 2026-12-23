@@ -15,7 +15,7 @@ use themespace_gpui::{
     themespace::{
         Appearance::{self, Dark, Light},
         Mode, Settings, Theme,
-        hub::Hub,
+        hub::{Change, Hub, Pair},
     },
 };
 
@@ -1509,6 +1509,58 @@ fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
     });
     other.sync();
     assert!(other.hub.places().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_change_that_waits_in_the_hub_is_worn_and_not_saved(cx: &mut TestAppContext) {
+    let mut other = Elsewhere::new("waiting");
+    let app = open(Mode::Dark, cx);
+    other.meet(&app, cx);
+    app.click("Other apps", cx);
+    app.click("Share themes", cx);
+    let own = cx.update(|cx| cx.theme().background);
+    let (before, saves) = (cx.update(|cx| settings(cx).clone()), app.saves.get());
+    let board = other.hub.board().unwrap();
+    let this = board.apps.iter().find(|app| app.name != "Paint").unwrap();
+    let pairs = |id: &str| {
+        let theme = shipped(id).clone();
+        let pair = Pair {
+            light: theme.clone(),
+            dark: theme,
+        };
+        [(this.program.clone(), pair)].into()
+    };
+    let waiting = other.hub.wait().unwrap();
+    waiting.show(&pairs("nord")).unwrap();
+    wait(cx);
+    cx.update(|cx| assert_eq!(cx.theme().background, background("nord", Dark)));
+
+    // A page without the panel wears it too, and goes back.
+    app.host(cx, |host| host.settings = false);
+    waiting.show(&pairs("dracula")).unwrap();
+    wait(cx);
+    cx.update(|cx| assert_eq!(cx.theme().background, background("dracula", Dark)));
+    drop(waiting);
+    wait(cx);
+    cx.update(|cx| {
+        assert_eq!(cx.theme().background, own);
+        assert_eq!(*settings(cx), before);
+    });
+    assert_eq!(app.saves.get(), saves);
+
+    // Once accepted, it's the app's own.
+    let waiting = other.hub.wait().unwrap();
+    waiting.show(&pairs("nord")).unwrap();
+    wait(cx);
+    let change = Change::Wear(pairs("nord"));
+    other.hub.change(&mut other.settings, &change).unwrap();
+    drop(waiting);
+    wait(cx);
+    cx.update(|cx| {
+        assert_eq!(cx.theme().background, background("nord", Dark));
+        assert_eq!(settings(cx).theme(Dark).id, "nord");
+    });
+    assert_eq!(app.saves.get(), saves + 1);
 }
 
 #[gpui_kit::test]

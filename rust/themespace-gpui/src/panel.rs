@@ -219,7 +219,8 @@ impl AppearancePanel {
         let mut subscriptions = vec![cx.on_release(|this, cx| {
             this.circles.clear(cx);
             // Nobody is left with colours they never chose.
-            if this.editor.is_some() || this.trying.is_some() {
+            let tried = this.trying.is_some() || this.sharing.waiting.is_some();
+            if this.editor.is_some() || tried {
                 apply(settings(cx).clone(), cx);
             }
         })];

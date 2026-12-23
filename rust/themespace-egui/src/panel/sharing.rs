@@ -7,7 +7,7 @@ use std::{
 
 use themespace::{
     Error,
-    hub::{Place, Synced},
+    hub::{Pair, Place, Synced},
 };
 
 use super::*;
@@ -21,6 +21,8 @@ pub(super) struct Sharing {
     open: bool,
     /// The settings as of the last sync, to notice what the app changed itself.
     synced: Option<Settings>,
+    /// What the hub's window has on this app before someone accepts it.
+    pub waiting: Option<Pair>,
     /// Dropping it stops the thread that wakes the app.
     awake: Option<Arc<()>>,
 }
@@ -62,6 +64,7 @@ impl AppearancePanel {
 
     /// Takes in what other apps changed.
     pub(super) fn hear(&mut self, ui: &Ui, settings: &mut Settings) {
+        self.sharing.waiting = None;
         if !settings.is_shared() {
             self.sharing.awake = None;
             return;
@@ -77,6 +80,8 @@ impl AppearancePanel {
         if news || self.sharing.synced.as_ref() != Some(settings) {
             self.keep_in_step(settings);
         }
+        // After that, so what's accepted is saved before it stops waiting.
+        self.sharing.waiting = self.hub().and_then(|hub| hub.waiting(settings));
     }
 
     /// Shares what changed here, and takes in what changed elsewhere.
@@ -111,7 +116,10 @@ impl AppearancePanel {
             true => (hub.places().to_vec(), hub.clashes().to_vec()),
             false => Default::default(),
         };
-        let hint = themespace::hub::summary(settings, &places, &clashes);
+        let hint = match &self.sharing.waiting {
+            Some(pair) => pair.waits(),
+            None => themespace::hub::summary(settings, &places, &clashes),
+        };
         let mut did = None;
         fold(ui, "Other apps", &hint, &mut self.sharing.open, |ui| {
             for clash in clashes {

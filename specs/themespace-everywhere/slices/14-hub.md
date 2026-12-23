@@ -92,7 +92,8 @@ made or read. A developer leaves it out with `hub = None`.
 
 ## Next: a window
 
-Decided 2026-12-22. The groups, the window's Board and its Settings are built.
+Decided 2026-12-22. The groups and the window's Board, Themes and
+Settings are built.
 
 - **Dragging one app onto another makes a group**, as with folders on a phone. There can be
   many. A group has a name and one pair: a light theme and a dark one. Its apps wear that
@@ -155,6 +156,33 @@ in the sidebar once it does something.
   `$XDG_CONFIG_HOME/themespace/hub.json`.
 - It doesn't say which apps are open, or which are light or dark now: the folder doesn't know.
 
+### Themes and waiting changes, as built
+
+- **What's waiting is never in `hub.json`.** It's in `waiting.json` beside it: the pair each
+  group or app would get, with the whole themes, so an app without them can wear them.
+- **The hub holds a lock on `waiting.lock` for as long as anything waits.** The system lets go
+  of it however the hub ends. An app only wears what's waiting while that lock is held, and
+  looks twice a second, so nothing is left on after a crash.
+- An app wears it as it does a theme being tried: its own settings don't change and it has
+  nothing to save. A theme being made or tried in the app itself goes over it. **Other apps**
+  in its panel says what the hub is trying.
+- Accepting saves first and then stops waiting, so an app never flashes its old theme.
+- Someone who picks a theme in the app itself means it, so what waited for that app or its
+  group is dropped, and the hub says so.
+- Combining apps keeps what waits for the one dropped onto. What waits for a group that ends,
+  or an app that joins one, is dropped.
+- Accept and Reject can both be undone from their note.
+- Only one hub window can have changes waiting. A second one says so.
+- The library has every theme in the hub's catalog, the person's own, and any other that an
+  app wears. Search looks in names and authors, and at colors by name: "green" finds themes
+  whose accent or page is green. Names come first.
+- A theme with only light or only dark can't be put on for the other. Clicking its name
+  changes the one it has.
+- **Preview** of a theme with one mode shows that mode, so the light and dark switch waits.
+
+Not built yet: making, importing, editing and deleting themes in the hub (each app's panel
+does these), and the Board's shelf. **Change theme…** in a Board menu opens Themes for it.
+
 ## Apps we don't make
 
 The hub uses the same code as `themespace apply` for the apps that command themes. VS Code gets
@@ -168,7 +196,7 @@ Themes go up as private.
 ## In order, each usable by itself
 
 1. Linux: the folder, shared themes and groups between egui and GPUI apps (built), then the
-   window (the Board is built)
+   window (the Board and Themes are built)
 2. The Companion: Try in, and Save to hub
 3. VS Code, then Ghostty, Zed, bat and tmux
 4. The account

@@ -351,7 +351,8 @@ impl AppearancePanel {
     pub(super) fn wear(&self, cx: &mut Context<Self>) {
         let editing = self.editor.as_ref().map(|e| e.settings(settings(cx)));
         let trying = || self.trying.as_ref().map(|t| t.settings(cx));
-        if let Some(worn) = editing.or_else(trying) {
+        let waiting = || self.sharing.waiting.as_ref().map(|p| p.on(settings(cx)));
+        if let Some(worn) = editing.or_else(trying).or_else(waiting) {
             crate::wear(&worn, cx);
         }
     }

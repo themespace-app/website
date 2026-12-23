@@ -331,10 +331,10 @@ impl AppearancePanel {
         let editing = self.editor.is_some() && self.popup;
         let before = settings.clone();
         self.hear(ui, settings);
-        if !editing && self.trying.is_none() {
+        if !editing && self.trying.is_none() && self.sharing.waiting.is_none() {
             let changed = *settings != before;
-            if changed {
-                self.wear(ui, settings, true);
+            if changed || self.worn.is_some() {
+                self.wear(ui, settings, changed);
             }
             return changed;
         }
@@ -357,12 +357,14 @@ impl AppearancePanel {
         worn.colors(dark_or_light(ui))
     }
 
-    /// Puts the theme being made or tried on the app, or the chosen ones.
+    /// Puts the theme being made or tried on the app, or one that waits in the hub, or
+    /// the chosen ones.
     fn wear(&mut self, ui: &Ui, settings: &Settings, changed: bool) {
         let ctx = ui.ctx();
         let editing = self.editor.as_ref().map(|e| e.settings(settings));
         let trying = || self.trying.as_ref().map(|t| t.settings(ui, settings));
-        if let Some(worn) = editing.or_else(trying) {
+        let waiting = || self.sharing.waiting.as_ref().map(|p| p.on(settings));
+        if let Some(worn) = editing.or_else(trying).or_else(waiting) {
             let preview = ctx.plugin_or_default::<Preview>();
             let showing = preview.lock().real.is_some();
             if !showing || self.worn.as_ref() != Some(&worn) {

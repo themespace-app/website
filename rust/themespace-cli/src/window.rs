@@ -3,6 +3,9 @@
 mod board;
 mod look;
 mod places;
+mod theme_page;
+mod themes;
+mod waiting;
 
 use std::{
     path::PathBuf,
@@ -16,7 +19,7 @@ use eframe::egui::{
 };
 use serde::{Deserialize, Serialize};
 use themespace::{
-    Appearance, Error, Mode, Settings,
+    Appearance, Error, Mode, Settings, Theme,
     hub::{Board, Change, Hub, Synced},
 };
 use themespace_egui::apply;
@@ -25,6 +28,8 @@ use crate::system::{self, System};
 use board::Drag;
 use look::Look;
 use places::{Items, Places};
+use themes::Library;
+use waiting::Changes;
 
 /// How often to look whether an app changed something.
 const LOOK: Duration = Duration::from_millis(500);
@@ -90,6 +95,7 @@ struct Saved {
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Board,
+    Themes,
     Settings,
 }
 
@@ -124,6 +130,20 @@ enum Act {
     Tidy,
     Undo,
     OwnLook,
+    /// Changes a theme, for one mode if it's given. It waits to be accepted.
+    PutOn {
+        id: String,
+        theme: Box<Theme>,
+        mode: Option<Appearance>,
+    },
+    Accept(Vec<String>),
+    Reject(Vec<String>),
+    /// The hub wears a theme, just to look.
+    Preview(Option<Box<Theme>>),
+    /// Opens Themes to pick one for a group or app.
+    SetFor(String),
+    /// Copies the text, and says what it was.
+    Copy(String, String),
 }
 
 pub struct Window {
@@ -131,7 +151,13 @@ pub struct Window {
     hub: Hub,
     now: Saved,
     kept: Option<Saved>,
+    /// What's saved.
     board: Board,
+    /// The board as the apps show it, with what waits.
+    shown: Board,
+    changes: Changes,
+    preview: Option<Theme>,
+    library: Library,
     page: Page,
     undo: Vec<Before>,
     toast: Option<Toast>,
@@ -142,6 +168,8 @@ pub struct Window {
     naming: Option<(String, String)>,
     /// How wide the board was last drawn, in pegs.
     columns: i32,
+    /// For the clipboard.
+    copied: Option<String>,
 }
 
 impl Window {
@@ -166,6 +194,10 @@ impl Window {
             now,
             kept,
             board: Board::default(),
+            shown: Board::default(),
+            changes: Changes::default(),
+            preview: None,
+            library: Library::default(),
             page: Page::Board,
             undo: Vec::new(),
             toast: None,
@@ -174,10 +206,12 @@ impl Window {
             drag: None,
             naming: None,
             columns: 44,
+            copied: None,
         };
         // Opening the hub is what connects it.
         let done = window.hub.share(&mut window.now.settings);
         window.took(done);
+        window.show_waiting();
         window.keep();
         Ok(window)
     }
@@ -216,7 +250,9 @@ impl Window {
                 toast.undo = false;
             }
             self.find_places(&before);
+            self.give_way(&before);
         }
+        self.show_waiting();
         if left {
             self.say(
                 "The hub and its group both changed theme, so it left the group.",
@@ -290,6 +326,42 @@ impl Window {
         let mut first = None;
         let mut said = None;
         match act {
+            Act::PutOn { id, theme, mode } => {
+                if id == self.item_of(self.hub.program()) {
+                    self.preview = None;
+                }
+                self.put_on(&id, &theme, mode);
+                return;
+            }
+            Act::Reject(ids) => {
+                self.reject(&ids);
+                return;
+            }
+            Act::Preview(theme) => {
+                self.preview = theme.map(|theme| *theme);
+                self.toast = None;
+                return;
+            }
+            Act::SetFor(id) => {
+                self.page = Page::Themes;
+                self.library.set_for(id);
+                return;
+            }
+            Act::Copy(text, what) => {
+                self.copied = Some(text);
+                self.say(what, false);
+                return;
+            }
+            Act::Accept(ids) => {
+                let Some((change, text)) = self.accepting(&ids) else {
+                    return;
+                };
+                if !self.change(&change) {
+                    return;
+                }
+                said = Some(text);
+            }
+            Act::Undo if self.unstage() => return,
             Act::Undo => {
                 let Some(step) = self.undo.pop() else {
                     return;
@@ -299,6 +371,7 @@ impl Window {
                     self.find_places(&before.board);
                     self.settle(None);
                     self.toast = None;
+                    self.show_waiting();
                 } else {
                     self.undo.push(step);
                 }
@@ -307,8 +380,12 @@ impl Window {
             Act::OwnLook => {
                 self.now.settings.wear(look::own(), look::own());
                 let done = self.hub.sync(&mut self.now.settings);
-                self.took(done);
-                return;
+                if !self.took(done) {
+                    return;
+                }
+                let itself = self.hub.program().to_owned();
+                self.changes.pairs.remove(&itself);
+                said = Some("The hub is back in its own colors.".to_owned());
             }
             Act::Move(item, at) => {
                 self.now.places.insert(item.clone(), at);
@@ -337,6 +414,9 @@ impl Window {
                 let group = self.item_of(&with);
                 if let Some(place) = self.now.places.remove(&onto) {
                     self.now.places.insert(group.clone(), place);
+                }
+                if let Some(pair) = self.changes.pairs.remove(&onto) {
+                    self.changes.pairs.insert(group.clone(), pair);
                 }
                 let app = name(&self.board, &app);
                 said = Some(match before.board.group(&group) {
@@ -372,10 +452,12 @@ impl Window {
         }
         self.find_places(&before.board);
         self.settle(first.as_deref());
+        self.show_waiting();
         if before.board == self.board && before.places == self.now.places {
             return;
         }
         self.undo.push(before);
+        self.changes.steps.clear();
         // An older note's Undo would now undo this instead.
         self.toast = None;
         if let Some(text) = said {
@@ -401,6 +483,7 @@ impl Window {
             let color = if now == page { look.ink } else { look.quiet };
             match page {
                 Page::Board => look::board_icon(painter, icon, color),
+                Page::Themes => look::themes_icon(painter, icon, color),
                 Page::Settings => look::settings_icon(painter, icon, color, behind),
             }
             let text = look::line(ui, name, 12.0, true, color, width);
@@ -414,6 +497,19 @@ impl Window {
         let place = |y: f32| Rect::from_min_size(pos2(whole.left(), y), vec2(width, 54.0));
         if tab(ui, place(whole.top()), Page::Board, "Board", self.page) {
             self.page = Page::Board;
+        }
+        if tab(
+            ui,
+            place(whole.top() + 58.0),
+            Page::Themes,
+            "Themes",
+            self.page,
+        ) {
+            if self.page == Page::Themes {
+                self.library.open = None;
+            }
+            self.page = Page::Themes;
+            self.library.settled();
         }
         if tab(
             ui,
@@ -436,10 +532,21 @@ impl Window {
     /// Light or dark, for the hub only.
     fn switch(&self, ui: &Ui, look: &Look, middle: Pos2) -> Response {
         let at = Rect::from_center_size(middle, vec2(52.0, 28.0));
-        let response = ui.interact(at, ui.scope_id().with("switch"), Sense::click());
+        // A theme with one mode is previewed in that.
+        let stuck = self.preview.as_ref().filter(|t| waiting::only(t).is_some());
+        let sense = match stuck {
+            Some(_) => Sense::hover(),
+            None => Sense::click(),
+        };
+        let response = ui.interact(at, ui.scope_id().with("switch"), sense);
         let dark = look.appearance == Appearance::Dark;
-        response.widget_info(|| WidgetInfo::selected(Role::Switch, true, dark, "Dark hub"));
-        let painter = ui.painter();
+        response
+            .widget_info(|| WidgetInfo::selected(Role::Switch, stuck.is_none(), dark, "Dark hub"));
+        let mut painter = ui.painter().clone();
+        if stuck.is_some() {
+            painter.multiply_opacity(0.5);
+        }
+        let painter = &painter;
         let line = egui::Stroke::new(2.0, look.line);
         painter.rect(at, 14, look.rail, line, egui::StrokeKind::Inside);
         let way = ui.ctx().animate_bool_responsive(response.id, dark);
@@ -456,10 +563,11 @@ impl Window {
         if response.has_focus() {
             look::focus(painter, at, look);
         }
-        response.on_hover_text(if dark {
-            "Make the hub light"
-        } else {
-            "Make the hub dark"
+        response.on_hover_text(match (stuck, dark) {
+            (Some(theme), true) => format!("{} is dark only", theme.name),
+            (Some(theme), false) => format!("{} is light only", theme.name),
+            (None, true) => "Make the hub light".to_owned(),
+            (None, false) => "Make the hub dark".to_owned(),
         })
     }
 
@@ -493,7 +601,7 @@ impl Window {
             });
             let itself = self.board.app(self.hub.program());
             let own = look::own().id;
-            let changed = itself.filter(|app| app.light.id != own || app.dark.id != own);
+            let changed = itself.filter(|app| app.wears.light.id != own || app.wears.dark.id != own);
             if let Some(app) = changed {
                 ui.add_space(12.0);
                 card.show(ui, |ui| {
@@ -507,7 +615,7 @@ impl Window {
                         words(ui, text, 13.0, false, look.quiet);
                         return;
                     }
-                    words(ui, &board::pair(&app.light, &app.dark), 13.0, false, look.quiet);
+                    words(ui, &app.wears.name(), 13.0, false, look.quiet);
                     ui.add_space(6.0);
                     if ui.button("Use the hub's own colors").clicked() {
                         act = Some(Act::OwnLook);
@@ -537,35 +645,37 @@ impl Window {
         let mut act = None;
         // Under menus, which can reach down here.
         let area = Area::new(egui::Id::unique("toast")).order(Order::Middle);
-        area.anchor(Align2::CENTER_BOTTOM, vec2(42.0, -18.0))
-            .show(ctx, |ui| {
-                let frame = Frame::new().fill(look.ink).corner_radius(11);
-                frame.inner_margin(Margin::symmetric(15, 9)).show(ui, |ui| {
-                    ui.set_max_width((ctx.content_rect().width() - 130.0).min(520.0));
-                    ui.horizontal(|ui| {
-                        let words =
-                            |text: &str| egui::RichText::new(text).color(look.board).size(14.0);
-                        ui.label(words(text));
-                        let button =
-                            egui::Button::new(words("Undo").underline().strong()).frame(false);
-                        if undo && ui.add(button).clicked() {
-                            act = Some(Act::Undo);
-                        }
-                    });
+        area.anchor(
+            Align2::CENTER_BOTTOM,
+            vec2(42.0, -18.0 - self.changes.height),
+        )
+        .show(ctx, |ui| {
+            let frame = Frame::new().fill(look.ink).corner_radius(11);
+            frame.inner_margin(Margin::symmetric(15, 9)).show(ui, |ui| {
+                ui.set_max_width((ctx.content_rect().width() - 130.0).min(520.0));
+                ui.horizontal(|ui| {
+                    let words = |text: &str| egui::RichText::new(text).color(look.board).size(14.0);
+                    ui.label(words(text));
+                    let button = egui::Button::new(words("Undo").underline().strong()).frame(false);
+                    if undo && ui.add(button).clicked() {
+                        act = Some(Act::Undo);
+                    }
                 });
             });
+        });
         act
     }
 
     fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.hear();
-        if self.dressed.as_ref() != Some(&self.now.settings) {
-            apply(&ctx, &self.now.settings);
-            self.dressed = Some(self.now.settings.clone());
+        let outfit = self.outfit();
+        if self.dressed.as_ref() != Some(&outfit) {
+            apply(&ctx, &outfit);
+            self.dressed = Some(outfit.clone());
         }
         let system_is_dark = ctx.system_theme() != Some(egui::Theme::Light);
-        let look = Look::new(&self.now.settings, system_is_dark);
+        let look = Look::new(&outfit, system_is_dark);
         let mut act = None;
         let undo = |i: &mut egui::InputState| i.consume_key(Modifiers::COMMAND, Key::Z);
         if self.naming.is_none() && ctx.input_mut(undo) {
@@ -586,13 +696,18 @@ impl Window {
             .show(ui, |ui| {
                 let did = match self.page {
                     Page::Board => self.pinboard(ui, &look),
+                    Page::Themes => self.themes(ui, &look),
                     Page::Settings => self.settings(ui, &look),
                 };
                 act = act.take().or(did);
             });
-        let act = act.or(self.toast(&ctx, &look));
+        let did = self.dock(&ctx, &look);
+        let act = act.or(did).or(self.toast(&ctx, &look));
         if let Some(act) = act {
             self.act(act);
+            if let Some(text) = self.copied.take() {
+                ctx.copy_text(text);
+            }
             ctx.request_repaint();
         }
         self.keep();
