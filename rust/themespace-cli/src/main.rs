@@ -6,6 +6,7 @@ mod catalog;
 mod choose;
 mod files;
 mod find;
+mod follow;
 mod history;
 mod jsonc;
 mod system;
@@ -189,7 +190,7 @@ fn start(args: &Args) -> Result<ExitCode, Error> {
         "logout" => log_out(&system, args.json),
         "whoami" => who(&system, args.json)?,
         "undo" => take_back(&system, args)?,
-        "hub" => window::open(&system)?,
+        "hub" => window::open(system)?,
         "catalog" => make_catalog(&system, args)?,
         _ => return problem(format!("There's no \"{command}\". Try: themespace --help")),
     }

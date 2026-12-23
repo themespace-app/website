@@ -5,7 +5,7 @@ use eframe::egui::{
     Color32, CornerRadius, FontSelection, Galley, Painter, Pos2, Rect, Response, RichText, Role,
     Sense, Shape, Stroke, StrokeKind, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, pos2, vec2,
 };
-use themespace::{Appearance, Color, Settings, Theme};
+use themespace::{Appearance, Color, Settings, Theme, hub::Pair};
 use themespace_egui::color32;
 
 /// Until it's given a theme.
@@ -143,6 +143,54 @@ pub fn tile(painter: &Painter, rect: Rect, light: &Theme, dark: &Theme) {
     // Some are the color of what they're on.
     let edge = Stroke::new(1.0, Color32::from_gray(128).gamma_multiply(0.3));
     painter.rect_stroke(rect, round, edge, StrokeKind::Inside);
+}
+
+/// What an app that has its own theme looks like: nobody knows.
+fn bare(painter: &Painter, rect: Rect, look: &Look) {
+    let round = if rect.height() < 45.0 { 6 } else { 9 };
+    painter.rect_filled(rect, round, look.board.lerp_to_gamma(look.ink, 0.12));
+    let edge = Stroke::new(1.0, look.ink.gamma_multiply(0.18));
+    painter.rect_stroke(rect, round, edge, StrokeKind::Inside);
+    let scale = (rect.height() / 74.0).min(1.0);
+    for (y, w, h) in [(0.29, 0.4, 5.0), (0.44, 0.26, 5.0), (0.62, 0.2, 13.0)] {
+        let at = rect.min + vec2(rect.width() * 0.09, rect.height() * y);
+        let h: f32 = (h * scale).max(2.5);
+        let bar = Rect::from_min_size(at, vec2(rect.width() * w, h));
+        painter.rect_filled(bar, h.min(8.0) / 2.0, look.ink.gamma_multiply(0.3));
+    }
+}
+
+/// What an app wears, or that it has its own.
+pub fn worn(painter: &Painter, rect: Rect, wears: Option<&Pair>, look: &Look) {
+    match wears {
+        Some(pair) => tile(painter, rect, &pair.light, &pair.dark),
+        None => bare(painter, rect, look),
+    }
+}
+
+pub fn pair_name(wears: Option<&Pair>) -> String {
+    wears.map_or("Its own theme".to_owned(), Pair::name)
+}
+
+/// The color of an app's letter, and what's behind it.
+pub fn face(wears: Option<&Pair>, appearance: Appearance, look: &Look) -> [Color32; 2] {
+    let Some(pair) = wears else {
+        return [look.ink, look.board.lerp_to_gamma(look.ink, 0.25)];
+    };
+    let theme = match appearance {
+        Appearance::Light => &pair.light,
+        Appearance::Dark => &pair.dark,
+    };
+    let colors = theme.colors(theme.nearest(appearance));
+    let c = colors.expect("a theme has the nearest");
+    [color32(c.accent_foreground), color32(c.accent_fill)]
+}
+
+/// Something needs a look.
+pub fn flag(ui: &Ui, painter: &Painter, middle: Pos2, look: &Look) {
+    painter.circle_filled(middle, 11.0, look.plate);
+    painter.circle_filled(middle, 9.0, look.ink);
+    write_middle(painter, middle, line(ui, "!", 13.0, true, look.board, 12.0));
 }
 
 /// Rounded on the left, and on the right.
@@ -319,6 +367,17 @@ pub fn themes_icon(painter: &Painter, at: Pos2, color: Color32) {
         painter.hline(at.x - 6.5..=at.x - 3.0, at.y + y, stroke);
         painter.hline(at.x + 3.0..=at.x + 6.5, at.y + y, stroke);
     }
+}
+
+pub fn apps_icon(painter: &Painter, at: Pos2, color: Color32) {
+    let stroke = Stroke::new(1.7, color);
+    for (x, y) in [(-8.0, -8.0), (1.5, -8.0), (-8.0, 1.5)] {
+        let area = Rect::from_min_size(at + vec2(x, y), vec2(6.5, 6.5));
+        painter.rect_stroke(area, 1, stroke, StrokeKind::Middle);
+    }
+    let plus = at + vec2(4.8, 4.8);
+    painter.hline(plus.x - 4.0..=plus.x + 4.0, plus.y, stroke);
+    painter.vline(plus.x, plus.y - 4.0..=plus.y + 4.0, stroke);
 }
 
 pub fn chevron(painter: &Painter, at: Pos2, color: Color32, up: bool) {

@@ -5,6 +5,9 @@ use egui_kittest::{Harness, kittest::Queryable as _};
 use themespace::Theme;
 
 use super::*;
+use crate::follow::tests::computer;
+
+const MINE: &str = "font-size = 12\n";
 
 /// Other apps in a folder of their own, and the hub's window on them.
 struct Desk {
@@ -36,8 +39,24 @@ impl Desk {
     }
 
     fn window(&self) -> Window {
-        let file = self.folder.path().join("config/hub.json");
-        Window::new(Self::hub(&self.folder, "Hub"), file).unwrap()
+        Window::new(Self::hub(&self.folder, "Hub"), self.computer(&[])).unwrap()
+    }
+
+    /// With these programs, besides the ones it has.
+    fn computer(&self, programs: &[&str]) -> System {
+        computer(self.folder.path(), programs)
+    }
+
+    /// Ghostty's settings.
+    fn ghostty(&self) -> String {
+        let file = self.computer(&[]).config.join("ghostty/config");
+        fs::read_to_string(file).unwrap()
+    }
+
+    fn with_ghostty(self) -> Self {
+        let system = self.computer(&["ghostty"]);
+        system::write(&system.config.join("ghostty/config"), MINE).unwrap();
+        self
     }
 
     fn open(&self, width: f32) -> Harness<'static, Window> {
@@ -90,6 +109,15 @@ impl Desk {
 
 fn click(h: &mut Harness<'_, Window>, label: &str) {
     h.get_by_label(label).click();
+    h.run();
+}
+
+/// Waits until every app's settings are changed.
+fn settled(h: &mut Harness<'_, Window>) {
+    while h.state().keeper.is_busy() {
+        thread::sleep(Duration::from_millis(5));
+        h.step();
+    }
     h.run();
 }
 
@@ -313,7 +341,10 @@ fn what_an_app_changes_shows_and_is_never_undone() {
     assert_eq!(h.state().undo.len(), 1);
     desk.choose("Paint", "matcha");
     h.run();
-    assert_eq!(h.state().board.groups[0].wears.dark.id, "matcha");
+    assert_eq!(
+        h.state().board.groups[0].wears.as_ref().unwrap().dark.id,
+        "matcha"
+    );
     assert!(h.state().undo.is_empty());
     assert!(h.query_by_label("Undo").is_none());
 
@@ -377,10 +408,10 @@ fn a_narrow_window_has_rows_and_still_groups() {
 #[test]
 fn what_it_remembers_is_never_lost_to_damage() {
     let desk = Desk::new(&[]);
-    let file = desk.folder.path().join("config/hub.json");
+    let file = desk.computer(&[]).config.join("themespace/hub.json");
     drop(desk.window());
     fs::write(&file, "{ broken").unwrap();
-    assert!(Window::new(Desk::hub(&desk.folder, "Hub"), file.clone()).is_err());
+    assert!(Window::new(Desk::hub(&desk.folder, "Hub"), desk.computer(&[])).is_err());
     assert_eq!(fs::read_to_string(&file).unwrap(), "{ broken");
 }
 
@@ -595,6 +626,109 @@ fn a_second_hub_says_why_it_cannot_change_themes() {
     assert_eq!(desk.shows("Notes")[1], "dracula");
 }
 
+#[test]
+fn an_app_added_changes_only_once_a_theme_is_accepted() {
+    let desk = Desk::new(&[("Notes", "nord")]).with_ghostty();
+    let mut h = desk.open(1100.0);
+    click(&mut h, "Add apps");
+    assert!(says(&h, "Changes its theme in ~/.config/ghostty/config"));
+    click(&mut h, "Add Ghostty");
+    assert!(says(&h, "It keeps its own theme until you give it one."));
+    assert!(h.query_by_label("Add Ghostty").is_none());
+    settled(&mut h);
+    assert_eq!(desk.ghostty(), MINE);
+
+    click(&mut h, "Change Ghostty's theme");
+    search(&mut h, "dracula");
+    click(&mut h, "Dracula, light and dark mode");
+    assert!(says(&h, "Accept the change to Ghostty"));
+    settled(&mut h);
+    assert_eq!(desk.ghostty(), MINE);
+    click(&mut h, "Accept the change to Ghostty");
+    settled(&mut h);
+    assert!(
+        desk.ghostty()
+            .contains("theme = light:themespace-hub-light")
+    );
+
+    undo(&mut h);
+    settled(&mut h);
+    assert_eq!(desk.ghostty(), MINE);
+    undo(&mut h);
+    click(&mut h, "Apps");
+    assert!(says(&h, "Add Ghostty"));
+}
+
+#[test]
+fn an_added_app_follows_its_group_and_gets_its_own_theme_back() {
+    let mut desk = Desk::new(&[("Notes", "nord")]).with_ghostty();
+    let mut h = desk.open(1100.0);
+    click(&mut h, "Apps");
+    click(&mut h, "Add Ghostty");
+    click(&mut h, "Board");
+    // It has no theme to give, so it takes theirs though it was dropped on.
+    let to = over(&h, "Ghostty, on its own");
+    drag(&mut h, "Notes, on its own", to);
+    settled(&mut h);
+    assert_eq!(desk.wears("Notes"), "nord");
+    let theme = desk.computer(&[]).config;
+    let theme = theme.join("ghostty/themes/themespace-hub-dark");
+    let nord = fs::read_to_string(&theme).unwrap();
+    desk.choose("Notes", "dracula");
+    h.run();
+    settled(&mut h);
+    assert_ne!(fs::read_to_string(&theme).unwrap(), nord);
+
+    // It catches up with what changed while the hub was closed.
+    drop(h);
+    desk.choose("Notes", "nord");
+    let mut h = desk.open(1100.0);
+    settled(&mut h);
+    assert_eq!(fs::read_to_string(&theme).unwrap(), nord);
+
+    click(&mut h, "Ghostty, in Ghostty and Notes");
+    click(&mut h, "Use its own theme");
+    settled(&mut h);
+    assert_eq!(desk.ghostty(), MINE);
+    assert!(says(&h, "Ghostty, on its own") && !theme.exists());
+    undo(&mut h);
+    settled(&mut h);
+    assert_eq!(fs::read_to_string(&theme).unwrap(), nord);
+    click(&mut h, "Ghostty, in Ghostty and Notes");
+    click(&mut h, "Take off the hub");
+    settled(&mut h);
+    assert_eq!(desk.ghostty(), MINE);
+    assert!(!says(&h, "Ghostty, "));
+}
+
+#[test]
+fn one_that_cannot_be_changed_says_why_and_can_be_tried_again() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let system = desk.computer(&["code"]);
+    let stop = desk.folder.path().join("bin/code-fails");
+    fs::write(&stop, "").unwrap();
+    let mut h = desk.open(1100.0);
+    click(&mut h, "Apps");
+    click(&mut h, "Add VS Code");
+    click(&mut h, "Board");
+    click(&mut h, "VS Code, on its own");
+    click(&mut h, "Notes");
+    settled(&mut h);
+    assert!(says(&h, "Couldn't change VS Code.") && says(&h, "no luck"));
+    let settings = system.config.join("Code/User/settings.json");
+    assert!(!settings.exists());
+    fs::remove_file(stop).unwrap();
+    click(&mut h, "VS Code, in Notes and VS Code");
+    click(&mut h, "Try again");
+    settled(&mut h);
+    assert!(
+        fs::read_to_string(settings)
+            .unwrap()
+            .contains("ThemeSpace hub")
+    );
+    assert!(h.state().keeper.problems.is_empty());
+}
+
 /// `SHOTS=<folder> cargo test -p themespace-cli pictures -- --ignored`
 #[test]
 #[ignore = "makes pictures to look at"]
@@ -676,6 +810,66 @@ fn pictures() {
     click(&mut h, "Hide");
     click(&mut h, "Open Gruvbox, light and dark mode");
     save(&mut h, "theme-narrow");
+}
+
+/// `SHOTS=<folder> cargo test -p themespace-cli pictures -- --ignored`
+#[test]
+#[ignore = "makes pictures to look at"]
+fn apps_pictures() {
+    let out = PathBuf::from(std::env::var("SHOTS").unwrap());
+    let save = |h: &mut Harness<'static, Window>, name: &str| {
+        let picture = h.render().unwrap();
+        picture.save(out.join(format!("{name}.png"))).unwrap();
+    };
+    let desk = Desk::new(&[("Notes", "nord"), ("Paint", "orchid")]).with_ghostty();
+    desk.computer(&["code", "bat", "tmux", "zed"]);
+    save(
+        &mut Desk::new(&[]).with_ghostty().open(1100.0),
+        "apps-first",
+    );
+    let mut h = desk.open(1100.0);
+    click(&mut h, "Apps");
+    save(&mut h, "apps-found");
+    for name in ["Ghostty", "tmux", "VS Code"] {
+        click(&mut h, &format!("Add {name}"));
+    }
+    save(&mut h, "apps-added");
+    click(&mut h, "Board");
+    save(&mut h, "apps-board-own");
+    click(&mut h, "Ghostty, on its own");
+    click(&mut h, "tmux");
+    save(&mut h, "apps-own-group");
+    let stop = desk.folder.path().join("bin/code-fails");
+    fs::write(&stop, "").unwrap();
+    click(&mut h, "VS Code, on its own");
+    click(&mut h, "Notes");
+    settled(&mut h);
+    save(&mut h, "apps-problem");
+    click(&mut h, "VS Code, in Notes and VS Code");
+    save(&mut h, "apps-problem-menu");
+    h.key_press(Key::Escape);
+    h.run();
+    click(&mut h, "Themes");
+    save(&mut h, "apps-themes");
+    set_for(&mut h, "Ghostty and tmux");
+    save(&mut h, "apps-set");
+    search(&mut h, "dracula");
+    click(&mut h, "Dracula, light and dark mode");
+    save(&mut h, "apps-waiting");
+    click(&mut h, "Accept the change to Ghostty and tmux");
+    settled(&mut h);
+    click(&mut h, "Apps");
+    click(&mut h, "Details on VS Code");
+    save(&mut h, "apps-details-problem");
+    click(&mut h, "Details on Ghostty");
+    click(&mut h, "Dark hub");
+    save(&mut h, "apps-details-light");
+    fs::remove_file(&stop).unwrap();
+    drop(h);
+    let mut h = desk.open(400.0);
+    click(&mut h, "Apps");
+    click(&mut h, "Details on Ghostty");
+    save(&mut h, "apps-narrow");
 }
 
 fn themes_pictures(

@@ -2,8 +2,8 @@
 use std::collections::BTreeMap;
 
 use eframe::egui::{
-    CornerRadius, Id, Key as Press, Painter, Pos2, Rect, Response, Role, ScrollArea, Sense, Stroke,
-    StrokeKind, TextEdit, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Color32, CornerRadius, Id, Key as Press, Painter, Pos2, Rect, Response, Role, ScrollArea,
+    Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 use themespace::{Appearance, Color, Tab, Theme, hub::Pair, theme_link};
 use themespace_egui::color32;
@@ -189,11 +189,7 @@ impl Window {
     pub(super) fn themes(&mut self, ui: &mut Ui, look: &Look) -> Option<Act> {
         // Drawing only reads the rest.
         let mut library = std::mem::take(&mut self.library);
-        if library
-            .whose
-            .as_ref()
-            .is_none_or(|id| self.wears(id).is_none())
-        {
+        if library.whose.as_ref().is_none_or(|id| !self.is_item(id)) {
             // Someone more likely means an app than the hub.
             let itself = self.item_of(self.hub.program());
             let mut order = self.in_order();
@@ -225,7 +221,10 @@ impl Window {
     fn every(&self) -> Vec<&Theme> {
         let mut every = self.now.settings.search(Tab::All, "");
         let worn = self.shown.apps.iter().chain(&self.board.apps);
-        for theme in worn.flat_map(|app| [&app.wears.light, &app.wears.dark]) {
+        for theme in worn
+            .flat_map(|app| &app.wears)
+            .flat_map(|w| [&w.light, &w.dark])
+        {
             if !every.iter().any(|t| t.id == theme.id) {
                 every.push(theme);
             }
@@ -262,8 +261,8 @@ impl Window {
         {
             order.first = vec![pair.light.id, pair.dark.id];
         }
-        for app in &self.shown.apps {
-            for theme in [&app.wears.light, &app.wears.dark] {
+        for wears in self.shown.apps.iter().filter_map(|app| app.wears.as_ref()) {
+            for theme in [&wears.light, &wears.dark] {
                 *order.apps.entry(theme.id.clone()).or_default() += 1;
             }
         }
@@ -486,11 +485,14 @@ impl Window {
 
     /// What the chosen group wears now.
     fn status(&self, ui: &Ui, at: Rect, library: &Library, look: &Look) {
-        let Some((id, pair)) = library
-            .whose
-            .as_ref()
-            .and_then(|id| Some((id, self.wears(id)?)))
-        else {
+        let Some(id) = library.whose.as_ref() else {
+            return;
+        };
+        let Some(pair) = self.wears(id) else {
+            let has = if self.is_one(id) { "has" } else { "have" };
+            let text = format!("{} {has} {}", self.title(id), self.own(id));
+            let text = line(ui, &text, 14.0, true, look.ink, at.width());
+            write(ui.painter(), at.left_center(), text);
             return;
         };
         let does = match (self.changes.pairs.contains_key(id), self.is_one(id)) {
@@ -645,13 +647,11 @@ impl Window {
                 StrokeKind::Inside,
             );
         }
-        let Some(pair) = self.wears(id) else {
-            return response;
-        };
+        let pair = self.wears(id);
         let apps = self.apps_of(id);
         let tile = |x: f32, width: f32| {
             let area = Rect::from_min_size(pos2(x, body.top() + 6.0), vec2(width, 24.0));
-            look::tile(painter, area, &pair.light, &pair.dark);
+            look::worn(painter, area, pair.as_ref(), look);
             area
         };
         let face = |ui: &Ui, middle: Pos2, app: &str| {
@@ -660,7 +660,8 @@ impl Window {
                 let behind = Rect::from_center_size(middle, Vec2::splat(21.0));
                 painter.rect_filled(behind, 7, look.on_accent);
             }
-            letter(ui, painter, middle, 17.0, app, &pair, look.appearance);
+            let colors = look::face(pair.as_ref(), look.appearance, look);
+            letter(ui, painter, middle, 17.0, app, colors);
         };
         if group {
             let fit = ((at.width() - 8.0) / 42.0) as usize;
@@ -1015,7 +1016,8 @@ impl Window {
         for (i, app) in apps.iter().take(shown).enumerate() {
             let at = badge.left_center() + vec2(30.0 + i as f32 * 17.0, 0.0);
             painter.rect_filled(Rect::from_center_size(at, Vec2::splat(19.0)), 7, back);
-            letter(ui, &painter, at, 16.0, app, &pair, appearance);
+            let colors = look::face(Some(&pair), appearance, look);
+            letter(ui, &painter, at, 16.0, app, colors);
         }
         if more > 0 {
             let at = badge.left_center() + vec2(24.0 + shown as f32 * 17.0, 0.0);
@@ -1049,23 +1051,12 @@ pub fn letter(
     middle: Pos2,
     size: f32,
     app: &str,
-    pair: &Pair,
-    appearance: Appearance,
+    [ink, fill]: [Color32; 2],
 ) {
-    let theme = half(pair, appearance);
-    let colors = theme.colors(theme.nearest(appearance));
-    let c = colors.expect("a theme has the nearest");
     let at = Rect::from_center_size(middle, Vec2::splat(size));
-    painter.rect_filled(at, size * 0.3, color32(c.accent_fill));
+    painter.rect_filled(at, size * 0.3, fill);
     let first = app.chars().next().unwrap_or(' ').to_uppercase().to_string();
-    let first = line(
-        ui,
-        &first,
-        size * 0.62,
-        true,
-        color32(c.accent_foreground),
-        size,
-    );
+    let first = line(ui, &first, size * 0.62, true, ink, size);
     write_middle(painter, middle, first);
 }
 

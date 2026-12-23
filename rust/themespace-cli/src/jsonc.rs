@@ -110,6 +110,8 @@ impl Reader<'_> {
 
 struct Member {
     key: String,
+    /// Where it begins, with its name.
+    first: usize,
     start: usize,
     end: usize,
 }
@@ -130,6 +132,7 @@ fn members(text: &str) -> Result<(usize, Vec<Member>)> {
         if !comma {
             return fail();
         }
+        let first = r.at;
         let key = r.string()?;
         r.space()?;
         r.expect(":")?;
@@ -138,6 +141,7 @@ fn members(text: &str) -> Result<(usize, Vec<Member>)> {
         r.value()?;
         found.push(Member {
             key,
+            first,
             start,
             end: r.at,
         });
@@ -188,10 +192,70 @@ pub fn set(text: &str, values: &[(&str, Json)]) -> Result<String> {
     Ok(out)
 }
 
+/// Takes back what changed from `before` to `after`, in what the file is `now`. A
+/// value someone changed since stays.
+pub fn take_back(before: &str, after: &str, now: &str) -> Result<String> {
+    let blank = before.trim().is_empty();
+    let before = if blank { "{}" } else { before };
+    let (old, new) = (members(before)?.1, members(after)?.1);
+    let value = |text: &'_ str, list: &[Member], key: &str| {
+        let member = list.iter().rfind(|m| m.key == key)?;
+        Some(text[member.start..member.end].to_owned())
+    };
+    let mut out = now.to_owned();
+    for Member { key, .. } in &new {
+        let was = value(before, &old, key);
+        let given = value(after, &new, key);
+        let found = members(&out)?.1;
+        if was == given || value(&out, &found, key) != given {
+            continue;
+        }
+        let Some(at) = found.iter().rposition(|m| m.key == *key) else {
+            continue;
+        };
+        let member = &found[at];
+        if let Some(was) = was {
+            out.replace_range(member.start..member.end, &was);
+            continue;
+        }
+        // Without it, the commas around it are one too many.
+        let range = match (at.checked_sub(1), found.get(at + 1)) {
+            (_, Some(next)) => member.first..next.first,
+            (Some(last), None) => found[last].end..member.end,
+            (None, None) => member.first..member.end,
+        };
+        out.replace_range(range, "");
+    }
+    members(&out)?;
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::files::map;
+
+    #[test]
+    fn taking_back_leaves_what_someone_added_since() {
+        let theme = |text: &str| set(text, &[("theme", "hub".into()), ("follow", true.into())]);
+        for before in ["", "{}", "{ \"a\": 1, // one\n  \"theme\": \"old\"\n}\n"] {
+            let after = theme(before).unwrap();
+            let now = set_one(&after, "b", 2.to_string()).unwrap();
+            // As an editor would, at the end.
+            let now = now.trim_end().trim_end_matches('}').trim_end().to_owned();
+            let now = format!("{now},\n  \"c\": 3\n}}\n");
+            let back = take_back(before, &after, &now).unwrap();
+            assert!(!back.contains("hub") && !back.contains("follow"), "{back}");
+            assert!(back.contains("\"b\"") && back.contains("\"c\": 3"));
+            assert_eq!(back.contains("\"old\""), before.contains("old"));
+            assert_eq!(back.contains("// one"), before.contains("// one"));
+        }
+        // Someone chose another theme since.
+        let after = theme("{}").unwrap();
+        let now = set_one(&after, "theme", "mine").unwrap();
+        let back = take_back("{}", &after, &now).unwrap();
+        assert!(back.contains("mine") && !back.contains("follow"), "{back}");
+    }
 
     fn set_one(text: &str, key: &str, value: impl Into<Json>) -> Result<String> {
         set(text, &[(key, value.into())])

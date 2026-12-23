@@ -1,19 +1,24 @@
 //! The computer: where things are kept, and careful reading and writing.
 use std::{
-    env, fs,
+    env,
+    ffi::OsString,
+    fs,
     hash::{BuildHasher as _, Hasher as _, RandomState},
-    io::{self, Write as _},
+    io::{self, Seek as _, Write as _},
     path::{Path, PathBuf},
 };
 
 use themespace::Error;
 
+#[derive(Clone)]
 pub struct System {
     pub home: PathBuf,
     /// `~/.config`, or where someone moved it.
     pub config: PathBuf,
     /// `~/.local/state`, likewise.
     pub state: PathBuf,
+    /// Where programs are.
+    pub path: OsString,
 }
 
 /// A variable that's set to something.
@@ -30,6 +35,7 @@ impl System {
             config: variable("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")),
             state: variable("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state")),
             home,
+            path: env::var_os("PATH").unwrap_or_default(),
         })
     }
 
@@ -40,22 +46,22 @@ impl System {
     pub fn history(&self) -> PathBuf {
         self.state.join("themespace/history")
     }
-}
 
-/// The full path of a program, if it's installed.
-pub fn which(program: &str) -> Option<PathBuf> {
-    let endings: &[&str] = if cfg!(windows) {
-        &[".exe", ".cmd", ".bat"]
-    } else {
-        &[""]
-    };
-    env::split_paths(&env::var_os("PATH")?)
-        .filter(|folder| !folder.as_os_str().is_empty())
-        .flat_map(|folder| {
-            let named = |ending: &&str| folder.join(format!("{program}{ending}"));
-            endings.iter().map(named).collect::<Vec<_>>()
-        })
-        .find(|path| path.is_file())
+    /// The full path of a program, if it's installed.
+    pub fn which(&self, program: &str) -> Option<PathBuf> {
+        let endings: &[&str] = if cfg!(windows) {
+            &[".exe", ".cmd", ".bat"]
+        } else {
+            &[""]
+        };
+        env::split_paths(&self.path)
+            .filter(|folder| !folder.as_os_str().is_empty())
+            .flat_map(|folder| {
+                let named = |ending: &&str| folder.join(format!("{program}{ending}"));
+                endings.iter().map(named).collect::<Vec<_>>()
+            })
+            .find(|path| path.is_file())
+    }
 }
 
 /// What's in a file, or nothing if there's no such file.
@@ -87,9 +93,32 @@ fn target(path: &Path) -> PathBuf {
     }
 }
 
+/// An open Zed watches its settings file itself, so it would hear of the first new
+/// file put in its place and of nothing after that.
+fn is_watched_itself(path: &Path) -> bool {
+    path.ends_with("zed/settings.json")
+}
+
+/// Into the file that's there, or as it was if that fails.
+fn write_into(path: &Path, content: &str) -> io::Result<()> {
+    let before = fs::read(path)?;
+    let mut file = fs::OpenOptions::new().write(true).open(path)?;
+    let mut put = |content: &[u8]| {
+        file.rewind()?;
+        file.write_all(content)?;
+        file.set_len(content.len() as u64)
+    };
+    put(content.as_bytes()).inspect_err(|_| {
+        let _ = put(&before);
+    })
+}
+
 /// All or nothing, and with the permissions it had.
 pub fn write(path: &Path, content: &str) -> Result<(), Error> {
     let real = target(path);
+    if is_watched_itself(path) && write_into(&real, content).is_ok() {
+        return Ok(());
+    }
     let mut next = real.clone().into_os_string();
     next.push(format!(".{}.tmp", random()));
     let next = PathBuf::from(next);

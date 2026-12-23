@@ -1,7 +1,7 @@
 //! Everything in the folder at once, and moving any app: what the hub's window does.
 use super::*;
 
-/// Every app that shares its themes, and their groups.
+/// Every app that shares its themes or that the hub themes, and their groups.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Board {
     pub apps: Vec<BoardApp>,
@@ -10,12 +10,15 @@ pub struct Board {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BoardApp {
-    /// The path of its program, which tells it from the others.
+    /// The path of its program, or a short name for one the hub themes. It tells it
+    /// from the others.
     pub program: String,
     pub name: String,
+    /// Whether the hub changes its settings for it.
+    pub by_hub: bool,
     pub group: Option<String>,
-    /// What it wears, or puts on when it next opens.
-    pub wears: Pair,
+    /// What it wears, or puts on when it next opens. Nothing is its own theme.
+    pub wears: Option<Pair>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -23,13 +26,31 @@ pub struct BoardGroup {
     pub id: String,
     /// What someone called it, or nothing.
     pub name: String,
-    pub wears: Pair,
+    /// Nothing while every app in it has its own theme.
+    pub wears: Option<Pair>,
+}
+
+#[cfg(test)]
+impl BoardApp {
+    pub(super) fn dark(&self) -> &str {
+        self.wears.as_ref().map_or("", |pair| &pair.dark.id)
+    }
 }
 
 /// Something to change on the [`Board`]. What's gone by then is skipped.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
-    /// Puts one app in another's group, or starts one. It takes what they wear.
+    /// Adds an app the hub themes. It keeps its own theme until it's given one.
+    Add {
+        app: String,
+        name: String,
+    },
+    /// Takes off an app the hub themes.
+    Remove(String),
+    /// Gives an app the hub themes its own theme again, out of any group.
+    Own(String),
+    /// Puts one app in another's group, or starts one. It takes what they wear, or
+    /// they take what it wears if they have no theme.
     Group {
         app: String,
         with: String,
@@ -127,6 +148,7 @@ impl Shared {
                 Some(BoardApp {
                     program: program.clone(),
                     name: app.name.clone(),
+                    by_hub: app.by_hub,
                     group: group.map(|group| group.id.clone()),
                     wears,
                 })
@@ -138,12 +160,30 @@ impl Shared {
 
     pub(super) fn change(&mut self, change: &Change) {
         match change {
+            Change::Add { app, name } => self.add(app, name),
+            Change::Remove(app) => {
+                if self.is_by_hub(app) {
+                    self.put(app, None, None);
+                    self.apps.remove(app);
+                }
+            }
+            Change::Own(app) => {
+                if self.is_by_hub(app) {
+                    self.put(app, None, Some(&None));
+                }
+            }
             Change::Group { app, with } => {
                 if app == with || !self.apps.contains_key(app) {
                     return;
                 }
                 if let Some(group) = self.group_at(&At::App(with.clone())) {
-                    self.put(app, Some(group), None);
+                    self.put(app, Some(group.clone()), None);
+                    let wears = self.apps[app].wears.clone();
+                    if let Some(group) = self.groups.get_mut(&group)
+                        && group["wears"].is_null()
+                    {
+                        group["wears"] = wears;
+                    }
                 }
             }
             Change::Out(app) => self.put(app, None, None),
@@ -157,10 +197,15 @@ impl Shared {
             Change::Name { group, name } => self.call(group, name.trim()),
             Change::Wear(pairs) => {
                 for (id, pair) in pairs {
-                    self.dress(id, pair);
+                    self.dress(id, &Some(pair.clone()));
                 }
             }
             Change::Back(board) => {
+                self.apps
+                    .retain(|id, app| !app.by_hub || board.app(id).is_some());
+                for app in board.apps.iter().filter(|app| app.by_hub) {
+                    self.add(&app.program, &app.name);
+                }
                 for group in &board.groups {
                     if self.groups.contains_key(&group.id) {
                         self.call(&group.id, &group.name);
@@ -182,8 +227,23 @@ impl Shared {
         self.tidy();
     }
 
+    fn is_by_hub(&self, app: &str) -> bool {
+        self.apps.get(app).is_some_and(|app| app.by_hub)
+    }
+
+    fn add(&mut self, app: &str, name: &str) {
+        let new = || SharingApp {
+            name: name.to_owned(),
+            by_hub: true,
+            group: None,
+            wears: Value::Null,
+            rest: Map::new(),
+        };
+        self.apps.entry(app.to_owned()).or_insert_with(new);
+    }
+
     /// Moves an app. Without `wears`, it's what it wore in the group it leaves.
-    fn put(&mut self, program: &str, group: Option<String>, wears: Option<&Pair>) {
+    fn put(&mut self, program: &str, group: Option<String>, wears: Option<&Option<Pair>>) {
         let Some(app) = self.apps.get_mut(program) else {
             return;
         };
@@ -196,7 +256,7 @@ impl Shared {
     }
 
     /// Gives a group, or an app on its own, what to wear.
-    fn dress(&mut self, id: &str, pair: &Pair) {
+    fn dress(&mut self, id: &str, pair: &Option<Pair>) {
         if let Some(Value::Object(group)) = self.groups.get_mut(id) {
             group.insert("wears".to_owned(), write(pair));
         } else if let Some(app) = self.apps.get_mut(id).filter(|app| app.group.is_none()) {

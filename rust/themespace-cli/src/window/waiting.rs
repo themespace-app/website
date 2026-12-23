@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use eframe::egui::{Align2, Area, Context, Frame, Order, Rect, ScrollArea, Sense, Ui, vec2};
 use themespace::{
     Appearance, Mode, Settings, Theme,
-    hub::{Board, Change, Pair, Waiting},
+    hub::{Board, BoardApp, Change, Pair, Waiting},
 };
 
 use super::{
@@ -42,8 +42,8 @@ pub fn only(theme: &Theme) -> Option<Appearance> {
     }
 }
 
-/// What a group or an app on its own wears.
-fn worn(board: &Board, id: &str) -> Option<Pair> {
+/// What a group or an app on its own wears, if it's there.
+fn worn(board: &Board, id: &str) -> Option<Option<Pair>> {
     match board.group(id) {
         Some(group) => Some(group.wears.clone()),
         None => {
@@ -75,9 +75,30 @@ impl Window {
         ids
     }
 
-    /// What it wears now, saved or not.
+    /// What it wears now, saved or not, if not its own theme.
     pub(super) fn wears(&self, id: &str) -> Option<Pair> {
-        worn(&self.shown, id)
+        worn(&self.shown, id).flatten()
+    }
+
+    /// Whether it's a group or an app on its own.
+    pub(super) fn is_item(&self, id: &str) -> bool {
+        worn(&self.shown, id).is_some()
+    }
+
+    /// What to call the theme of something the hub hasn't given one.
+    pub(super) fn own(&self, id: &str) -> &'static str {
+        match self.board.group(id) {
+            Some(_) => "their own themes",
+            None => "its own theme",
+        }
+    }
+
+    /// The names of the apps in it that only change once it's accepted.
+    fn later(&self, id: &str) -> Vec<String> {
+        let within = |app: &&BoardApp| app.program == id || app.group.as_deref() == Some(id);
+        let apps = self.board.apps.iter().filter(within);
+        let apps = apps.filter(|app| app.by_hub);
+        apps.map(|app| app.name.clone()).collect()
     }
 
     /// What the hub wears: its own, what waits for it, or the theme it previews.
@@ -103,7 +124,9 @@ impl Window {
     /// that's gone, no longer does.
     pub(super) fn show_waiting(&mut self) {
         let board = &self.board;
-        let news = |id: &String, pair: &mut Pair| worn(board, id).is_some_and(|w| w != *pair);
+        let news = |id: &String, pair: &mut Pair| {
+            worn(board, id).is_some_and(|w| w.as_ref() != Some(&*pair))
+        };
         self.changes.pairs.retain(news);
         let pairs = self.changes.pairs.clone();
         let done = match (&mut self.changes.shown, pairs.is_empty()) {
@@ -130,11 +153,11 @@ impl Window {
         self.shown = self.board.clone();
         for (id, pair) in &self.changes.pairs {
             for group in self.shown.groups.iter_mut().filter(|g| g.id == *id) {
-                group.wears = pair.clone();
+                group.wears = Some(pair.clone());
             }
             for app in &mut self.shown.apps {
                 if app.program == *id || app.group.as_ref() == Some(id) {
-                    app.wears = pair.clone();
+                    app.wears = Some(pair.clone());
                 }
             }
         }
@@ -160,18 +183,23 @@ impl Window {
 
     /// Puts a theme on for both modes, or the one it has or someone chose.
     pub(super) fn put_on(&mut self, id: &str, theme: &Theme, mode: Option<Appearance>) {
-        let Some(wears) = self.wears(id) else {
+        if !self.is_item(id) {
             return;
-        };
+        }
         let mode = mode.or(only(theme));
-        let mut pair = wears.clone();
+        let wears = self.wears(id);
+        // The hub doesn't know what the other half was.
+        let mut pair = wears.clone().unwrap_or_else(|| Pair {
+            light: theme.clone(),
+            dark: theme.clone(),
+        });
         if mode != Some(Appearance::Dark) {
             pair.light = theme.clone();
         }
         if mode != Some(Appearance::Light) {
             pair.dark = theme.clone();
         }
-        if pair == wears {
+        if Some(&pair) == wears.as_ref() {
             let has = if self.is_one(id) { "has" } else { "have" };
             let (title, name) = (self.title(id), &theme.name);
             self.say(format!("{title} already {has} {name} on."), false);
@@ -219,7 +247,8 @@ impl Window {
         let said = match ids {
             [id] => {
                 let is = if self.is_one(id) { "is" } else { "are" };
-                let pair = worn(&self.board, id).map_or(String::new(), |p| p.name());
+                let pair = worn(&self.board, id).flatten();
+                let pair = pair.map_or(self.own(id).to_owned(), |pair| pair.name());
                 format!("{} {is} back in {pair}.", self.title(id))
             }
             _ => "Everything is back to how it was.".to_owned(),
@@ -359,7 +388,10 @@ impl Window {
             let (right, did) = answers(ui, row, "Reject all", "Accept all", "", look);
             act = did.map(|yes| answer(yes, ids.clone()));
             let text = format!("{} changes", ids.len());
-            let why = "Your apps show them, but they aren't saved.";
+            let why = match ids.iter().any(|id| !self.later(id).is_empty()) {
+                true => "They aren't saved. Some apps only change once accepted.",
+                false => "Your apps show them, but they aren't saved.",
+            };
             words(ui, fold.right() + 8.0, right, row, &text, why, look);
             if self.changes.folded {
                 return act;
@@ -387,18 +419,26 @@ impl Window {
                 act = act.take().or(did.map(|yes| answer(yes, vec![id.clone()])));
                 let mut left = row.left() + 14.0;
                 if width > 420.0 {
-                    let tile = |ui: &Ui, x: f32, pair: &Pair| {
+                    let tile = |ui: &Ui, x: f32, pair: Option<&Pair>| {
                         let at = eframe::egui::pos2(x, row.center().y - 16.0);
                         let at = Rect::from_min_size(at, vec2(52.0, 32.0));
-                        look::tile(ui.painter(), at, &pair.light, &pair.dark);
+                        look::worn(ui.painter(), at, pair, look);
                         at.right()
                     };
-                    left = tile(ui, left, &was) + 6.0;
+                    left = tile(ui, left, was.as_ref()) + 6.0;
                     let middle = eframe::egui::pos2(left + 7.0, row.center().y);
                     look::arrow(ui.painter(), middle, look.board);
-                    left = tile(ui, left + 20.0, now) + 12.0;
+                    left = tile(ui, left + 20.0, Some(now)) + 12.0;
                 }
-                let how = format!("{} to {}", was.name(), now.name());
+                let later = self.later(id);
+                let how = match (&later[..], was) {
+                    ([], Some(was)) => format!("{} to {}", was.name(), now.name()),
+                    (all, _) if all.len() == self.apps_of(id).len() => {
+                        format!("{}, once you accept it", now.name())
+                    }
+                    ([one], _) => format!("{}. {one} waits for Accept", now.name()),
+                    (all, _) => format!("{}. {} wait for Accept", now.name(), all.len()),
+                };
                 words(ui, left, right, row, &title, &how, look);
             }
         };

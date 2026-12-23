@@ -209,7 +209,8 @@ impl Window {
                 let start = row.right() - 12.0 - shown as f32 * 18.0;
                 for (i, app) in apps.iter().take(shown).enumerate() {
                     let at = pos2(start + 9.0 + i as f32 * 18.0, row.center().y);
-                    letter(ui, ui.painter(), at, 17.0, app, &pair, appearance);
+                    let colors = look::face(Some(&pair), appearance, look);
+                    letter(ui, ui.painter(), at, 17.0, app, colors);
                 }
                 let mut room = start - row.left() - 18.0;
                 if self.changes.pairs.contains_key(&id) {

@@ -43,7 +43,7 @@ impl Record {
     }
 }
 
-fn run(Command { run, why }: &Command) -> Result<(), Error> {
+pub fn run(Command { run, why }: &Command) -> Result<(), Error> {
     let [program, args @ ..] = &run[..] else {
         return Ok(());
     };
@@ -109,10 +109,6 @@ pub fn apply(s: &System, app: &App, theme: &Theme, mode: Mode, plan: &Plan) -> R
             after: change.content.clone(),
         });
     }
-    let clone = |c: &Command| Command {
-        run: c.run.clone(),
-        why: c.why.clone(),
-    };
     let record = Record {
         app: app.id.to_owned(),
         theme: theme.name.clone(),
@@ -121,7 +117,7 @@ pub fn apply(s: &System, app: &App, theme: &Theme, mode: Mode, plan: &Plan) -> R
             .strftime("%Y-%m-%dT%H:%M:%S.%3fZ")
             .to_string(),
         files,
-        undo: plan.undo.iter().map(clone).collect(),
+        undo: plan.undo.iter().map(Command::again).collect(),
     };
     let kept = keep(&s.history(), &record)?;
     let mut done = 0;

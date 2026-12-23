@@ -4,11 +4,7 @@ use eframe::egui::{
     PopupCloseBehavior, Pos2, Rect, RectAlign, Response, RichText, Role, ScrollArea, Sense,
     TextEdit, Ui, Vec2, WidgetInfo, WidgetText, pos2, text::TextWrapping, vec2,
 };
-use themespace::{
-    Appearance,
-    hub::{Board, BoardApp},
-};
-use themespace_egui::color32;
+use themespace::hub::{Board, BoardApp, Pair};
 
 use super::{
     Act, Look, Window,
@@ -84,15 +80,10 @@ fn draw_app(
     look: &Look,
 ) {
     let tile = Rect::from_min_size(cell.min + vec2(4.0, 9.0), vec2(102.0, 74.0));
-    look::tile(painter, tile, &app.wears.light, &app.wears.dark);
-    let theme = match look.appearance {
-        Appearance::Light => &app.wears.light,
-        Appearance::Dark => &app.wears.dark,
-    };
-    let colors = theme.colors(theme.nearest(look.appearance));
-    let c = colors.expect("a theme has the nearest");
+    look::worn(painter, tile, app.wears.as_ref(), look);
+    let [on_badge, fill] = look::face(app.wears.as_ref(), look.appearance, look);
     let badge = Rect::from_min_size(cell.min + vec2(4.0, 91.0), Vec2::splat(26.0));
-    painter.rect_filled(badge, 8, color32(c.accent_fill));
+    painter.rect_filled(badge, 8, fill);
     let letter = app
         .name
         .chars()
@@ -100,7 +91,7 @@ fn draw_app(
         .unwrap_or(' ')
         .to_uppercase()
         .to_string();
-    let letter = line(ui, &letter, 14.0, true, color32(c.accent_foreground), 26.0);
+    let letter = line(ui, &letter, 14.0, true, on_badge, 26.0);
     write_middle(painter, badge.center(), letter);
 
     let (ink, quiet) = match hot {
@@ -118,7 +109,7 @@ fn draw_app(
             return;
         }
         write(painter, left - vec2(0.0, 7.0), name);
-        let pair = app.wears.name();
+        let pair = look::pair_name(app.wears.as_ref());
         write(
             painter,
             left + vec2(0.0, 8.0),
@@ -142,6 +133,10 @@ fn draw_app(
     write(painter, left, name);
 }
 
+fn tab_name(wears: Option<&Pair>) -> String {
+    wears.map_or("No shared theme yet".to_owned(), Pair::name)
+}
+
 /// The name on a group. Without one it's what it wears. How wide it is.
 fn draw_tab(
     ui: &Ui,
@@ -162,7 +157,14 @@ fn draw_tab(
     let room = plate.width() - 26.0;
     let name = (!group.name.is_empty()).then(|| line(ui, &group.name, 13.0, true, ink, room * 0.6));
     let used = name.as_ref().map_or(0.0, |name| name.size().x + 8.0);
-    let wears = line(ui, &group.wears.name(), 13.0, false, quiet, room - used);
+    let wears = line(
+        ui,
+        &tab_name(group.wears.as_ref()),
+        13.0,
+        false,
+        quiet,
+        room - used,
+    );
     let size = vec2(used + wears.size().x + 24.0, PEG + 2.0);
     let tab = Rect::from_min_size(plate.min, size);
     let corners = CornerRadius {
@@ -225,6 +227,14 @@ impl Window {
         let tidy = Rect::from_min_size(header.right_top() + vec2(-98.0, 11.0), vec2(84.0, 32.0));
         if self.shown.apps.len() > 1 && ui.put(tidy, Button::new("Tidy up")).clicked() {
             act = Some(Act::Tidy);
+        }
+        let add = Rect::from_min_size(header.right_top() + vec2(-190.0, 11.0), vec2(84.0, 32.0));
+        let add = match self.shown.apps.len() {
+            0 | 1 => add.translate(vec2(92.0, 0.0)),
+            _ => add,
+        };
+        if !self.found.is_empty() && ui.put(add, Button::new("Add apps")).clicked() {
+            act = Some(Act::Apps);
         }
         let mut below = ui.new_child(eframe::egui::UiBuilder::new().max_rect(rest));
         let scroll = ScrollArea::vertical().auto_shrink(false);
@@ -417,6 +427,9 @@ impl Window {
                 painter.clone()
             };
             draw_app(ui, &painter, cell, app, !group, hot, look);
+            if self.keeper.problems.contains_key(&*app.program) {
+                look::flag(ui, &painter, cell.min + vec2(103.0, 12.0), look);
+            }
             let reach = if group { cell } else { body(plate) };
             let sense = Sense::click_and_drag();
             let response = ui.interact(reach, ui.scope_id().with(("app", &app.program)), sense);
@@ -425,6 +438,11 @@ impl Window {
                 false => format!("{}, on its own", app.name),
             };
             response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
+            if self.finding.as_ref() == Some(&app.program) {
+                self.finding = None;
+                response.request_focus();
+                response.scroll_to_me(None);
+            }
             if response.has_focus() {
                 look::focus(ui.painter(), reach.shrink(5.0), look);
             }
@@ -435,7 +453,7 @@ impl Window {
             }
             act = act.or(self.app_menu(&response, app, id));
             if !Popup::is_any_open(ui.ctx()) {
-                let wears = app.wears.name();
+                let wears = look::pair_name(app.wears.as_ref());
                 let how = match group {
                     true => "Drag it off to take it out of the group.",
                     false => "Drag it onto another app to group them.",
@@ -487,7 +505,7 @@ impl Window {
         let wears = self
             .shown
             .group(id)
-            .map_or(String::new(), |g| g.wears.name());
+            .map_or(String::new(), |g| tab_name(g.wears.as_ref()));
         menu(&response, &title, &wears, |ui| {
             if item(ui, "Change theme…".to_owned()) {
                 act = Some(Act::SetFor(id.to_owned()));
@@ -533,52 +551,76 @@ impl Window {
 
     fn app_menu(&self, response: &Response, app: &BoardApp, id: &str) -> Option<Act> {
         let mut act = None;
-        menu(response, &app.name, &app.wears.name(), |ui| {
-            if item(ui, "Change theme…".to_owned()) {
-                act = Some(Act::SetFor(id.to_owned()));
-            }
-            if app.group.is_some() {
-                if item(ui, "Take out of its group".to_owned()) {
-                    act = Some(Act::Out {
-                        app: app.program.clone(),
-                        at: None,
-                    });
+        menu(
+            response,
+            &app.name,
+            &look::pair_name(app.wears.as_ref()),
+            |ui| {
+                if let Some(problem) = self.keeper.problems.get(&*app.program) {
+                    ui.label(RichText::new(format!("Couldn't be changed. {problem}")).small());
+                    if item(ui, "Try again".to_owned()) {
+                        act = Some(Act::Again(app.program.clone()));
+                    }
                 }
-            } else {
-                act = act.take().or(self.nudge(ui, id));
-            }
-            let others = self.items().into_iter().filter(|(other, _)| other != id);
-            let mut others: Vec<_> = others
-                .filter_map(|(other, _)| {
-                    let with = match self.shown.group(&other) {
-                        Some(_) => self.shown.members(&other).next()?,
-                        None => self.shown.app(&other)?,
-                    };
-                    let title = match self.shown.group(&other) {
-                        Some(_) => self.shown.title(&other),
-                        None => with.name.clone(),
-                    };
-                    Some((title, with.program.clone()))
-                })
-                .collect();
-            others.sort_by_key(|(title, _)| title.to_lowercase());
-            if !others.is_empty() {
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new("Group with, and wear the theme of")
-                        .small()
-                        .weak(),
-                );
-            }
-            for (title, with) in others {
-                if item(ui, title) {
-                    act = Some(Act::Group {
-                        app: app.program.clone(),
-                        with,
-                    });
+                if item(ui, "Change theme…".to_owned()) {
+                    act = Some(Act::SetFor(id.to_owned()));
                 }
-            }
-        });
+                if app.group.is_some() {
+                    if item(ui, "Take out of its group".to_owned()) {
+                        act = Some(Act::Out {
+                            app: app.program.clone(),
+                            at: None,
+                        });
+                    }
+                } else {
+                    act = act.take().or(self.nudge(ui, id));
+                }
+                if app.by_hub {
+                    if app.wears.is_some() && item(ui, "Use its own theme".to_owned()) {
+                        act = Some(Act::Own(app.program.clone()));
+                    }
+                    if item(ui, "Take off the hub".to_owned()) {
+                        act = Some(Act::Remove(app.program.clone()));
+                    }
+                }
+                let others = self.items().into_iter().filter(|(other, _)| other != id);
+                let mut others: Vec<_> = others
+                    .filter_map(|(other, _)| {
+                        let with = match self.shown.group(&other) {
+                            Some(_) => self.shown.members(&other).next()?,
+                            None => self.shown.app(&other)?,
+                        };
+                        let title = match self.shown.group(&other) {
+                            Some(_) => self.shown.title(&other),
+                            None => with.name.clone(),
+                        };
+                        Some((title, with.program.clone(), with.wears.is_some()))
+                    })
+                    .collect();
+                others.sort_by_key(|(title, ..)| title.to_lowercase());
+                // One without a theme has none to give, so it takes this one's.
+                let (giving, taking): (Vec<_>, Vec<_>) = others
+                    .into_iter()
+                    .partition(|(.., wears)| *wears && app.wears.is_some());
+                for (label, others) in [
+                    ("Group with, and wear the theme of", giving),
+                    ("Group with", taking),
+                ] {
+                    if !others.is_empty() {
+                        ui.add_space(6.0);
+                        ui.label(RichText::new(label).small().weak());
+                    }
+                    for (title, with, _) in others {
+                        if item(ui, title) {
+                            act = Some(Act::Group {
+                                app: app.program.clone(),
+                                with,
+                            });
+                        }
+                    }
+                }
+            },
+        );
         act
     }
 
@@ -646,9 +688,19 @@ impl Window {
         look::outline(painter, middle - vec2(0.0, 90.0), look);
         let room = whole.width() - 40.0;
         let how: &[&str] = match room > 340.0 {
+            true if !self.found.is_empty() => &[
+                "Click Add apps, at the top, for the ones on this computer.",
+                "Apps made with ThemeSpace appear once you turn on",
+                "Share themes in their settings.",
+            ],
             true => &[
                 "In an app's own settings, open Other apps and",
                 "turn on Share themes. The app then appears here.",
+            ],
+            false if !self.found.is_empty() => &[
+                "Click Add apps, at the top. Apps made",
+                "with ThemeSpace appear once you turn",
+                "on Share themes in their settings.",
             ],
             false => &[
                 "In an app's own settings, open",

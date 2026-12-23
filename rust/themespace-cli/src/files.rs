@@ -3,8 +3,11 @@
 use serde::{Serialize, Serializer};
 use themespace::{Appearance, Color, Colors, Theme, slugify};
 
+use crate::apps::HUB;
+
 /// The website's generator, which some files name.
-const GENERATOR: &str = "0.1.0";
+pub const GENERATOR: &str = "0.1.0";
+pub const PUBLISHER: &str = "themespace-local";
 const ANSI: [&str; 8] = [
     "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
 ];
@@ -318,14 +321,33 @@ pub struct Extension {
 pub fn vscode(theme: &Theme) -> Extension {
     let slug = slugify(&theme.name);
     let modes = modes(theme);
-    let (publisher, version) = ("themespace-local", GENERATOR);
+    let (publisher, version) = (PUBLISHER, GENERATOR);
     let listed = modes.iter().map(|(mode, _)| {
         let mode_name = mode_name(*mode);
-        map! {
-            "label": format!("{} {mode_name}", theme.name),
-            "uiTheme": if *mode == Appearance::Dark { "vs-dark" } else { "vs" },
-            "path": format!("./themes/{slug}-{mode_name}.json"),
+        let mut listed = vec![
+            (
+                "label".to_owned(),
+                format!("{} {mode_name}", theme.name).into(),
+            ),
+            (
+                "uiTheme".to_owned(),
+                if *mode == Appearance::Dark {
+                    "vs-dark"
+                } else {
+                    "vs"
+                }
+                .into(),
+            ),
+            (
+                "path".to_owned(),
+                format!("./themes/{slug}-{mode_name}.json").into(),
+            ),
+        ];
+        // Reads it again when it changes.
+        if theme.name == HUB {
+            listed.push(("_watch".to_owned(), true.into()));
         }
+        Json::Map(listed)
     });
     let manifest = map! {
         "name": slug.as_str(),
@@ -400,6 +422,7 @@ fn vscode_colors(c: &Colors) -> Json {
                 "titleBar.activeBackground",
                 "titleBar.inactiveBackground",
                 "statusBar.background",
+                "statusBar.noFolderBackground",
                 "tab.inactiveBackground",
                 "editorGroupHeader.tabsBackground",
             ],

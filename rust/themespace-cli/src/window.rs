@@ -1,6 +1,8 @@
 //! The hub's window. What it does is in
 //! `specs/themespace-everywhere/slices/14-hub.md`.
+mod apps;
 mod board;
+mod keeper;
 mod look;
 mod places;
 mod theme_page;
@@ -24,8 +26,12 @@ use themespace::{
 };
 use themespace_egui::apply;
 
-use crate::system::{self, System};
+use crate::{
+    apps::App,
+    system::{self, System},
+};
 use board::Drag;
+use keeper::Keeper;
 use look::Look;
 use places::{Items, Places};
 use themes::Library;
@@ -35,7 +41,7 @@ use waiting::Changes;
 const LOOK: Duration = Duration::from_millis(500);
 const TOAST: Duration = Duration::from_secs(8);
 
-pub fn open(system: &System) -> Result<(), Error> {
+pub fn open(system: System) -> Result<(), Error> {
     let Some(folder) = Hub::folder() else {
         return Err(Error("The hub only works on Linux for now.".to_owned()));
     };
@@ -47,8 +53,7 @@ pub fn open(system: &System) -> Result<(), Error> {
             "The hub is a window, and there's no desktop here to show it.".to_owned(),
         ));
     }
-    let file = system.config.join("themespace/hub.json");
-    let window = Window::new(Hub::new(&folder, "Hub"), file)?;
+    let window = Window::new(Hub::new(&folder, "Hub"), system)?;
     let mut watcher = window.hub.clone();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -96,6 +101,7 @@ struct Saved {
 enum Page {
     Board,
     Themes,
+    Apps,
     Settings,
 }
 
@@ -140,6 +146,17 @@ enum Act {
     Reject(Vec<String>),
     /// The hub wears a theme, just to look.
     Preview(Option<Box<Theme>>),
+    /// Opens the Apps tab.
+    Apps,
+    /// One the hub can theme.
+    Add(&'static str),
+    Remove(String),
+    /// Gives one the hub themes its own theme again.
+    Own(String),
+    /// Tries to change one that failed again.
+    Again(String),
+    /// Finds an app on the Board.
+    Show(String),
     /// Opens Themes to pick one for a group or app.
     SetFor(String),
     /// Copies the text, and says what it was.
@@ -148,7 +165,15 @@ enum Act {
 
 pub struct Window {
     file: PathBuf,
+    system: System,
     hub: Hub,
+    keeper: Keeper,
+    /// Apps it could add.
+    found: Vec<&'static App>,
+    /// The app whose details are open.
+    opened: Option<String>,
+    /// The app to go to on the Board.
+    finding: Option<String>,
     now: Saved,
     kept: Option<Saved>,
     /// What's saved.
@@ -173,7 +198,8 @@ pub struct Window {
 }
 
 impl Window {
-    fn new(hub: Hub, file: PathBuf) -> Result<Self, Error> {
+    fn new(hub: Hub, system: System) -> Result<Self, Error> {
+        let file = system.config.join("themespace/hub.json");
         let kept: Option<Saved> = match system::read(&file)? {
             Some(text) => Some(serde_json::from_str(&text).map_err(|_| {
                 Error(format!(
@@ -190,7 +216,12 @@ impl Window {
         });
         let mut window = Self {
             file,
+            keeper: Keeper::new(system.clone()),
+            system,
             hub,
+            found: Vec::new(),
+            opened: None,
+            finding: None,
             now,
             kept,
             board: Board::default(),
@@ -210,7 +241,9 @@ impl Window {
         };
         // Opening the hub is what connects it.
         let done = window.hub.share(&mut window.now.settings);
-        window.took(done);
+        if window.took(done) {
+            window.keeper.catch_up(&window.system, &window.board);
+        }
         window.show_waiting();
         window.keep();
         Ok(window)
@@ -220,7 +253,13 @@ impl Window {
     fn took(&mut self, done: Result<Synced, Error>) -> bool {
         let board = done.and_then(|_| self.hub.board());
         self.problem = board.as_ref().err().map(Error::to_string);
-        board.map(|board| self.board = board).is_ok()
+        let Ok(board) = board else {
+            return false;
+        };
+        let before = std::mem::replace(&mut self.board, board);
+        self.keeper.keep_up(&before, &self.board);
+        self.find_apps();
+        true
     }
 
     fn keep(&mut self) {
@@ -342,6 +381,20 @@ impl Window {
                 self.toast = None;
                 return;
             }
+            Act::Apps => {
+                self.find_apps();
+                self.page = Page::Apps;
+                return;
+            }
+            Act::Again(app) => {
+                self.keeper.again(&app);
+                return;
+            }
+            Act::Show(app) => {
+                self.page = Page::Board;
+                self.finding = Some(app);
+                return;
+            }
             Act::SetFor(id) => {
                 self.page = Page::Themes;
                 self.library.set_for(id);
@@ -386,6 +439,42 @@ impl Window {
                 let itself = self.hub.program().to_owned();
                 self.changes.pairs.remove(&itself);
                 said = Some("The hub is back in its own colors.".to_owned());
+            }
+            Act::Add(id) => {
+                let Some(app) = keeper::known(id) else {
+                    return;
+                };
+                let (app, name) = (id.to_owned(), app.name.to_owned());
+                said = Some(format!(
+                    "{name} is on the Board. It keeps its own theme until you give it one."
+                ));
+                if !self.change(&Change::Add { app, name }) {
+                    return;
+                }
+            }
+            Act::Remove(app) => {
+                said = Some(match before.board.app(&app).map(|app| &app.wears) {
+                    Some(Some(_)) => {
+                        format!(
+                            "{} is off the hub, in its own theme.",
+                            name(&self.board, &app)
+                        )
+                    }
+                    _ => format!("{} is off the hub.", name(&self.board, &app)),
+                });
+                if !self.change(&Change::Remove(app)) {
+                    return;
+                }
+            }
+            Act::Own(app) => {
+                said = Some(format!(
+                    "{} is back in its own theme.",
+                    name(&self.board, &app)
+                ));
+                if !self.change(&Change::Own(app.clone())) {
+                    return;
+                }
+                self.changes.pairs.remove(&app);
             }
             Act::Move(item, at) => {
                 self.now.places.insert(item.clone(), at);
@@ -484,6 +573,7 @@ impl Window {
             match page {
                 Page::Board => look::board_icon(painter, icon, color),
                 Page::Themes => look::themes_icon(painter, icon, color),
+                Page::Apps => look::apps_icon(painter, icon, color),
                 Page::Settings => look::settings_icon(painter, icon, color, behind),
             }
             let text = look::line(ui, name, 12.0, true, color, width);
@@ -510,6 +600,16 @@ impl Window {
             }
             self.page = Page::Themes;
             self.library.settled();
+        }
+        if tab(
+            ui,
+            place(whole.top() + 116.0),
+            Page::Apps,
+            "Apps",
+            self.page,
+        ) {
+            self.find_apps();
+            self.page = Page::Apps;
         }
         if tab(
             ui,
@@ -601,8 +701,9 @@ impl Window {
             });
             let itself = self.board.app(self.hub.program());
             let own = look::own().id;
-            let changed = itself.filter(|app| app.wears.light.id != own || app.wears.dark.id != own);
-            if let Some(app) = changed {
+            let changed = itself.and_then(|app| Some((app, app.wears.as_ref()?)));
+            let changed = changed.filter(|(_, w)| w.light.id != own || w.dark.id != own);
+            if let Some((app, wears)) = changed {
                 ui.add_space(12.0);
                 card.show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -615,7 +716,7 @@ impl Window {
                         words(ui, text, 13.0, false, look.quiet);
                         return;
                     }
-                    words(ui, &app.wears.name(), 13.0, false, look.quiet);
+                    words(ui, &wears.name(), 13.0, false, look.quiet);
                     ui.add_space(6.0);
                     if ui.button("Use the hub's own colors").clicked() {
                         act = Some(Act::OwnLook);
@@ -655,7 +756,14 @@ impl Window {
                 ui.set_max_width((ctx.content_rect().width() - 130.0).min(520.0));
                 ui.horizontal(|ui| {
                     let words = |text: &str| egui::RichText::new(text).color(look.board).size(14.0);
-                    ui.label(words(text));
+                    // Room for Undo beside it.
+                    let most = ui.max_rect().width() - if undo { 50.0 } else { 0.0 };
+                    let whole = look::line(ui, text, 14.0, false, look.board, f32::INFINITY);
+                    let width = whole.size().x.min(most).ceil() + 2.0;
+                    ui.scope(|ui| {
+                        ui.set_max_width(width);
+                        ui.add(egui::Label::new(words(text)).wrap());
+                    });
                     let button = egui::Button::new(words("Undo").underline().strong()).frame(false);
                     if undo && ui.add(button).clicked() {
                         act = Some(Act::Undo);
@@ -669,6 +777,13 @@ impl Window {
     fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.hear();
+        for (id, error) in self.keeper.hear() {
+            let name = keeper::known(id).map_or(id, |app| app.name);
+            self.say(format!("Couldn't change {name}. {error}"), false);
+        }
+        if self.keeper.is_busy() {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
         let outfit = self.outfit();
         if self.dressed.as_ref() != Some(&outfit) {
             apply(&ctx, &outfit);
@@ -697,6 +812,7 @@ impl Window {
                 let did = match self.page {
                     Page::Board => self.pinboard(ui, &look),
                     Page::Themes => self.themes(ui, &look),
+                    Page::Apps => self.apps(ui, &look),
                     Page::Settings => self.settings(ui, &look),
                 };
                 act = act.take().or(did);

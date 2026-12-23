@@ -20,7 +20,10 @@ mod waiting;
 pub use board::{Board, BoardApp, BoardGroup, Change};
 pub use waiting::Waiting;
 
-use crate::{Added, Error, Settings, Theme, app_name, private_file};
+use crate::{
+    Added, Appearance, Error, Settings, Theme, app_name, colors::can_override, private_file,
+    slugify,
+};
 
 /// The newest file this can read.
 const VERSION: u32 = 1;
@@ -69,13 +72,17 @@ struct Shared {
     rest: Map<String, Value>,
 }
 
-/// An app that shares its themes.
+/// An app that shares its themes, or one the hub themes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct SharingApp {
     name: String,
+    /// It doesn't know this folder. The hub's window changes its settings.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    by_hub: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     group: Option<String>,
-    /// So another app can start a group with what this one wears.
+    /// So another app can start a group with what this one wears. Null is a theme of
+    /// its own, which only one the hub themes can have.
     #[serde(default)]
     wears: Value,
     #[serde(flatten)]
@@ -88,7 +95,9 @@ struct Group {
     /// What someone called it, if they did.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     name: String,
-    wears: Pair,
+    /// Nothing while every app in it has its own.
+    #[serde(default)]
+    wears: Option<Pair>,
     #[serde(flatten)]
     rest: Map<String, Value>,
 }
@@ -108,6 +117,31 @@ impl Pair {
             false => format!("{} / {}", self.light.name, self.dark.name),
         }
     }
+
+    /// One theme that looks like each of them in its mode, for an app that only
+    /// takes one.
+    pub fn as_one(&self, name: &str) -> Theme {
+        let palette = |theme: &Theme, appearance| {
+            let nearest = theme.nearest(appearance);
+            let colors = theme.colors(nearest).expect("a theme has the nearest");
+            let mut palette = theme.palette(nearest).expect("likewise").clone();
+            palette.foreground = colors.foreground;
+            palette.muted = colors.muted;
+            // Every one, so it doesn't matter what they were worked out from.
+            let rest = colors.iter().filter(|(name, _)| can_override(name));
+            palette.overrides = rest.collect();
+            Some(palette)
+        };
+        let mut one = self.dark.clone();
+        one.id = slugify(name);
+        name.clone_into(&mut one.name);
+        one.light = palette(&self.light, Appearance::Light);
+        one.dark = palette(&self.dark, Appearance::Dark);
+        one.default_appearance = Appearance::Dark;
+        // It's in the colors already.
+        one.style.contrast = 100.0;
+        one
+    }
 }
 
 /// Another app that shares its themes, or a group of them.
@@ -119,6 +153,8 @@ pub struct Place {
     pub apps: Vec<String>,
     /// Whether this app is in it too.
     pub joined: bool,
+    /// Whether there's a theme to take from it.
+    wears: bool,
     at: At,
 }
 
@@ -147,6 +183,9 @@ impl Place {
                 _ => "Change theme together with this app".to_owned(),
             },
             (At::App(_), _, true) => "Shares themes".to_owned(),
+            (_, _, false) if !self.wears => {
+                format!("Group to give {apps} this app's theme, and change theme together")
+            }
             (At::App(_), ..) => format!("Group to wear {apps}'s theme, and change theme together"),
             (At::Group(_), _, true) if named => format!("{apps} change theme together"),
             (At::Group(_), _, true) => "Change theme together".to_owned(),
@@ -520,6 +559,7 @@ impl Hub {
         let rest = file.apps.remove(&self.program).map(|this| this.rest);
         let this = SharingApp {
             name: self.name.clone(),
+            by_hub: false,
             group: seen.group.take(),
             wears: write(&wears),
             rest: rest.unwrap_or_default(),
@@ -558,7 +598,8 @@ fn worn(settings: &Settings) -> Pair {
 impl Shared {
     /// Forgets apps that are gone, and groups with fewer than two.
     fn tidy(&mut self) {
-        self.apps.retain(|program, _| Path::new(program).exists());
+        self.apps
+            .retain(|program, app| app.by_hub || Path::new(program).exists());
         let mut sizes = BTreeMap::new();
         for group in self.apps.values().filter_map(|app| app.group.clone()) {
             *sizes.entry(group).or_insert(0) += 1;
@@ -609,6 +650,10 @@ impl Shared {
                     name: String::new(),
                     apps: vec![app.name.clone()],
                     joined: false,
+                    wears: match &app.group {
+                        Some(id) => self.groups.get(id).is_some_and(|g| !g["wears"].is_null()),
+                        None => !app.wears.is_null(),
+                    },
                     at,
                 }),
             }
@@ -726,20 +771,21 @@ impl Shared {
             return false;
         };
         let mine = worn(settings);
-        if group.wears == mine {
+        if group.wears.as_ref() == Some(&mine) {
             return false;
         }
-        if mark(&group.wears) == seen.worn {
-            group.wears = mine;
+        let theirs = group.wears.take();
+        let Some(theirs) = theirs.filter(|theirs| mark(theirs) != seen.worn) else {
+            group.wears = Some(mine);
             self.groups.insert(id.clone(), write(&group));
             return false;
-        }
+        };
         if wore != seen.worn {
             seen.group = None;
             return true;
         }
-        settings.light = group.wears.light;
-        settings.dark = group.wears.dark;
+        settings.light = theirs.light;
+        settings.dark = theirs.dark;
         false
     }
 }
@@ -747,7 +793,7 @@ impl Shared {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Appearance, Color, Draft};
+    use crate::{Color, Draft};
 
     /// Apps in one folder, each with settings of its own.
     struct Desk(PathBuf);
@@ -852,6 +898,7 @@ mod tests {
             name: name.to_owned(),
             apps: vec![name.to_owned()],
             joined: false,
+            wears: true,
             at: At::App(program.to_str().unwrap().to_owned()),
         }
     }
@@ -1245,12 +1292,12 @@ mod tests {
         b.settings.choose("nord");
         b.sync();
         let before = hub.hub.board().unwrap();
-        assert_eq!(before.named("a").wears.dark.id, "dracula");
+        assert_eq!(before.named("a").dark(), "dracula");
 
         change(&mut hub, |board| group(board, "a", "b"));
         let grouped = hub.hub.board().unwrap();
         assert_eq!(grouped.groups.len(), 1);
-        assert_eq!(grouped.named("a").wears.dark.id, "nord");
+        assert_eq!(grouped.named("a").dark(), "nord");
         // Neither was open. Both follow when they are.
         a.sync();
         b.sync();
@@ -1283,7 +1330,7 @@ mod tests {
         });
         let board = hub.hub.board().unwrap();
         assert_eq!(board.named("c").group, None);
-        assert_eq!(board.named("c").wears.dark.id, "nord");
+        assert_eq!(board.named("c").dark(), "nord");
         c.sync();
         assert_eq!(c.wears(), ["nord"; 2]);
 
@@ -1295,6 +1342,106 @@ mod tests {
         assert_eq!(b.wears(), ["nord"; 2]);
         change(&mut hub, |_| Change::Back(whole.clone()));
         assert_eq!(hub.hub.board().unwrap(), whole);
+    }
+
+    #[test]
+    fn an_app_the_hub_themes_starts_with_its_own() {
+        let desk = Desk::new("by-hub");
+        let [mut hub, mut a] = ["hub", "a"].map(|name| desk.sharing(name));
+        a.settings.choose("nord");
+        a.sync();
+        let add = |id: &str| Change::Add {
+            app: id.to_owned(),
+            name: id.to_uppercase(),
+        };
+        change(&mut hub, |_| add("term"));
+        change(&mut hub, |_| add("edit"));
+        let board = hub.hub.board().unwrap();
+        assert!(board.named("TERM").by_hub && board.named("TERM").wears.is_none());
+
+        // Two without a theme make a group without one.
+        change(&mut hub, |board| group(board, "TERM", "EDIT"));
+        let bare = hub.hub.board().unwrap();
+        assert_eq!(bare.groups[0].wears, None);
+        // The first one with a theme gives it to them, though it was dropped on them.
+        change(&mut hub, |board| group(board, "a", "TERM"));
+        let board = hub.hub.board().unwrap();
+        assert_eq!(board.named("TERM").dark(), "nord");
+        a.sync();
+        assert_eq!(a.wears(), ["nord"; 2]);
+        a.settings.choose("dracula");
+        a.sync();
+        assert_eq!(hub.hub.board().unwrap().named("EDIT").dark(), "dracula");
+
+        // Its own theme again, on its own.
+        change(&mut hub, |_| Change::Own("term".to_owned()));
+        let board = hub.hub.board().unwrap();
+        assert_eq!(board.named("TERM").group, None);
+        assert_eq!(board.named("TERM").wears, None);
+        change(&mut hub, |_| Change::Remove("term".to_owned()));
+        assert_eq!(hub.hub.board().unwrap().apps.len(), 3);
+        // Only the hub's can be taken off, or be given no theme.
+        let program = |board: &Board| board.named("a").program.clone();
+        let before = hub.hub.board().unwrap();
+        change(&mut hub, |board| Change::Remove(program(board)));
+        change(&mut hub, |board| Change::Own(program(board)));
+        assert_eq!(hub.hub.board().unwrap(), before);
+
+        change(&mut hub, |_| Change::Back(bare.clone()));
+        assert_eq!(hub.hub.board().unwrap(), bare);
+        a.sync();
+        assert_eq!(a.wears(), ["nord"; 2]);
+        change(&mut hub, |_| Change::Back(before.clone()));
+        assert_eq!(hub.hub.board().unwrap(), before);
+    }
+
+    #[test]
+    fn two_themes_as_one_keep_every_color() {
+        let find = |id: &str| Theme::by_id(id).unwrap().clone();
+        let mut light = find("gruvbox");
+        light.style.contrast = 130.0;
+        let pair = Pair {
+            light,
+            dark: find("argonaut"),
+        };
+        let one = pair.as_one("My hub");
+        assert_eq!((&*one.id, &*one.name), ("my-hub", "My hub"));
+        let of = |theme: &Theme, appearance| theme.colors(appearance).unwrap();
+        assert_eq!(
+            of(&one, Appearance::Light),
+            of(&pair.light, Appearance::Light)
+        );
+        assert_eq!(of(&one, Appearance::Dark), of(&pair.dark, Appearance::Dark));
+        // One without a light side wears its dark one there too.
+        let dark = Pair {
+            light: pair.dark.clone(),
+            ..pair
+        };
+        let one = dark.as_one("My hub");
+        assert_eq!(
+            of(&one, Appearance::Light),
+            of(&dark.dark, Appearance::Dark)
+        );
+    }
+
+    #[test]
+    fn an_app_can_join_one_that_has_no_theme_yet() {
+        let desk = Desk::new("join-by-hub");
+        let [mut hub, mut a] = ["hub", "a"].map(|name| desk.sharing(name));
+        a.settings.choose("nord");
+        a.sync();
+        change(&mut hub, |_| Change::Add {
+            app: "term".to_owned(),
+            name: "Term".to_owned(),
+        });
+        a.sync();
+        let places = a.hub.places().to_vec();
+        let term = places.iter().find(|place| place.name == "Term").unwrap();
+        let about = term.about(false);
+        assert!(about.contains("this app's theme"), "{about}");
+        a.hub.join(&mut a.settings, term).unwrap();
+        assert_eq!(a.wears(), ["nord"; 2]);
+        assert_eq!(hub.hub.board().unwrap().named("Term").dark(), "nord");
     }
 
     /// The pair an app or group would get, both halves the same.
@@ -1440,7 +1587,7 @@ mod tests {
         a.settings.choose("dracula");
         a.sync();
         assert_eq!(a.wears(), ["dracula"; 2]);
-        assert_eq!(hub.hub.board().unwrap().named("a").wears.dark.id, "dracula");
+        assert_eq!(hub.hub.board().unwrap().named("a").dark(), "dracula");
     }
 
     #[test]

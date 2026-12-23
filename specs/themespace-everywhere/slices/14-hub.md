@@ -92,7 +92,7 @@ made or read. A developer leaves it out with `hub = None`.
 
 ## Next: a window
 
-Decided 2026-12-22. The groups and the window's Board, Themes and
+Decided 2026-12-22. The groups and the window's Board, Themes, Apps and
 Settings are built.
 
 - **Dragging one app onto another makes a group**, as with folders on a phone. There can be
@@ -185,8 +185,39 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 
 ## Apps we don't make
 
-The hub uses the same code as `themespace apply` for the apps that command themes. VS Code gets
-one extension, "ThemeSpace", chosen once, whose colors follow the hub.
+Ghostty, VS Code, Zed, bat and tmux know nothing of the hub, so the hub changes their settings
+for them, with the same code as `themespace apply`. Built as **Add apps**.
+
+- **The Apps tab** lists what `themespace apps` finds that isn't on the Board, with the file it
+  would change, and **Add**. Below that is everything on the Board. **Add apps** on the Board
+  opens it.
+- **Adding changes nothing in the app.** It's then a piece like any other, wearing its own theme,
+  which the hub doesn't know and draws in gray. The first theme it's given changes its settings.
+- An app with its own theme takes the other's when they're grouped, whichever was dropped. Two
+  of them make a group that has none until it's given one.
+- **Only what's accepted is written.** A waiting change shows on the piece but not in the app,
+  since a crashed hub couldn't take it back. The bar says so.
+- **Use its own theme** and **Take off the hub** both give the app its settings back, as they
+  were before the hub. If someone changed the file since, only the lines the hub wrote go back.
+  If those were changed too, the file is left alone.
+- The hub writes when the Board changes and when it opens. While it's closed, these apps keep
+  what they have, even if their group changes theme in another app, and catch up when it opens.
+- What each app had is in `$XDG_STATE_HOME/themespace/hub/`, one private file per app, apart
+  from the history of `themespace apply`. `themespace undo` never touches it.
+- If one can't be changed, its piece says so with why and **Try again**. The Board keeps what
+  was asked, and the app keeps what it had.
+
+| App | What changes | When it shows |
+|---|---|---|
+| Ghostty | Its `theme` line, and theme files | At once. Each open one is asked over D-Bus, also one started from a terminal, and never by a signal, which would end an old one |
+| VS Code | Three settings, and one extension, "ThemeSpace hub", installed the first time | At once. The extension's themes are marked `_watch`, so VS Code reads them again when they change |
+| Zed | `theme` in its settings, and theme files | At once. An open Zed watches the settings file itself, so it's written into and never replaced |
+| bat | Three lines, and theme files. `bat cache --build` runs | The next time it runs |
+| tmux | One line, and a theme file | At once in a running tmux. Its own look comes back by unsetting what the theme set and reading its settings again |
+
+A pair can be two different themes. tmux can't tell light from dark, so it wears the pair's dark
+one, or the only one a theme has.
+
 
 ## Account
 
@@ -196,17 +227,15 @@ Themes go up as private.
 ## In order, each usable by itself
 
 1. Linux: the folder, shared themes and groups between egui and GPUI apps (built), then the
-   window (the Board and Themes are built)
+   window (the Board, Themes and Add apps are built)
 2. The Companion: Try in, and Save to hub
-3. VS Code, then Ghostty, Zed, bat and tmux
+3. VS Code, Ghostty, Zed, bat and tmux (built, with Add apps)
 4. The account
 5. Tauri and Electron
 6. Windows and macOS
 
 ## To find out first
 
-- Whether a VS Code extension can rewrite its own theme file and have it reloaded. The
-  fallback is writing colors to the person's settings, which clutters them.
 - Whether Chrome and Firefox from Flatpak or Snap can start a program outside themselves.
 - How GPUI and egui apps are told to come to the front when a theme arrives.
 - Which Flatpak permission lets an app read the folder, and how to tell that a program in

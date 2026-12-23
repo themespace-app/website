@@ -12,7 +12,7 @@ use zip::{ZipWriter, write::SimpleFileOptions};
 use crate::{
     files::{self, File, Json, map, mode_name},
     jsonc,
-    system::{System, read, variable, which},
+    system::{System, read, variable},
 };
 
 /// `why` is one line saying what the change does, shown before applying.
@@ -26,6 +26,18 @@ pub struct Change {
 pub struct Command {
     pub run: Vec<PathBuf>,
     pub why: String,
+}
+
+/// The one the hub gives an app, in place of any theme's own name.
+pub const HUB: &str = "ThemeSpace hub";
+
+impl Command {
+    pub fn again(&self) -> Self {
+        Self {
+            run: self.run.clone(),
+            why: self.why.clone(),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -44,6 +56,10 @@ pub struct App {
     pub id: &'static str,
     pub name: &'static str,
     pub found: fn(&System) -> bool,
+    /// The settings file it changes.
+    pub file: fn(&System) -> PathBuf,
+    /// What else the hub should say it does there.
+    pub also: &'static str,
     /// The folder is a temporary one, for the package.
     pub plan: fn(&System, &Theme, Mode, &Path) -> Result<Plan, Error>,
 }
@@ -52,33 +68,45 @@ pub const APPS: [App; 5] = [
     App {
         id: "ghostty",
         name: "Ghostty",
-        found: |s| which("ghostty").is_some() || s.config.join("ghostty").exists(),
+        found: |s| s.which("ghostty").is_some() || s.config.join("ghostty").exists(),
+        file: ghostty_file,
+        also: "",
         plan: ghostty,
     },
     App {
         id: "vscode",
         name: "VS Code",
-        found: |_| which("code").is_some(),
+        found: |s| s.which("code").is_some(),
+        file: vscode_file,
+        also: "Installs one extension, called ThemeSpace hub.",
         plan: vscode,
     },
     App {
         id: "zed",
         name: "Zed",
         found: |s| {
-            s.config.join("zed").exists() || which("zed").is_some() || which("zeditor").is_some()
+            s.config.join("zed").exists()
+                || s.which("zed").is_some()
+                || s.which("zeditor").is_some()
         },
+        file: |s| s.config.join("zed/settings.json"),
+        also: "",
         plan: zed,
     },
     App {
         id: "bat",
         name: "bat",
-        found: |_| which("bat").is_some(),
+        found: |s| s.which("bat").is_some(),
+        file: |s| bat_files(s).1,
+        also: "Shows from the next time it runs.",
         plan: bat,
     },
     App {
         id: "tmux",
         name: "tmux",
-        found: |_| which("tmux").is_some(),
+        found: |s| s.which("tmux").is_some(),
+        file: tmux_file,
+        also: "It can't tell light from dark, so it always wears the dark one.",
         plan: tmux,
     },
 ];
@@ -130,11 +158,16 @@ fn first_of(paths: [PathBuf; 2], otherwise: &Path) -> PathBuf {
     found.unwrap_or_else(|| otherwise.to_owned())
 }
 
-fn ghostty(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
+fn ghostty_file(s: &System) -> PathBuf {
     let folder = s.config.join("ghostty");
     // Ghostty reads both when both exist, and the newer name last.
     let newer = folder.join("config.ghostty");
-    let path = first_of([newer.clone(), folder.join("config")], &newer);
+    first_of([newer.clone(), folder.join("config")], &newer)
+}
+
+fn ghostty(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
+    let folder = s.config.join("ghostty");
+    let path = ghostty_file(s);
     let slug = slugify(&theme.name);
     let value = match single(mode) {
         Some(one) => format!("{slug}-{}", mode_name(one)),
@@ -206,7 +239,7 @@ fn follows_computer(settings: &str) -> bool {
         .any(|value| value.trim_start().starts_with("true"))
 }
 
-fn vscode(s: &System, theme: &Theme, mode: Mode, temporary: &Path) -> Result<Plan, Error> {
+fn vscode_file(s: &System) -> PathBuf {
     let folder = if cfg!(target_os = "macos") {
         s.home.join("Library/Application Support/Code")
     } else if cfg!(windows) {
@@ -216,9 +249,24 @@ fn vscode(s: &System, theme: &Theme, mode: Mode, temporary: &Path) -> Result<Pla
     } else {
         s.config.join("Code")
     };
-    let path = folder.join("User").join("settings.json");
-    let code =
-        which("code").ok_or_else(|| Error("The code command isn't installed.".to_owned()))?;
+    folder.join("User").join("settings.json")
+}
+
+/// Where the hub's extension is, while it's installed. VS Code leaves the folder
+/// behind when it removes one, so only its list tells.
+pub fn hub_extension(s: &System) -> Option<PathBuf> {
+    let folder = s.home.join(".vscode/extensions");
+    let name = format!("{}.{}-{}", files::PUBLISHER, slugify(HUB), files::GENERATOR);
+    let list = read(&folder.join("extensions.json")).ok()??;
+    let path = folder.join(&name);
+    (list.contains(&name) && path.exists()).then_some(path)
+}
+
+fn vscode(s: &System, theme: &Theme, mode: Mode, temporary: &Path) -> Result<Plan, Error> {
+    let path = vscode_file(s);
+    let code = s
+        .which("code")
+        .ok_or_else(|| Error("The code command isn't installed.".to_owned()))?;
     let slug = slugify(&theme.name);
     let package = temporary.join(format!("{slug}.vsix"));
     let text = read(&path)?.unwrap_or_default();
@@ -249,12 +297,29 @@ fn vscode(s: &System, theme: &Theme, mode: Mode, temporary: &Path) -> Result<Pla
         "install the theme",
     );
     install.run.push("--force".into());
+    let mut changes = vec![Change {
+        content: jsonc::set(&text, &values)?,
+        path,
+        why: format!("Set the color theme to {}", theme.name),
+    }];
+    // VS Code reads the hub's again when they change, so once is enough.
+    if let Some(installed) = hub_extension(s).filter(|_| theme.name == HUB) {
+        changes.extend(extension.themes.into_iter().map(|file| Change {
+            path: installed.join(file.path),
+            content: file.content,
+            why: "Change the colors".to_owned(),
+        }));
+        return Ok(Plan {
+            changes,
+            undo: vec![command(
+                ["--uninstall-extension".into(), identity.into()],
+                "remove the theme",
+            )],
+            ..Plan::default()
+        });
+    }
     Ok(Plan {
-        changes: vec![Change {
-            content: jsonc::set(&text, &values)?,
-            path,
-            why: format!("Set the color theme to {}", theme.name),
-        }],
+        changes,
         undo: vec![command(
             ["--uninstall-extension".into(), identity.into()],
             "remove the theme",
@@ -302,10 +367,18 @@ fn vsix(theme: &Theme, extension: files::Extension) -> Vec<u8> {
     zip.finish().expect("it's in memory").into_inner()
 }
 
-fn bat(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
+/// Its folder, and its settings.
+fn bat_files(s: &System) -> (PathBuf, PathBuf) {
     let folder = variable("BAT_CONFIG_DIR").unwrap_or_else(|| s.config.join("bat"));
-    let path = variable("BAT_CONFIG_PATH").unwrap_or_else(|| folder.join("config"));
-    let program = which("bat").ok_or_else(|| Error("bat isn't installed.".to_owned()))?;
+    let file = variable("BAT_CONFIG_PATH").unwrap_or_else(|| folder.join("config"));
+    (folder, file)
+}
+
+fn bat(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
+    let (folder, path) = bat_files(s);
+    let program = s
+        .which("bat")
+        .ok_or_else(|| Error("bat isn't installed.".to_owned()))?;
     let build = |why: &str| Command {
         run: vec![program.clone(), "cache".into(), "--build".into()],
         why: why.to_owned(),
@@ -349,10 +422,14 @@ fn bat(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     })
 }
 
+fn tmux_file(s: &System) -> PathBuf {
+    let usual = s.config.join("tmux/tmux.conf");
+    first_of([s.home.join(".tmux.conf"), usual.clone()], &usual)
+}
+
 fn tmux(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     let folder = s.config.join("tmux");
-    let usual = folder.join("tmux.conf");
-    let path = first_of([s.home.join(".tmux.conf"), usual.clone()], &usual);
+    let path = tmux_file(s);
     // tmux can't follow the system, so it gets the theme's own preference.
     let mode = single(mode).unwrap_or(theme.default_appearance());
     let colors = theme.colors(mode).ok_or_else(|| lacks(theme, mode))?;
@@ -426,6 +503,85 @@ pub fn mode_for(theme: &Theme, asked: Option<Mode>) -> Result<Mode, Error> {
             _ => Ok(mode),
         },
     }
+}
+
+/// How to make one that's open show it now, if it can be told to.
+pub fn reload(s: &System, app: &App, theme: Option<&Path>) -> Vec<Command> {
+    let runs = match (app.id, theme) {
+        ("ghostty", _) => ghosttys(s),
+        ("tmux", theme) => {
+            let words = match theme {
+                Some(theme) => vec!["source-file".into(), theme.to_owned()],
+                None => tmux_own(s),
+            };
+            let run = |tmux| std::iter::once(tmux).chain(words).collect();
+            s.which("tmux").map(run).into_iter().collect()
+        }
+        _ => Vec::new(),
+    };
+    let command = |run| Command {
+        run,
+        why: "show it now".to_owned(),
+    };
+    runs.into_iter().map(command).collect()
+}
+
+/// An open tmux keeps what a theme set, so this unsets it all and reads the
+/// person's own settings again.
+fn tmux_own(s: &System) -> Vec<PathBuf> {
+    let theme = &Theme::all()[0];
+    let mode = theme.default_appearance();
+    let file = theme.colors(mode).map(|c| files::tmux(theme, mode, &c));
+    let text = file.map(|file| file.content).unwrap_or_default();
+    let set = text.lines().filter_map(|line| line.strip_prefix("set -g "));
+    let names = set.filter_map(|rest| rest.split(' ').next());
+    let unset = |name| ["set", "-gu", name, ";"].map(PathBuf::from);
+    let mut words: Vec<_> = names.flat_map(unset).collect();
+    let own = tmux_file(s);
+    if own.exists() {
+        words.extend(["source-file".into(), own]);
+    }
+    words
+}
+
+/// Asks each open Ghostty, as one started from a terminal hasn't its name on the
+/// bus. Never a signal: a Ghostty from before it had one would end.
+fn ghosttys(s: &System) -> Vec<Vec<PathBuf>> {
+    let Some(busctl) = s.which("busctl") else {
+        return Vec::new();
+    };
+    let list = std::process::Command::new(&busctl)
+        .args(["--user", "list", "--unique", "--json=short"])
+        .output();
+    let list = list.map(|list| list.stdout).unwrap_or_default();
+    let list: Vec<serde_json::Value> = serde_json::from_slice(&list).unwrap_or_default();
+    let is_ghostty = |one: &&serde_json::Value| {
+        let process = one["process"].as_str();
+        process.is_some_and(|process| process.contains("ghostty"))
+    };
+    let ask = |name: &str| {
+        let words = [
+            "--user",
+            "--auto-start=no",
+            "--timeout=2",
+            "call",
+            name,
+            "/com/mitchellh/ghostty",
+            "org.gtk.Actions",
+            "Activate",
+            "sava{sv}",
+            "reload-config",
+            "0",
+            "0",
+        ];
+        let words = words.iter().map(PathBuf::from);
+        std::iter::once(busctl.clone()).chain(words).collect()
+    };
+    let names = list.iter().filter(is_ghostty);
+    names
+        .filter_map(|one| one["name"].as_str())
+        .map(ask)
+        .collect()
 }
 
 /// Puts the package where its command looks for it.

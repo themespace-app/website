@@ -1,0 +1,455 @@
+//! Keeps an app in the pair the hub gives it, and gives back what it had. It's one
+//! file per app, apart from the history of `themespace apply`.
+use std::{
+    fs,
+    io::Write as _,
+    path::{Path, PathBuf},
+};
+
+use serde::{Deserialize, Serialize};
+use themespace::{Error, Mode, hub::Pair};
+
+use crate::{
+    apps::{App, Command, HUB, hand_over, hub_extension, reload},
+    history::run,
+    jsonc,
+    system::{System, read, remove, write},
+};
+
+/// A file the hub changed.
+#[derive(Clone, Serialize, Deserialize)]
+struct Held {
+    path: PathBuf,
+    /// Without the hub. Nothing when there was no such file.
+    before: Option<String>,
+    /// Just before it was last written, in case that never happened.
+    was: Option<String>,
+    after: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Kept {
+    pair: Pair,
+    files: Vec<Held>,
+    undo: Vec<Command>,
+}
+
+impl Held {
+    /// What the file would be without the hub, whatever someone did to it since.
+    fn without(&self, now: Option<&str>) -> Option<String> {
+        let now = now?;
+        if now == self.after || Some(now) == self.was.as_deref() {
+            return self.before.clone();
+        }
+        let before = self.before.as_deref().unwrap_or_default();
+        let back = match self.path.extension().is_some_and(|e| e == "json") {
+            true => jsonc::take_back(before, &self.after, now).ok(),
+            false => put_back(before, &self.after, now),
+        };
+        let back = back.unwrap_or_else(|| now.to_owned());
+        // Nothing of anyone's is left in one the hub made.
+        let empty = matches!(back.trim(), "" | "{}");
+        (self.before.is_some() || !empty).then_some(back)
+    }
+}
+
+/// Takes back the lines that changed, if they're still there as they were written.
+fn put_back(before: &str, after: &str, now: &str) -> Option<String> {
+    let [before, after, now] = [before, after, now].map(|t| t.split('\n').collect::<Vec<_>>());
+    let same = |(a, b): &(&&str, &&str)| a == b;
+    let head = before.iter().zip(&after).take_while(same).count();
+    let (b, a) = (&before[head..], &after[head..]);
+    let tail = b.iter().rev().zip(a.iter().rev()).take_while(same).count();
+    let (b, a) = (&b[..b.len() - tail], &a[..a.len() - tail]);
+    if a.is_empty() {
+        return None;
+    }
+    let mut found = (0..now.len()).filter(|i| now[*i..].starts_with(a));
+    let at = found.next().filter(|_| found.next().is_none())?;
+    let lines = [&now[..at], b, &now[at + a.len()..]].concat();
+    Some(lines.join("\n"))
+}
+
+fn folder(s: &System) -> PathBuf {
+    s.state.join("themespace/hub")
+}
+
+fn file(s: &System, app: &App) -> PathBuf {
+    folder(s).join(format!("{}.json", app.id))
+}
+
+fn kept(s: &System, app: &App) -> Result<Option<Kept>, Error> {
+    let path = file(s, app);
+    let Some(text) = read(&path)? else {
+        return Ok(None);
+    };
+    let kept = serde_json::from_str(&text);
+    kept.map(Some).map_err(|_| {
+        Error(format!(
+            "What {} had before the hub is damaged: {}",
+            app.name,
+            path.display()
+        ))
+    })
+}
+
+/// Only for the person: settings can hold secrets.
+fn keep(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
+    let failed = |error: std::io::Error| {
+        Error(format!(
+            "Couldn't keep what was there, so nothing was changed: {error}."
+        ))
+    };
+    let text = serde_json::to_string(kept)
+        .map_err(|_| Error("One of those paths has letters it can't keep.".to_owned()))?;
+    let mut next = tempfile::NamedTempFile::new_in(folder(s)).map_err(failed)?;
+    next.write_all(text.as_bytes()).map_err(failed)?;
+    let done = next.persist(file(s, app));
+    done.map(drop).map_err(|error| failed(error.error))
+}
+
+fn put(path: &Path, text: Option<&str>) -> Result<(), Error> {
+    match text {
+        Some(text) => write(path, text),
+        None => remove(path),
+    }
+}
+
+/// Two hub windows never change one app at once.
+fn alone(s: &System) -> Result<fs::File, Error> {
+    let lock = || {
+        let mut make = fs::DirBuilder::new();
+        make.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut make, 0o700);
+        make.create(folder(s))?;
+        let file = fs::File::create(folder(s).join("lock"))?;
+        file.lock()?;
+        Ok(file)
+    };
+    lock().map_err(|error: std::io::Error| Error(format!("Couldn't start: {error}.")))
+}
+
+/// Whether the hub has changed this app's settings.
+pub fn is_kept(s: &System, app: &App) -> bool {
+    file(s, app).exists()
+}
+
+/// Makes an app wear a pair, or what it had before the hub. It does nothing when
+/// that's so already.
+pub fn follow(s: &System, app: &App, pair: Option<&Pair>) -> Result<(), Error> {
+    if pair.is_none() && !is_kept(s, app) {
+        return Ok(());
+    }
+    let _lock = alone(s)?;
+    let kept = kept(s, app)?;
+    match (pair, kept) {
+        (None, None) => Ok(()),
+        (Some(pair), Some(kept)) if kept.pair == *pair => Ok(()),
+        (Some(pair), kept) => dress(s, app, pair, kept),
+        (None, Some(kept)) => give_back(s, app, &kept),
+    }
+}
+
+fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), Error> {
+    let temporary = tempfile::Builder::new()
+        .prefix("themespace-")
+        .tempdir()
+        .map_err(|error| Error(format!("Couldn't make a temporary folder: {error}.")))?;
+    let plan = (app.plan)(s, &pair.as_one(HUB), Mode::System, temporary.path())?;
+    let mut files = Vec::new();
+    for change in &plan.changes {
+        let now = read(&change.path)?;
+        let held = last.iter().flat_map(|last| &last.files);
+        let held = held.into_iter().find(|held| held.path == change.path);
+        files.push(Held {
+            path: change.path.clone(),
+            before: match held {
+                Some(held) => held.without(now.as_deref()),
+                None => now.clone(),
+            },
+            was: now,
+            after: change.content.clone(),
+        });
+    }
+    let next = Kept {
+        pair: pair.clone(),
+        files,
+        undo: plan.undo.iter().map(Command::again).collect(),
+    };
+    keep(s, app, &next)?;
+    let changed = |held: &&Held| held.was.as_ref() != Some(&held.after);
+    let change = || {
+        for held in next.files.iter().filter(changed) {
+            write(&held.path, &held.after)?;
+        }
+        hand_over(&plan)?;
+        plan.after.iter().try_for_each(run)
+    };
+    if let Err(error) = change() {
+        for held in next.files.iter().filter(changed) {
+            put(&held.path, held.was.as_deref())?;
+        }
+        match &last {
+            Some(last) => keep(s, app, last)?,
+            None => remove(&file(s, app))?,
+        }
+        return Err(error);
+    }
+    show_now(s, app, plan.changes.first().map(|change| &*change.path));
+    Ok(())
+}
+
+fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
+    for held in kept.files.iter().rev() {
+        // One that isn't text any more is someone else's now.
+        let Ok(now) = read(&held.path) else {
+            continue;
+        };
+        let back = held.without(now.as_deref());
+        if back != now {
+            put(&held.path, back.as_deref())?;
+        }
+    }
+    // Someone may have removed the extension already.
+    if app.id != "vscode" || hub_extension(s).is_some() {
+        kept.undo.iter().try_for_each(run)?;
+    }
+    remove(&file(s, app))?;
+    show_now(s, app, None);
+    Ok(())
+}
+
+/// It isn't open, or can't be told: then it shows when it next starts.
+fn show_now(s: &System, app: &App, theme: Option<&Path>) {
+    for command in reload(s, app, theme) {
+        let _ = run(&command);
+    }
+}
+
+#[cfg(all(test, unix))]
+pub mod tests {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use themespace::Theme;
+
+    use super::*;
+    use crate::apps::APPS;
+
+    /// A computer of its own, whose programs only write down what they were asked.
+    pub fn computer(folder: &Path, programs: &[&str]) -> System {
+        let bin = folder.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let log = folder.join("ran");
+        for program in programs {
+            let path = bin.join(program);
+            let text = format!(
+                "#!/bin/sh\necho \"{program} $*\" >> '{}'\n[ ! -e '{}' ] || {{ echo no luck >&2; exit 1; }}\n",
+                log.display(),
+                bin.join(format!("{program}-fails")).display(),
+            );
+            fs::write(&path, text).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        System {
+            home: folder.join("home"),
+            config: folder.join("home/.config"),
+            state: folder.join("home/.local/state"),
+            path: bin.into(),
+        }
+    }
+
+    fn pair(light: &str, dark: &str) -> Pair {
+        let find = |id: &str| Theme::all().iter().find(|t| t.id == id).unwrap().clone();
+        Pair {
+            light: find(light),
+            dark: find(dark),
+        }
+    }
+
+    fn app(id: &str) -> &'static App {
+        APPS.iter().find(|app| app.id == id).unwrap()
+    }
+
+    /// Every file under a folder, but for what the hub keeps.
+    fn all(folder: &Path) -> Vec<(PathBuf, String)> {
+        let mut found = Vec::new();
+        for entry in fs::read_dir(folder).into_iter().flatten() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                found.extend(all(&path));
+            } else if !path.components().any(|c| c.as_os_str() == ".local") {
+                found.push((path.clone(), fs::read_to_string(&path).unwrap()));
+            }
+        }
+        found.sort();
+        found
+    }
+
+    const SETTINGS: [(&str, &str, &str); 3] = [
+        (
+            "ghostty",
+            "ghostty/config",
+            "font-size = 12\ntheme = mine\n",
+        ),
+        (
+            "zed",
+            "zed/settings.json",
+            "{\n  // mine\n  \"theme\": \"One\"\n}\n",
+        ),
+        ("tmux", "tmux/tmux.conf", "set -g mouse on\n"),
+    ];
+
+    #[test]
+    fn an_app_gets_every_byte_back_after_many_themes() {
+        for (id, file, text) in SETTINGS {
+            let folder = tempfile::tempdir().unwrap();
+            let s = computer(folder.path(), &["ghostty", "tmux", "busctl"]);
+            write(&s.config.join(file), text).unwrap();
+            let before = all(&s.home);
+            follow(&s, app(id), Some(&pair("nord", "dracula"))).unwrap();
+            let one = all(&s.home);
+            assert!(one.len() > before.len(), "{id}");
+            follow(&s, app(id), Some(&pair("gruvbox", "gruvbox"))).unwrap();
+            let two = all(&s.home);
+            // The same files, in other colors.
+            assert_eq!(one.len(), two.len(), "{id}");
+            assert_ne!(one, two, "{id}");
+            follow(&s, app(id), None).unwrap();
+            assert_eq!(all(&s.home), before, "{id}");
+            assert!(!is_kept(&s, app(id)));
+        }
+    }
+
+    #[test]
+    fn what_someone_changed_since_stays() {
+        for (id, file, text) in SETTINGS {
+            let folder = tempfile::tempdir().unwrap();
+            let s = computer(folder.path(), &["ghostty", "tmux"]);
+            let path = s.config.join(file);
+            write(&path, text).unwrap();
+            follow(&s, app(id), Some(&pair("nord", "nord"))).unwrap();
+            let edit = |text: &str| match id {
+                "zed" => text.replacen('{', "{\n  \"vim\": true,", 1),
+                _ => format!("# new\n{text}"),
+            };
+            let now = read(&path).unwrap().unwrap();
+            fs::write(&path, edit(&now)).unwrap();
+            // It isn't lost with the next theme either.
+            follow(&s, app(id), Some(&pair("dracula", "dracula"))).unwrap();
+            assert_eq!(read(&path).unwrap().unwrap(), edit(&now), "{id}");
+            follow(&s, app(id), None).unwrap();
+            assert_eq!(read(&path).unwrap().unwrap(), edit(text), "{id}");
+        }
+    }
+
+    #[test]
+    fn vs_code_installs_one_extension_and_then_only_its_colors_change() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["code"]);
+        let code = app("vscode");
+        follow(&s, code, Some(&pair("nord", "nord"))).unwrap();
+        // What the real one would have done.
+        let extensions = s.home.join(".vscode/extensions");
+        let name = "themespace-local.themespace-hub-0.1.0";
+        let themes = extensions.join(name).join("themes");
+        fs::create_dir_all(&themes).unwrap();
+        let list = extensions.join("extensions.json");
+        fs::write(&list, format!(r#"[{{"relativeLocation":"{name}"}}]"#)).unwrap();
+        follow(&s, code, Some(&pair("gruvbox", "dracula"))).unwrap();
+        let ran = || fs::read_to_string(folder.path().join("ran")).unwrap();
+        assert_eq!(ran().matches("--install-extension").count(), 1);
+        let dark = fs::read_to_string(themes.join("themespace-hub-dark.json")).unwrap();
+        let color = pair("dracula", "dracula").dark;
+        let color = color.palette(themespace::Appearance::Dark).unwrap();
+        assert!(dark.contains(&color.background.to_string()));
+        follow(&s, code, None).unwrap();
+        assert!(ran().ends_with("--uninstall-extension themespace-local.themespace-hub\n"));
+        assert_eq!(read(&(code.file)(&s)).unwrap(), None);
+        // It leaves the folder behind, and still has to install it again.
+        fs::write(&list, "[]").unwrap();
+        follow(&s, code, Some(&pair("nord", "nord"))).unwrap();
+        assert_eq!(ran().matches("--install-extension").count(), 2);
+    }
+
+    #[test]
+    fn zed_keeps_the_settings_file_it_watches() {
+        use std::os::unix::fs::MetadataExt as _;
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &[]);
+        let path = (app("zed").file)(&s);
+        write(&path, "{}").unwrap();
+        let watched = || fs::metadata(&path).unwrap().ino();
+        let before = watched();
+        follow(&s, app("zed"), Some(&pair("nord", "nord"))).unwrap();
+        assert!(read(&path).unwrap().unwrap().contains(HUB));
+        follow(&s, app("zed"), None).unwrap();
+        assert_eq!(read(&path).unwrap().unwrap(), "{}");
+        assert_eq!(watched(), before);
+    }
+
+    #[test]
+    fn an_open_tmux_lets_go_of_the_theme() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["tmux"]);
+        let own = (app("tmux").file)(&s);
+        write(&own, "set -g mouse on\n").unwrap();
+        follow(&s, app("tmux"), Some(&pair("nord", "nord"))).unwrap();
+        let theme = s.config.join("tmux/themes/themespace-hub-dark.conf");
+        let theme = read(&theme).unwrap().unwrap();
+        follow(&s, app("tmux"), None).unwrap();
+        let ran = fs::read_to_string(folder.path().join("ran")).unwrap();
+        let last = ran.lines().last().unwrap();
+        for line in theme.lines().filter(|line| line.starts_with("set")) {
+            let name = line.split(' ').nth(2).unwrap();
+            assert!(last.contains(&format!("set -gu {name} ;")), "{name}");
+        }
+        assert!(last.ends_with(&format!("; source-file {}", own.display())));
+    }
+
+    #[test]
+    fn every_open_ghostty_is_told() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["busctl"]);
+        let list = r#"[{"name":":1.4","process":"zed"},{"name":":1.7","process":"ghostty"},{"name":":1.9","process":"ghostty"}]"#;
+        let busctl = folder.path().join("bin/busctl");
+        let mut text = fs::read_to_string(&busctl).unwrap();
+        text.push_str(&format!("[ \"$2\" != list ] || echo '{list}'\n"));
+        fs::write(&busctl, text).unwrap();
+        follow(&s, app("ghostty"), Some(&pair("nord", "nord"))).unwrap();
+        let ran = fs::read_to_string(folder.path().join("ran")).unwrap();
+        let told: Vec<_> = ran
+            .lines()
+            .filter(|l| l.contains("reload-config"))
+            .collect();
+        assert_eq!(told.len(), 2, "{ran}");
+        assert!(told[0].contains(" :1.7 ") && told[1].contains(" :1.9 "));
+    }
+
+    #[test]
+    fn one_that_fails_keeps_what_it_had() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["code"]);
+        let settings = (app("vscode").file)(&s);
+        write(&settings, "{ \"a\": 1 }").unwrap();
+        let stop = folder.path().join("bin/code-fails");
+        fs::write(&stop, "").unwrap();
+        let error = follow(&s, app("vscode"), Some(&pair("nord", "nord"))).unwrap_err();
+        assert!(error.0.contains("no luck"), "{error}");
+        assert_eq!(read(&settings).unwrap().unwrap(), "{ \"a\": 1 }");
+        assert!(!is_kept(&s, app("vscode")));
+        fs::remove_file(stop).unwrap();
+        follow(&s, app("vscode"), Some(&pair("nord", "nord"))).unwrap();
+        assert!(read(&settings).unwrap().unwrap().contains(HUB));
+    }
+
+    #[test]
+    fn what_it_keeps_is_only_for_the_person() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["ghostty"]);
+        follow(&s, app("ghostty"), Some(&pair("nord", "nord"))).unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&file(&s, app("ghostty"))), 0o600);
+        assert_eq!(mode(&super::folder(&s)), 0o700);
+    }
+}

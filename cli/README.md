@@ -68,7 +68,14 @@ Drop one app on another and they change theme together from then on; drag it off
 it out. **Themes** holds every theme: put one on a group or app and it shows there at once,
 but it isn't saved until you accept it. Reject it, or close the hub, and the app goes back.
 **Preview** shows a theme on the hub alone. An app is there once someone turns on **Share themes** in its own appearance
-settings. The hub sends nothing anywhere, and no app needs it. It works on Linux only for
+settings.
+
+**Apps** adds Ghostty, VS Code, Zed, bat and tmux. Nothing changes in them until you give
+them a theme and accept it, and **Use its own theme** or **Take off the hub** puts their
+settings back as they were. They change only while the hub is open, and catch up when it
+opens. This is apart from `apply`: `undo` and `status` don't cover it.
+
+The hub sends nothing anywhere, and no app needs it. It works on Linux only for
 now, and needs a desktop.
 
 ## For programs

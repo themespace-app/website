@@ -268,6 +268,7 @@ function vscodeColors(c: Resolved) {
       "titleBar.activeBackground",
       "titleBar.inactiveBackground",
       "statusBar.background",
+      "statusBar.noFolderBackground",
       "tab.inactiveBackground",
       "editorGroupHeader.tabsBackground",
     ],
