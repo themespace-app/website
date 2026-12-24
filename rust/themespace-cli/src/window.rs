@@ -3,6 +3,7 @@
 mod account;
 mod apps;
 mod board;
+mod history;
 mod keeper;
 mod look;
 mod looks;
@@ -34,6 +35,7 @@ use crate::{
 };
 use account::Account;
 use board::Drag;
+use history::{History, Who};
 use keeper::Keeper;
 use look::Look;
 use looks::SavedLook;
@@ -110,6 +112,7 @@ enum Page {
     Themes,
     Apps,
     Looks,
+    History,
     Settings,
     Account,
 }
@@ -120,8 +123,10 @@ struct Before {
     board: Board,
     places: Places,
     looks: Vec<SavedLook>,
-    /// What waited, and was dropped by putting on a look.
+    /// What waited, and was dropped by putting on a look or going back.
     dropped: Pairs,
+    /// Whether the history has it.
+    listed: bool,
 }
 
 struct Toast {
@@ -179,6 +184,8 @@ enum Act {
     PutOnLook(usize),
     NameLook(usize, String),
     DeleteLook(usize),
+    /// To before something in the history, by where it is in the list.
+    GoBack(usize),
 }
 
 pub struct Window {
@@ -193,6 +200,7 @@ pub struct Window {
     /// The app to go to on the Board.
     finding: Option<String>,
     now: Saved,
+    history: History,
     kept: Option<Saved>,
     /// What's saved.
     board: Board,
@@ -239,6 +247,7 @@ impl Window {
             file,
             keeper: Keeper::new(system.clone()),
             account: Account::new(&system, server),
+            history: History::open(&system),
             system,
             hub,
             found: Vec::new(),
@@ -266,6 +275,7 @@ impl Window {
         let done = window.hub.share(&mut window.now.settings);
         if window.took(done) {
             window.keeper.catch_up(&window.system, &window.board);
+            window.list(Who::Closed, None);
         }
         window.show_waiting();
         window.keep();
@@ -287,6 +297,9 @@ impl Window {
     }
 
     fn keep(&mut self) {
+        if let Err(error) = self.history.keep() {
+            self.problem = Some(error.to_string());
+        }
         if self.kept.as_ref() == Some(&self.now) {
             return;
         }
@@ -318,6 +331,7 @@ impl Window {
             self.find_places(&before);
             self.give_way(&before);
         }
+        self.list(Who::App, None);
         self.show_waiting();
         self.account.heard(&self.now.settings);
         if left {
@@ -389,11 +403,14 @@ impl Window {
             places: self.now.places.clone(),
             looks: self.now.looks.clone(),
             dropped: Pairs::new(),
+            listed: false,
         };
         let name =
             |board: &Board, app: &str| board.app(app).map_or(String::new(), |a| a.name.clone());
         let mut first = None;
         let mut said = None;
+        // What the history says, when that isn't plain from the change.
+        let mut listed_as = None;
         match act {
             Act::PutOn { id, theme, mode } => {
                 if id == self.item_of(self.hub.program()) {
@@ -456,6 +473,7 @@ impl Window {
                 if self.change(&Change::Back(step.board.clone())) {
                     self.now.places = step.places;
                     self.now.looks = step.looks;
+                    self.history.take_back(step.listed, self.pieces());
                     self.naming_look = None;
                     for (id, pair) in step.dropped {
                         self.changes.pairs.entry(id).or_insert(pair);
@@ -587,6 +605,18 @@ impl Window {
                 };
                 before.dropped = dropped;
                 said = Some(self.put_on_said(i));
+                listed_as = Some(format!("{} was put on", self.now.looks[i].name));
+            }
+            Act::GoBack(i) => {
+                let Some((pieces, text)) = self.history.back(i) else {
+                    return;
+                };
+                let Some(dropped) = self.put_on_pieces(&pieces) else {
+                    return;
+                };
+                before.dropped = dropped;
+                said = Some(format!("{text}."));
+                listed_as = Some(text);
             }
             Act::NameLook(i, name) => {
                 let name = name.trim();
@@ -604,6 +634,7 @@ impl Window {
         self.find_places(&before.board);
         self.settle(first.as_deref());
         self.show_waiting();
+        before.listed = self.list(Who::Hub, listed_as);
         let as_it_was = before.board == self.board
             && before.places == self.now.places
             && before.looks == self.now.looks
@@ -641,6 +672,7 @@ impl Window {
                 Page::Themes => look::themes_icon(painter, icon, color),
                 Page::Apps => look::apps_icon(painter, icon, color),
                 Page::Looks => look::looks_icon(painter, icon, color),
+                Page::History => look::history_icon(painter, icon, color),
                 Page::Settings => look::settings_icon(painter, icon, color, behind),
                 Page::Account => {}
             }
@@ -653,40 +685,31 @@ impl Window {
         };
         let whole = ui.max_rect();
         let place = |y: f32| Rect::from_min_size(pos2(whole.left(), y), vec2(width, 54.0));
-        if tab(ui, place(whole.top()), Page::Board, "Board", self.page) {
+        // Closer together in a low window, above the switch.
+        let step = ((whole.height() - 162.0) / 5.0).min(58.0);
+        let nth = |n: f32| {
+            let at = place(whole.top() + n * step);
+            at.with_max_y(at.top() + step.min(54.0))
+        };
+        if tab(ui, nth(0.0), Page::Board, "Board", self.page) {
             self.page = Page::Board;
         }
-        if tab(
-            ui,
-            place(whole.top() + 58.0),
-            Page::Themes,
-            "Themes",
-            self.page,
-        ) {
+        if tab(ui, nth(1.0), Page::Themes, "Themes", self.page) {
             if self.page == Page::Themes {
                 self.library.open = None;
             }
             self.page = Page::Themes;
             self.library.settled();
         }
-        if tab(
-            ui,
-            place(whole.top() + 116.0),
-            Page::Apps,
-            "Apps",
-            self.page,
-        ) {
+        if tab(ui, nth(2.0), Page::Apps, "Apps", self.page) {
             self.find_apps();
             self.page = Page::Apps;
         }
-        if tab(
-            ui,
-            place(whole.top() + 174.0),
-            Page::Looks,
-            "Looks",
-            self.page,
-        ) {
+        if tab(ui, nth(3.0), Page::Looks, "Looks", self.page) {
             self.page = Page::Looks;
+        }
+        if tab(ui, nth(4.0), Page::History, "History", self.page) {
+            self.page = Page::History;
         }
         if tab(
             ui,
@@ -893,6 +916,7 @@ impl Window {
                     Page::Themes => self.themes(ui, &look),
                     Page::Apps => self.apps(ui, &look),
                     Page::Looks => self.looks(ui, &look),
+                    Page::History => self.past(ui, &look),
                     Page::Settings => self.settings(ui, &look),
                     Page::Account => self.account(ui, &look),
                 };

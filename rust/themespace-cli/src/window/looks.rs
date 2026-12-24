@@ -8,7 +8,7 @@ use eframe::egui::{
 use serde::{Deserialize, Serialize};
 use themespace::{
     Appearance, Theme,
-    hub::{Change, Pair, Piece},
+    hub::{Board, Change, Pair, Piece},
 };
 
 use super::{
@@ -61,22 +61,22 @@ impl Window {
         now.map_or(theme, |added| &added.theme).clone()
     }
 
-    fn wears_now(&self, piece: &Piece) -> Option<Pair> {
+    pub(super) fn wears_now(&self, piece: &Piece) -> Option<Pair> {
         piece.wears.as_ref().map(|pair| Pair {
             light: self.as_now(&pair.light),
             dark: self.as_now(&pair.dark),
         })
     }
 
-    /// Whether every app in it that's here is as it was, in what the board shows.
-    fn is_on(&self, saved: &SavedLook) -> bool {
-        saved.pieces.iter().all(|piece| {
-            let is_here = |(app, _): &&(String, String)| self.shown.app(app).is_some();
+    /// Whether every app in it that's here is as it was, on this board.
+    pub(super) fn is_on(&self, pieces: &[Piece], board: &Board) -> bool {
+        pieces.iter().all(|piece| {
+            let is_here = |(app, _): &&(String, String)| board.app(app).is_some();
             let here: Vec<_> = piece.apps.iter().filter(is_here).collect();
             let Some((first, _)) = here.first() else {
                 return true;
             };
-            let now = self.shown.piece(&self.item_of(first));
+            let now = board.piece(&self.item_of(first));
             now.is_some_and(|now| {
                 now.apps
                     .iter()
@@ -88,12 +88,16 @@ impl Window {
         })
     }
 
-    /// Changes the whole board to a look. Gives back what waited for anything it
-    /// changed, or nothing if it couldn't.
     pub(super) fn put_on_look(&mut self, i: usize) -> Option<Pairs> {
-        let look = self.now.looks.get(i)?.clone();
-        let apps: Vec<_> = look.pieces.iter().flat_map(|piece| &piece.apps).collect();
-        let pieces = look.pieces.iter().map(|piece| Piece {
+        let pieces = self.now.looks.get(i)?.pieces.clone();
+        self.put_on_pieces(&pieces)
+    }
+
+    /// Changes the whole board to how it was once. Gives back what waited for
+    /// anything it changed, or nothing if it couldn't.
+    pub(super) fn put_on_pieces(&mut self, pieces: &[Piece]) -> Option<Pairs> {
+        let apps: Vec<_> = pieces.iter().flat_map(|piece| &piece.apps).collect();
+        let pieces = pieces.iter().map(|piece| Piece {
             wears: self.wears_now(piece),
             ..piece.clone()
         });
@@ -233,7 +237,7 @@ impl Window {
         let put_on = pos2(more.rect.left() - 6.0 - wide, middle - 15.0);
         let put_on = Rect::from_min_size(put_on, vec2(wide, 31.0));
         let name = format!("Put on {}", saved.name);
-        if self.is_on(saved) {
+        if self.is_on(&saved.pieces, &self.shown) {
             let on = line(ui, "On now", 13.5, true, look.quiet, wide);
             look::write_middle(ui.painter(), put_on.center() - vec2(0.0, 1.0), on);
             spoken(ui, put_on, "on", format!("{} is on now", saved.name));

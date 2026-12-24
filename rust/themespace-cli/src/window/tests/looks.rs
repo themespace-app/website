@@ -19,12 +19,12 @@ fn saved() -> (Desk, Harness<'static, Window>) {
     (desk, h)
 }
 
-fn group(h: &mut Harness<'_, Window>, app: &str, with: &str) {
+pub(super) fn group(h: &mut Harness<'_, Window>, app: &str, with: &str) {
     click(h, app);
     click(h, with);
 }
 
-fn give(h: &mut Harness<'_, Window>, title: &str, theme: &str, name: &str) {
+pub(super) fn give(h: &mut Harness<'_, Window>, title: &str, theme: &str, name: &str) {
     set_for(h, title);
     search(h, theme);
     click(h, name);

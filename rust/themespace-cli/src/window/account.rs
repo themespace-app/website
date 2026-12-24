@@ -24,7 +24,7 @@ use themespace::{
 };
 
 use super::{
-    Act, Look, Page, Window,
+    Act, Look, Page, Who, Window,
     look::{self, Key, line, write_middle},
 };
 use crate::system::{self, System};
@@ -386,6 +386,8 @@ impl Window {
                 toast.undo = false;
             }
         }
+        // An app may have changed something just before.
+        self.list(Who::App, None);
         self.show_waiting();
         Some(result)
     }

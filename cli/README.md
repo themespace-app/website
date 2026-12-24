@@ -78,6 +78,9 @@ opens. This is apart from `apply`: `undo` and `status` don't cover it.
 **Looks** keeps the whole board: every group and what it wears. Save one, and later put it on to
 change everything at once. Undo takes it all back.
 
+**History** lists what changed, in the hub or in an app, also while the hub was closed. **Go back to
+before this** puts every group and theme back as they were then. It keeps the last 50.
+
 The round picture at the foot of the sidebar is your ThemeSpace account. Sign in there and the
 themes in your apps are saved to it privately, and the account's themes come to your apps,
 for as long as the hub is open. Nothing is ever deleted by it, and a theme that changed on both

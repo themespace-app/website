@@ -393,6 +393,19 @@ pub fn looks_icon(painter: &Painter, at: Pos2, color: Color32) {
     }
 }
 
+/// A clock that goes back.
+pub fn history_icon(painter: &Painter, at: Pos2, color: Color32) {
+    let stroke = Stroke::new(1.7, color);
+    let on_ring = |turn: f32| at + Vec2::angled(turn * FRAC_PI_4) * 8.5;
+    let ring = (0..=28).map(|i| on_ring(-3.4 + i as f32 * 0.25));
+    painter.line(ring.collect(), stroke);
+    let start = on_ring(-3.4);
+    let head = [(-1.6, -5.0), (0.0, 0.0), (5.0, -0.6)];
+    painter.line(head.map(|(x, y)| start + vec2(x, y)).to_vec(), stroke);
+    let hands = [(0.0, -4.8), (0.0, 0.4), (3.6, 2.4)];
+    painter.line(hands.map(|(x, y)| at + vec2(x, y)).to_vec(), stroke);
+}
+
 pub fn more_icon(painter: &Painter, at: Pos2, color: Color32) {
     for x in [-5.5, 0.0, 5.5] {
         painter.circle_filled(at + vec2(x, 0.0), 1.7, color);

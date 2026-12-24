@@ -7,6 +7,7 @@ use themespace::Theme;
 use super::*;
 
 mod account;
+mod history;
 mod looks;
 use crate::follow::tests::computer;
 

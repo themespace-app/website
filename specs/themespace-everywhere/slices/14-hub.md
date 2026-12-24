@@ -92,7 +92,7 @@ made or read. A developer leaves it out with `hub = None`.
 
 ## Next: a window
 
-Decided 2026-12-22. The groups and the window's Board, Themes, Apps, Looks and
+Decided 2026-12-22. The groups and the window's Board, Themes, Apps, Looks, History and
 Settings are built.
 
 - **Dragging one app onto another makes a group**, as with folders on a phone. There can be
@@ -107,8 +107,7 @@ Settings are built.
   where the hub is installed. Sharing works without it.
 - The window's grouping tab is a pinboard: apps are pieces, a group is one plate, and themes
   are dragged up from a shelf. Themes are pictured with light on the left and dark on the
-  right. Tabs run down the left. The mock is `mocks/hub.html`; its Apps, History and
-  Settings tabs are proposals.
+  right. Tabs run down the left. The mock is `mocks/hub.html`; its Settings tab is a proposal.
 - **The Themes tab is a library**, and each theme has its own page. **Set for a group** folds
   out above it: pick a group or app, then click a theme's name for both modes or one half for
   just that mode.
@@ -200,6 +199,25 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - A theme changed since goes on as it is now. One removed since goes on as it was saved.
 - They're in `$XDG_CONFIG_HOME/themespace/hub.json`, on this computer only.
 
+### History, as built
+
+- It lists what changed on the Board, the newest first: a theme that was saved, a group that was
+  made, renamed or ended, an app added or taken off, a look put on. **Only what's saved is in it**,
+  so nothing that waits is. Moving things, and saving or deleting a look, change no app and aren't.
+- Each says when, and whether it was done in the hub, in an app while the hub was open, or while
+  the hub was closed. The hub keeps how the Board was last, and finds the last kind by comparing
+  when it opens. Those are one entry, however many there were.
+- **Go back to before this** puts the groups, and what everyone wears, back as they were then, also
+  undoing everything later. It saves at once, is an entry itself, and has one Undo. One that would
+  change nothing has **Nothing to put back** instead.
+- It works as putting on a look does: it adds no app and takes none off, an app that came since
+  keeps what it wears, someone's own theme goes on as it is now, and what waits for anything it
+  changes is dropped until Undo.
+- Undo takes the entry of what it undid out of the list.
+- The last 50 are in `$XDG_STATE_HOME/themespace/hub-history.json`, on this computer only. If that's
+  damaged it's set aside, as `hub-history.damaged.json`, and the list starts over. `themespace undo`
+  never touches it.
+
 ## Apps we don't make
 
 Ghostty, VS Code, Zed, bat and tmux know nothing of the hub, so the hub changes their settings
@@ -279,7 +297,7 @@ without one, and contacts ThemeSpace only while someone is signed in, or signing
 ## In order, each usable by itself
 
 1. Linux: the folder, shared themes and groups between egui and GPUI apps (built), then the
-   window (the Board, Themes, Add apps, Looks and the account are built)
+   window (built, but for what's listed above as not built yet)
 2. The Companion: Try in, and Save to hub
 3. VS Code, Ghostty, Zed, bat and tmux (built, with Add apps)
 4. The account (built)
