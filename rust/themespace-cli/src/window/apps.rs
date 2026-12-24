@@ -294,20 +294,20 @@ fn title(
     write(ui.painter(), left + vec2(0.0, 10.0), about);
 }
 
-fn wrapped(ui: &Ui, text: &str, look: &Look, width: f32) -> Arc<Galley> {
+pub fn wrapped(ui: &Ui, text: &str, look: &Look, width: f32) -> Arc<Galley> {
     let text = RichText::new(text).size(13.0).color(look.ink);
     let text = WidgetText::from(text.variation(b"wght", 450.0));
     text.into_galley(ui, Some(TextWrapMode::Wrap), width, FontSelection::Default)
 }
 
 /// Text that's drawn, for someone who hears it.
-fn spoken(ui: &Ui, at: Rect, id: &str, text: String) {
+pub fn spoken(ui: &Ui, at: Rect, id: &str, text: String) {
     let id = ui.scope_id().with(("words", id, at.top() as i32));
     let response = ui.interact(at, id, Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
 }
 
-fn heading(ui: &mut Ui, text: &str, size: f32, look: &Look) {
+pub fn heading(ui: &mut Ui, text: &str, size: f32, look: &Look) {
     let row = ui
         .allocate_exact_size(vec2(ui.available_width(), size + 14.0), Sense::hover())
         .0;

@@ -92,7 +92,7 @@ made or read. A developer leaves it out with `hub = None`.
 
 ## Next: a window
 
-Decided 2026-12-22. The groups and the window's Board, Themes, Apps and
+Decided 2026-12-22. The groups and the window's Board, Themes, Apps, Looks and
 Settings are built.
 
 - **Dragging one app onto another makes a group**, as with folders on a phone. There can be
@@ -121,7 +121,7 @@ Settings are built.
 - **The account page** says what signing in adds and offers it, with a link to copy. Signed in,
   it shows whether your themes are up to date online, and opens your account on ThemeSpace.
   Exporting and importing themes are there either way. See Account.
-- **Looks** save the whole board, so every group can be switched at once. Built after the rest.
+- **Looks** save the whole board, so every group can be switched at once.
 - **Preview** on a theme makes the hub itself wear it. No app changes, and Stop ends it.
 - **Theme changes wait to be accepted**, like staged changes in Git, wherever they're made:
   Set for a group, Put on, or a theme dropped on the Board. The real apps show a change at
@@ -132,9 +132,11 @@ Settings are built.
     leaves the waiting ones alone.
   - Closing the hub rejects what's waiting, and an app that finds the hub gone goes back by
     itself. A closed app only gets what's accepted.
-  - Grouping, moving and adding apps save at once, with Undo.
+  - Grouping, moving and adding apps save at once, with Undo. So does putting on a look (see
+    Looks, as built).
 
-Order: the Board, then Themes with waiting changes, then Add apps, then the account. A tab is
+Order: the Board, then Themes with waiting changes, then Add apps, then the account, then Looks,
+then History. A tab is
 in the sidebar once it does something.
 
 ### The Board, as built
@@ -181,6 +183,22 @@ in the sidebar once it does something.
 
 Not built yet: making, editing and deleting themes in the hub (each app's panel
 does these), and the Board's shelf. **Change theme…** in a Board menu opens Themes for it.
+
+### Looks, as built
+
+- **Save this look** keeps every group, its name and apps, and what each group and app on its own
+  wears, with the whole themes. Where things are on the Board isn't part of it. It saves the Board
+  as it's shown, with what waits, and that goes on waiting.
+- A new one is called "Look 1", then "Look 2", and comes first. Its menu renames or deletes it.
+- **Put on** changes all of it at once and saves it, with one Undo. It doesn't wait to be accepted:
+  a rejected look would leave its groups wearing something it never had. The one the apps show
+  has **On now** instead.
+- It never adds an app or takes one off. An app that's gone is left out, and the note says so. A
+  group with only one app left is just that app. An app that isn't in the look keeps what it wears.
+- An app that wore its own theme gets it back.
+- What waits for a group or app the look changes is dropped, and Undo brings it back.
+- A theme changed since goes on as it is now. One removed since goes on as it was saved.
+- They're in `$XDG_CONFIG_HOME/themespace/hub.json`, on this computer only.
 
 ## Apps we don't make
 
@@ -261,7 +279,7 @@ without one, and contacts ThemeSpace only while someone is signed in, or signing
 ## In order, each usable by itself
 
 1. Linux: the folder, shared themes and groups between egui and GPUI apps (built), then the
-   window (the Board, Themes, Add apps and the account are built)
+   window (the Board, Themes, Add apps, Looks and the account are built)
 2. The Companion: Try in, and Save to hub
 3. VS Code, Ghostty, Zed, bat and tmux (built, with Add apps)
 4. The account (built)

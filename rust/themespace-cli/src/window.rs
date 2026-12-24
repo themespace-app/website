@@ -5,6 +5,7 @@ mod apps;
 mod board;
 mod keeper;
 mod look;
+mod looks;
 mod places;
 mod theme_page;
 mod themes;
@@ -35,9 +36,10 @@ use account::Account;
 use board::Drag;
 use keeper::Keeper;
 use look::Look;
+use looks::SavedLook;
 use places::{Items, Places};
 use themes::Library;
-use waiting::Changes;
+use waiting::{Changes, Pairs};
 
 /// How often to look whether an app changed something.
 const LOOK: Duration = Duration::from_millis(500);
@@ -97,6 +99,9 @@ struct Saved {
     settings: Settings,
     #[serde(default)]
     places: Places,
+    /// The newest first.
+    #[serde(default)]
+    looks: Vec<SavedLook>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -104,6 +109,7 @@ enum Page {
     Board,
     Themes,
     Apps,
+    Looks,
     Settings,
     Account,
 }
@@ -113,6 +119,9 @@ enum Page {
 struct Before {
     board: Board,
     places: Places,
+    looks: Vec<SavedLook>,
+    /// What waited, and was dropped by putting on a look.
+    dropped: Pairs,
 }
 
 struct Toast {
@@ -165,6 +174,11 @@ enum Act {
     /// Copies the text, and says what it was.
     Copy(String, String),
     Account(account::Do),
+    SaveLook,
+    /// Looks go by where they are in the list.
+    PutOnLook(usize),
+    NameLook(usize, String),
+    DeleteLook(usize),
 }
 
 pub struct Window {
@@ -195,6 +209,8 @@ pub struct Window {
     drag: Option<Drag>,
     /// The group whose name is being typed.
     naming: Option<(String, String)>,
+    /// The look whose name is being typed.
+    naming_look: Option<(usize, String)>,
     /// How wide the board was last drawn, in pegs.
     columns: i32,
     /// For the clipboard.
@@ -242,6 +258,7 @@ impl Window {
             dressed: None,
             drag: None,
             naming: None,
+            naming_look: None,
             columns: 44,
             copied: None,
         };
@@ -367,9 +384,11 @@ impl Window {
     }
 
     fn act(&mut self, ctx: &Context, act: Act) {
-        let before = Before {
+        let mut before = Before {
             board: self.board.clone(),
             places: self.now.places.clone(),
+            looks: self.now.looks.clone(),
+            dropped: Pairs::new(),
         };
         let name =
             |board: &Board, app: &str| board.app(app).map_or(String::new(), |a| a.name.clone());
@@ -436,6 +455,11 @@ impl Window {
                 };
                 if self.change(&Change::Back(step.board.clone())) {
                     self.now.places = step.places;
+                    self.now.looks = step.looks;
+                    self.naming_look = None;
+                    for (id, pair) in step.dropped {
+                        self.changes.pairs.entry(id).or_insert(pair);
+                    }
                     self.find_places(&before.board);
                     self.settle(None);
                     self.toast = None;
@@ -553,11 +577,38 @@ impl Window {
                 }
                 said = Some(format!("{title} is split up. Every app keeps its theme."));
             }
+            Act::SaveLook => {
+                self.save_look();
+                said = Some("Saved this look.".to_owned());
+            }
+            Act::PutOnLook(i) => {
+                let Some(dropped) = self.put_on_look(i) else {
+                    return;
+                };
+                before.dropped = dropped;
+                said = Some(self.put_on_said(i));
+            }
+            Act::NameLook(i, name) => {
+                let name = name.trim();
+                if let Some(look) = self.now.looks.get_mut(i).filter(|_| !name.is_empty()) {
+                    name.clone_into(&mut look.name);
+                }
+            }
+            Act::DeleteLook(i) => {
+                if i < self.now.looks.len() {
+                    let gone = self.now.looks.remove(i);
+                    said = Some(format!("Deleted {}.", gone.name));
+                }
+            }
         }
         self.find_places(&before.board);
         self.settle(first.as_deref());
         self.show_waiting();
-        if before.board == self.board && before.places == self.now.places {
+        let as_it_was = before.board == self.board
+            && before.places == self.now.places
+            && before.looks == self.now.looks
+            && before.dropped.is_empty();
+        if as_it_was {
             return;
         }
         self.undo.push(before);
@@ -589,6 +640,7 @@ impl Window {
                 Page::Board => look::board_icon(painter, icon, color),
                 Page::Themes => look::themes_icon(painter, icon, color),
                 Page::Apps => look::apps_icon(painter, icon, color),
+                Page::Looks => look::looks_icon(painter, icon, color),
                 Page::Settings => look::settings_icon(painter, icon, color, behind),
                 Page::Account => {}
             }
@@ -626,6 +678,15 @@ impl Window {
         ) {
             self.find_apps();
             self.page = Page::Apps;
+        }
+        if tab(
+            ui,
+            place(whole.top() + 174.0),
+            Page::Looks,
+            "Looks",
+            self.page,
+        ) {
+            self.page = Page::Looks;
         }
         if tab(
             ui,
@@ -811,7 +872,7 @@ impl Window {
         let look = Look::new(&outfit, system_is_dark);
         let mut act = None;
         let undo = |i: &mut egui::InputState| i.consume_key(Modifiers::COMMAND, Key::Z);
-        if self.naming.is_none() && ctx.input_mut(undo) {
+        if self.naming.is_none() && self.naming_look.is_none() && ctx.input_mut(undo) {
             act = Some(Act::Undo);
         }
         Panel::left("sidebar")
@@ -831,6 +892,7 @@ impl Window {
                     Page::Board => self.pinboard(ui, &look),
                     Page::Themes => self.themes(ui, &look),
                     Page::Apps => self.apps(ui, &look),
+                    Page::Looks => self.looks(ui, &look),
                     Page::Settings => self.settings(ui, &look),
                     Page::Account => self.account(ui, &look),
                 };

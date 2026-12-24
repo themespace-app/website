@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 mod board;
 mod waiting;
 
-pub use board::{Board, BoardApp, BoardGroup, Change};
+pub use board::{Board, BoardApp, BoardGroup, Change, Piece};
 pub use waiting::Waiting;
 
 use crate::{
@@ -1580,6 +1580,113 @@ mod tests {
         assert_eq!(c.wears(), wore);
         assert_eq!(a.wears(), wore);
         assert_eq!(hub.hub.board().unwrap(), before);
+    }
+
+    /// Everything on the board, to put back later.
+    fn pieces(board: &Board) -> Vec<Piece> {
+        let alone = board.apps.iter().filter(|app| app.group.is_none());
+        let groups = board.groups.iter().map(|group| &group.id);
+        groups
+            .chain(alone.map(|app| &app.program))
+            .map(|id| board.piece(id).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_whole_board_is_put_back_on_the_apps_that_are_here() {
+        let desk = Desk::new("arrange");
+        let mut hub = desk.sharing("hub");
+        let [mut a, mut b, mut c, mut d] = ["a", "b", "c", "d"].map(|name| desk.sharing(name));
+        for (app, theme) in [(&mut b, "nord"), (&mut d, "dracula")] {
+            app.settings.choose(theme);
+            app.sync();
+        }
+        let term = |name: &str| Change::Add {
+            app: name.to_owned(),
+            name: name.to_owned(),
+        };
+        change(&mut hub, |_| term("term"));
+        change(&mut hub, |board| group(board, "a", "b"));
+        change(&mut hub, |board| Change::Name {
+            group: board.groups[0].id.clone(),
+            name: "Writing".to_owned(),
+        });
+        change(&mut hub, |board| group(board, "c", "d"));
+        let look = hub.hub.board().unwrap();
+        let pieces = pieces(&look);
+        change(&mut hub, |_| Change::Arrange(pieces.clone()));
+        assert_eq!(hub.hub.board().unwrap(), look, "it's like that already");
+
+        // Another arrangement, with an app the look never saw in one of its groups.
+        let mut new = desk.sharing("new");
+        change(&mut hub, |board| group(board, "new", "a"));
+        change(&mut hub, |board| group(board, "c", "a"));
+        change(&mut hub, |_| Change::Remove("term".to_owned()));
+        change(&mut hub, |_| term("other"));
+        change(&mut hub, |board| Change::Name {
+            group: board.groups[0].id.clone(),
+            name: "Now".to_owned(),
+        });
+        for app in [&mut a, &mut b, &mut c, &mut d, &mut new] {
+            app.sync();
+        }
+        let before = hub.hub.board().unwrap();
+        change(&mut hub, |_| Change::Arrange(pieces.clone()));
+        for app in [&mut a, &mut b, &mut c, &mut d, &mut new] {
+            assert_eq!(app.sync(), Synced::default());
+        }
+        let board = hub.hub.board().unwrap();
+        let dark = |app: &App| app.settings.dark.id.clone();
+        assert_eq!(
+            [&a, &b, &c, &d].map(dark),
+            ["nord", "nord", "dracula", "dracula"]
+        );
+        assert_eq!(dark(&new), "nord", "it keeps what it wears");
+        assert_eq!(board.named("new").group, None);
+        let writing = board.named("a").group.clone().unwrap();
+        assert_eq!(board.title(&writing), "Writing");
+        assert_eq!(board.named("b").group, Some(writing));
+        assert_eq!(board.named("c").group, board.named("d").group);
+        assert_eq!(board.groups.len(), 2);
+        assert!(board.app("term").is_none() && board.app("other").is_some());
+
+        change(&mut hub, |_| Change::Back(before.clone()));
+        assert_eq!(hub.hub.board().unwrap(), before);
+
+        // With only one of a group left, it's just that app.
+        a.hub.stop(&mut a.settings).unwrap();
+        change(&mut hub, |_| Change::Arrange(pieces));
+        let board = hub.hub.board().unwrap();
+        assert_eq!(board.named("b").group, None);
+        assert_eq!(board.groups.len(), 1);
+    }
+
+    #[test]
+    fn a_group_with_an_app_the_look_lacks_keeps_its_name_and_theme() {
+        let desk = Desk::new("strangers");
+        let mut hub = desk.sharing("hub");
+        let [_a, mut b, _c, _d] = ["a", "b", "c", "d"].map(|name| desk.sharing(name));
+        b.settings.choose("nord");
+        b.sync();
+        change(&mut hub, |board| group(board, "a", "b"));
+        // Only the group, as if the others came later.
+        let mut look = pieces(&hub.hub.board().unwrap());
+        look.truncate(1);
+        change(&mut hub, |board| group(board, "c", "b"));
+        change(&mut hub, |board| group(board, "d", "b"));
+        let id = hub.hub.board().unwrap().groups[0].id.clone();
+        change(&mut hub, |_| Change::Name {
+            group: id.clone(),
+            name: "Ours".to_owned(),
+        });
+        change(&mut hub, |_| Change::Wear(pairs([(&id, "dracula")])));
+        change(&mut hub, |_| Change::Arrange(look));
+        let board = hub.hub.board().unwrap();
+        assert_eq!(board.title(&id), "Ours");
+        assert_eq!(board.members(&id).count(), 2);
+        assert_eq!(board.named("c").dark(), "dracula");
+        assert_eq!(board.named("a").dark(), "nord");
+        assert_ne!(board.named("a").group, Some(id));
     }
 
     #[test]

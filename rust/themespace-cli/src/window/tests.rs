@@ -7,6 +7,7 @@ use themespace::Theme;
 use super::*;
 
 mod account;
+mod looks;
 use crate::follow::tests::computer;
 
 const MINE: &str = "font-size = 12\n";

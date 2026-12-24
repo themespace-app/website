@@ -30,6 +30,25 @@ pub struct BoardGroup {
     pub wears: Option<Pair>,
 }
 
+/// A group, or an app on its own, as it once was. It's kept apart from the folder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Piece {
+    pub name: String,
+    /// The program and name of each app.
+    pub apps: Vec<(String, String)>,
+    pub wears: Option<Pair>,
+}
+
+impl Piece {
+    /// Its name, or its apps.
+    pub fn title(&self) -> String {
+        match &*self.name {
+            "" => listed(&self.apps.iter().map(|(_, n)| n.clone()).collect::<Vec<_>>()),
+            name => name.to_owned(),
+        }
+    }
+}
+
 #[cfg(test)]
 impl BoardApp {
     pub(super) fn dark(&self) -> &str {
@@ -66,6 +85,9 @@ pub enum Change {
     /// Gives groups, and apps on their own, what to wear. It's by the group's ID or
     /// the app's program.
     Wear(BTreeMap<String, Pair>),
+    /// Groups and dresses the apps in these as they were. It adds and takes off none,
+    /// and leaves every other app wearing what it does.
+    Arrange(Vec<Piece>),
     /// Puts the groups, and what everyone wore, back as they were then.
     Back(Board),
 }
@@ -83,6 +105,23 @@ impl Board {
     pub fn members<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a BoardApp> {
         let within = move |app: &&BoardApp| app.group.as_deref() == Some(id);
         self.apps.iter().filter(within)
+    }
+
+    /// A group or an app on its own, to put back later.
+    pub fn piece(&self, id: &str) -> Option<Piece> {
+        let one = |app: &BoardApp| (app.program.clone(), app.name.clone());
+        if let Some(group) = self.group(id) {
+            return Some(Piece {
+                name: group.name.clone(),
+                apps: self.members(id).map(one).collect(),
+                wears: group.wears.clone(),
+            });
+        }
+        self.app(id).map(|app| Piece {
+            name: String::new(),
+            apps: vec![one(app)],
+            wears: app.wears.clone(),
+        })
     }
 
     /// What to call a group: its name, or its apps.
@@ -200,6 +239,11 @@ impl Shared {
                     self.dress(id, &Some(pair.clone()));
                 }
             }
+            Change::Arrange(pieces) => {
+                for piece in pieces {
+                    self.arrange(piece);
+                }
+            }
             Change::Back(board) => {
                 self.apps
                     .retain(|id, app| !app.by_hub || board.app(id).is_some());
@@ -225,6 +269,37 @@ impl Shared {
             }
         }
         self.tidy();
+    }
+
+    fn arrange(&mut self, piece: &Piece) {
+        let apps = piece.apps.iter().map(|(program, _)| program);
+        let here: Vec<_> = apps.filter(|app| self.apps.contains_key(*app)).collect();
+        if let [app] = here[..] {
+            self.put(app, None, Some(&piece.wears));
+        }
+        if here.len() < 2 {
+            return;
+        }
+        // One that has others in it stays theirs.
+        let only_these = |id: &&String| {
+            let mut all = self.apps.iter();
+            all.all(|(program, app)| app.group.as_ref() != Some(id) || here.contains(&program))
+        };
+        let mut groups = here.iter().filter_map(|app| self.apps[*app].group.as_ref());
+        let id = groups.find(only_these).cloned().unwrap_or_else(new_id);
+        let empty = Group {
+            name: String::new(),
+            wears: None,
+            rest: Map::new(),
+        };
+        self.groups
+            .entry(id.clone())
+            .or_insert_with(|| write(&empty));
+        self.call(&id, &piece.name);
+        self.dress(&id, &piece.wears);
+        for app in here {
+            self.put(app, Some(id.clone()), Some(&piece.wears));
+        }
     }
 
     fn is_by_hub(&self, app: &str) -> bool {

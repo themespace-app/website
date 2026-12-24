@@ -75,6 +75,9 @@ them a theme and accept it, and **Use its own theme** or **Take off the hub** pu
 settings back as they were. They change only while the hub is open, and catch up when it
 opens. This is apart from `apply`: `undo` and `status` don't cover it.
 
+**Looks** keeps the whole board: every group and what it wears. Save one, and later put it on to
+change everything at once. Undo takes it all back.
+
 The round picture at the foot of the sidebar is your ThemeSpace account. Sign in there and the
 themes in your apps are saved to it privately, and the account's themes come to your apps,
 for as long as the hub is open. Nothing is ever deleted by it, and a theme that changed on both

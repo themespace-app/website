@@ -382,6 +382,23 @@ pub fn apps_icon(painter: &Painter, at: Pos2, color: Color32) {
     painter.vline(plus.x, plus.y - 4.0..=plus.y + 4.0, stroke);
 }
 
+pub fn looks_icon(painter: &Painter, at: Pos2, color: Color32) {
+    let stroke = Stroke::new(1.7, color);
+    let top = [(0.0, -8.5), (9.0, -3.5), (0.0, 1.5), (-9.0, -3.5)];
+    let top = top.map(|(x, y)| at + vec2(x, y)).to_vec();
+    painter.add(Shape::closed_line(top, stroke));
+    for y in [1.0, 5.5] {
+        let below = [(-9.0, y), (0.0, y + 5.0), (9.0, y)];
+        painter.line(below.map(|(x, y)| at + vec2(x, y - 0.5)).to_vec(), stroke);
+    }
+}
+
+pub fn more_icon(painter: &Painter, at: Pos2, color: Color32) {
+    for x in [-5.5, 0.0, 5.5] {
+        painter.circle_filled(at + vec2(x, 0.0), 1.7, color);
+    }
+}
+
 pub fn chevron(painter: &Painter, at: Pos2, color: Color32, up: bool) {
     let way = if up { -1.0 } else { 1.0 };
     let points = [(-4.5, -2.3), (0.0, 2.3), (4.5, -2.3)];
