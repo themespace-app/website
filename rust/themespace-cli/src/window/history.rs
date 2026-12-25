@@ -1,4 +1,4 @@
-//! The History tab: what changed on the Board, and going back to before it.
+//! The History tab: what changed on the Board, and undoing it.
 use std::{fs, path::PathBuf, time::Duration};
 
 use eframe::egui::{
@@ -22,7 +22,10 @@ use crate::system::{self, System};
 
 const SIDE: f32 = 24.0;
 const MOST: usize = 50;
-const BACK: &str = "Went back to before";
+const UNDID: &str = "Undid ";
+const PUT_BACK: &str = "Put back ";
+const ONE: &str = "Undo this change";
+const TO: &str = "Undo to here";
 
 /// Where something was changed.
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -47,6 +50,21 @@ pub struct Entry {
 impl Entry {
     pub fn text(&self) -> String {
         self.said.join(". ")
+    }
+
+    /// What to say about undoing it. Undoing an undo puts back what that undid.
+    fn undone(&self) -> String {
+        let text = self.text();
+        if let Some(what) = text.strip_prefix(UNDID) {
+            return format!("{PUT_BACK}{what}");
+        }
+        if let Some(what) = text.strip_prefix(PUT_BACK) {
+            return format!("{UNDID}{what}");
+        }
+        match &self.said[..] {
+            [first, _, ..] => format!("{UNDID}“{first}” and more"),
+            _ => format!("{UNDID}“{text}”"),
+        }
     }
 }
 
@@ -101,17 +119,25 @@ impl History {
         self.is_news = true;
     }
 
+    /// What to put back to undo one entry, and what to say about it.
+    pub fn one(&self, i: usize) -> (Vec<Piece>, String) {
+        let entry = &self.kept.entries[i];
+        let mut pieces = without(&entry.before, self.after(i));
+        // An app leaves a group before the rest are put back, so the group stays the same one.
+        pieces.sort_by_key(|piece| piece.apps.len());
+        (pieces, entry.undone())
+    }
+
     /// The Board before an entry, and what to say about going there.
-    pub fn back(&self, i: usize) -> Option<(Vec<Piece>, String)> {
-        let entry = self.kept.entries.get(i)?;
-        let said = match entry.text().starts_with(BACK) {
-            true => format!("{BACK} going back"),
-            false => match &entry.said[..] {
-                [first, _, ..] => format!("{BACK} “{first}” and more"),
-                _ => format!("{BACK} “{}”", entry.text()),
-            },
+    pub fn to(&self, i: usize) -> (Vec<Piece>, String) {
+        let entry = &self.kept.entries[i];
+        let text = entry.text();
+        let what = match text.starts_with(UNDID) || text.starts_with(PUT_BACK) {
+            true => "an undo".to_owned(),
+            false => format!("“{}”", entry.said[0]),
         };
-        Some((entry.before.clone(), said))
+        let said = format!("{UNDID}{what} and everything since");
+        (entry.before.clone(), said)
     }
 
     /// The Board after an entry.
@@ -136,6 +162,16 @@ fn is_same(a: Option<&Pair>, b: Option<&Pair>) -> bool {
 fn with<'a>(pieces: &'a [Piece], program: &str) -> Option<&'a Piece> {
     let has = |piece: &&Piece| piece.apps.iter().any(|(app, _)| app == program);
     pieces.iter().find(has)
+}
+
+fn is_same_piece(a: &Piece, b: &Piece) -> bool {
+    a.name == b.name && a.apps == b.apps && is_same(a.wears.as_ref(), b.wears.as_ref())
+}
+
+/// The pieces that aren't in the others just as they are.
+fn without(pieces: &[Piece], others: &[Piece]) -> Vec<Piece> {
+    let is_there = |piece: &&Piece| others.iter().any(|other| is_same_piece(piece, other));
+    pieces.iter().filter(|p| !is_there(p)).cloned().collect()
 }
 
 fn is_group(piece: &Piece) -> bool {
@@ -339,11 +375,11 @@ impl Window {
             let about = match self.history.kept.entries.is_empty() {
                 true => {
                     "Nothing yet. When a theme or group changes, here or in an app, it's listed \
-                     here, and you can go back to before it."
+                     here, and you can undo it."
                 }
                 false => {
-                    "Going back puts every group and theme back as they were, so it also undoes \
-                     what's above it in the list."
+                    "“Undo this change” undoes just that one. “Undo to here” undoes it and \
+                     everything above it."
                 }
             };
             let quiet = &Look {
@@ -366,15 +402,52 @@ impl Window {
         act
     }
 
+    /// Why an entry can't be undone by itself, if it can't, and whether undoing to it
+    /// would do something else.
+    fn undoes(&self, i: usize) -> (Option<&'static str>, bool) {
+        let before = &self.history.kept.entries[i].before;
+        let after = self.history.after(i);
+        let changed = without(before, after);
+        let rest = without(before, &changed);
+        let is_on = |pieces: &[Piece]| self.is_on(pieces, &self.board);
+        // It never adds an app or takes one off.
+        let moved = |a: &[Piece], b: &[Piece], is_here: bool| {
+            let mut apps = a.iter().flat_map(|piece| &piece.apps);
+            apps.any(|(app, _)| {
+                known(app).is_some()
+                    && with(b, app).is_none()
+                    && self.board.app(app).is_some() == is_here
+            })
+        };
+        let why = if !is_on(&changed) && is_on(&without(after, before)) {
+            None
+        } else if is_on(&changed) && (moved(after, before, true) || moved(before, after, false)) {
+            Some("Undo it in Apps")
+        } else {
+            Some("Changed since")
+        };
+        let is_more = match why {
+            None => !is_on(&rest),
+            Some(_) => !is_on(before),
+        };
+        (why, is_more)
+    }
+
     fn entry(&self, ui: &mut Ui, i: usize, look: &Look) -> Option<Act> {
         let entry = &self.history.kept.entries[i];
         let text = entry.text();
-        let narrow = ui.available_width() < 640.0;
-        let back = "Go back to before this";
-        let wide = look::key_width(ui, back);
-        // The button and tiles are beside the words, or the button is under them.
-        let beside = if narrow { 0.0 } else { wide + 200.0 };
+        let (why, is_more) = self.undoes(i);
+        let [one, to] = [ONE, TO].map(|text| look::key_width(ui, text));
+        let both = one + 8.0 + to;
+        let narrow = ui.available_width() < 800.0;
+        // The buttons and tiles are beside the words, or the buttons are under them, or
+        // under each other too.
+        let beside = if narrow { 0.0 } else { both + 210.0 };
+        let stacked = is_more && ui.available_width() - SIDE * 2.0 - 32.0 < both;
         let room = ui.available_width() - SIDE * 2.0 - 32.0 - beside;
+        // Words with no button beside them need less room than one.
+        let is_low = narrow && why.is_some() && (stacked || !is_more);
+        let tall = if is_low { 18.0 } else { 31.0 };
         let said = RichText::new(&text).size(14.5).color(look.ink);
         let said = WidgetText::from(said.variation(b"wght", 650.0)).into_galley(
             ui,
@@ -389,7 +462,12 @@ impl Window {
         };
         let below = wrapped(ui, &when, quiet, room);
         let size = vec2(room, said.size().y + 5.0 + below.size().y);
-        let high = size.y + if narrow { 60.0 } else { 20.0 };
+        let high = size.y
+            + match (narrow, stacked) {
+                (false, _) => 20.0,
+                (true, false) => 29.0 + tall,
+                (true, true) => 67.0 + tall,
+            };
         let row = vec2(ui.available_width(), high + 11.0);
         let whole = ui.allocate_exact_size(row, Sense::hover()).0;
         if !ui.is_rect_visible(whole) {
@@ -409,31 +487,49 @@ impl Window {
         ui.painter().galley(words.min, said, look.ink);
         ui.painter().galley(under, below, look.quiet);
 
-        let middle = match narrow {
-            true => face.bottom() - 24.0,
-            false => face.center().y,
+        // On the right, or under the words from the left.
+        let middle = face.center().y;
+        let (left, top) = match narrow {
+            true => (words.left(), words.bottom() + 12.0),
+            false => (face.right() - 14.0 - both, middle - 15.0),
         };
-        let key = pos2(face.right() - 14.0 - wide, middle - 15.0);
-        let key = Rect::from_min_size(key, vec2(wide, 31.0));
         if !narrow {
-            self.entry_tiles(ui, pos2(key.left() - 18.0, middle), i, look);
+            self.entry_tiles(ui, pos2(left - 28.0, middle), i, look);
         }
-        if self.is_on(&entry.before, &self.board) {
-            let same = line(ui, "Nothing to put back", 13.5, true, look.quiet, wide);
-            let at = key.right_center() - vec2(same.size().x + 4.0, 1.0);
-            write(ui.painter(), at, same);
-            let name = format!("Nothing to put back from before “{text}”");
-            spoken(ui, key, "nothing", name);
-            return None;
-        }
+        // With one of them, it's where the last would end.
+        let shift = if narrow || is_more { 0.0 } else { to + 8.0 };
+        let first = Rect::from_min_size(pos2(left + shift, top), vec2(one, tall));
+        let second = match stacked {
+            true => pos2(left, top + tall + 7.0),
+            false => pos2(left + one + 8.0, top),
+        };
+        let second = Rect::from_min_size(second, vec2(to, 31.0));
         // On a plate, a button is the color of the board.
         let on_plate = &Look {
             plate: look.board,
             ..*look
         };
-        let name = format!("Go back to before {text}");
-        let clicked = look::key(ui, key, back, &name, Key::Plain, on_plate).clicked();
-        clicked.then_some(Act::GoBack(i))
+        let button = |at: Rect, what: &str, about: &str| {
+            let name = format!("{what}: {text}");
+            let key = look::key(ui, at, what, &name, Key::Plain, on_plate);
+            key.on_hover_text(about).clicked()
+        };
+        let mut act = None;
+        if let Some(why) = why {
+            let shown = line(ui, why, 13.5, true, look.quiet, one);
+            let x = match narrow {
+                true => first.left(),
+                false => first.right() - shown.size().x,
+            };
+            write(ui.painter(), pos2(x, first.center().y - 1.0), shown);
+            spoken(ui, first, "why", format!("{why}: {text}"));
+        } else if button(first, ONE, "Keeps everything above it") {
+            act = Some(Act::UndoOne(i));
+        }
+        if is_more && button(second, TO, "Undoes this and everything above it") {
+            act = Some(Act::UndoTo(i));
+        }
+        act
     }
 
     /// The first theme it changed, before and after, and how many more there are.

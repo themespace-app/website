@@ -207,10 +207,15 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - Each says when, and whether it was done in the hub, in an app while the hub was open, or while
   the hub was closed. The hub keeps how the Board was last, and finds the last kind by comparing
   when it opens. Those are one entry, however many there were.
-- **Go back to before this** puts the groups, and what everyone wears, back as they were then, also
-  undoing everything later. It saves at once, is an entry itself, and has one Undo. One that would
-  change nothing has **Nothing to put back** instead.
-- It works as putting on a look does: it adds no app and takes none off, an app that came since
+- **Undo this change** undoes that one and keeps everything later. It's only there while the groups
+  and apps it changed are still as it left them. After that, also when it was
+  undone, the row says **Changed since**.
+- **Undo to here** undoes that one and everything above it, so the groups, and what everyone wears,
+  are as they were before it. Where both would do the same, as on the newest, only **Undo this
+  change** is there.
+- Both save at once, are an entry themselves, and have one Undo. A row says **Undo it in Apps**
+  when all it did was add an app or take one off.
+- Undoing works as putting on a look does: it adds no app and takes none off, an app that came since
   keeps what it wears, someone's own theme goes on as it is now, and what waits for anything it
   changes is dropped until Undo.
 - Undo takes the entry of what it undid out of the list.

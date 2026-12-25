@@ -184,8 +184,10 @@ enum Act {
     PutOnLook(usize),
     NameLook(usize, String),
     DeleteLook(usize),
-    /// To before something in the history, by where it is in the list.
-    GoBack(usize),
+    /// Undoes one thing in the history, by where it is in the list.
+    UndoOne(usize),
+    /// Undoes one and everything since.
+    UndoTo(usize),
 }
 
 pub struct Window {
@@ -607,9 +609,10 @@ impl Window {
                 said = Some(self.put_on_said(i));
                 listed_as = Some(format!("{} was put on", self.now.looks[i].name));
             }
-            Act::GoBack(i) => {
-                let Some((pieces, text)) = self.history.back(i) else {
-                    return;
+            Act::UndoOne(i) | Act::UndoTo(i) => {
+                let (pieces, text) = match act {
+                    Act::UndoOne(_) => self.history.one(i),
+                    _ => self.history.to(i),
                 };
                 let Some(dropped) = self.put_on_pieces(&pieces) else {
                     return;

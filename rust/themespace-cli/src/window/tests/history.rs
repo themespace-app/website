@@ -37,15 +37,12 @@ fn going_back_undoes_everything_since_and_undo_takes_it_back() {
     assert_eq!(listed(&mut h), both);
     let before = h.state().board.clone();
     click(&mut h, "History");
-    click(&mut h, "Go back to before Mail and Notes were grouped");
+    click(&mut h, "Undo to here: Mail and Notes were grouped");
     assert_eq!(worn(&mut desk, THREE), ["orchid", "dracula", "nord"]);
     assert!(h.state().board.groups.is_empty());
-    let back = "Went back to before “Mail and Notes were grouped”";
+    let back = "Undid “Mail and Notes were grouped” and everything since";
     assert_eq!(listed(&mut h), [back, both[0], both[1]]);
-    assert!(says(
-        &h,
-        "Nothing to put back from before “Mail and Notes were grouped”"
-    ));
+    assert!(says(&h, "Changed since: Mail and Notes were grouped"));
 
     click(&mut h, "Undo");
     assert_eq!(h.state().board, before);
@@ -53,17 +50,74 @@ fn going_back_undoes_everything_since_and_undo_takes_it_back() {
     assert_eq!(listed(&mut h), both);
 
     // Going back can be gone back from later, when Undo is gone.
-    click(&mut h, "Go back to before Mail and Notes changed to Matcha");
+    click(&mut h, "Undo this change: Mail and Notes changed to Matcha");
     assert_eq!(worn(&mut desk, THREE), ["dracula", "dracula", "nord"]);
     drop(h);
     let mut h = desk.open(1100.0);
     click(&mut h, "History");
     click(
         &mut h,
-        "Go back to before Went back to before “Mail and Notes changed to Matcha”",
+        "Undo this change: Undid “Mail and Notes changed to Matcha”",
     );
     assert_eq!(worn(&mut desk, THREE), ["matcha", "matcha", "nord"]);
-    assert_eq!(listed(&mut h)[0], "Went back to before going back");
+    assert_eq!(
+        listed(&mut h)[0],
+        "Put back “Mail and Notes changed to Matcha”"
+    );
+}
+
+#[test]
+fn undoing_one_keeps_what_came_after() {
+    let (mut desk, mut h) = changed();
+    desk.choose("Paint", "dracula");
+    h.run();
+    click(&mut h, "Board");
+    give(&mut h, "Paint", "orchid", "Orchid, light and dark mode");
+    click(&mut h, "History");
+    let theme = "Mail and Notes changed to Matcha";
+    let group = "Mail and Notes were grouped";
+    let paint = "Paint changed to Dracula";
+    let one = |text: &str| format!("Undo this change: {text}");
+    let to = |text: &str| format!("Undo to here: {text}");
+    // The newest has nothing above it to undo too.
+    assert!(says(&h, &one(paint)) && !says(&h, &to(paint)));
+    assert!(says(&h, &one(theme)) && says(&h, &to(theme)));
+    // The group was given a theme since.
+    assert!(says(&h, &format!("Changed since: {group}")));
+    assert!(!says(&h, &one(group)) && says(&h, &to(group)));
+
+    let before = h.state().board.clone();
+    click(&mut h, &one(theme));
+    assert_eq!(worn(&mut desk, THREE), ["dracula", "dracula", "dracula"]);
+    assert_eq!(h.state().board.groups.len(), 1);
+    assert_eq!(h.state().changes.pairs.len(), 1, "Paint's still waits");
+    assert_eq!(listed(&mut h)[0], format!("Undid “{theme}”"));
+    assert!(says(&h, &format!("Changed since: {theme}")));
+    // The group is as it was when it was made, so that can be undone now.
+    click(&mut h, &one(group));
+    assert_eq!(worn(&mut desk, THREE), ["orchid", "dracula", "dracula"]);
+    assert!(h.state().board.groups.is_empty());
+
+    undo(&mut h);
+    undo(&mut h);
+    assert_eq!(h.state().board, before);
+    assert_eq!(listed(&mut h), [paint, theme, group]);
+}
+
+#[test]
+fn an_app_that_joined_leaves_and_the_group_stays_the_same_one() {
+    let (mut desk, mut h) = changed();
+    click(&mut h, "Board");
+    group(&mut h, "Paint, on its own", "Mail and Notes");
+    let kept = h.state().board.groups[0].id.clone();
+    let place = h.state().now.places[&kept];
+    click(&mut h, "History");
+    click(&mut h, "Undo this change: Paint joined Mail and Notes");
+    let state = h.state();
+    assert_eq!(state.board.groups[0].id, kept);
+    assert_eq!(state.now.places[&kept], place);
+    assert_eq!(state.board.members(&kept).count(), 2);
+    assert_eq!(worn(&mut desk, THREE), ["matcha", "matcha", "nord"]);
 }
 
 #[test]
@@ -107,7 +161,7 @@ fn what_apps_do_is_listed_also_while_the_hub_is_closed() {
     assert!(
         said.contains("Mail and Notes changed to Nord") && said.contains("Paint changed to Orchid")
     );
-    click(&mut h, &format!("Go back to before {said}"));
+    click(&mut h, &format!("Undo this change: {said}"));
     assert_eq!(worn(&mut desk, THREE), ["matcha", "matcha", "dracula"]);
     drop(h);
     let mut h = desk.open(1100.0);
@@ -135,7 +189,10 @@ fn going_back_adds_and_takes_off_no_app_and_drops_what_waits() {
         "Mail changed to Dracula",
     ];
     assert_eq!(listed(&mut h), said);
-    click(&mut h, "Go back to before Mail changed to Dracula");
+    let added = "Ghostty was added to the Board";
+    assert!(says(&h, &format!("Undo it in Apps: {added}")));
+    assert!(says(&h, &format!("Undo to here: {added}")));
+    click(&mut h, "Undo to here: Mail changed to Dracula");
     settled(&mut h);
     assert!(h.state().changes.pairs.is_empty());
     assert_eq!(worn(&mut desk, ["Mail", "Notes"]), ["orchid", "nord"]);
@@ -154,7 +211,7 @@ fn going_back_adds_and_takes_off_no_app_and_drops_what_waits() {
     assert!(listed(&mut h)[0].starts_with("Ghostty was taken off the hub"));
     let file = desk.ghostty();
     assert_eq!(file, MINE);
-    click(&mut h, "Go back to before Mail changed to Dracula");
+    click(&mut h, "Undo this change: Mail changed to Dracula");
     settled(&mut h);
     assert_eq!(desk.ghostty(), MINE);
     assert!(h.state().board.app("ghostty").is_none());
@@ -171,7 +228,7 @@ fn what_waits_does_not_count_as_put_back() {
     click(&mut h, "Orchid, light and dark mode");
     assert_eq!(desk.shows("Mail"), ["orchid"; 2]);
     click(&mut h, "History");
-    click(&mut h, "Go back to before Mail changed to Dracula");
+    click(&mut h, "Undo this change: Mail changed to Dracula");
     assert_eq!(desk.wears("Mail"), "orchid");
     assert!(h.state().changes.pairs.is_empty());
 }
@@ -189,11 +246,11 @@ fn a_name_with_a_dot_is_said_whole() {
     click(&mut h, "History");
     click(
         &mut h,
-        "Go back to before Mail and Notes were renamed St. Elmo",
+        "Undo this change: Mail and Notes were renamed St. Elmo",
     );
     assert_eq!(
         listed(&mut h)[0],
-        "Went back to before “Mail and Notes were renamed St. Elmo”"
+        "Undid “Mail and Notes were renamed St. Elmo”"
     );
 }
 
@@ -220,7 +277,7 @@ fn it_says_what_happened_to_a_group() {
     click(&mut h, "Split up");
     assert_eq!(listed(&mut h)[0], "Desk was split up");
     click(&mut h, "History");
-    click(&mut h, "Go back to before Paint left Desk");
+    click(&mut h, "Undo to here: Paint left Desk");
     let board = &h.state().board;
     assert_eq!(board.groups.len(), 1);
     assert_eq!(board.members(&board.groups[0].id).count(), 3);
@@ -299,7 +356,7 @@ fn history_pictures() {
     click(&mut h, "History");
     save(&mut h, "history");
     let last = listed(&mut h)[2].clone();
-    click(&mut h, &format!("Go back to before {last}"));
+    click(&mut h, &format!("Undo to here: {last}"));
     save(&mut h, "history-back");
     click(&mut h, "Dark hub");
     save(&mut h, "history-light");
