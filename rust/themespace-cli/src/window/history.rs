@@ -1,9 +1,8 @@
 //! The History tab: what changed on the Board, and undoing it.
-use std::{fs, path::PathBuf, time::Duration};
+use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 
 use eframe::egui::{
-    FontSelection, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, TextWrapMode,
-    Ui, WidgetInfo, WidgetText, pos2, vec2,
+    Galley, Pos2, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
 };
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -16,7 +15,7 @@ use super::{
     Act, Look, Window,
     apps::{heading, spoken, wrapped},
     keeper::known,
-    look::{self, Key, line, write},
+    look::{self, Key, line, write, write_middle},
 };
 use crate::system::{self, System};
 
@@ -26,6 +25,12 @@ const UNDID: &str = "Undid ";
 const PUT_BACK: &str = "Put back ";
 const ONE: &str = "Undo this change";
 const TO: &str = "Undo to here";
+const IN_APPS: &str = "Undo in Apps";
+const SINCE: &str = "Changed again since";
+/// How many changes have a pill. The rest are counted.
+const PILLS: usize = 3;
+const PILL: f32 = 32.0;
+const TILE: f32 = 32.0;
 
 /// Where something was changed.
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -41,6 +46,9 @@ pub struct Entry {
     /// In seconds since 1970.
     pub at: i64,
     who: Who,
+    /// What it was, when that isn't plain from what changed: a look's name, or going back.
+    #[serde(default)]
+    lead: String,
     /// What changed, each to read by itself.
     said: Vec<String>,
     /// The whole Board, before it.
@@ -131,12 +139,7 @@ impl History {
     /// The Board before an entry, and what to say about going there.
     pub fn to(&self, i: usize) -> (Vec<Piece>, String) {
         let entry = &self.kept.entries[i];
-        let text = entry.text();
-        let what = match text.starts_with(UNDID) || text.starts_with(PUT_BACK) {
-            true => "an undo".to_owned(),
-            false => format!("“{}”", entry.said[0]),
-        };
-        let said = format!("{UNDID}{what} and everything since");
+        let said = format!("{UNDID}{} changes", i + 1);
         (entry.before.clone(), said)
     }
 
@@ -186,52 +189,68 @@ fn verb<'a>(piece: &Piece, one: &'a str, many: &'a str) -> &'a str {
     }
 }
 
-/// What's different, to read. An app that came or went by itself isn't, and nor is a
+/// One thing that's different.
+struct Did<'a> {
+    /// To read by itself.
+    text: String,
+    /// The same on a pill, which shows any theme it now has too.
+    short: String,
+    app: &'a str,
+    wears: Option<[Option<&'a Pair>; 2]>,
+}
+
+/// What's different. An app that came or went by itself isn't, and nor is a
 /// theme that was only edited.
-fn differences(before: &[Piece], after: &[Piece]) -> Vec<String> {
-    let mut said: Vec<String> = Vec::new();
-    let mut say = |text: String| {
-        if !said.contains(&text) {
-            said.push(text);
+fn differences<'a>(before: &'a [Piece], after: &'a [Piece]) -> Vec<Did<'a>> {
+    let mut all: Vec<Did> = Vec::new();
+    let mut say = |app: &'a str, text: String, short: String, wears| {
+        if !all.iter().any(|did| did.text == text) {
+            all.push(Did {
+                text,
+                short,
+                app,
+                wears,
+            });
         }
     };
-    let apps = |pieces: &[Piece]| -> Vec<(String, String)> {
-        pieces.iter().flat_map(|p| p.apps.clone()).collect()
-    };
+    let apps = |pieces: &'a [Piece]| pieces.iter().flat_map(|piece| &piece.apps);
     for (app, name) in apps(after) {
-        if with(before, &app).is_none() && known(&app).is_some() {
-            say(format!("{name} was added to the Board"));
+        if with(before, app).is_none() && known(app).is_some() {
+            let text = format!("{name} was added to the Board");
+            say(app, text, format!("{name} added"), None);
         }
     }
     for (app, name) in apps(before) {
-        if with(after, &app).is_none() && known(&app).is_some() {
-            say(format!("{name} was taken off the hub"));
+        if with(after, app).is_none() && known(app).is_some() {
+            let text = format!("{name} was taken off the hub");
+            say(app, text, format!("{name} taken off"), None);
         }
     }
     for piece in after {
+        let app = &*piece.apps[0].0;
         let wears = |piece: &Piece| {
             let own = verb(piece, "got its own theme back", "got their own themes back");
             let to = |pair: &Pair| format!("changed to {}", pair.name());
             let how = piece.wears.as_ref().map_or(own.to_owned(), to);
             format!("{} {how}", piece.title())
         };
-        if let [(app, name)] = &piece.apps[..] {
+        if let [(_, name)] = &piece.apps[..] {
             let Some(was) = with(before, app) else {
                 continue;
             };
             let others = was.apps.iter().filter(|(other, _)| other != app);
             let others: Vec<_> = others.filter_map(|(app, _)| with(after, app)).collect();
             if others.iter().any(|other| is_group(other)) {
-                say(format!("{name} left {}", was.title()));
+                let text = format!("{name} left {}", was.title());
+                say(app, text.clone(), text, None);
             } else if !others.is_empty() {
-                say(format!(
-                    "{} {} split up",
-                    was.title(),
-                    verb(was, "was", "were")
-                ));
+                let title = was.title();
+                let text = format!("{title} {} split up", verb(was, "was", "were"));
+                say(app, text, format!("{title} split up"), None);
             }
-            if !is_same(was.wears.as_ref(), piece.wears.as_ref()) {
-                say(wears(piece));
+            let both = [was.wears.as_ref(), piece.wears.as_ref()];
+            if !is_same(both[0], both[1]) {
+                say(app, wears(piece), piece.title(), Some(both));
             }
             continue;
         }
@@ -252,51 +271,37 @@ fn differences(before: &[Piece], after: &[Piece]) -> Vec<String> {
                     ..piece.clone()
                 };
                 let names = unnamed.title();
-                match &*piece.name {
-                    "" => say(format!("{names} were grouped")),
-                    name => say(format!("{names} were grouped, as {name}")),
-                }
+                let text = match &*piece.name {
+                    "" => format!("{names} were grouped"),
+                    name => format!("{names} were grouped, as {name}"),
+                };
+                say(app, text, format!("{names} grouped"), None);
             }
             continue;
         };
-        for (app, name) in &piece.apps {
-            if !was.apps.iter().any(|(before, _)| before == app) {
-                say(format!("{name} joined {}", was.title()));
+        for (joined, name) in &piece.apps {
+            if !was.apps.iter().any(|(before, _)| before == joined) {
+                let text = format!("{name} joined {}", was.title());
+                say(joined, text.clone(), text, None);
             }
         }
         if was.name != piece.name {
-            match &*piece.name {
-                "" => say(format!("{} lost its name", was.name)),
-                name => say(format!(
-                    "{} {} renamed {name}",
-                    was.title(),
-                    verb(was, "was", "were")
-                )),
-            }
-        }
-        if !is_same(was.wears.as_ref(), piece.wears.as_ref()) {
-            say(wears(piece));
-        }
-    }
-    said
-}
-
-/// What each app that changed theme wore, and wears. Each is there once.
-fn changed<'a>(before: &'a [Piece], after: &'a [Piece]) -> Vec<[Option<&'a Pair>; 2]> {
-    let mut changed: Vec<[Option<&Pair>; 2]> = Vec::new();
-    for piece in after {
-        for (app, _) in &piece.apps {
-            let Some(was) = with(before, app) else {
-                continue;
+            let title = was.title();
+            let [text, short] = match &*piece.name {
+                "" => [0; 2].map(|_| format!("{title} lost its name")),
+                name => [
+                    format!("{title} {} renamed {name}", verb(was, "was", "were")),
+                    format!("{title} renamed {name}"),
+                ],
             };
-            let [was, now] = [was.wears.as_ref(), piece.wears.as_ref()];
-            let is_there = |[a, b]: &[Option<&Pair>; 2]| is_same(*a, was) && is_same(*b, now);
-            if !is_same(was, now) && !changed.iter().any(is_there) {
-                changed.push([was, now]);
-            }
+            say(app, text, short, None);
+        }
+        let both = [was.wears.as_ref(), piece.wears.as_ref()];
+        if !is_same(both[0], both[1]) {
+            say(app, wears(piece), piece.title(), Some(both));
         }
     }
-    changed
+    all
 }
 
 fn ago(seconds: i64) -> String {
@@ -317,7 +322,7 @@ fn when(entry: &Entry) -> String {
     match entry.who {
         Who::Hub => ago,
         Who::App => format!("{ago}, in an app"),
-        Who::Closed => format!("While the hub was closed, found {}", lower(&ago)),
+        Who::Closed => format!("Found {}, the hub was closed", lower(&ago)),
     }
 }
 
@@ -334,7 +339,7 @@ impl Window {
     }
 
     /// Lists what changed on the Board since the last time, if anything did.
-    pub(super) fn list(&mut self, who: Who, said: Option<String>) -> bool {
+    pub(super) fn list(&mut self, who: Who, said: Option<(String, String)>) -> bool {
         let now = self.pieces();
         let kept = &mut self.history.kept;
         if kept.now.as_ref() == Some(&now) {
@@ -344,7 +349,8 @@ impl Window {
         let Some(before) = kept.now.replace(now.clone()) else {
             return false;
         };
-        let mut what = differences(&before, &now);
+        let what = differences(&before, &now);
+        let mut what: Vec<_> = what.into_iter().map(|did| did.text).collect();
         if what.is_empty() {
             return false;
         }
@@ -353,10 +359,15 @@ impl Window {
             what.truncate(2);
             what.push(format!("{more} more changes"));
         }
+        let (lead, said) = match said {
+            Some((lead, said)) => (lead, vec![said]),
+            None => (String::new(), what),
+        };
         let entry = Entry {
             at: Timestamp::now().as_second(),
             who,
-            said: said.map_or(what, |said| vec![said]),
+            lead,
+            said,
             before,
         };
         kept.entries.insert(0, entry);
@@ -372,26 +383,17 @@ impl Window {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.add_space(18.0);
             heading(ui, "History", 22.0, look);
-            let about = match self.history.kept.entries.is_empty() {
-                true => {
-                    "Nothing yet. When a theme or group changes, here or in an app, it's listed \
-                     here, and you can undo it."
-                }
-                false => {
-                    "“Undo this change” undoes just that one. “Undo to here” undoes it and \
-                     everything above it."
-                }
-            };
-            let quiet = &Look {
-                ink: look.quiet,
-                ..*look
-            };
-            let room = ui.available_width() - SIDE * 2.0;
-            let about = wrapped(ui, about, quiet, room.min(640.0));
-            let size = vec2(ui.available_width(), about.size().y + 20.0);
-            let row = ui.allocate_exact_size(size, Sense::hover()).0;
-            let corner = row.min + vec2(SIDE, 4.0);
-            ui.painter().galley(corner, about, look.quiet);
+            if self.history.kept.entries.is_empty() {
+                let about = "Nothing yet. Theme and group changes show up here.";
+                let quiet = &Look {
+                    ink: look.quiet,
+                    ..*look
+                };
+                let about = wrapped(ui, about, quiet, ui.available_width() - SIDE * 2.0);
+                let corner = ui.cursor().min + vec2(SIDE, 4.0);
+                ui.painter().galley(corner, about, look.quiet);
+            }
+            ui.add_space(8.0);
             for i in 0..self.history.kept.entries.len() {
                 let did = ui.push_id(i, |ui| self.entry(ui, i, look)).inner;
                 act = act.take().or(did);
@@ -422,9 +424,9 @@ impl Window {
         let why = if !is_on(&changed) && is_on(&without(after, before)) {
             None
         } else if is_on(&changed) && (moved(after, before, true) || moved(before, after, false)) {
-            Some("Undo it in Apps")
+            Some(IN_APPS)
         } else {
-            Some("Changed since")
+            Some(SINCE)
         };
         let is_more = match why {
             None => !is_on(&rest),
@@ -440,33 +442,22 @@ impl Window {
         let [one, to] = [ONE, TO].map(|text| look::key_width(ui, text));
         let both = one + 8.0 + to;
         let narrow = ui.available_width() < 800.0;
-        // The buttons and tiles are beside the words, or the buttons are under them, or
-        // under each other too.
-        let beside = if narrow { 0.0 } else { both + 210.0 };
-        let stacked = is_more && ui.available_width() - SIDE * 2.0 - 32.0 < both;
-        let room = ui.available_width() - SIDE * 2.0 - 32.0 - beside;
-        // Words with no button beside them need less room than one.
-        let is_low = narrow && why.is_some() && (stacked || !is_more);
-        let tall = if is_low { 18.0 } else { 31.0 };
-        let said = RichText::new(&text).size(14.5).color(look.ink);
-        let said = WidgetText::from(said.variation(b"wght", 650.0)).into_galley(
-            ui,
-            Some(TextWrapMode::Wrap),
-            room,
-            FontSelection::Default,
-        );
+        // The buttons are beside the pills, or under them, or under each other too.
+        let beside = if narrow { 0.0 } else { both + 24.0 };
+        let stacked = is_more && ui.available_width() - SIDE * 2.0 - 28.0 < both;
+        let room = ui.available_width() - SIDE * 2.0 - 28.0 - beside;
+        let mut did = differences(&entry.before, self.history.after(i));
+        // Themes say the most, so they're the last to be only counted.
+        did.sort_by_key(|did| did.wears.is_none());
+        let (pills, tall) = pills(ui, entry, &did, room, look);
         let when = when(entry);
-        let quiet = &Look {
-            ink: look.quiet,
-            ..*look
-        };
-        let below = wrapped(ui, &when, quiet, room);
-        let size = vec2(room, said.size().y + 5.0 + below.size().y);
+        let below = line(ui, &when, 13.0, false, look.quiet, room);
+        let size = vec2(room, tall + 6.0 + below.size().y);
         let high = size.y
             + match (narrow, stacked) {
-                (false, _) => 20.0,
-                (true, false) => 29.0 + tall,
-                (true, true) => 67.0 + tall,
+                (false, _) => 22.0,
+                (true, false) => 64.0,
+                (true, true) => 102.0,
             };
         let row = vec2(ui.available_width(), high + 11.0);
         let whole = ui.allocate_exact_size(row, Sense::hover()).0;
@@ -481,26 +472,29 @@ impl Window {
             ui.painter().rect_stroke(face, 12, edge, StrokeKind::Inside);
         }
 
-        let words = Rect::from_min_size(face.min + vec2(16.0, 10.0), size);
+        let words = Rect::from_min_size(face.min + vec2(14.0, 11.0), size);
         spoken(ui, words, "entry", format!("{text}. {when}"));
-        let under = words.left_bottom() - vec2(0.0, below.size().y);
-        ui.painter().galley(words.min, said, look.ink);
-        ui.painter().galley(under, below, look.quiet);
+        write(
+            ui.painter(),
+            words.left_bottom() - vec2(0.0, below.size().y / 2.0),
+            below,
+        );
+        let mut act = None;
+        for pill in pills {
+            act = self.pill(ui, words.min, pill, &did, look).or(act);
+        }
 
-        // On the right, or under the words from the left.
+        // On the right, or under the pills from the left.
         let middle = face.center().y;
         let (left, top) = match narrow {
             true => (words.left(), words.bottom() + 12.0),
             false => (face.right() - 14.0 - both, middle - 15.0),
         };
-        if !narrow {
-            self.entry_tiles(ui, pos2(left - 28.0, middle), i, look);
-        }
         // With one of them, it's where the last would end.
         let shift = if narrow || is_more { 0.0 } else { to + 8.0 };
-        let first = Rect::from_min_size(pos2(left + shift, top), vec2(one, tall));
+        let first = Rect::from_min_size(pos2(left + shift, top), vec2(one, 31.0));
         let second = match stacked {
-            true => pos2(left, top + tall + 7.0),
+            true => pos2(left, top + 38.0),
             false => pos2(left + one + 8.0, top),
         };
         let second = Rect::from_min_size(second, vec2(to, 31.0));
@@ -514,17 +508,29 @@ impl Window {
             let key = look::key(ui, at, what, &name, Key::Plain, on_plate);
             key.on_hover_text(about).clicked()
         };
-        let mut act = None;
-        if let Some(why) = why {
-            let shown = line(ui, why, 13.5, true, look.quiet, one);
-            let x = match narrow {
-                true => first.left(),
-                false => first.right() - shown.size().x,
-            };
-            write(ui.painter(), pos2(x, first.center().y - 1.0), shown);
-            spoken(ui, first, "why", format!("{why}: {text}"));
-        } else if button(first, ONE, "Keeps everything above it") {
-            act = Some(Act::UndoOne(i));
+        match why {
+            None => {
+                if button(first, ONE, "Keeps everything above it") {
+                    act = Some(Act::UndoOne(i));
+                }
+            }
+            Some(IN_APPS) => {
+                if button(first, IN_APPS, "Add it or take it off there") {
+                    act = Some(Act::Apps);
+                }
+            }
+            Some(why) => {
+                let edge = Stroke::new(1.0, look.side);
+                let painter = ui.painter();
+                painter.rect_stroke(first, 9, edge, StrokeKind::Inside);
+                let shown = line(ui, ONE, 13.5, true, look.quiet.gamma_multiply(0.6), one);
+                write_middle(painter, first.center() - vec2(0.0, 1.5), shown);
+                let id = ui.scope_id().with("why");
+                let response = ui.interact(first, id, Sense::hover());
+                let name = format!("{why}: {text}");
+                response.widget_info(|| WidgetInfo::labeled(Role::Button, false, &name));
+                response.on_hover_text(why);
+            }
         }
         if is_more && button(second, TO, "Undoes this and everything above it") {
             act = Some(Act::UndoTo(i));
@@ -532,34 +538,118 @@ impl Window {
         act
     }
 
-    /// The first theme it changed, before and after, and how many more there are.
-    fn entry_tiles(&self, ui: &Ui, right: Pos2, i: usize, look: &Look) {
-        let entry = &self.history.kept.entries[i];
-        let changed = changed(&entry.before, self.history.after(i));
-        let Some([was, now]) = changed.first() else {
-            return;
-        };
+    /// Clicking a change finds its app on the Board.
+    fn pill(&self, ui: &Ui, from: Pos2, pill: Pill, did: &[Did], look: &Look) -> Option<Act> {
         let painter = ui.painter();
-        let tile = |x: f32, wears: Option<&Pair>| {
-            let at = Rect::from_min_size(right + vec2(x, -16.0), vec2(52.0, 32.0));
-            look::worn(painter, at, wears, look);
+        let at = pill.at.translate(from.to_vec2());
+        let middle = at.center().y;
+        let Some(first) = pill.first else {
+            write(painter, at.left_center(), pill.words);
+            return None;
         };
-        tile(-156.0, *was);
-        look::arrow(painter, right - vec2(93.0, 0.0), look.quiet);
-        tile(-82.0, *now);
-        if changed.len() > 1 {
-            let more = format!("+{}", changed.len() - 1);
-            let more = line(ui, &more, 13.0, true, look.quiet, 24.0);
-            write(painter, right - vec2(22.0, 0.0), more);
+        let is_more = first == PILLS;
+        let shown = if is_more {
+            &did[first..]
+        } else {
+            &did[first..=first]
+        };
+        let app = shown[0].app;
+        let can_show = !is_more && self.board.app(app).is_some();
+        let sense = if can_show {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let response = ui.interact(at, ui.scope_id().with(("pill", first)), sense);
+        painter.rect_filled(at, 9, look.plate.lerp_to_gamma(look.ink, 0.07));
+        if can_show && response.hovered() {
+            painter.rect_filled(at, 9, look.ink.gamma_multiply(0.12));
         }
-        let all = changed.iter().map(|[was, now]| {
-            let [was, now] = [was, now].map(|wears| look::pair_name(*wears));
-            format!("{was} to {now}")
+        if response.has_focus() {
+            look::focus(painter, at.shrink(1.0), look);
+        }
+        let mut x = at.left() + 11.0;
+        x += write(painter, pos2(x, middle), pill.words);
+        if let (Some(theme), Some([_, now])) = (pill.theme, shown[0].wears) {
+            let tile = Rect::from_min_size(pos2(x + 9.0, middle - 10.0), vec2(TILE, 20.0));
+            look::worn(painter, tile, now, look);
+            write(painter, pos2(tile.right() + 8.0, middle), theme);
+        }
+        let about = shown.iter().map(|did| match did.wears {
+            Some([was, _]) => format!("{}, was {}", did.text, look::pair_name(was)),
+            None => did.text.clone(),
         });
-        let all = all.collect::<Vec<_>>().join("\n");
-        let area = Rect::from_min_max(right - vec2(156.0, 16.0), right + vec2(0.0, 16.0));
-        let response = ui.interact(area, ui.scope_id().with("tiles"), Sense::hover());
-        response.widget_info(|| WidgetInfo::labeled(Role::Image, true, &all));
-        response.on_hover_text(all);
+        let about = about.collect::<Vec<_>>().join("\n");
+        response.widget_info(|| match can_show {
+            true => WidgetInfo::labeled(Role::Button, true, format!("Show on the Board: {about}")),
+            false => WidgetInfo::labeled(Role::Label, true, &about),
+        });
+        let clicked = response.clicked();
+        response.on_hover_text(about);
+        clicked.then(|| Act::Show(app.to_owned()))
     }
+}
+
+/// Something in a row that wraps.
+struct Pill {
+    /// From where the row starts.
+    at: Rect,
+    /// Which change it's for, or the first it counts. None is plain words.
+    first: Option<usize>,
+    words: Arc<Galley>,
+    theme: Option<Arc<Galley>>,
+}
+
+/// What an entry shows, and how high that is.
+fn pills(ui: &Ui, entry: &Entry, did: &[Did], room: f32, look: &Look) -> (Vec<Pill>, f32) {
+    let mut pills: Vec<Pill> = Vec::new();
+    let mut next = Pos2::ZERO;
+    let mut put = |first: Option<usize>, words: Arc<Galley>, theme: Option<Arc<Galley>>| {
+        let around = if first.is_some() { 22.0 } else { 6.0 };
+        let theme_wide = theme.as_ref().map_or(0.0, |t| TILE + 17.0 + t.size().x);
+        let size = vec2(words.size().x + around + theme_wide, PILL);
+        if next.x > 0.0 && next.x + size.x > room {
+            next = pos2(0.0, next.y + PILL + 6.0);
+        }
+        let at = Rect::from_min_size(next, size);
+        next.x += size.x + 6.0;
+        pills.push(Pill {
+            at,
+            first,
+            words,
+            theme,
+        });
+    };
+    if !entry.lead.is_empty() {
+        put(
+            None,
+            line(ui, &entry.lead, 14.5, true, look.ink, room - 6.0),
+            None,
+        );
+    }
+    for (i, did) in did.iter().take(PILLS).enumerate() {
+        let theme = did.wears.map(|[_, now]| {
+            let most = (room - 22.0 - TILE - 17.0) / 2.0;
+            line(ui, &look::pair_name(now), 13.5, false, look.quiet, most)
+        });
+        let theme_wide = theme.as_ref().map_or(0.0, |t| TILE + 17.0 + t.size().x);
+        let words = line(
+            ui,
+            &did.short,
+            13.5,
+            true,
+            look.ink,
+            room - 22.0 - theme_wide,
+        );
+        put(Some(i), words, theme);
+    }
+    if did.len() > PILLS {
+        let more = format!("+{}", did.len() - PILLS);
+        put(
+            Some(PILLS),
+            line(ui, &more, 13.5, true, look.quiet, room),
+            None,
+        );
+    }
+    (pills, next.y + PILL)
 }

@@ -40,9 +40,9 @@ fn going_back_undoes_everything_since_and_undo_takes_it_back() {
     click(&mut h, "Undo to here: Mail and Notes were grouped");
     assert_eq!(worn(&mut desk, THREE), ["orchid", "dracula", "nord"]);
     assert!(h.state().board.groups.is_empty());
-    let back = "Undid “Mail and Notes were grouped” and everything since";
+    let back = "Undid 2 changes";
     assert_eq!(listed(&mut h), [back, both[0], both[1]]);
-    assert!(says(&h, "Changed since: Mail and Notes were grouped"));
+    assert!(says(&h, "Changed again since: Mail and Notes were grouped"));
 
     click(&mut h, "Undo");
     assert_eq!(h.state().board, before);
@@ -83,7 +83,7 @@ fn undoing_one_keeps_what_came_after() {
     assert!(says(&h, &one(paint)) && !says(&h, &to(paint)));
     assert!(says(&h, &one(theme)) && says(&h, &to(theme)));
     // The group was given a theme since.
-    assert!(says(&h, &format!("Changed since: {group}")));
+    assert!(says(&h, &format!("Changed again since: {group}")));
     assert!(!says(&h, &one(group)) && says(&h, &to(group)));
 
     let before = h.state().board.clone();
@@ -92,7 +92,14 @@ fn undoing_one_keeps_what_came_after() {
     assert_eq!(h.state().board.groups.len(), 1);
     assert_eq!(h.state().changes.pairs.len(), 1, "Paint's still waits");
     assert_eq!(listed(&mut h)[0], format!("Undid “{theme}”"));
-    assert!(says(&h, &format!("Changed since: {theme}")));
+    assert!(says(&h, &format!("Changed again since: {theme}")));
+    // A change finds its app on the Board.
+    click(
+        &mut h,
+        "Show on the Board: Paint changed to Dracula, was Nord",
+    );
+    assert!(h.state().page == Page::Board);
+    click(&mut h, "History");
     // The group is as it was when it was made, so that can be undone now.
     click(&mut h, &one(group));
     assert_eq!(worn(&mut desk, THREE), ["orchid", "dracula", "dracula"]);
@@ -102,6 +109,36 @@ fn undoing_one_keeps_what_came_after() {
     undo(&mut h);
     assert_eq!(h.state().board, before);
     assert_eq!(listed(&mut h), [paint, theme, group]);
+}
+
+#[test]
+fn themes_have_a_pill_before_what_is_only_counted() {
+    let mut desk = Desk::new(&[
+        ("Mail", "nord"),
+        ("Notes", "nord"),
+        ("Paint", "nord"),
+        ("Tasks", "nord"),
+        ("Write", "nord"),
+    ]);
+    let mut h = desk.open(1100.0);
+    group(&mut h, "Mail, on its own", "Notes");
+    click(&mut h, "Looks");
+    click(&mut h, "Save this look");
+    click(&mut h, "Board");
+    click(&mut h, "Group: Mail and Notes");
+    click(&mut h, "Split up");
+    for app in ["Mail", "Paint", "Tasks", "Write"] {
+        desk.choose(app, "dracula");
+        h.run();
+    }
+    click(&mut h, "Looks");
+    click(&mut h, "Put on Look 1");
+    click(&mut h, "History");
+    assert_eq!(listed(&mut h)[0], "Look 1 was put on");
+    for app in ["Paint", "Tasks", "Write"] {
+        let pill = format!("Show on the Board: {app} changed to Nord, was Dracula");
+        assert!(says(&h, &pill), "{app}");
+    }
 }
 
 #[test]
@@ -156,7 +193,7 @@ fn what_apps_do_is_listed_also_while_the_hub_is_closed() {
     let mut h = desk.open(1100.0);
     click(&mut h, "History");
     assert_eq!(listed(&mut h).len(), 4);
-    assert!(says(&h, "While the hub was closed, found just now"));
+    assert!(says(&h, "Found just now, the hub was closed"));
     let said = listed(&mut h)[0].clone();
     assert!(
         said.contains("Mail and Notes changed to Nord") && said.contains("Paint changed to Orchid")
@@ -190,7 +227,7 @@ fn going_back_adds_and_takes_off_no_app_and_drops_what_waits() {
     ];
     assert_eq!(listed(&mut h), said);
     let added = "Ghostty was added to the Board";
-    assert!(says(&h, &format!("Undo it in Apps: {added}")));
+    assert!(says(&h, &format!("Undo in Apps: {added}")));
     assert!(says(&h, &format!("Undo to here: {added}")));
     click(&mut h, "Undo to here: Mail changed to Dracula");
     settled(&mut h);

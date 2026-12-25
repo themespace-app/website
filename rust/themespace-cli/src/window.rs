@@ -607,7 +607,8 @@ impl Window {
                 };
                 before.dropped = dropped;
                 said = Some(self.put_on_said(i));
-                listed_as = Some(format!("{} was put on", self.now.looks[i].name));
+                let name = self.now.looks[i].name.clone();
+                listed_as = Some((name.clone(), format!("{name} was put on")));
             }
             Act::UndoOne(i) | Act::UndoTo(i) => {
                 let (pieces, text) = match act {
@@ -619,7 +620,7 @@ impl Window {
                 };
                 before.dropped = dropped;
                 said = Some(format!("{text}."));
-                listed_as = Some(text);
+                listed_as = Some(("Back to".to_owned(), text));
             }
             Act::NameLook(i, name) => {
                 let name = name.trim();

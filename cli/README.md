@@ -79,7 +79,7 @@ opens. This is apart from `apply`: `undo` and `status` don't cover it.
 change everything at once. Undo takes it all back.
 
 **History** lists what changed, in the hub or in an app, also while the hub was closed. **Undo
-this change** undoes just that one, unless the same app or group changed again since. **Undo to
+this change** undoes just that one, if the app or group hasn't changed again since. **Undo to
 here** undoes it and everything after it. It keeps the last 50.
 
 The round picture at the foot of the sidebar is your ThemeSpace account. Sign in there and the
