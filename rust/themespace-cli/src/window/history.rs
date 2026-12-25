@@ -2,7 +2,8 @@
 use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 
 use eframe::egui::{
-    Galley, Pos2, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
+    Galley, Pos2, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, pos2,
+    vec2,
 };
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,7 @@ use super::{
     Act, Look, Window,
     apps::{heading, spoken, wrapped},
     keeper::known,
-    look::{self, Key, line, write, write_middle},
+    look::{self, Key, line, write},
 };
 use crate::system::{self, System};
 
@@ -30,6 +31,7 @@ const SINCE: &str = "Changed again since";
 /// How many changes have a pill. The rest are counted.
 const PILLS: usize = 3;
 const PILL: f32 = 32.0;
+const KEY: Vec2 = vec2(38.0, 33.0);
 const TILE: f32 = 32.0;
 
 /// Where something was changed.
@@ -439,26 +441,37 @@ impl Window {
         let entry = &self.history.kept.entries[i];
         let text = entry.text();
         let (why, is_more) = self.undoes(i);
-        let [one, to] = [ONE, TO].map(|text| look::key_width(ui, text));
-        let both = one + 8.0 + to;
-        let narrow = ui.available_width() < 800.0;
-        // The buttons are beside the pills, or under them, or under each other too.
-        let beside = if narrow { 0.0 } else { both + 24.0 };
-        let stacked = is_more && ui.available_width() - SIDE * 2.0 - 28.0 < both;
-        let room = ui.available_width() - SIDE * 2.0 - 28.0 - beside;
+        let keys = KEY.x * if is_more { 2.0 } else { 1.0 } + 8.0;
+        // The buttons are beside the pills, or beside when it was, under them.
+        let narrow = ui.available_width() < 640.0;
+        let inside = ui.available_width() - SIDE * 2.0 - 28.0;
+        // With room for both, also when there's one, so rows wrap alike.
+        let room = if narrow {
+            inside
+        } else {
+            inside - KEY.x * 2.0 - 32.0
+        };
         let mut did = differences(&entry.before, self.history.after(i));
         // Themes say the most, so they're the last to be only counted.
         did.sort_by_key(|did| did.wears.is_none());
         let (pills, tall) = pills(ui, entry, &did, room, look);
         let when = when(entry);
-        let below = line(ui, &when, 13.0, false, look.quiet, room);
-        let size = vec2(room, tall + 6.0 + below.size().y);
-        let high = size.y
-            + match (narrow, stacked) {
-                (false, _) => 22.0,
-                (true, false) => 64.0,
-                (true, true) => 102.0,
-            };
+        let quiet = &Look {
+            ink: look.quiet,
+            ..*look
+        };
+        let below = wrapped(
+            ui,
+            &when,
+            quiet,
+            if narrow { room - keys - 8.0 } else { room },
+        );
+        let under = match narrow {
+            true => below.size().y.max(KEY.y) + 4.0,
+            false => below.size().y,
+        };
+        let size = vec2(room, tall + 6.0 + under);
+        let high = size.y + 22.0;
         let row = vec2(ui.available_width(), high + 11.0);
         let whole = ui.allocate_exact_size(row, Sense::hover()).0;
         if !ui.is_rect_visible(whole) {
@@ -476,7 +489,7 @@ impl Window {
         spoken(ui, words, "entry", format!("{text}. {when}"));
         write(
             ui.painter(),
-            words.left_bottom() - vec2(0.0, below.size().y / 2.0),
+            words.left_bottom() - vec2(0.0, under / 2.0),
             below,
         );
         let mut act = None;
@@ -484,20 +497,14 @@ impl Window {
             act = self.pill(ui, words.min, pill, &did, look).or(act);
         }
 
-        // On the right, or under the pills from the left.
-        let middle = face.center().y;
-        let (left, top) = match narrow {
-            true => (words.left(), words.bottom() + 12.0),
-            false => (face.right() - 14.0 - both, middle - 15.0),
+        // Undoing just this one is always the last, so the same ones are in line.
+        let middle = match narrow {
+            true => words.bottom() - under / 2.0,
+            false => face.center().y,
         };
-        // With one of them, it's where the last would end.
-        let shift = if narrow || is_more { 0.0 } else { to + 8.0 };
-        let first = Rect::from_min_size(pos2(left + shift, top), vec2(one, 31.0));
-        let second = match stacked {
-            true => pos2(left, top + 38.0),
-            false => pos2(left + one + 8.0, top),
-        };
-        let second = Rect::from_min_size(second, vec2(to, 31.0));
+        let right = pos2(face.right() - 14.0 - KEY.x / 2.0, middle);
+        let first = Rect::from_center_size(right, KEY);
+        let second = first.translate(vec2(-KEY.x - 8.0, 0.0));
         // On a plate, a button is the color of the board.
         let on_plate = &Look {
             plate: look.board,
@@ -505,34 +512,41 @@ impl Window {
         };
         let button = |at: Rect, what: &str, about: &str| {
             let name = format!("{what}: {text}");
-            let key = look::key(ui, at, what, &name, Key::Plain, on_plate);
+            let key = look::key(ui, at, "", &name, Key::Plain, on_plate);
+            let down = if key.is_pointer_button_down_on() {
+                2.0
+            } else {
+                0.0
+            };
+            let middle = at.center() + vec2(0.0, down - 1.5);
+            match what {
+                IN_APPS => look::apps_icon(ui.painter(), middle, look.ink),
+                _ => look::undo_icon(ui.painter(), middle, look.ink, what == TO),
+            }
             key.on_hover_text(about).clicked()
         };
         match why {
             None => {
-                if button(first, ONE, "Keeps everything above it") {
+                if button(first, ONE, "Undo just this change") {
                     act = Some(Act::UndoOne(i));
                 }
             }
             Some(IN_APPS) => {
-                if button(first, IN_APPS, "Add it or take it off there") {
+                if button(first, IN_APPS, "Undo this in Apps") {
                     act = Some(Act::Apps);
                 }
             }
             Some(why) => {
-                let edge = Stroke::new(1.0, look.side);
-                let painter = ui.painter();
-                painter.rect_stroke(first, 9, edge, StrokeKind::Inside);
-                let shown = line(ui, ONE, 13.5, true, look.quiet.gamma_multiply(0.6), one);
-                write_middle(painter, first.center() - vec2(0.0, 1.5), shown);
+                let faint = look.quiet.gamma_multiply(0.45);
+                look::undo_icon(ui.painter(), first.center() - vec2(0.0, 1.5), faint, false);
                 let id = ui.scope_id().with("why");
                 let response = ui.interact(first, id, Sense::hover());
                 let name = format!("{why}: {text}");
                 response.widget_info(|| WidgetInfo::labeled(Role::Button, false, &name));
-                response.on_hover_text(why);
+                response.on_hover_text(format!("{why}, so it can't be undone by itself"));
             }
         }
-        if is_more && button(second, TO, "Undoes this and everything above it") {
+        if is_more && button(second, TO, "Undo to here: this and everything above it") {
             act = Some(Act::UndoTo(i));
         }
         act

@@ -406,6 +406,24 @@ pub fn history_icon(painter: &Painter, at: Pos2, color: Color32) {
     painter.line(hands.map(|(x, y)| at + vec2(x, y)).to_vec(), stroke);
 }
 
+/// An arrow that turns back, with two heads for more than one thing.
+pub fn undo_icon(painter: &Painter, at: Pos2, color: Color32, is_more: bool) {
+    let stroke = Stroke::new(1.8, color);
+    let at = at + vec2(if is_more { 2.0 } else { 0.0 }, 0.0);
+    let turn = (0..=12).map(|i| {
+        let turn = Vec2::angled(i as f32 * FRAC_PI_4 / 3.0 - FRAC_PI_4 * 2.0);
+        at + vec2(2.8, 2.0) + turn * 4.2
+    });
+    let mut path = vec![at + vec2(-6.8, -2.2)];
+    path.extend(turn);
+    path.push(at + vec2(-0.5, 6.2));
+    painter.line(path, stroke);
+    for x in [0.0, -4.6].into_iter().take(1 + usize::from(is_more)) {
+        let head = [(-3.0, -6.0), (-6.8, -2.2), (-3.0, 1.6)];
+        painter.line(head.map(|(dx, y)| at + vec2(x + dx, y)).to_vec(), stroke);
+    }
+}
+
 pub fn more_icon(painter: &Painter, at: Pos2, color: Color32) {
     for x in [-5.5, 0.0, 5.5] {
         painter.circle_filled(at + vec2(x, 0.0), 1.7, color);

@@ -210,6 +210,7 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - What changed is on pills, not in sentences: the app or group, and the theme it now has. Hovering
   says it in words, with what it wore, and clicking finds it on the Board. There are three at most,
   themes first, and the rest are counted. A look's name, or **Back to** for an undo, is before them.
+- The buttons are icons, with their names on hover: one arrow for this change, two for to here.
 - **Undo this change** undoes that one and keeps everything later. It's only there while the groups
   and apps it changed are still as it left them. After that, also when it was undone, it's faded,
   and hovering says **Changed again since**.
