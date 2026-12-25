@@ -22,17 +22,19 @@ use crate::system::{self, System};
 
 const SIDE: f32 = 24.0;
 const MOST: usize = 50;
-const UNDID: &str = "Undid ";
+pub const UNDID: &str = "Undid ";
 const PUT_BACK: &str = "Put back ";
 const ONE: &str = "Undo this change";
 const TO: &str = "Undo to here";
 const IN_APPS: &str = "Undo in Apps";
 const SINCE: &str = "Changed again since";
-/// How many changes have a pill. The rest are counted.
-const PILLS: usize = 3;
-const PILL: f32 = 32.0;
+/// How many changes are shown. The rest are counted.
+const SHOWN: usize = 3;
+const LINE: f32 = 26.0;
 const KEY: Vec2 = vec2(38.0, 33.0);
-const TILE: f32 = 32.0;
+const TILE: Vec2 = vec2(30.0, 19.0);
+/// The theme before, and an arrow to the one after.
+const TILES: f32 = TILE.x * 2.0 + 26.0;
 
 /// Where something was changed.
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -48,7 +50,7 @@ pub struct Entry {
     /// In seconds since 1970.
     pub at: i64,
     who: Who,
-    /// What it was, when that isn't plain from what changed: a look's name, or going back.
+    /// What it was, when that isn't plain from what changed: a look, or an undo.
     #[serde(default)]
     lead: String,
     /// What changed, each to read by itself.
@@ -195,8 +197,9 @@ fn verb<'a>(piece: &Piece, one: &'a str, many: &'a str) -> &'a str {
 struct Did<'a> {
     /// To read by itself.
     text: String,
-    /// The same on a pill, which shows any theme it now has too.
-    short: String,
+    /// Who it happened to, and what did. It's empty when that's only a theme.
+    who: String,
+    what: String,
     app: &'a str,
     wears: Option<[Option<&'a Pair>; 2]>,
 }
@@ -205,11 +208,12 @@ struct Did<'a> {
 /// theme that was only edited.
 fn differences<'a>(before: &'a [Piece], after: &'a [Piece]) -> Vec<Did<'a>> {
     let mut all: Vec<Did> = Vec::new();
-    let mut say = |app: &'a str, text: String, short: String, wears| {
+    let mut say = |app: &'a str, text: String, [who, what]: [String; 2], wears| {
         if !all.iter().any(|did| did.text == text) {
             all.push(Did {
                 text,
-                short,
+                who,
+                what,
                 app,
                 wears,
             });
@@ -219,13 +223,13 @@ fn differences<'a>(before: &'a [Piece], after: &'a [Piece]) -> Vec<Did<'a>> {
     for (app, name) in apps(after) {
         if with(before, app).is_none() && known(app).is_some() {
             let text = format!("{name} was added to the Board");
-            say(app, text, format!("{name} added"), None);
+            say(app, text, [name.clone(), "added".to_owned()], None);
         }
     }
     for (app, name) in apps(before) {
         if with(after, app).is_none() && known(app).is_some() {
             let text = format!("{name} was taken off the hub");
-            say(app, text, format!("{name} taken off"), None);
+            say(app, text, [name.clone(), "taken off".to_owned()], None);
         }
     }
     for piece in after {
@@ -243,16 +247,21 @@ fn differences<'a>(before: &'a [Piece], after: &'a [Piece]) -> Vec<Did<'a>> {
             let others = was.apps.iter().filter(|(other, _)| other != app);
             let others: Vec<_> = others.filter_map(|(app, _)| with(after, app)).collect();
             if others.iter().any(|other| is_group(other)) {
-                let text = format!("{name} left {}", was.title());
-                say(app, text.clone(), text, None);
+                let what = format!("left {}", was.title());
+                say(app, format!("{name} {what}"), [name.clone(), what], None);
             } else if !others.is_empty() {
                 let title = was.title();
                 let text = format!("{title} {} split up", verb(was, "was", "were"));
-                say(app, text, format!("{title} split up"), None);
+                say(app, text, [title, "split up".to_owned()], None);
             }
             let both = [was.wears.as_ref(), piece.wears.as_ref()];
             if !is_same(both[0], both[1]) {
-                say(app, wears(piece), piece.title(), Some(both));
+                say(
+                    app,
+                    wears(piece),
+                    [piece.title(), String::new()],
+                    Some(both),
+                );
             }
             continue;
         }
@@ -277,30 +286,35 @@ fn differences<'a>(before: &'a [Piece], after: &'a [Piece]) -> Vec<Did<'a>> {
                     "" => format!("{names} were grouped"),
                     name => format!("{names} were grouped, as {name}"),
                 };
-                say(app, text, format!("{names} grouped"), None);
+                say(app, text, [names, "grouped".to_owned()], None);
             }
             continue;
         };
         for (joined, name) in &piece.apps {
             if !was.apps.iter().any(|(before, _)| before == joined) {
-                let text = format!("{name} joined {}", was.title());
-                say(joined, text.clone(), text, None);
+                let what = format!("joined {}", was.title());
+                say(joined, format!("{name} {what}"), [name.clone(), what], None);
             }
         }
         if was.name != piece.name {
             let title = was.title();
-            let [text, short] = match &*piece.name {
-                "" => [0; 2].map(|_| format!("{title} lost its name")),
+            let [text, what] = match &*piece.name {
+                "" => [format!("{title} lost its name"), "lost its name".to_owned()],
                 name => [
                     format!("{title} {} renamed {name}", verb(was, "was", "were")),
-                    format!("{title} renamed {name}"),
+                    format!("renamed {name}"),
                 ],
             };
-            say(app, text, short, None);
+            say(app, text, [title, what], None);
         }
         let both = [was.wears.as_ref(), piece.wears.as_ref()];
         if !is_same(both[0], both[1]) {
-            say(app, wears(piece), piece.title(), Some(both));
+            say(
+                app,
+                wears(piece),
+                [piece.title(), String::new()],
+                Some(both),
+            );
         }
     }
     all
@@ -324,12 +338,8 @@ fn when(entry: &Entry) -> String {
     match entry.who {
         Who::Hub => ago,
         Who::App => format!("{ago}, in an app"),
-        Who::Closed => format!("Found {}, the hub was closed", lower(&ago)),
+        Who::Closed => "While the hub was closed".to_owned(),
     }
-}
-
-fn lower(text: &str) -> String {
-    text.replacen('J', "j", 1)
 }
 
 impl Window {
@@ -442,10 +452,9 @@ impl Window {
         let text = entry.text();
         let (why, is_more) = self.undoes(i);
         let keys = KEY.x * if is_more { 2.0 } else { 1.0 } + 8.0;
-        // The buttons are beside the pills, or beside when it was, under them.
+        // The buttons are beside what changed, or beside when, under that.
         let narrow = ui.available_width() < 640.0;
         let inside = ui.available_width() - SIDE * 2.0 - 28.0;
-        // With room for both, also when there's one, so rows wrap alike.
         let room = if narrow {
             inside
         } else {
@@ -454,7 +463,7 @@ impl Window {
         let mut did = differences(&entry.before, self.history.after(i));
         // Themes say the most, so they're the last to be only counted.
         did.sort_by_key(|did| did.wears.is_none());
-        let (pills, tall) = pills(ui, entry, &did, room, look);
+        let (lines, tall) = lines(ui, entry, &did, room, look);
         let when = when(entry);
         let quiet = &Look {
             ink: look.quiet,
@@ -493,8 +502,8 @@ impl Window {
             below,
         );
         let mut act = None;
-        for pill in pills {
-            act = self.pill(ui, words.min, pill, &did, look).or(act);
+        for line in lines {
+            act = self.line(ui, words.min, line, &did, look).or(act);
         }
 
         // Undoing just this one is always the last, so the same ones are in line.
@@ -553,41 +562,48 @@ impl Window {
     }
 
     /// Clicking a change finds its app on the Board.
-    fn pill(&self, ui: &Ui, from: Pos2, pill: Pill, did: &[Did], look: &Look) -> Option<Act> {
+    fn line(&self, ui: &Ui, from: Pos2, line: Line, did: &[Did], look: &Look) -> Option<Act> {
         let painter = ui.painter();
-        let at = pill.at.translate(from.to_vec2());
-        let middle = at.center().y;
-        let Some(first) = pill.first else {
-            write(painter, at.left_center(), pill.words);
+        let at = line.at.translate(from.to_vec2());
+        let middle = at.top() + LINE / 2.0;
+        let Some(first) = line.first else {
+            write(painter, pos2(at.left(), middle), line.who);
             return None;
         };
-        let is_more = first == PILLS;
-        let shown = if is_more {
-            &did[first..]
-        } else {
-            &did[first..=first]
+        let is_more = first == SHOWN;
+        let shown = match is_more {
+            true => &did[first..],
+            false => &did[first..=first],
         };
         let app = shown[0].app;
         let can_show = !is_more && self.board.app(app).is_some();
-        let sense = if can_show {
-            Sense::click()
-        } else {
-            Sense::hover()
+        let sense = match can_show {
+            true => Sense::click(),
+            false => Sense::hover(),
         };
-        let response = ui.interact(at, ui.scope_id().with(("pill", first)), sense);
-        painter.rect_filled(at, 9, look.plate.lerp_to_gamma(look.ink, 0.07));
+        let response = ui.interact(at, ui.scope_id().with(("line", first)), sense);
+        let around = at.expand2(vec2(6.0, 0.0));
         if can_show && response.hovered() {
-            painter.rect_filled(at, 9, look.ink.gamma_multiply(0.12));
+            painter.rect_filled(around, 7, look.ink.gamma_multiply(0.08));
         }
         if response.has_focus() {
-            look::focus(painter, at.shrink(1.0), look);
+            look::focus(painter, around, look);
         }
-        let mut x = at.left() + 11.0;
-        x += write(painter, pos2(x, middle), pill.words);
-        if let (Some(theme), Some([_, now])) = (pill.theme, shown[0].wears) {
-            let tile = Rect::from_min_size(pos2(x + 9.0, middle - 10.0), vec2(TILE, 20.0));
-            look::worn(painter, tile, now, look);
-            write(painter, pos2(tile.right() + 8.0, middle), theme);
+        write(painter, pos2(at.left(), middle), line.who);
+        if let Some((from, what)) = line.what {
+            let from = at.min + from;
+            let mut x = from.x;
+            if let Some([was, now]) = shown[0].wears.filter(|_| !is_more) {
+                let tile = |x: f32, wears| {
+                    let at = pos2(x, from.y - TILE.y / 2.0);
+                    look::worn(painter, Rect::from_min_size(at, TILE), wears, look);
+                };
+                tile(x, was);
+                look::arrow(painter, from + vec2(TILE.x + 13.0, 0.0), look.quiet);
+                tile(x + TILE.x + 26.0, now);
+                x += TILES + 8.0;
+            }
+            write(painter, pos2(x, from.y), what);
         }
         let about = shown.iter().map(|did| match did.wears {
             Some([was, _]) => format!("{}, was {}", did.text, look::pair_name(was)),
@@ -604,66 +620,77 @@ impl Window {
     }
 }
 
-/// Something in a row that wraps.
-struct Pill {
-    /// From where the row starts.
+/// One line of an entry, or two where there's little room.
+struct Line {
+    /// From where the entry starts.
     at: Rect,
-    /// Which change it's for, or the first it counts. None is plain words.
+    /// Which change it's for, or the first it counts. The title has none.
     first: Option<usize>,
-    words: Arc<Galley>,
-    theme: Option<Arc<Galley>>,
+    who: Arc<Galley>,
+    /// What happened to them or the theme they have now, and where that goes.
+    what: Option<(Vec2, Arc<Galley>)>,
 }
 
 /// What an entry shows, and how high that is.
-fn pills(ui: &Ui, entry: &Entry, did: &[Did], room: f32, look: &Look) -> (Vec<Pill>, f32) {
-    let mut pills: Vec<Pill> = Vec::new();
-    let mut next = Pos2::ZERO;
-    let mut put = |first: Option<usize>, words: Arc<Galley>, theme: Option<Arc<Galley>>| {
-        let around = if first.is_some() { 22.0 } else { 6.0 };
-        let theme_wide = theme.as_ref().map_or(0.0, |t| TILE + 17.0 + t.size().x);
-        let size = vec2(words.size().x + around + theme_wide, PILL);
-        if next.x > 0.0 && next.x + size.x > room {
-            next = pos2(0.0, next.y + PILL + 6.0);
-        }
-        let at = Rect::from_min_size(next, size);
-        next.x += size.x + 6.0;
-        pills.push(Pill {
-            at,
+fn lines(ui: &Ui, entry: &Entry, did: &[Did], room: f32, look: &Look) -> (Vec<Line>, f32) {
+    let mut lines: Vec<Line> = Vec::new();
+    let mut y = 0.0;
+    let mut put = |first, who: Arc<Galley>, what: Option<(Vec2, Arc<Galley>)>, wide: f32| {
+        let is_two = what.as_ref().is_some_and(|(from, _)| from.y > LINE);
+        let size = vec2(wide, if is_two { LINE * 2.0 - 4.0 } else { LINE });
+        lines.push(Line {
+            at: Rect::from_min_size(pos2(0.0, y), size),
             first,
-            words,
-            theme,
+            who,
+            what,
         });
+        y += size.y;
     };
     if !entry.lead.is_empty() {
-        put(
-            None,
-            line(ui, &entry.lead, 14.5, true, look.ink, room - 6.0),
-            None,
-        );
+        let lead = line(ui, &entry.lead, 14.5, true, look.ink, room);
+        put(None, lead, None, room);
     }
-    for (i, did) in did.iter().take(PILLS).enumerate() {
-        let theme = did.wears.map(|[_, now]| {
-            let most = (room - 22.0 - TILE - 17.0) / 2.0;
-            line(ui, &look::pair_name(now), 13.5, false, look.quiet, most)
-        });
-        let theme_wide = theme.as_ref().map_or(0.0, |t| TILE + 17.0 + t.size().x);
-        let words = line(
-            ui,
-            &did.short,
-            13.5,
-            true,
-            look.ink,
-            room - 22.0 - theme_wide,
-        );
-        put(Some(i), words, theme);
+    let text = entry.text();
+    let is_undo = text.starts_with(UNDID) || text.starts_with(PUT_BACK);
+    let shown = did.iter().take(SHOWN).map(|did| {
+        let is_theme = did.wears.is_some();
+        let what = match did.wears {
+            Some([_, now]) => look::pair_name(now),
+            // “Grouped” alone would read as what was undone.
+            None if is_undo => format!("{} again", did.what),
+            None => did.what.clone(),
+        };
+        let before = if is_theme { TILES + 8.0 } else { 0.0 };
+        let color = if is_theme { look.ink } else { look.quiet };
+        let what = line(ui, &what, 13.5, false, color, room - before);
+        let who = line(ui, &did.who, 13.5, true, look.ink, room);
+        (is_theme, before, who, what)
+    });
+    let shown: Vec<_> = shown.collect();
+    let fits = |(_, before, who, what): &(bool, f32, Arc<Galley>, Arc<Galley>)| {
+        who.size().x + 14.0 + before + what.size().x <= room
+    };
+    // Themes are in line with each other, all beside the names or all under them.
+    let all_fit = shown.iter().all(|line| !line.0 || fits(line));
+    let names = shown.iter().filter(|line| line.0 && fits(line));
+    let wide = names.map(|(_, _, who, _)| who.size().x).fold(0.0, f32::max);
+    for (i, shown) in shown.into_iter().enumerate() {
+        let is_beside = fits(&shown) && (all_fit || !shown.0);
+        let (is_theme, before, who, what) = shown;
+        let most = room - before - what.size().x;
+        let from = match (is_beside, is_theme) {
+            (true, true) => vec2((wide + 14.0).min(most), LINE / 2.0),
+            (true, false) => vec2(who.size().x + 5.0, LINE / 2.0),
+            (false, _) => vec2(0.0, LINE * 1.5 - 5.0),
+        };
+        let end = (from.x + before + what.size().x).max(who.size().x);
+        put(Some(i), who, Some((from, what)), end);
     }
-    if did.len() > PILLS {
-        let more = format!("+{}", did.len() - PILLS);
-        put(
-            Some(PILLS),
-            line(ui, &more, 13.5, true, look.quiet, room),
-            None,
-        );
+    if did.len() > SHOWN {
+        let more = format!("and {} more", did.len() - SHOWN);
+        let more = line(ui, &more, 13.5, false, look.quiet, room);
+        let wide = more.size().x;
+        put(Some(SHOWN), more, None, wide);
     }
-    (pills, next.y + PILL)
+    (lines, y)
 }

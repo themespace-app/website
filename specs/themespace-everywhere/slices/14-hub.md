@@ -207,9 +207,11 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - Each says when, and whether it was done in the hub, in an app while the hub was open, or while
   the hub was closed. The hub keeps how the Board was last, and finds the last kind by comparing
   when it opens. Those are one entry, however many there were.
-- What changed is on pills, not in sentences: the app or group, and the theme it now has. Hovering
-  says it in words, with what it wore, and clicking finds it on the Board. There are three at most,
-  themes first, and the rest are counted. A look's name, or **Back to** for an undo, is before them.
+- Each change has a line: who, and what happened to them. For a theme that's a picture of the one
+  before, an arrow, and the one after with its name. Hovering says it in words, and clicking finds
+  it on the Board. There are three at most, themes first, and the rest are counted. A look or an
+  undo has a title above them, such as **Put on Look 1** or **Undid 3 changes**.
+  Under an undo, a group is **grouped again**, not only grouped.
 - The buttons are icons, with their names on hover: one arrow for this change, two for to here.
 - **Undo this change** undoes that one and keeps everything later. It's only there while the groups
   and apps it changed are still as it left them. After that, also when it was undone, it's faded,

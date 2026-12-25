@@ -112,7 +112,7 @@ fn undoing_one_keeps_what_came_after() {
 }
 
 #[test]
-fn themes_have_a_pill_before_what_is_only_counted() {
+fn themes_are_shown_before_what_is_only_counted() {
     let mut desk = Desk::new(&[
         ("Mail", "nord"),
         ("Notes", "nord"),
@@ -136,8 +136,8 @@ fn themes_have_a_pill_before_what_is_only_counted() {
     click(&mut h, "History");
     assert_eq!(listed(&mut h)[0], "Look 1 was put on");
     for app in ["Paint", "Tasks", "Write"] {
-        let pill = format!("Show on the Board: {app} changed to Nord, was Dracula");
-        assert!(says(&h, &pill), "{app}");
+        let line = format!("Show on the Board: {app} changed to Nord, was Dracula");
+        assert!(says(&h, &line), "{app}");
     }
 }
 
@@ -193,7 +193,7 @@ fn what_apps_do_is_listed_also_while_the_hub_is_closed() {
     let mut h = desk.open(1100.0);
     click(&mut h, "History");
     assert_eq!(listed(&mut h).len(), 4);
-    assert!(says(&h, "Found just now, the hub was closed"));
+    assert!(says(&h, "While the hub was closed"));
     let said = listed(&mut h)[0].clone();
     assert!(
         said.contains("Mail and Notes changed to Nord") && said.contains("Paint changed to Orchid")
