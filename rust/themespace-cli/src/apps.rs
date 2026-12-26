@@ -56,6 +56,8 @@ pub struct App {
     pub id: &'static str,
     pub name: &'static str,
     pub found: fn(&System) -> bool,
+    /// What starts it, if it has a window.
+    pub starts: &'static [&'static str],
     /// The settings file it changes.
     pub file: fn(&System) -> PathBuf,
     /// What else the hub should say it does there.
@@ -69,6 +71,7 @@ pub const APPS: [App; 5] = [
         id: "ghostty",
         name: "Ghostty",
         found: |s| s.which("ghostty").is_some() || s.config.join("ghostty").exists(),
+        starts: &["ghostty"],
         file: ghostty_file,
         also: "",
         plan: ghostty,
@@ -77,6 +80,7 @@ pub const APPS: [App; 5] = [
         id: "vscode",
         name: "VS Code",
         found: |s| s.which("code").is_some(),
+        starts: &["code"],
         file: vscode_file,
         also: "Installs one extension, called ThemeSpace hub.",
         plan: vscode,
@@ -89,6 +93,7 @@ pub const APPS: [App; 5] = [
                 || s.which("zed").is_some()
                 || s.which("zeditor").is_some()
         },
+        starts: &["zed", "zeditor"],
         file: |s| s.config.join("zed/settings.json"),
         also: "",
         plan: zed,
@@ -97,6 +102,7 @@ pub const APPS: [App; 5] = [
         id: "bat",
         name: "bat",
         found: |s| s.which("bat").is_some(),
+        starts: &[],
         file: |s| bat_files(s).1,
         also: "Shows from the next time it runs.",
         plan: bat,
@@ -105,6 +111,7 @@ pub const APPS: [App; 5] = [
         id: "tmux",
         name: "tmux",
         found: |s| s.which("tmux").is_some(),
+        starts: &[],
         file: tmux_file,
         also: "It can't tell light from dark, so it always wears the dark one.",
         plan: tmux,

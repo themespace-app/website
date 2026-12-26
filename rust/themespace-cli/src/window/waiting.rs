@@ -260,10 +260,24 @@ impl Window {
             pair.dark = theme.clone();
         }
         if Some(&pair) == wears.as_ref() {
-            let has = if self.is_one(id) { "has" } else { "have" };
-            let (title, name) = (self.title(id), &theme.name);
-            self.say(format!("{title} already {has} {name} on."), false);
+            return self.has_on(id, &theme.name);
+        }
+        self.wear(id, pair);
+    }
+
+    fn has_on(&mut self, id: &str, name: &str) {
+        let has = if self.is_one(id) { "has" } else { "have" };
+        let title = self.title(id);
+        self.say(format!("{title} already {has} {name} on."), false);
+    }
+
+    /// Puts both modes on, to be accepted.
+    pub(super) fn wear(&mut self, id: &str, pair: Pair) {
+        if !self.is_item(id) {
             return;
+        }
+        if self.wears(id).as_ref() == Some(&pair) {
+            return self.has_on(id, &pair.name());
         }
         self.changes.steps.push(self.changes.pairs.clone());
         self.changes.pairs.insert(id.to_owned(), pair);

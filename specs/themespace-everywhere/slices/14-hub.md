@@ -151,8 +151,20 @@ in the sidebar once it does something.
   in the same order, and dragging only groups.
 - Drag an app onto another app or group to group them, or out to take it out. Drag a group
   by its name to move it. Escape stops a drag.
-- Clicking a piece, or Enter on it, opens a menu that does the same without dragging: group
-  with, take out, move. A group's own menu renames it or splits it up.
+- Clicking a piece, right-clicking it, or Enter on it, opens a short menu (mock:
+  `mocks/board-menu.html`, B):
+  - **Open** starts the app. An app that shares its themes is started from where it last ran.
+    The hub itself has no Open, nor do bat and tmux, which only run in a terminal.
+  - **Change theme…**, **Copy theme** and **Paste**. Ctrl+C and Ctrl+V do the same for the piece
+    the mouse is on, or the one with focus. What's pasted is a light and dark pair and waits to
+    be accepted. The theme's code goes on the clipboard, for other apps.
+  - **Group with** folds out the others, each with the theme it would give. In a group there's
+    **Take out of its group** too.
+  - **See history** is the History tab with only that app's changes.
+- A group's own menu has its theme, **Rename** and **Split up**.
+- The arrow keys move the piece or group with focus.
+- **A group's tab is its name.** Two apps that are combined get their own names as the name,
+  ready to type over. Left alone, it follows the apps in it. A double click changes it.
 - The last changes can be undone with **Undo** or Ctrl+Z, until an app changes something on
   the Board itself. An app gets back what it wore.
 - Where things are, and the hub's own theme and light or dark, are in
@@ -207,6 +219,10 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - They're in `$XDG_CONFIG_HOME/themespace/hub.json`, on this computer only.
 
 ### History, as built
+
+- For one app, it's opened from the Board. It lists only what touched that app, and only offers
+  to undo one change by itself, since undoing down to one would undo other apps' changes that
+  aren't shown. The tab in the sidebar shows everything again.
 
 - It lists what changed on the Board, the newest first: a theme that was saved, a group that was
   made, renamed or ended, an app added or taken off, a look put on. **Only what's saved is in it**,

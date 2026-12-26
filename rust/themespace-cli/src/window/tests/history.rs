@@ -291,8 +291,10 @@ fn undo_only_moves_for_what_is_listed() {
     let both = listed(&mut h);
     click(&mut h, "Board");
     click(&mut h, "Tidy up");
-    click(&mut h, "Paint, on its own");
-    click(&mut h, "Move right");
+    h.get_by_label("Paint, on its own").focus();
+    h.run();
+    h.key_press(Key::ArrowRight);
+    h.run();
     click(&mut h, "Looks");
     click(&mut h, "Save this look");
     assert_eq!(listed(&mut h), both, "none of these change an app");

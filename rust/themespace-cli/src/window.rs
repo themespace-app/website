@@ -13,7 +13,8 @@ mod themes;
 mod waiting;
 
 use std::{
-    path::PathBuf,
+    io,
+    path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
 };
@@ -25,7 +26,7 @@ use eframe::egui::{
 use serde::{Deserialize, Serialize};
 use themespace::{
     Appearance, Error, Mode, Settings, Theme,
-    hub::{Board, Change, Hub, Synced},
+    hub::{Board, Change, Hub, Pair, Synced},
 };
 use themespace_egui::apply;
 
@@ -177,6 +178,14 @@ enum Act {
     Show(String),
     /// Opens Themes to pick one for a group or app.
     SetFor(String),
+    /// Starts an app.
+    Open(String),
+    /// Copies what an app or group wears.
+    CopyTheme(String),
+    /// Gives an app or group the theme that was copied. It waits to be accepted.
+    Paste(String),
+    /// Shows only what changed for this app.
+    History(String),
     /// Copies the text, and says what it was.
     Copy(String, String),
     Account(account::Do),
@@ -233,6 +242,13 @@ pub struct Window {
     columns: i32,
     /// For the clipboard.
     copied: Option<String>,
+    /// The theme to paste.
+    pair: Option<Pair>,
+    /// The piece whose menu lists what to group it with.
+    joining: Option<String>,
+    /// The app History is only about.
+    past_of: Option<String>,
+    start: fn(&Path) -> io::Result<()>,
     account: Account,
 }
 
@@ -281,6 +297,10 @@ impl Window {
             naming_look: None,
             columns: 44,
             copied: None,
+            pair: None,
+            joining: None,
+            past_of: None,
+            start: system::start,
         };
         // Opening the hub is what connects it.
         let done = window.hub.share(&mut window.now.settings);
@@ -462,6 +482,45 @@ impl Window {
                 self.library.set_for(id);
                 return;
             }
+            Act::Open(app) => {
+                let name = name(&self.board, &app);
+                let started = self.starter(&app).map(|program| (self.start)(&program));
+                self.say(
+                    match started {
+                        Some(Ok(())) => format!("Opening {name}…"),
+                        _ => format!("Couldn't open {name}. It may have been moved or removed."),
+                    },
+                    false,
+                );
+                return;
+            }
+            Act::CopyTheme(id) => {
+                let Some(pair) = self.wears(&id) else {
+                    return;
+                };
+                let name = pair.name();
+                self.copied = Some(match pair.light.id == pair.dark.id {
+                    true => self.copies(&pair.light).0.1,
+                    false => name.clone(),
+                });
+                self.pair = Some(pair);
+                self.say(format!("Copied {name}. Paste it on another app."), false);
+                return;
+            }
+            Act::Paste(id) => {
+                if let Some(pair) = self.pair.clone() {
+                    if id == self.item_of(self.hub.program()) {
+                        self.preview = None;
+                    }
+                    self.wear(&id, pair);
+                }
+                return;
+            }
+            Act::History(app) => {
+                self.page = Page::History;
+                self.past_of = Some(app);
+                return;
+            }
             Act::Copy(text, what) => {
                 self.copied = Some(text);
                 self.say(what, false);
@@ -584,6 +643,10 @@ impl Window {
                     }
                     None => format!("{} change theme together now.", self.board.title(&group)),
                 });
+                // Its name is there to type over.
+                if before.board.group(&group).is_none() && before.board.group(&onto).is_none() {
+                    self.naming = Some((group.clone(), self.board.title(&group)));
+                }
                 first = Some(group);
             }
             Act::Out { app, at } => {
@@ -746,6 +809,7 @@ impl Window {
         }
         if tab(ui, nth(4.0), Page::History, "History", self.page) {
             self.page = Page::History;
+            self.past_of = None;
         }
         if tab(
             ui,
@@ -948,7 +1012,12 @@ impl Window {
         let system_is_dark = ctx.system_theme() != Some(egui::Theme::Light);
         let look = self.fade(&ctx, Look::new(&outfit, system_is_dark));
         let mut act = None;
-        if self.naming.is_none() && self.naming_look.is_none() {
+        self.naming
+            .take_if(|(id, _)| self.board.group(id).is_none());
+        // A name nobody typed in yet is no reason not to undo.
+        let is_typing = self.naming.as_ref();
+        let is_typing = is_typing.is_some_and(|(id, text)| *text != self.board.title(id));
+        if !is_typing && self.naming_look.is_none() {
             let back = Modifiers::COMMAND | Modifiers::SHIFT;
             // The one with fewer keys would take both.
             if ctx.input_mut(|i| i.consume_key(back, Key::Z)) {

@@ -199,6 +199,21 @@ impl History {
         board.map_or(&[], |board| board)
     }
 
+    /// Whether an entry changed what this app wears, or who it's with.
+    fn touches(&self, i: usize, app: &str) -> bool {
+        self.changed(i)
+            .iter()
+            .any(|pieces| with(pieces, app).is_some())
+    }
+
+    /// What an app is called, also when it's gone.
+    fn name_of(&self, app: &str) -> String {
+        let boards = self.kept.entries.iter().map(|entry| &entry.before);
+        let mut pieces = self.kept.now.iter().chain(boards).flatten();
+        let found = pieces.find_map(|piece| piece.apps.iter().find(|(id, _)| id == app));
+        found.map_or("This app".to_owned(), |(_, name)| name.clone())
+    }
+
     /// What an entry changed, and what that became.
     fn changed(&self, i: usize) -> [Vec<Piece>; 2] {
         let entry = &self.kept.entries[i];
@@ -603,8 +618,21 @@ impl Window {
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.add_space(18.0);
-            heading(ui, "History", 22.0, look);
-            if self.history.kept.entries.is_empty() {
+            let of = self.past_of.clone();
+            match &of {
+                None => heading(ui, "History", 22.0, look),
+                Some(app) => {
+                    let name = self.history.name_of(app);
+                    let title = format!("{name}'s history");
+                    let at = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 36.0));
+                    heading(ui, &title, 22.0, look);
+                    spoken(ui, at, "of", title);
+                }
+            }
+            let count = self.history.kept.entries.len();
+            let is_shown = |i: &usize| of.as_ref().is_none_or(|app| self.history.touches(*i, app));
+            let rows: Vec<_> = (0..count).filter(is_shown).collect();
+            if rows.is_empty() {
                 let about = "Nothing yet. Theme and group changes show up here.";
                 let quiet = &Look {
                     ink: look.quiet,
@@ -612,17 +640,18 @@ impl Window {
                 };
                 let about = wrapped(ui, about, quiet, ui.available_width() - SIDE * 2.0);
                 let corner = ui.cursor().min + vec2(SIDE, 4.0);
+                let at = Rect::from_min_size(corner, about.size());
+                spoken(ui, at, "none", about.text().to_owned());
                 ui.painter().galley(corner, about, look.quiet);
             }
             ui.add_space(8.0);
-            let count = self.history.kept.entries.len();
             let mut faces = Vec::new();
-            for i in 0..count {
+            for i in rows {
                 let (face, did) = ui.push_id(i, |ui| self.entry(ui, i, look)).inner;
                 faces.push(face);
                 act = act.take().or(did);
             }
-            if count > 0 {
+            if count > 0 && of.is_none() {
                 faces.push(self.start(ui, look));
                 self.ring(ui, &faces, look);
             }
@@ -792,7 +821,10 @@ impl Window {
             ..*look
         };
         let gray = look.quiet.gamma_multiply(0.45);
-        for (at, does, can, more) in [(second, to, can_to, 1.0), (first, one, can_one, 0.0)] {
+        let both = [(first, one, can_one, 0.0), (second, to, can_to, 1.0)];
+        // Undoing down to here would also undo what isn't shown.
+        let count = if self.past_of.is_some() { 1 } else { 2 };
+        for (at, does, can, more) in both.into_iter().take(count).rev() {
             let middle = at.center() - vec2(0.0, 1.5);
             let (what, about, does) = match does {
                 Ok((what, about, does)) => (what, about, does),

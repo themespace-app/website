@@ -21,7 +21,9 @@ fn saved() -> (Desk, Harness<'static, Window>) {
 
 pub(super) fn group(h: &mut Harness<'_, Window>, app: &str, with: &str) {
     click(h, app);
+    click(h, "Group with");
     click(h, with);
+    keep_name(h);
 }
 
 pub(super) fn give(h: &mut Harness<'_, Window>, title: &str, theme: &str, name: &str) {

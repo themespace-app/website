@@ -430,15 +430,22 @@ pub fn looks_icon(painter: &Painter, at: Pos2, color: Color32) {
 
 /// A clock that goes back.
 pub fn history_icon(painter: &Painter, at: Pos2, color: Color32) {
-    let stroke = Stroke::new(1.7, color);
-    let on_ring = |turn: f32| at + Vec2::angled(turn * FRAC_PI_4) * 8.5;
+    clock(painter, at, color, 1.0);
+}
+
+fn clock(painter: &Painter, at: Pos2, color: Color32, much: f32) {
+    let stroke = Stroke::new(1.7 * much.sqrt(), color);
+    let on_ring = |turn: f32| at + Vec2::angled(turn * FRAC_PI_4) * 8.5 * much;
     let ring = (0..=28).map(|i| on_ring(-3.4 + i as f32 * 0.25));
     painter.line(ring.collect(), stroke);
     let start = on_ring(-3.4);
     let head = [(-1.6, -5.0), (0.0, 0.0), (5.0, -0.6)];
-    painter.line(head.map(|(x, y)| start + vec2(x, y)).to_vec(), stroke);
+    painter.line(
+        head.map(|(x, y)| start + vec2(x, y) * much).to_vec(),
+        stroke,
+    );
     let hands = [(0.0, -4.8), (0.0, 0.4), (3.6, 2.4)];
-    painter.line(hands.map(|(x, y)| at + vec2(x, y)).to_vec(), stroke);
+    painter.line(hands.map(|(x, y)| at + vec2(x, y) * much).to_vec(), stroke);
 }
 
 /// An arrow that turns back. `redo` turns it over, from 0 to 1, and `more` adds a
@@ -554,6 +561,95 @@ pub fn open_icon(painter: &Painter, at: Pos2, color: Color32) {
             corner - vec2(0.0, y * 3.8),
         ];
         painter.line(path, stroke);
+    }
+}
+
+/// What a menu's lines have in front of them, all as big.
+#[derive(Clone, Copy)]
+pub enum Sign {
+    Start,
+    Theme,
+    Copy,
+    Paste,
+    Group,
+    Out,
+    History,
+    Rename,
+    Split,
+    Back,
+    Remove,
+    Again,
+}
+
+pub fn sign(painter: &Painter, at: Pos2, color: Color32, sign: Sign) {
+    let stroke = Stroke::new(1.5, color);
+    let path = |points: &[(f32, f32)]| {
+        let points = points.iter().map(|(x, y)| at + vec2(*x, *y));
+        painter.line(points.collect(), stroke);
+    };
+    let area = |x: f32, y: f32, w: f32, h: f32| {
+        let area = Rect::from_min_size(at + vec2(x, y), vec2(w, h));
+        painter.rect_stroke(area, 2, stroke, StrokeKind::Middle);
+    };
+    match sign {
+        Sign::Start => {
+            path(&[
+                (-1.5, -6.0),
+                (-6.0, -6.0),
+                (-6.0, 6.0),
+                (6.0, 6.0),
+                (6.0, 1.5),
+            ]);
+            path(&[(-0.5, 0.5), (6.0, -6.0)]);
+            path(&[(1.8, -6.0), (6.0, -6.0), (6.0, -1.8)]);
+        }
+        Sign::Theme => {
+            area(-7.0, -5.5, 14.0, 11.0);
+            path(&[(0.0, -5.5), (0.0, 5.5)]);
+            path(&[(3.0, -1.5), (4.8, -1.5)]);
+            path(&[(-4.8, -1.5), (-3.0, -1.5)]);
+        }
+        Sign::Copy => copy_icon(painter, at, color),
+        Sign::Paste => {
+            area(-5.5, -4.5, 11.0, 11.5);
+            path(&[(-2.5, -4.5), (-2.5, -7.0), (2.5, -7.0), (2.5, -4.5)]);
+            path(&[(-2.5, 1.5), (2.5, 1.5)]);
+        }
+        Sign::Group => {
+            area(-6.5, -6.5, 8.5, 8.5);
+            area(-2.0, -2.0, 8.5, 8.5);
+        }
+        Sign::Out => {
+            path(&[(0.0, -6.0), (-6.0, -6.0), (-6.0, 6.0), (0.0, 6.0)]);
+            path(&[(-1.5, 0.0), (6.5, 0.0)]);
+            path(&[(3.0, -3.5), (6.5, 0.0), (3.0, 3.5)]);
+        }
+        Sign::History => clock(painter, at, color, 0.78),
+        Sign::Rename => {
+            path(&[
+                (-6.0, 6.0),
+                (-5.0, 2.0),
+                (3.0, -6.0),
+                (6.0, -3.0),
+                (-2.0, 5.0),
+                (-6.0, 6.0),
+            ]);
+        }
+        Sign::Split => {
+            area(-7.0, -4.5, 5.0, 9.0);
+            area(2.0, -4.5, 5.0, 9.0);
+        }
+        Sign::Back | Sign::Again => undo_icon(
+            painter,
+            at,
+            color,
+            f32::from(u8::from(matches!(sign, Sign::Again))),
+            0.0,
+        ),
+        Sign::Remove => {
+            path(&[(-4.5, -4.5), (4.5, 4.5)]);
+            path(&[(4.5, -4.5), (-4.5, 4.5)]);
+        }
     }
 }
 

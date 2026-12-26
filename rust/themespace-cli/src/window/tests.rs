@@ -10,7 +10,9 @@ mod account;
 mod everything;
 mod history;
 mod looks;
+mod menu;
 use crate::follow::tests::computer;
+use looks::group;
 
 const MINE: &str = "font-size = 12\n";
 
@@ -52,6 +54,7 @@ impl Desk {
         let hub = Self::hub(&self.folder, "Hub");
         let mut window = Window::new(hub, self.computer(&[]), server).unwrap();
         window.account.browse = |_| {};
+        window.start = |_| Ok(());
         window
     }
 
@@ -205,6 +208,12 @@ fn drag(h: &mut Harness<'_, Window>, label: &str, to: Pos2) {
     h.run();
 }
 
+/// Leaves the name of a new group as it is.
+fn keep_name(h: &mut Harness<'_, Window>) {
+    h.key_press(Key::Escape);
+    h.run();
+}
+
 fn over(h: &Harness<'_, Window>, label: &str) -> Pos2 {
     h.get_by_label(label).rect().center()
 }
@@ -298,7 +307,9 @@ fn everything_works_without_dragging() {
     h.run();
     h.key_press(Key::Enter);
     h.run();
+    click(&mut h, "Group with");
     click(&mut h, "Paint");
+    keep_name(&mut h);
     assert_eq!(desk.wears("Notes"), "nord");
 
     click(&mut h, "Group: Notes and Paint");
@@ -313,18 +324,19 @@ fn everything_works_without_dragging() {
     assert_eq!(hub.places()[0].name, "Writing");
 
     click(&mut h, "Mail, on its own");
+    click(&mut h, "Group with");
     click(&mut h, "Writing");
     assert_eq!(desk.wears("Mail"), "nord");
     click(&mut h, "Mail, in Writing");
     click(&mut h, "Take out of its group");
     assert!(says(&h, "Mail, on its own"));
 
-    click(&mut h, "Mail, on its own");
     let before = over(&h, "Mail, on its own");
-    click(&mut h, "Move down");
-    assert!(over(&h, "Mail, on its own").y > before.y);
-    h.key_press(Key::Escape);
+    h.get_by_label("Mail, on its own").focus();
     h.run();
+    h.key_press(Key::ArrowDown);
+    h.run();
+    assert!(over(&h, "Mail, on its own").y > before.y);
 
     click(&mut h, "Group: Writing");
     click(&mut h, "Split up");
@@ -341,6 +353,7 @@ fn a_long_menu_shows_its_last_app_over_the_note() {
     let mut h = desk.open(1100.0);
     click(&mut h, "Tidy up");
     click(&mut h, "B, on its own");
+    click(&mut h, "Group with");
     click(&mut h, "Z");
     assert_eq!(desk.wears("B"), "matcha");
 }
@@ -561,6 +574,7 @@ fn closing_the_hub_rejects_what_waits() {
     let mut h = desk.open(1100.0);
     let to = over(&h, "Paint, on its own");
     drag(&mut h, "Notes, on its own", to);
+    keep_name(&mut h);
     click(&mut h, "Group: Notes and Paint");
     click(&mut h, "Change theme…");
     search(&mut h, "argonaut");
@@ -774,7 +788,9 @@ fn one_that_cannot_be_changed_says_why_and_can_be_tried_again() {
     click(&mut h, "Add VS Code");
     click(&mut h, "Board");
     click(&mut h, "VS Code, on its own");
+    click(&mut h, "Group with");
     click(&mut h, "Notes");
+    keep_name(&mut h);
     settled(&mut h);
     assert!(says(&h, "Couldn't change VS Code.") && says(&h, "no luck"));
     let settings = system.config.join("Code/User/settings.json");
@@ -825,8 +841,7 @@ fn pictures() {
         ("Kettle, on its own", "Notes for GPUI and Terminal"),
         ("Fieldnote, on its own", "Paint"),
     ] {
-        click(&mut h, app);
-        click(&mut h, with);
+        group(&mut h, app, with);
     }
     click(&mut h, "Group: Atlas and Ledger");
     save(&mut h, "group-menu");
@@ -848,14 +863,24 @@ fn pictures() {
     h.run();
     click(&mut h, "Obsidian, on its own");
     save(&mut h, "app-menu");
+    click(&mut h, "Copy theme");
+    click(&mut h, "Obsidian, on its own");
+    click(&mut h, "Group with");
+    save(&mut h, "app-menu-group");
+    h.key_press(Key::Escape);
+    h.run();
+    click(&mut h, "Paint, in Fieldnote and Paint");
+    save(&mut h, "app-menu-in-group");
+    click(&mut h, "See history");
+    save(&mut h, "history-of-one");
+    click(&mut h, "Board");
     h.key_press(Key::Escape);
     h.run();
     themes_pictures(&mut h, &mut save);
     click(&mut h, "Board");
     click(&mut h, "Dark hub");
     save(&mut h, "many-light");
-    click(&mut h, "Hub, on its own");
-    click(&mut h, "Planning");
+    group(&mut h, "Hub, on its own", "Planning");
     save(&mut h, "hub-in-nord");
     click(&mut h, "Settings");
     save(&mut h, "settings");
@@ -899,13 +924,14 @@ fn apps_pictures() {
     save(&mut h, "apps-added");
     click(&mut h, "Board");
     save(&mut h, "apps-board-own");
-    click(&mut h, "Ghostty, on its own");
-    click(&mut h, "tmux");
+    group(&mut h, "Ghostty, on its own", "tmux");
     save(&mut h, "apps-own-group");
     let stop = desk.folder.path().join("bin/code-fails");
     fs::write(&stop, "").unwrap();
     click(&mut h, "VS Code, on its own");
+    click(&mut h, "Group with");
     click(&mut h, "Notes");
+    keep_name(&mut h);
     settled(&mut h);
     save(&mut h, "apps-problem");
     click(&mut h, "VS Code, in Notes and VS Code");

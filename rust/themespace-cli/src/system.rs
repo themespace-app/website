@@ -6,6 +6,8 @@ use std::{
     hash::{BuildHasher as _, Hasher as _, RandomState},
     io::{self, Seek as _, Write as _},
     path::{Path, PathBuf},
+    process::{Command, Stdio},
+    thread,
 };
 
 use themespace::Error;
@@ -62,6 +64,21 @@ impl System {
             })
             .find(|path| path.is_file())
     }
+}
+
+/// Starts a program, which goes on after this one.
+pub fn start(program: &Path) -> io::Result<()> {
+    let mut command = Command::new(program);
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut started = command.spawn()?;
+    // Someone has to hear that it ended.
+    thread::spawn(move || started.wait());
+    Ok(())
 }
 
 /// What's in a file, or nothing if there's no such file.
