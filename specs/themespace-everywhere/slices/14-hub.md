@@ -126,7 +126,9 @@ Settings are built.
   Set for a group, Put on, or a theme dropped on the Board. The real apps show a change at
   once, but it isn't saved. A bar on every tab lists each one, what it was and what it would
   be, with **Accept** and **Reject**, and both for all of them.
-  - There's one change per group or app, always against what was last saved.
+  - Light and dark are accepted or rejected apart. A group or app that would change in both has
+    a line for each, and one Accept and Reject for the two.
+  - There's one change per group or app in each mode, always against what was last saved.
   - Undo steps back through waiting changes, then through saved ones. Undoing a saved change
     leaves the waiting ones alone.
   - Closing the hub rejects what's waiting, and an app that finds the hub gone goes back by
@@ -171,7 +173,11 @@ in the sidebar once it does something.
   group is dropped, and the hub says so.
 - Combining apps keeps what waits for the one dropped onto. What waits for a group that ends,
   or an app that joins one, is dropped.
-- Accept and Reject can both be undone from their note.
+- Accept and Reject can both be undone from their note. Undoing one mode leaves the other
+  waiting.
+- When something else is saved while one mode waits, the mode that doesn't wait follows it.
+- Something still in its own theme has one line for both modes. The hub doesn't know that theme,
+  so it can't keep half of it.
 - Only one hub window can have changes waiting. A second one says so.
 - The library has every theme in the hub's catalog, the person's own, and any other that an
   app wears. Search looks in names and authors, and at colors by name: "green" finds themes

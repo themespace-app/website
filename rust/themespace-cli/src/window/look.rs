@@ -117,30 +117,45 @@ pub fn dashed(painter: &Painter, rect: Rect, color: Color32) {
 
 /// What an app looks like in light, on the left, and in dark.
 pub fn tile(painter: &Painter, rect: Rect, light: &Theme, dark: &Theme) {
-    let half = vec2(rect.width() / 2.0, rect.height());
-    let scale = (rect.height() / 74.0).min(1.0);
-    let round = if scale < 0.6 { 6 } else { 9 };
+    let round = if rect.height() < 44.4 { 6 } else { 9 };
     let (l, r) = halves(round);
-    for (theme, appearance, x, corners) in [
-        (light, Appearance::Light, 0.0, l),
-        (dark, Appearance::Dark, half.x, r),
+    let (left, right) = rect.split_left_right_at_x(rect.center().x);
+    side(painter, left, l, light, Appearance::Light);
+    side(painter, right, r, dark, Appearance::Dark);
+    edge(painter, rect, round);
+}
+
+/// What an app looks like in one mode.
+pub fn one_mode(painter: &Painter, rect: Rect, theme: &Theme, appearance: Appearance) {
+    side(painter, rect, CornerRadius::same(6), theme, appearance);
+    edge(painter, rect, 6);
+}
+
+fn side(
+    painter: &Painter,
+    area: Rect,
+    corners: CornerRadius,
+    theme: &Theme,
+    appearance: Appearance,
+) {
+    let scale = (area.height() / 74.0).min(1.0);
+    let colors = theme.colors(theme.nearest(appearance));
+    let c = colors.expect("a theme has the nearest");
+    painter.rect_filled(area, corners, color32(c.background));
+    for (y, w, h, color) in [
+        (0.29, 0.64, 5.0, c.foreground),
+        (0.44, 0.42, 5.0, c.muted),
+        (0.62, 0.36, 13.0, c.accent),
     ] {
-        let area = Rect::from_min_size(rect.min + vec2(x, 0.0), half);
-        let colors = theme.colors(theme.nearest(appearance));
-        let c = colors.expect("a theme has the nearest");
-        painter.rect_filled(area, corners, color32(c.background));
-        for (y, w, h, color) in [
-            (0.29, 0.64, 5.0, c.foreground),
-            (0.44, 0.42, 5.0, c.muted),
-            (0.62, 0.36, 13.0, c.accent),
-        ] {
-            let at = area.min + vec2(area.width() * 0.17, area.height() * y);
-            let h: f32 = (h * scale).max(2.5);
-            let bar = Rect::from_min_size(at, vec2(area.width() * w, h));
-            painter.rect_filled(bar, h.min(8.0) / 2.0, color32(color));
-        }
+        let at = area.min + vec2(area.width() * 0.17, area.height() * y);
+        let h: f32 = (h * scale).max(2.5);
+        let bar = Rect::from_min_size(at, vec2(area.width() * w, h));
+        painter.rect_filled(bar, h.min(8.0) / 2.0, color32(color));
     }
-    // Some are the color of what they're on.
+}
+
+/// Some are the color of what they're on.
+fn edge(painter: &Painter, rect: Rect, round: u8) {
     let edge = Stroke::new(1.0, Color32::from_gray(128).gamma_multiply(0.3));
     painter.rect_stroke(rect, round, edge, StrokeKind::Inside);
 }

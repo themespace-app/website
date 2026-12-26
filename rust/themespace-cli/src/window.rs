@@ -159,8 +159,9 @@ enum Act {
         theme: Box<Theme>,
         mode: Option<Appearance>,
     },
-    Accept(Vec<String>),
-    Reject(Vec<String>),
+    /// For one mode, or both.
+    Accept(Vec<String>, Option<Appearance>),
+    Reject(Vec<String>, Option<Appearance>),
     /// The hub wears a theme, just to look.
     Preview(Option<Box<Theme>>),
     /// Opens the Apps tab.
@@ -421,8 +422,8 @@ impl Window {
                 self.put_on(&id, &theme, mode);
                 return;
             }
-            Act::Reject(ids) => {
-                self.reject(&ids);
+            Act::Reject(ids, mode) => {
+                self.reject(&ids, mode);
                 return;
             }
             Act::Preview(theme) => {
@@ -458,8 +459,8 @@ impl Window {
                 self.say(what, false);
                 return;
             }
-            Act::Accept(ids) => {
-                let Some((change, text)) = self.accepting(&ids) else {
+            Act::Accept(ids, mode) => {
+                let Some((change, text)) = self.accepting(&ids, mode) else {
                     return;
                 };
                 if !self.change(&change) {
@@ -477,6 +478,7 @@ impl Window {
                     self.now.looks = step.looks;
                     self.history.take_back(step.listed, self.pieces());
                     self.naming_look = None;
+                    self.follow(&before.board);
                     for (id, pair) in step.dropped {
                         self.changes.pairs.entry(id).or_insert(pair);
                     }
@@ -643,6 +645,7 @@ impl Window {
         }
         self.find_places(&before.board);
         self.settle(first.as_deref());
+        self.follow(&before.board);
         self.show_waiting();
         before.listed = self.list(Who::Hub, listed_as);
         let as_it_was = before.board == self.board

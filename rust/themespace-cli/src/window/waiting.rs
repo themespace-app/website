@@ -53,6 +53,36 @@ fn worn(board: &Board, id: &str) -> Option<Option<Pair>> {
     }
 }
 
+fn half(pair: &Pair, mode: Appearance) -> &Theme {
+    match mode {
+        Appearance::Light => &pair.light,
+        Appearance::Dark => &pair.dark,
+    }
+}
+
+/// The first pair, with the second's theme in one mode, or all of the second.
+fn with(pair: &Pair, new: &Pair, mode: Option<Appearance>) -> Pair {
+    match mode {
+        None => new.clone(),
+        Some(Appearance::Light) => Pair {
+            light: new.light.clone(),
+            dark: pair.dark.clone(),
+        },
+        Some(Appearance::Dark) => Pair {
+            light: pair.light.clone(),
+            dark: new.dark.clone(),
+        },
+    }
+}
+
+fn within(mode: Option<Appearance>) -> &'static str {
+    match mode {
+        None => "",
+        Some(Appearance::Light) => " in light mode",
+        Some(Appearance::Dark) => " in dark mode",
+    }
+}
+
 impl Window {
     /// What to call a group or an app on its own.
     pub(super) fn title(&self, id: &str) -> String {
@@ -163,6 +193,36 @@ impl Window {
         }
     }
 
+    /// The modes something would change in. Nobody knows half of an app's own theme, so
+    /// that only goes as a whole.
+    fn modes(&self, id: &str) -> Vec<Option<Appearance>> {
+        let Some(now) = self.changes.pairs.get(id) else {
+            return Vec::new();
+        };
+        let Some(was) = worn(&self.board, id).flatten() else {
+            return vec![None];
+        };
+        let both = [Appearance::Light, Appearance::Dark].into_iter();
+        both.filter(|mode| half(&was, *mode) != half(now, *mode))
+            .map(Some)
+            .collect()
+    }
+
+    /// Something was saved since `before`, so a mode that didn't wait is what's saved now.
+    pub(super) fn follow(&mut self, before: &Board) {
+        for (id, pair) in &mut self.changes.pairs {
+            let (Some(Some(was)), Some(Some(now))) = (worn(before, id), worn(&self.board, id))
+            else {
+                continue;
+            };
+            for mode in [Appearance::Light, Appearance::Dark] {
+                if half(pair, mode) == half(&was, mode) {
+                    *pair = with(pair, &now, Some(mode));
+                }
+            }
+        }
+    }
+
     /// Drops what waits for anything that changed theme by itself since `before`.
     pub(super) fn give_way(&mut self, before: &Board) {
         let ids: Vec<_> = self.changes.pairs.keys().cloned().collect();
@@ -223,33 +283,52 @@ impl Window {
     }
 
     /// The change to save, and what to say about it.
-    pub(super) fn accepting(&self, ids: &[String]) -> Option<(Change, String)> {
-        let pairs: Pairs = ids
-            .iter()
-            .filter_map(|id| Some((id.clone(), self.changes.pairs.get(id)?.clone())))
-            .collect();
+    pub(super) fn accepting(
+        &self,
+        ids: &[String],
+        mode: Option<Appearance>,
+    ) -> Option<(Change, String)> {
+        let accepted = |id: &String| {
+            let new = self.changes.pairs.get(id)?;
+            let was = worn(&self.board, id).flatten();
+            let pair = was.map_or(new.clone(), |was| with(&was, new, mode));
+            Some((id.clone(), pair))
+        };
+        let pairs: Pairs = ids.iter().filter_map(accepted).collect();
         let (id, pair) = pairs.first_key_value()?;
         let said = match pairs.len() {
             1 => {
                 let wears = if self.is_one(id) { "wears" } else { "wear" };
-                format!("{} now {wears} {}.", self.title(id), pair.name())
+                let name = mode.map_or(pair.name(), |mode| half(pair, mode).name.clone());
+                format!("{} now {wears} {name}{}.", self.title(id), within(mode))
             }
-            n => format!("Accepted {n} changes."),
+            _ => {
+                let count: usize = pairs.keys().map(|id| self.modes(id).len()).sum();
+                format!("Accepted {count} changes.")
+            }
         };
         Some((Change::Wear(pairs), said))
     }
 
-    pub(super) fn reject(&mut self, ids: &[String]) {
+    pub(super) fn reject(&mut self, ids: &[String], mode: Option<Appearance>) {
         self.changes.steps.push(self.changes.pairs.clone());
         for id in ids {
-            self.changes.pairs.remove(id);
+            let was = worn(&self.board, id).flatten();
+            match (was, self.changes.pairs.get_mut(id)) {
+                (Some(was), Some(pair)) => *pair = with(pair, &was, mode),
+                _ => drop(self.changes.pairs.remove(id)),
+            }
         }
         let said = match ids {
             [id] => {
                 let is = if self.is_one(id) { "is" } else { "are" };
                 let pair = worn(&self.board, id).flatten();
-                let pair = pair.map_or(self.own(id).to_owned(), |pair| pair.name());
-                format!("{} {is} back in {pair}.", self.title(id))
+                let name = |pair: Pair| match mode {
+                    Some(mode) => half(&pair, mode).name.clone(),
+                    None => pair.name(),
+                };
+                let name = pair.map_or(self.own(id).to_owned(), name);
+                format!("{} {is} back in {name}{}.", self.title(id), within(mode))
             }
             _ => "Everything is back to how it was.".to_owned(),
         };
@@ -359,70 +438,113 @@ impl Window {
         if ids.is_empty() {
             return None;
         }
-        if ids.len() > 1 {
+        let lines: Vec<_> = ids
+            .iter()
+            .flat_map(|id| self.modes(id).into_iter().map(move |mode| (id, mode)))
+            .collect();
+        // Over the two modes of one, its name is said once.
+        let one = ids.len() == 1 && lines.len() > 1;
+        let narrow = width <= 420.0;
+        if lines.len() > 1 {
             let row = ui.allocate_exact_size(vec2(width, 56.0), Sense::hover()).0;
             divide(ui, row, self.preview.is_some(), look);
-            let fold =
-                Rect::from_center_size(row.left_center() + vec2(28.0, 0.0), vec2(30.0, 30.0));
-            let name = if self.changes.folded {
-                "Show the changes"
-            } else {
-                "Hide the changes"
-            };
-            let open = !self.changes.folded;
-            if look::icon_button(
-                ui,
-                fold,
-                name,
-                look.board,
-                look.ink,
-                look,
-                |p, at, color| {
-                    look::chevron(p, at, color, !open);
-                },
-            )
-            .clicked()
-            {
-                self.changes.folded = open;
+            // There's only room for its name.
+            let folds = !(one && narrow);
+            let mut left = row.left() + 14.0;
+            if folds {
+                let fold =
+                    Rect::from_center_size(row.left_center() + vec2(28.0, 0.0), vec2(30.0, 30.0));
+                let name = if self.changes.folded {
+                    "Show the changes"
+                } else {
+                    "Hide the changes"
+                };
+                let open = !self.changes.folded;
+                if look::icon_button(
+                    ui,
+                    fold,
+                    name,
+                    look.board,
+                    look.ink,
+                    look,
+                    |p, at, color| {
+                        look::chevron(p, at, color, !open);
+                    },
+                )
+                .clicked()
+                {
+                    self.changes.folded = open;
+                }
+                left = fold.right() + 8.0;
             }
-            let (right, did) = answers(ui, row, "Reject all", "Accept all", "", look);
-            act = did.map(|yes| answer(yes, ids.clone()));
-            let text = format!("{} changes", ids.len());
-            let why = match ids.iter().any(|id| !self.later(id).is_empty()) {
-                true => "They aren't saved. Some apps only change once accepted.",
-                false => "Your apps show them, but they aren't saved.",
+            let (no, yes, about, text) = match one {
+                true => {
+                    let title = self.title(&ids[0]);
+                    let about = format!(" changes to {title}");
+                    match narrow {
+                        true => ("Reject", "Accept", format!(" both{about}"), title),
+                        false => ("Reject both", "Accept both", about, title),
+                    }
+                }
+                false => {
+                    let text = format!("{} changes", lines.len());
+                    ("Reject all", "Accept all", String::new(), text)
+                }
             };
-            words(ui, fold.right() + 8.0, right, row, &text, why, look);
-            if self.changes.folded {
+            let (right, did) = answers(ui, row, no, yes, &about, look);
+            act = did.map(|yes| answer(yes, ids.clone(), None));
+            let why = match ids.iter().any(|id| !self.later(id).is_empty()) {
+                true => "Not saved. Some apps only change once accepted.",
+                false => "Shown on your apps, but not saved.",
+            };
+            let why = if folds { why } else { "Light and dark" };
+            words(ui, left, right, row, &text, why, look);
+            if folds && self.changes.folded {
                 return act;
             }
         }
         let most = (ui.ctx().content_rect().height() * 0.4).max(110.0);
+        let tall = if one { 44.0 } else { 52.0 };
         let mut rows = |ui: &mut Ui| {
-            for (i, id) in ids.iter().enumerate() {
-                let row = ui.allocate_exact_size(vec2(width, 52.0), Sense::hover()).0;
-                let first = i == 0 && ids.len() == 1 && self.preview.is_none();
+            for (i, (id, mode)) in lines.iter().enumerate() {
+                let row = ui.allocate_exact_size(vec2(width, tall), Sense::hover()).0;
+                let first = i == 0 && lines.len() == 1 && self.preview.is_none();
                 divide(ui, row, !first, look);
-                let (Some(was), Some(now)) = (worn(&self.board, id), self.changes.pairs.get(id))
+                let (Some(was), Some(now)) = (worn(&self.board, id), self.changes.pairs.get(*id))
                 else {
                     continue;
                 };
                 let title = self.title(id);
-                let (right, did) = answers(
-                    ui,
-                    row,
-                    "Reject",
-                    "Accept",
-                    &format!(" the change to {title}"),
-                    look,
-                );
-                act = act.take().or(did.map(|yes| answer(yes, vec![id.clone()])));
+                let which = match mode {
+                    None => "",
+                    Some(Appearance::Light) => " light",
+                    Some(Appearance::Dark) => " dark",
+                };
+                let about = format!(" the{which} change to {title}");
+                let (right, did) = answers(ui, row, "Reject", "Accept", &about, look);
+                act = act
+                    .take()
+                    .or(did.map(|yes| answer(yes, vec![(*id).clone()], *mode)));
                 let mut left = row.left() + 14.0;
-                if width > 420.0 {
+                if let Some(mode) = mode {
+                    let at = eframe::egui::pos2(left + 7.0, row.center().y);
+                    match mode {
+                        Appearance::Light => look::sun(ui.painter(), at, look.board),
+                        Appearance::Dark => look::moon(ui.painter(), at, look.board, look.ink),
+                    }
+                    left += 26.0;
+                }
+                if !narrow {
+                    let wide = if mode.is_some() { 34.0 } else { 52.0 };
                     let tile = |ui: &Ui, x: f32, pair: Option<&Pair>| {
-                        let at = eframe::egui::pos2(x, row.center().y - 16.0);
-                        let at = Rect::from_min_size(at, vec2(52.0, 32.0));
-                        look::worn(ui.painter(), at, pair, look);
+                        let at = eframe::egui::pos2(x, row.center().y - 15.0);
+                        let at = Rect::from_min_size(at, vec2(wide, 30.0));
+                        match (pair, *mode) {
+                            (Some(pair), Some(mode)) => {
+                                look::one_mode(ui.painter(), at, half(pair, mode), mode);
+                            }
+                            _ => look::worn(ui.painter(), at, pair, look),
+                        }
                         at.right()
                     };
                     left = tile(ui, left, was.as_ref()) + 6.0;
@@ -430,20 +552,33 @@ impl Window {
                     look::arrow(ui.painter(), middle, look.board);
                     left = tile(ui, left + 20.0, Some(now)) + 12.0;
                 }
-                let later = self.later(id);
-                let how = match (&later[..], was) {
-                    ([], Some(was)) => format!("{} to {}", was.name(), now.name()),
-                    (all, _) if all.len() == self.apps_of(id).len() => {
-                        format!("{}, once you accept it", now.name())
-                    }
-                    ([one], _) => format!("{}. {one} waits for Accept", now.name()),
-                    (all, _) => format!("{}. {} wait for Accept", now.name(), all.len()),
+                let name = |pair: &Pair| match mode {
+                    Some(mode) => half(pair, *mode).name.clone(),
+                    None => pair.name(),
                 };
-                words(ui, left, right, row, &title, &how, look);
+                let later = self.later(id);
+                let now = name(now);
+                let how = match (&later[..], &was) {
+                    _ if one && narrow => now,
+                    ([], Some(was)) => format!("{} to {now}", name(was)),
+                    // Said once, over both.
+                    (_, Some(was)) if one => format!("{} to {now}", name(was)),
+                    (all, _) if all.len() == self.apps_of(id).len() => {
+                        format!("{now}, once you accept it")
+                    }
+                    ([one], _) => format!("{now}. {one} waits for Accept"),
+                    (all, _) => format!("{now}. {} wait for Accept", all.len()),
+                };
+                if one {
+                    let how = line(ui, &how, 13.5, true, look.board, right - left);
+                    write(ui.painter(), eframe::egui::pos2(left, row.center().y), how);
+                } else {
+                    words(ui, left, right, row, &title, &how, look);
+                }
             }
         };
         // An area never grows for what scrolls, so only scroll when it must.
-        let all = ids.len() as f32 * 52.0;
+        let all = lines.len() as f32 * tall;
         if all <= most {
             rows(ui);
         } else {
@@ -454,10 +589,10 @@ impl Window {
     }
 }
 
-fn answer(yes: bool, ids: Vec<String>) -> Act {
+fn answer(yes: bool, ids: Vec<String>, mode: Option<Appearance>) -> Act {
     match yes {
-        true => Act::Accept(ids),
-        false => Act::Reject(ids),
+        true => Act::Accept(ids, mode),
+        false => Act::Reject(ids, mode),
     }
 }
 

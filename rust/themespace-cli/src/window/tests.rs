@@ -441,28 +441,73 @@ fn a_theme_waits_on_the_apps_until_it_is_accepted() {
     assert_eq!(desk.shows("Notes"), ["gruvbox"; 2]);
     assert_eq!(desk.wears("Notes"), "dracula", "not saved");
     assert_eq!(desk.wears("Paint"), "nord");
-    assert!(says(&h, "Reject the change to Notes"));
+    assert!(says(&h, "Reject both changes to Notes"));
 
     // It's there on every page, and only one change for each.
     click(&mut h, "Settings");
-    assert!(says(&h, "Accept the change to Notes"));
+    assert!(says(&h, "Accept both changes to Notes"));
     click(&mut h, "Themes");
     search(&mut h, "nord");
     click(&mut h, "Nord, light mode only");
     assert_eq!(desk.shows("Notes"), ["nord", "gruvbox"]);
     assert!(h.query_by_label("Accept all").is_none());
 
-    click(&mut h, "Reject the change to Notes");
+    click(&mut h, "Reject both changes to Notes");
     assert_eq!(desk.shows("Notes"), before);
     click(&mut h, "Undo");
     assert_eq!(desk.shows("Notes"), ["nord", "gruvbox"]);
-    click(&mut h, "Accept the change to Notes");
+    click(&mut h, "Accept both changes to Notes");
     assert!(says(&h, "Notes now wears Nord / Gruvbox."));
-    assert!(!says(&h, "Accept the change"));
+    assert!(!says(&h, "Accept"));
     assert_eq!(desk.wears("Notes"), "gruvbox");
     click(&mut h, "Undo");
     assert_eq!(desk.shows("Notes"), before);
     assert_eq!(desk.wears("Notes"), "dracula");
+}
+
+#[test]
+fn light_and_dark_are_accepted_apart() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    let saved = |desk: &Desk| {
+        let board = Desk::hub(&desk.folder, "Hub").board().unwrap();
+        let wears = board.apps.iter().find(|app| app.name == "Notes").unwrap();
+        let pair = wears.wears.clone().unwrap();
+        [pair.light.id.clone(), pair.dark.id.clone()]
+    };
+    let old = saved(&desk);
+    set_for(&mut h, "Notes");
+    search(&mut h, "gruvbox");
+    click(&mut h, "Gruvbox, light and dark mode");
+
+    click(&mut h, "Accept the light change to Notes");
+    assert!(says(&h, "Notes now wears Gruvbox in light mode."));
+    assert_eq!(saved(&desk), ["gruvbox", &old[1]]);
+    assert_eq!(desk.shows("Notes"), ["gruvbox"; 2], "dark still waits");
+    assert!(!says(&h, "the light change to Notes"));
+    assert!(!says(&h, "Accept both"));
+
+    // Undoing it takes light back, and leaves dark waiting.
+    click(&mut h, "Undo");
+    assert_eq!(saved(&desk), old);
+    assert_eq!(desk.shows("Notes"), [&old[0], "gruvbox"]);
+    assert!(!says(&h, "the light change to Notes"));
+
+    click(&mut h, "Accept the dark change to Notes");
+    assert_eq!(saved(&desk), [&old[0], "gruvbox"]);
+    assert!(!says(&h, "Accept"));
+
+    search(&mut h, "matcha");
+    click(&mut h, "Matcha, light and dark mode");
+    click(&mut h, "Reject the dark change to Notes");
+    assert!(says(&h, "Notes is back in Gruvbox in dark mode."));
+    assert_eq!(desk.shows("Notes"), ["matcha", "gruvbox"]);
+    click(&mut h, "Undo");
+    assert_eq!(desk.shows("Notes"), ["matcha"; 2]);
+    click(&mut h, "Reject the light change to Notes");
+    click(&mut h, "Reject the dark change to Notes");
+    assert_eq!(desk.shows("Notes"), [&old[0], "gruvbox"]);
+    assert!(!says(&h, "Accept"));
 }
 
 #[test]
@@ -472,7 +517,7 @@ fn undo_goes_through_what_waits_and_then_what_was_saved() {
     set_for(&mut h, "Mail");
     search(&mut h, "gruvbox");
     click(&mut h, "Gruvbox, light and dark mode");
-    click(&mut h, "Accept the change to Mail");
+    click(&mut h, "Accept both changes to Mail");
     click(&mut h, "For Notes");
     click(&mut h, "Gruvbox, light and dark mode");
     click(&mut h, "For Paint");
@@ -537,7 +582,7 @@ fn an_app_that_changes_theme_itself_is_not_overruled() {
     desk.choose("Notes", "matcha");
     h.run();
     assert!(says(&h, "Notes changed theme by itself"));
-    assert!(!says(&h, "Accept the change"));
+    assert!(!says(&h, "Accept"));
     assert_eq!(desk.shows("Notes")[1], "matcha");
 }
 
@@ -552,7 +597,7 @@ fn what_waits_for_an_app_stays_with_the_group_made_on_it() {
     let to = over(&h, "Paint, on its own");
     drag(&mut h, "Notes, on its own", to);
     assert_eq!(desk.shows("Notes"), ["gruvbox"; 2]);
-    click(&mut h, "Reject the change to Notes and Paint");
+    click(&mut h, "Reject both changes to Notes and Paint");
     assert_eq!(desk.shows("Notes")[1], "nord");
 }
 
@@ -636,7 +681,7 @@ fn a_second_hub_says_why_it_cannot_change_themes() {
         click(h, "Gruvbox, light and dark mode");
     }
     assert!(says(&second, "Another hub window has changes waiting."));
-    assert!(!says(&second, "Accept the change"));
+    assert!(!says(&second, "Accept both"));
     drop(first);
     assert_eq!(desk.shows("Notes")[1], "dracula");
 }
@@ -821,6 +866,7 @@ fn pictures() {
     save(&mut h, "themes-narrow");
     search(&mut h, "gruvbox");
     click(&mut h, "Gruvbox, light and dark mode");
+    assert!(says(&h, "Accept both changes to Planning"));
     save(&mut h, "themes-narrow-change");
     click(&mut h, "Hide");
     click(&mut h, "Open Gruvbox, light and dark mode");

@@ -66,7 +66,7 @@ themespace catalog themes.json
 `themespace hub` opens a window with every app that shares its themes on this computer.
 Drop one app on another and they change theme together from then on; drag it off to take
 it out. **Themes** holds every theme: put one on a group or app and it shows there at once,
-but it isn't saved until you accept it. Reject it, or close the hub, and the app goes back.
+but it isn't saved until you accept it, for light, dark or both. Reject it, or close the hub, and the app goes back.
 **Preview** shows a theme on the hub alone. An app is there once someone turns on
 **Share themes** in its own appearance settings.
 

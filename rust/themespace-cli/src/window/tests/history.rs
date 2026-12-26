@@ -23,7 +23,7 @@ fn changed() -> (Desk, Harness<'static, Window>) {
     let matcha = "Matcha, light and dark mode";
     give(&mut h, "Mail and Notes", "matcha", matcha);
     assert_eq!(listed(&mut h).len(), 1, "what waits isn't listed");
-    click(&mut h, "Accept the change to Mail and Notes");
+    click(&mut h, "Accept both changes to Mail and Notes");
     (desk, h)
 }
 
@@ -210,7 +210,7 @@ fn going_back_adds_and_takes_off_no_app_and_drops_what_waits() {
     let mut desk = Desk::new(&[("Mail", "orchid"), ("Notes", "nord")]).with_ghostty();
     let mut h = desk.open(1100.0);
     give(&mut h, "Mail", "dracula", "Dracula, light and dark mode");
-    click(&mut h, "Accept the change to Mail");
+    click(&mut h, "Accept both changes to Mail");
     click(&mut h, "Apps");
     click(&mut h, "Add Ghostty");
     click(&mut h, "Board");
@@ -238,7 +238,7 @@ fn going_back_adds_and_takes_off_no_app_and_drops_what_waits() {
     assert_eq!(desk.ghostty(), on);
     click(&mut h, "Undo");
     assert_eq!(h.state().changes.pairs.len(), 1);
-    click(&mut h, "Reject the change to Mail");
+    click(&mut h, "Reject both changes to Mail");
 
     click(&mut h, "Apps");
     click(&mut h, "Details on Ghostty");
@@ -259,7 +259,7 @@ fn what_waits_does_not_count_as_put_back() {
     let mut desk = Desk::new(&[("Mail", "orchid")]);
     let mut h = desk.open(1100.0);
     give(&mut h, "Mail", "dracula", "Dracula, light and dark mode");
-    click(&mut h, "Accept the change to Mail");
+    click(&mut h, "Accept both changes to Mail");
     // Back to what it was, but only waiting.
     search(&mut h, "orchid");
     click(&mut h, "Orchid, light and dark mode");

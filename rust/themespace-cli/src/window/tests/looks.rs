@@ -43,7 +43,7 @@ fn a_look_changes_every_group_at_once_and_undo_takes_it_all_back() {
         "dracula",
         "Dracula, light and dark mode",
     );
-    click(&mut h, "Accept the change to Mail and Paint");
+    click(&mut h, "Accept both changes to Mail and Paint");
     let before = h.state().board.clone();
     let places = h.state().now.places.clone();
     assert_eq!(desk.wears("Mail"), "dracula");
@@ -142,7 +142,7 @@ fn a_look_has_what_waits_and_putting_one_on_drops_what_waits() {
     assert_eq!(h.state().changes.pairs.len(), 1);
     assert_eq!(desk.shows("Mail"), ["dracula"; 2]);
     assert_eq!(desk.wears("Mail"), "orchid");
-    click(&mut h, "Reject the change to Mail");
+    click(&mut h, "Reject both changes to Mail");
     click(&mut h, "Put on Look 2");
     assert_eq!(desk.wears("Mail"), "dracula");
 }
