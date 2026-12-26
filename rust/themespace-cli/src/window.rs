@@ -35,7 +35,7 @@ use crate::{
 };
 use account::Account;
 use board::Drag;
-use history::{History, Who};
+use history::{History, Step, Who};
 use keeper::Keeper;
 use look::Look;
 use looks::SavedLook;
@@ -125,8 +125,8 @@ struct Before {
     looks: Vec<SavedLook>,
     /// What waited, and was dropped by putting on a look or going back.
     dropped: Pairs,
-    /// Whether the history has it.
-    listed: bool,
+    /// What it did in the history.
+    step: Step,
 }
 
 struct Toast {
@@ -185,10 +185,15 @@ enum Act {
     PutOnLook(usize),
     NameLook(usize, String),
     DeleteLook(usize),
-    /// Undoes one thing in the history, by where it is in the list.
-    UndoOne(usize),
+    /// Undoes or redoes one thing in the history, by where it is in the list, and
+    /// leaves the rest.
+    Flip(usize),
     /// Undoes one and everything since.
     UndoTo(usize),
+    /// Redoes one and everything before it.
+    RedoTo(usize),
+    /// Redoes what was undone last.
+    Redo,
 }
 
 pub struct Window {
@@ -406,7 +411,7 @@ impl Window {
             places: self.now.places.clone(),
             looks: self.now.looks.clone(),
             dropped: Pairs::new(),
-            listed: false,
+            step: Step::None,
         };
         let name =
             |board: &Board, app: &str| board.app(app).map_or(String::new(), |a| a.name.clone());
@@ -476,7 +481,7 @@ impl Window {
                 if self.change(&Change::Back(step.board.clone())) {
                     self.now.places = step.places;
                     self.now.looks = step.looks;
-                    self.history.take_back(step.listed, self.pieces());
+                    self.history.take_back(step.step, self.pieces());
                     self.naming_look = None;
                     self.follow(&before.board);
                     for (id, pair) in step.dropped {
@@ -612,23 +617,36 @@ impl Window {
                 let name = self.now.looks[i].name.clone();
                 listed_as = Some((format!("Put on {name}"), format!("{name} was put on")));
             }
-            Act::UndoOne(i) | Act::UndoTo(i) => {
-                let (pieces, text) = match act {
-                    Act::UndoOne(_) => self.history.one(i),
-                    _ => self.history.to(i),
-                };
-                let Some(dropped) = self.put_on_pieces(&pieces) else {
+            Act::Flip(i) => {
+                let Some(id) = self.flip(i) else {
                     return;
                 };
-                before.dropped = dropped;
-                said = Some(format!("{text}."));
-                let count = if let Act::UndoTo(i) = act { i } else { 0 };
-                let lead = match count {
-                    0 if text.starts_with(history::UNDID) => "Undid a change".to_owned(),
-                    0 => "Put a change back".to_owned(),
-                    _ => text.clone(),
+                before.step = Step::Flip(id);
+            }
+            Act::UndoTo(i) => {
+                let Some(count) = self.go(i + 1) else {
+                    return;
                 };
-                listed_as = Some((lead, text));
+                self.forget(count);
+                self.find_places(&before.board);
+                self.settle(None);
+                self.follow(&before.board);
+                self.show_waiting();
+                self.changes.steps.clear();
+                self.toast = None;
+                return;
+            }
+            Act::RedoTo(i) => {
+                let Some(count) = self.go(i) else {
+                    return;
+                };
+                before.step = Step::Rows(count);
+            }
+            Act::Redo => {
+                if let Some(i) = self.history.next() {
+                    self.act(ctx, Act::RedoTo(i));
+                }
+                return;
             }
             Act::NameLook(i, name) => {
                 let name = name.trim();
@@ -647,7 +665,9 @@ impl Window {
         self.settle(first.as_deref());
         self.follow(&before.board);
         self.show_waiting();
-        before.listed = self.list(Who::Hub, listed_as);
+        if self.list(Who::Hub, listed_as) {
+            before.step = Step::Rows(1);
+        }
         let as_it_was = before.board == self.board
             && before.places == self.now.places
             && before.looks == self.now.looks
@@ -907,9 +927,14 @@ impl Window {
         let system_is_dark = ctx.system_theme() != Some(egui::Theme::Light);
         let look = Look::new(&outfit, system_is_dark);
         let mut act = None;
-        let undo = |i: &mut egui::InputState| i.consume_key(Modifiers::COMMAND, Key::Z);
-        if self.naming.is_none() && self.naming_look.is_none() && ctx.input_mut(undo) {
-            act = Some(Act::Undo);
+        if self.naming.is_none() && self.naming_look.is_none() {
+            let back = Modifiers::COMMAND | Modifiers::SHIFT;
+            // The one with fewer keys would take both.
+            if ctx.input_mut(|i| i.consume_key(back, Key::Z)) {
+                act = Some(Act::Redo);
+            } else if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Z)) {
+                act = Some(Act::Undo);
+            }
         }
         Panel::left("sidebar")
             .resizable(false)

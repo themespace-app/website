@@ -78,9 +78,10 @@ opens. This is apart from `apply`: `undo` and `status` don't cover it.
 **Looks** keeps the whole board: every group and what it wears. Save one, and later put it on to
 change everything at once. Undo takes it all back.
 
-**History** lists what changed, in the hub or in an app, also while the hub was closed. **Undo
-this change** undoes just that one, if the app or group hasn't changed again since. **Undo to
-here** undoes it and everything after it. It keeps the last 50.
+**History** lists what changed, in the hub or in an app, also while the hub was closed, with a ring
+around where you are. **Undo to here** moves you down the list, and what you undid stays above,
+faded, until you redo it or change something else. **Undo this change** undoes just one, if the
+app or group hasn't changed again since. It keeps the last 50.
 
 The round picture at the foot of the sidebar is your ThemeSpace account. Sign in there and the
 themes in your apps are saved to it privately, and the account's themes come to your apps,

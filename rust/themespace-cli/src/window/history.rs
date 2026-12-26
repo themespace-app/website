@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use themespace::{
     Appearance, Error,
-    hub::{Pair, Piece},
+    hub::{Change, Pair, Piece},
 };
 
 use super::{
@@ -22,11 +22,10 @@ use crate::system::{self, System};
 
 const SIDE: f32 = 24.0;
 const MOST: usize = 50;
-pub const UNDID: &str = "Undid ";
-const PUT_BACK: &str = "Put back ";
 const ONE: &str = "Undo this change";
 const TO: &str = "Undo to here";
-const IN_APPS: &str = "Undo in Apps";
+const REDO_ONE: &str = "Redo this change";
+const REDO_TO: &str = "Redo to here";
 const SINCE: &str = "Changed again since";
 /// How many changes are shown. The rest are counted.
 const SHOWN: usize = 3;
@@ -50,33 +49,35 @@ pub struct Entry {
     /// In seconds since 1970.
     pub at: i64,
     who: Who,
-    /// What it was, when that isn't plain from what changed: a look, or an undo.
+    /// What it was, when that isn't plain from what changed: a look.
     #[serde(default)]
     lead: String,
     /// What changed, each to read by itself.
     said: Vec<String>,
     /// The whole Board, before it.
     before: Vec<Piece>,
+    /// What it changed, and what that became, if it was undone by itself. The Boards
+    /// since are then as if it never happened.
+    #[serde(default)]
+    off: Option<[Vec<Piece>; 2]>,
+    /// Which one it is, for as long as the hub is open.
+    #[serde(skip)]
+    id: u64,
+}
+
+/// What something did in the history.
+#[derive(Clone, Copy)]
+pub enum Step {
+    None,
+    /// It went up this many.
+    Rows(usize),
+    /// It undid or redid one by itself.
+    Flip(u64),
 }
 
 impl Entry {
     pub fn text(&self) -> String {
         self.said.join(". ")
-    }
-
-    /// What to say about undoing it. Undoing an undo puts back what that undid.
-    fn undone(&self) -> String {
-        let text = self.text();
-        if let Some(what) = text.strip_prefix(UNDID) {
-            return format!("{PUT_BACK}{what}");
-        }
-        if let Some(what) = text.strip_prefix(PUT_BACK) {
-            return format!("{UNDID}{what}");
-        }
-        match &self.said[..] {
-            [first, _, ..] => format!("{UNDID}“{first}” and more"),
-            _ => format!("{UNDID}“{text}”"),
-        }
     }
 }
 
@@ -86,6 +87,12 @@ struct Kept {
     now: Option<Vec<Piece>>,
     /// The newest first.
     entries: Vec<Entry>,
+    /// How many of the newest are undone. The Board is at the one after those.
+    #[serde(default)]
+    undone: usize,
+    /// The Board after the newest, while that's undone.
+    #[serde(default)]
+    newest: Option<Vec<Piece>>,
 }
 
 pub struct History {
@@ -102,11 +109,18 @@ impl History {
             Ok(Some(text)) => serde_json::from_str(&text).ok(),
             Err(_) => None,
         };
-        let kept = kept.unwrap_or_else(|| {
+        let mut kept = kept.unwrap_or_else(|| {
             // Someone may still want what's in it.
             let _ = fs::rename(&file, file.with_extension("damaged.json"));
             Kept::default()
         });
+        for (i, entry) in kept.entries.iter_mut().rev().enumerate() {
+            entry.id = i as u64;
+        }
+        kept.undone = match kept.newest {
+            Some(_) => kept.undone.min(kept.entries.len()),
+            None => 0,
+        };
         Self {
             file,
             kept,
@@ -122,37 +136,108 @@ impl History {
         system::write(&self.file, &text)
     }
 
-    /// After an undo: how the Board is again, and without what was undone.
-    pub fn take_back(&mut self, listed: bool, now: Vec<Piece>) {
-        if listed && !self.kept.entries.is_empty() {
-            self.kept.entries.remove(0);
+    /// After an undo of a step: how the Board is again.
+    pub fn take_back(&mut self, step: Step, now: Vec<Piece>) {
+        match step {
+            Step::None => {
+                self.kept.now = Some(now);
+                self.is_news = true;
+            }
+            Step::Rows(count) => self.at(self.kept.undone + count, now),
+            Step::Flip(id) => {
+                if let Some(i) = self.kept.entries.iter().position(|entry| entry.id == id) {
+                    self.flip(i);
+                }
+                self.kept.now = Some(now);
+                self.is_news = true;
+            }
         }
-        self.kept.now = Some(now);
+    }
+
+    /// The Board is now as it was after an entry.
+    fn at(&mut self, i: usize, now: Vec<Piece>) {
+        let kept = &mut self.kept;
+        let was = kept.now.replace(now);
+        if kept.undone == 0 {
+            kept.newest = was;
+        }
+        kept.undone = i.min(kept.entries.len());
+        // One that's undone by itself changed nothing.
+        while kept
+            .entries
+            .get(kept.undone)
+            .is_some_and(|e| e.off.is_some())
+        {
+            kept.undone += 1;
+        }
+        if kept.undone == 0 {
+            kept.newest = None;
+        }
         self.is_news = true;
     }
 
-    /// What to put back to undo one entry, and what to say about it.
-    pub fn one(&self, i: usize) -> (Vec<Piece>, String) {
-        let entry = &self.kept.entries[i];
-        let mut pieces = without(&entry.before, self.after(i));
-        // An app leaves a group before the rest are put back, so the group stays the same one.
-        pieces.sort_by_key(|piece| piece.apps.len());
-        (pieces, entry.undone())
+    /// The one that was undone last.
+    pub fn next(&self) -> Option<usize> {
+        let undone = &self.kept.entries[..self.kept.undone];
+        undone.iter().rposition(|entry| entry.off.is_none())
     }
 
-    /// The Board before an entry, and what to say about going there.
-    pub fn to(&self, i: usize) -> (Vec<Piece>, String) {
-        let entry = &self.kept.entries[i];
-        let said = format!("{UNDID}{} changes", i + 1);
-        (entry.before.clone(), said)
-    }
-
-    /// The Board after an entry.
+    /// The Board after an entry, or at the start.
     fn after(&self, i: usize) -> &[Piece] {
-        match i.checked_sub(1) {
-            Some(later) => &self.kept.entries[later].before,
-            None => self.kept.now.as_deref().unwrap_or_default(),
+        let board = match i.checked_sub(1) {
+            Some(later) => Some(&self.kept.entries[later].before),
+            None if self.kept.undone == 0 => self.kept.now.as_ref(),
+            None => self.kept.newest.as_ref(),
+        };
+        board.map_or(&[], |board| board)
+    }
+
+    /// What an entry changed, and what that became.
+    fn changed(&self, i: usize) -> [Vec<Piece>; 2] {
+        let entry = &self.kept.entries[i];
+        entry.off.clone().unwrap_or_else(|| {
+            let after = self.after(i);
+            [without(&entry.before, after), without(after, &entry.before)]
+        })
+    }
+
+    /// What to take off the Boards since an entry to undo or redo only that, and what
+    /// to put there.
+    fn swap(&self, i: usize) -> [Vec<Piece>; 2] {
+        let [was, became] = self.changed(i);
+        match self.kept.entries[i].off {
+            None => [became, was],
+            Some(_) => [was, became],
         }
+    }
+
+    /// Whether nothing since changed the same apps, also if that's undone.
+    fn can_flip(&self, i: usize) -> bool {
+        let [from, to] = self.swap(i);
+        let later = self.kept.entries[..i].iter().map(|entry| &entry.before);
+        let now = self.kept.now.iter().filter(|_| i >= self.kept.undone);
+        let mut boards = later.chain(&self.kept.newest).chain(now);
+        boards.all(|board| swapped(board, &from, &to).is_some())
+    }
+
+    /// Undoes or redoes an entry by itself, in every Board since.
+    fn flip(&mut self, i: usize) {
+        let [from, to] = self.swap(i);
+        let changed = self.changed(i);
+        let later = self.kept.entries[..i].iter_mut().map(|e| &mut e.before);
+        for board in later.chain(&mut self.kept.newest) {
+            if let Some(other) = swapped(board, &from, &to) {
+                *board = other;
+            }
+        }
+        let off = &mut self.kept.entries[i].off;
+        *off = off.is_none().then_some(changed);
+        self.is_news = true;
+    }
+
+    #[cfg(test)]
+    pub fn undone(&self) -> usize {
+        self.kept.undone
     }
 
     #[cfg(test)]
@@ -179,6 +264,18 @@ fn is_same_piece(a: &Piece, b: &Piece) -> bool {
 fn without(pieces: &[Piece], others: &[Piece]) -> Vec<Piece> {
     let is_there = |piece: &&Piece| others.iter().any(|other| is_same_piece(piece, other));
     pieces.iter().filter(|p| !is_there(p)).cloned().collect()
+}
+
+/// A Board with some pieces in place of others, if those are on it.
+fn swapped(board: &[Piece], from: &[Piece], to: &[Piece]) -> Option<Vec<Piece>> {
+    let mut rest = without(board, from);
+    let are_there = without(from, board).is_empty();
+    let is_free = |(app, _): &(String, String)| with(&rest, app).is_none();
+    if !are_there || !to.iter().flat_map(|piece| &piece.apps).all(is_free) {
+        return None;
+    }
+    rest.extend_from_slice(to);
+    Some(rest)
 }
 
 fn is_group(piece: &Piece) -> bool {
@@ -375,16 +472,104 @@ impl Window {
             Some((lead, said)) => (lead, vec![said]),
             None => (String::new(), what),
         };
+        // It takes the place of what was undone.
+        kept.entries.drain(..std::mem::take(&mut kept.undone));
+        kept.newest = None;
+        let id = kept.entries.iter().map(|entry| entry.id + 1).max();
         let entry = Entry {
             at: Timestamp::now().as_second(),
             who,
             lead,
             said,
             before,
+            off: None,
+            id: id.unwrap_or_default(),
         };
         kept.entries.insert(0, entry);
         kept.entries.truncate(MOST);
         true
+    }
+
+    /// Makes the Board as it was after an entry, or at the start. How many entries that
+    /// went over, unless it couldn't.
+    pub(super) fn go(&mut self, i: usize) -> Option<usize> {
+        let kept = &self.history.kept;
+        let was = kept.undone;
+        if i < was && kept.entries[i].off.is_some() {
+            if !self.history.can_flip(i) {
+                return None;
+            }
+            self.history.flip(i);
+        }
+        let board = match i {
+            0 => self.history.after(0).to_vec(),
+            i => self.history.kept.entries[i - 1].before.clone(),
+        };
+        self.become_as(&board)?;
+        self.history.at(i, self.pieces());
+        Some(self.history.kept.undone.abs_diff(was))
+    }
+
+    /// Undoes or redoes one entry by itself. Which it was, unless it couldn't.
+    pub(super) fn flip(&mut self, i: usize) -> Option<u64> {
+        if !self.history.can_flip(i) {
+            return None;
+        }
+        let [from, to] = self.history.swap(i);
+        let board = swapped(self.history.kept.now.as_ref()?, &from, &to)?;
+        self.become_as(&board)?;
+        self.history.flip(i);
+        self.history.kept.now = Some(self.pieces());
+        Some(self.history.kept.entries[i].id)
+    }
+
+    /// Changes what's different on the Board. Only what the hub added comes or goes.
+    fn become_as(&mut self, board: &[Piece]) -> Option<()> {
+        let now = self.pieces();
+        let apps = |pieces: &[Piece]| -> Vec<_> {
+            let apps = pieces.iter().flat_map(|piece| piece.apps.clone());
+            apps.filter(|(app, _)| known(app).is_some()).collect()
+        };
+        for (app, name) in apps(board) {
+            if with(&now, &app).is_none() && !self.change(&Change::Add { app, name }) {
+                return None;
+            }
+        }
+        for (app, _) in apps(&now) {
+            if with(board, &app).is_none() && !self.change(&Change::Remove(app)) {
+                return None;
+            }
+        }
+        let mut pieces = without(board, &self.pieces());
+        // An app leaves a group before the rest are put back, so the group stays the same one.
+        pieces.sort_by_key(|piece| piece.apps.len());
+        for (id, pair) in self.put_on_pieces(&pieces)? {
+            if self.is_item(&id) {
+                self.changes.pairs.insert(id, pair);
+            }
+        }
+        Some(())
+    }
+
+    /// Takes what the history undid out of what Undo would.
+    pub(super) fn forget(&mut self, mut count: usize) {
+        while count > 0 {
+            match self.undo.last_mut().map(|before| &mut before.step) {
+                Some(Step::None) => {}
+                Some(Step::Rows(rows)) if *rows > count => {
+                    *rows -= count;
+                    return;
+                }
+                Some(Step::Rows(rows)) => count -= *rows,
+                // The Boards from before it aren't in the history now.
+                Some(Step::Flip(_)) => {
+                    self.undo.clear();
+                    return;
+                }
+                None => return,
+            }
+            self.undo.pop();
+        }
     }
 
     pub(super) fn past(&mut self, ui: &mut Ui, look: &Look) -> Option<Act> {
@@ -410,47 +595,42 @@ impl Window {
                 let did = ui.push_id(i, |ui| self.entry(ui, i, look)).inner;
                 act = act.take().or(did);
             }
+            if !self.history.kept.entries.is_empty() {
+                self.start(ui, look);
+            }
             // So a note over the end can be scrolled clear of it.
             ui.add_space(70.0 + self.changes.height);
         });
         act
     }
 
-    /// Why an entry can't be undone by itself, if it can't, and whether undoing to it
-    /// would do something else.
-    fn undoes(&self, i: usize) -> (Option<&'static str>, bool) {
-        let before = &self.history.kept.entries[i].before;
-        let after = self.history.after(i);
-        let changed = without(before, after);
-        let rest = without(before, &changed);
-        let is_on = |pieces: &[Piece]| self.is_on(pieces, &self.board);
-        // It never adds an app or takes one off.
-        let moved = |a: &[Piece], b: &[Piece], is_here: bool| {
-            let mut apps = a.iter().flat_map(|piece| &piece.apps);
-            apps.any(|(app, _)| {
-                known(app).is_some()
-                    && with(b, app).is_none()
-                    && self.board.app(app).is_some() == is_here
-            })
+    /// Before all of it.
+    fn start(&self, ui: &mut Ui, look: &Look) {
+        let size = vec2(ui.available_width(), 42.0);
+        let row = ui.allocate_exact_size(size, Sense::hover()).0;
+        let row = row.shrink2(vec2(SIDE, 0.0)).with_max_y(row.bottom() - 6.0);
+        let is_here = self.history.kept.undone == self.history.kept.entries.len();
+        let (color, text) = match is_here {
+            true => (look.ink, "You are here: Start"),
+            false => (look.quiet, "Start"),
         };
-        let why = if !is_on(&changed) && is_on(&without(after, before)) {
-            None
-        } else if is_on(&changed) && (moved(after, before, true) || moved(before, after, false)) {
-            Some(IN_APPS)
-        } else {
-            Some(SINCE)
-        };
-        let is_more = match why {
-            None => !is_on(&rest),
-            Some(_) => !is_on(before),
-        };
-        (why, is_more)
+        spoken(ui, row, "start", text.to_owned());
+        let text = line(ui, "Start", 14.0, true, color, row.width());
+        write(ui.painter(), row.left_center() + vec2(14.0, 0.0), text);
+        if is_here {
+            ring(ui, row, look);
+        }
     }
 
     fn entry(&self, ui: &mut Ui, i: usize, look: &Look) -> Option<Act> {
         let entry = &self.history.kept.entries[i];
         let text = entry.text();
-        let (why, is_more) = self.undoes(i);
+        let here = self.history.kept.undone;
+        let is_undone = i < here || entry.off.is_some();
+        // Below where the Board is, one can be undone or redone by itself.
+        let is_below = i > here;
+        let is_stuck = (is_below || entry.off.is_some()) && !self.history.can_flip(i);
+        let is_more = is_below && !is_undone;
         let keys = KEY.x * if is_more { 2.0 } else { 1.0 } + 8.0;
         // The buttons are beside what changed, or beside when, under that.
         let narrow = ui.available_width() < 640.0;
@@ -460,7 +640,11 @@ impl Window {
         } else {
             inside - KEY.x * 2.0 - 32.0
         };
-        let mut did = differences(&entry.before, self.history.after(i));
+        let (was, became) = match &entry.off {
+            Some([was, became]) => (&was[..], &became[..]),
+            None => (&entry.before[..], self.history.after(i)),
+        };
+        let mut did = differences(was, became);
         // Themes say the most, so they're the last to be only counted.
         did.sort_by_key(|did| did.wears.is_none());
         let (lines, tall) = lines(ui, entry, &did, room, look);
@@ -494,8 +678,21 @@ impl Window {
             ui.painter().rect_stroke(face, 12, edge, StrokeKind::Inside);
         }
 
+        if i == here {
+            ring(ui, face, look);
+        }
+
         let words = Rect::from_min_size(face.min + vec2(14.0, 11.0), size);
-        spoken(ui, words, "entry", format!("{text}. {when}"));
+        let state = match () {
+            () if i == here => "You are here: ",
+            () if is_undone => "Undone: ",
+            () => "",
+        };
+        spoken(ui, words, "entry", format!("{state}{text}. {when}"));
+        let full = ui.opacity();
+        if is_undone {
+            ui.set_opacity(full * 0.55);
+        }
         write(
             ui.painter(),
             words.left_bottom() - vec2(0.0, under / 2.0),
@@ -505,6 +702,7 @@ impl Window {
         for line in lines {
             act = self.line(ui, words.min, line, &did, look).or(act);
         }
+        ui.set_opacity(full);
 
         // Undoing just this one is always the last, so the same ones are in line.
         let middle = match narrow {
@@ -528,31 +726,50 @@ impl Window {
                 0.0
             };
             let middle = at.center() + vec2(0.0, down - 1.5);
-            match what {
-                IN_APPS => look::apps_icon(ui.painter(), middle, look.ink),
-                _ => look::undo_icon(ui.painter(), middle, look.ink, what == TO),
+            let is_more = what == TO || what == REDO_TO;
+            match is_undone {
+                true => look::redo_icon(ui.painter(), middle, look.ink, is_more),
+                false => look::undo_icon(ui.painter(), middle, look.ink, is_more),
             }
             key.on_hover_text(about).clicked()
         };
-        match why {
-            None => {
-                if button(first, ONE, "Undo just this change") {
-                    act = Some(Act::UndoOne(i));
+        if is_stuck {
+            let faint = look.quiet.gamma_multiply(0.45);
+            let middle = first.center() - vec2(0.0, 1.5);
+            let what = match is_undone {
+                true => {
+                    look::redo_icon(ui.painter(), middle, faint, false);
+                    "redone"
                 }
-            }
-            Some(IN_APPS) => {
-                if button(first, IN_APPS, "Undo this in Apps") {
-                    act = Some(Act::Apps);
+                false => {
+                    look::undo_icon(ui.painter(), middle, faint, false);
+                    "undone"
                 }
+            };
+            let id = ui.scope_id().with("why");
+            let response = ui.interact(first, id, Sense::hover());
+            let name = format!("{SINCE}: {text}");
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, false, &name));
+            response.on_hover_text(format!("{SINCE}, so it can't be {what} by itself"));
+        } else if i + 1 < here {
+            if button(first, REDO_TO, "Redo to here: this and everything below it") {
+                act = Some(Act::RedoTo(i));
             }
-            Some(why) => {
-                let faint = look.quiet.gamma_multiply(0.45);
-                look::undo_icon(ui.painter(), first.center() - vec2(0.0, 1.5), faint, false);
-                let id = ui.scope_id().with("why");
-                let response = ui.interact(first, id, Sense::hover());
-                let name = format!("{why}: {text}");
-                response.widget_info(|| WidgetInfo::labeled(Role::Button, false, &name));
-                response.on_hover_text(format!("{why}, so it can't be undone by itself"));
+        } else if i < here {
+            if button(first, REDO_ONE, REDO_ONE) {
+                act = Some(Act::RedoTo(i));
+            }
+        } else if i == here {
+            if button(first, ONE, ONE) {
+                act = Some(Act::UndoTo(i));
+            }
+        } else {
+            let (what, about) = match is_undone {
+                true => (REDO_ONE, REDO_ONE),
+                false => (ONE, "Undo just this change"),
+            };
+            if button(first, what, about) {
+                act = Some(Act::Flip(i));
             }
         }
         if is_more && button(second, TO, "Undo to here: this and everything above it") {
@@ -620,6 +837,12 @@ impl Window {
     }
 }
 
+/// Around where the Board is.
+fn ring(ui: &Ui, at: Rect, look: &Look) {
+    let stroke = Stroke::new(2.5, look.accent);
+    ui.painter().rect_stroke(at, 12, stroke, StrokeKind::Inside);
+}
+
 /// One line of an entry, or two where there's little room.
 struct Line {
     /// From where the entry starts.
@@ -650,14 +873,10 @@ fn lines(ui: &Ui, entry: &Entry, did: &[Did], room: f32, look: &Look) -> (Vec<Li
         let lead = line(ui, &entry.lead, 14.5, true, look.ink, room);
         put(None, lead, None, room);
     }
-    let text = entry.text();
-    let is_undo = text.starts_with(UNDID) || text.starts_with(PUT_BACK);
     let shown = did.iter().take(SHOWN).map(|did| {
         let is_theme = did.wears.is_some();
         let what = match did.wears {
             Some([_, now]) => look::pair_name(now),
-            // “Grouped” alone would read as what was undone.
-            None if is_undo => format!("{} again", did.what),
             None => did.what.clone(),
         };
         let before = if is_theme { TILES + 8.0 } else { 0.0 };

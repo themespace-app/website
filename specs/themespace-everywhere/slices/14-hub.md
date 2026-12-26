@@ -215,22 +215,26 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
   when it opens. Those are one entry, however many there were.
 - Each change has a line: who, and what happened to them. For a theme that's a picture of the one
   before, an arrow, and the one after with its name. Hovering says it in words, and clicking finds
-  it on the Board. There are three at most, themes first, and the rest are counted. A look or an
-  undo has a title above them, such as **Put on Look 1** or **Undid 3 changes**.
-  Under an undo, a group is **grouped again**, not only grouped.
+  it on the Board. There are three at most, themes first, and the rest are counted. A look has a
+  title above them, such as **Put on Look 1**.
+- **It works like the history in Photoshop.** The list is steps, and the one the Board is at has a
+  ring. Undoing adds nothing to the list: the ring moves down to the step below, and what was
+  undone stays above it, faded, until it's redone. **Start**, at the foot, is before all of them.
+- Something new, in the hub or in an app, takes the place of the faded steps above the ring.
 - The buttons are icons, with their names on hover: one arrow for this change, two for to here.
-- **Undo this change** undoes that one and keeps everything later. It's only there while the groups
-  and apps it changed are still as it left them. After that, also when it was undone, it's faded,
-  and hovering says **Changed again since**.
-- **Undo to here** undoes that one and everything above it, so the groups, and what everyone wears,
-  are as they were before it. Where both would do the same, as on the newest, only **Undo this
-  change** is there.
-- Both save at once, are an entry themselves, and have one Undo. When all it did was add an
-  app or take one off, **Undo in Apps** opens that tab instead.
-- Undoing works as putting on a look does: it adds no app and takes none off, an app that came since
-  keeps what it wears, someone's own theme goes on as it is now, and what waits for anything it
-  changes is dropped until Undo.
-- Undo takes the entry of what it undid out of the list.
+- **Undo to here** undoes that one and everything above it that isn't undone, so the ring lands
+  below it. **Redo to here**, on a faded step, brings back everything up to it. The step at the
+  ring, and the first faded one, only have one arrow.
+- **Undo this change**, further down, undoes that one and keeps everything later. It fades where it
+  is, the ring stays, and **Redo this change** brings it back. It's only there when no
+  step above it, faded or not, changed the same groups or apps. Otherwise it's faint, and hovering says **Changed
+  again since**.
+- Ctrl+Z moves the ring down too, over what was done in the hub since it opened, and Ctrl+Shift+Z
+  moves it up. None of these has a note, since the list shows it.
+- Undoing takes off an app the hub added, with its settings put back as they were, and redoing adds
+  it again. An app that shares its themes by itself only joins or leaves by itself.
+- Someone's own theme goes on as it is now. What waits for something that's still there goes on
+  waiting.
 - The last 50 are in `$XDG_STATE_HOME/themespace/hub-history.json`, on this computer only. If that's
   damaged it's set aside, as `hub-history.damaged.json`, and the list starts over. `themespace undo`
   never touches it.
