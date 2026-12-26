@@ -24,7 +24,7 @@ never widens the choice: without `--app` or `--all` it's refused.
 **It asks first.** Apply lists every file it would create or change and every
 program it would run, then waits for a yes.
 
-**Your settings stay yours.** One value changes in place; comments, order, and
+**Your settings stay yours.** One value, or the app's colors, change in place; comments, order, and
 spacing don't. A linked config stays linked, and a file keeps its permissions.
 A settings file it can't read is left alone.
 
@@ -34,7 +34,8 @@ you've edited since is never overwritten; undo says which it left.
 
 **Only apps it has been tried on.** Each one is driven for real by the tests:
 Ghostty, VS Code, bat, and tmux load the theme themselves. Zed has no headless
-mode, so its settings and theme file are checked instead.
+mode, so its settings and theme file are checked instead. The others were each
+tried by hand in the real app, and the tests check their files.
 
 **The same exports.** Theme files are byte for byte what the website makes.
 
@@ -70,7 +71,7 @@ but it isn't saved until you accept it, for light, dark or both. Reject it, or c
 **Preview** shows a theme on the hub alone. An app is there once someone turns on
 **Share themes** in its own appearance settings.
 
-**Apps** adds Ghostty, VS Code, Zed, bat and tmux. Nothing changes in them until you give
+**Apps** adds Ghostty, VS Code, Zed, kitty, Neovim and others it finds on the computer. Nothing changes in them until you give
 them a theme and accept it, and **Use its own theme** or **Take off the hub** puts their
 settings back as they were. They change only while the hub is open, and catch up when it
 opens. This is apart from `apply`: `undo` and `status` don't cover it.

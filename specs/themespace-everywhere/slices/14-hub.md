@@ -277,8 +277,7 @@ Every app is shown with its real logo, wherever the hub names it.
 
 ## Apps we don't make
 
-Ghostty, VS Code, Zed, bat and tmux know nothing of the hub, so the hub changes their settings
-for them, with the same code as `themespace apply`. Built as **Add apps**.
+These apps know nothing of the hub, so the hub changes their settings for them, with the same code as `themespace apply`. Built as **Add apps**.
 
 - **The Apps tab** lists what `themespace apps` finds that isn't on the Board, with the file it
   would change, and **Add**. Below that is everything on the Board. **Add apps** on the Board
@@ -307,8 +306,27 @@ for them, with the same code as `themespace apply`. Built as **Add apps**.
 | bat | Three lines, and theme files. `bat cache --build` runs | The next time it runs |
 | tmux | One line, and a theme file | At once in a running tmux. Its own look comes back by unsetting what the theme set and reading its settings again |
 
-A pair can be two different themes. tmux can't tell light from dark, so it wears the pair's dark
-one, or the only one a theme has.
+| Cursor, VSCodium | The same as VS Code | The same |
+| kitty | Three files it reads by itself, for dark, light and neither. Never `kitty.conf` | At once, except the first theme and going back to its own colors, which wait until it next starts. It needs 0.38 |
+| Alacritty | The colors in its settings, as those hide any from another file | At once |
+| foot | The colors in its settings, for light and dark | In new windows |
+| WezTerm | One line before its settings end, and a file with the colors | At once. Settings that don't end with `return` and a name are left alone |
+| Zellij | `theme_dark` and `theme_light`, and theme files. Before 0.45, `theme` | At once |
+| Starship | One palette that gives the 16 color names the theme's colors, so any prompt wears it | With the next prompt |
+| Neovim | One line in place of the colorscheme it had, and a colorscheme for light and dark | The next time it runs. After that it follows the terminal's light and dark |
+| Helix | `theme` in its settings, and a theme file | At once, by the signal it reads its settings again for |
+| btop | `color_theme`, and a theme file | At once, by signal |
+| Lazygit | The colors under `gui`, for light and dark | The next time it runs |
+| Rofi | One line at the end, and a theme file | The next time it opens |
+
+A pair can be two different themes. tmux, Alacritty, Starship, Helix, btop and Rofi can't tell
+light from dark, so they wear the pair's dark one, or the only one a theme has.
+
+- **A signal only goes to an open app that listens for it**, as it would end any other.
+- **A command has to be the app's own.** Some install Cursor with a script called `cursor` that
+  opens a window whatever it's asked, so the hub looks for the one beside the app itself.
+- An app goes in the table once it has been seen wearing a theme for real: light, dark, a second
+  theme while it's open, and its own settings back, byte for byte. A test checks the files too.
 
 
 ## Account
@@ -356,7 +374,7 @@ without one, and contacts ThemeSpace only while someone is signed in, or signing
 1. Linux: the folder, shared themes and groups between egui and GPUI apps (built), then the
    window (built, but for what's listed above as not built yet)
 2. The Companion: Try in, and Save to hub
-3. VS Code, Ghostty, Zed, bat and tmux (built, with Add apps)
+3. The apps under "Apps we don't make" (built, with Add apps)
 4. The account (built)
 5. Tauri and Electron
 6. Windows and macOS

@@ -3,6 +3,7 @@
 use std::{
     fs,
     io::Write as _,
+    ops::Range,
     path::{Path, PathBuf},
 };
 
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use themespace::{Error, Mode, hub::Pair};
 
 use crate::{
-    apps::{App, Command, HUB, hand_over, hub_extension, reload},
+    apps::{App, Command, HUB, hand_over, lost_extension, reload},
     history::run,
     jsonc,
     system::{System, read, remove, write},
@@ -55,19 +56,81 @@ impl Held {
 
 /// Takes back the lines that changed, if they're still there as they were written.
 fn put_back(before: &str, after: &str, now: &str) -> Option<String> {
-    let [before, after, now] = [before, after, now].map(|t| t.split('\n').collect::<Vec<_>>());
+    let [before, after] = [before, after].map(|t| t.split('\n').collect::<Vec<_>>());
+    let mut now: Vec<_> = now.split('\n').map(str::to_owned).collect();
+    for (b, a) in changes(&before, &after) {
+        if a == (0..0) {
+            let next = |line: &String| after.first().is_some_and(|next| line == next);
+            let at = now.iter().position(next).unwrap_or(0);
+            now.splice(at..at, before[b].iter().map(|line| (*line).to_owned()));
+            continue;
+        }
+        // With as many of the lines above as it takes for there to be one such place.
+        let fewest = usize::from(a.is_empty());
+        let places = |above: usize| {
+            let ours = &after[a.start - above..a.end];
+            let is_here = |i: &usize| {
+                let here = now[*i..].iter().take(ours.len());
+                here.map(|line| &**line).eq(ours.iter().copied())
+            };
+            (0..now.len()).filter(is_here).collect::<Vec<_>>()
+        };
+        let found = (fewest..=a.start).map(|above| (above, places(above)));
+        let (above, places) = found.into_iter().find(|(_, places)| places.len() < 2)?;
+        let at = places.first()? + above;
+        now.splice(
+            at..at + a.len(),
+            before[b].iter().map(|line| (*line).to_owned()),
+        );
+    }
+    Some(now.join("\n"))
+}
+
+/// Which lines became which, the last first.
+fn changes(before: &[&str], after: &[&str]) -> Vec<(Range<usize>, Range<usize>)> {
     let same = |(a, b): &(&&str, &&str)| a == b;
-    let head = before.iter().zip(&after).take_while(same).count();
+    let head = before.iter().zip(after).take_while(same).count();
     let (b, a) = (&before[head..], &after[head..]);
     let tail = b.iter().rev().zip(a.iter().rev()).take_while(same).count();
     let (b, a) = (&b[..b.len() - tail], &a[..a.len() - tail]);
-    if a.is_empty() {
-        return None;
+    // How many lines are the same from each pair of places to the ends.
+    let wide = a.len() + 1;
+    let mut same = vec![
+        0_u32;
+        if b.len() * wide > 4_000_000 {
+            0
+        } else {
+            (b.len() + 1) * wide
+        }
+    ];
+    if same.is_empty() {
+        return vec![(head..head + b.len(), head..head + a.len())];
     }
-    let mut found = (0..now.len()).filter(|i| now[*i..].starts_with(a));
-    let at = found.next().filter(|_| found.next().is_none())?;
-    let lines = [&now[..at], b, &now[at + a.len()..]].concat();
-    Some(lines.join("\n"))
+    for i in (0..b.len()).rev() {
+        for j in (0..a.len()).rev() {
+            same[i * wide + j] = match b[i] == a[j] {
+                true => same[(i + 1) * wide + j + 1] + 1,
+                false => same[(i + 1) * wide + j].max(same[i * wide + j + 1]),
+            };
+        }
+    }
+    let (mut i, mut j) = (0, 0);
+    let mut found: Vec<(Range<usize>, Range<usize>)> = Vec::new();
+    while i < b.len() || j < a.len() {
+        if i < b.len() && j < a.len() && b[i] == a[j] {
+            (i, j) = (i + 1, j + 1);
+            continue;
+        }
+        let from = (i, j);
+        while (i < b.len() || j < a.len()) && !(i < b.len() && j < a.len() && b[i] == a[j]) {
+            let down =
+                i < b.len() && (j == a.len() || same[(i + 1) * wide + j] >= same[i * wide + j + 1]);
+            if down { i += 1 } else { j += 1 }
+        }
+        found.push((head + from.0..head + i, head + from.1..head + j));
+    }
+    found.reverse();
+    found
 }
 
 fn folder(s: &System) -> PathBuf {
@@ -212,7 +275,7 @@ fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
         }
     }
     // Someone may have removed the extension already.
-    if app.id != "vscode" || hub_extension(s).is_some() {
+    if !lost_extension(s, app) {
         kept.undo.iter().try_for_each(run)?;
     }
     remove(&file(s, app))?;
@@ -240,6 +303,8 @@ pub mod tests {
     pub fn computer(folder: &Path, programs: &[&str]) -> System {
         let bin = folder.join("bin");
         fs::create_dir_all(&bin).unwrap();
+        // What tells Cursor's own command from a script.
+        fs::create_dir_all(folder.join("resources/app")).unwrap();
         let log = folder.join("ran");
         for program in programs {
             let path = bin.join(program);
@@ -287,7 +352,7 @@ pub mod tests {
         found
     }
 
-    const SETTINGS: [(&str, &str, &str); 3] = [
+    const SETTINGS: [(&str, &str, &str); 13] = [
         (
             "ghostty",
             "ghostty/config",
@@ -299,7 +364,64 @@ pub mod tests {
             "{\n  // mine\n  \"theme\": \"One\"\n}\n",
         ),
         ("tmux", "tmux/tmux.conf", "set -g mouse on\n"),
+        (
+            "alacritty",
+            "alacritty/alacritty.toml",
+            "[general]\nlive_config_reload = true\n\n[colors.primary]\nbackground = \"#111111\"\n\n[font]\nsize = 9 # small\n",
+        ),
+        (
+            "foot",
+            "foot/foot.ini",
+            "font=mono:size=9\n[colors]\nbackground=111111\n[mouse]\nhide-when-typing=yes\n",
+        ),
+        (
+            "wezterm",
+            "wezterm/wezterm.lua",
+            "local wezterm = require(\"wezterm\")\nlocal c = {}\nc.font_size = 9\nreturn c\n",
+        ),
+        (
+            "zellij",
+            "zellij/config.kdl",
+            "theme \"mine\"\nkeybinds {\n  theme \"not one\"\n}\nmouse_mode true\n",
+        ),
+        (
+            "starship",
+            "starship.toml",
+            "palette = \"mine\"\nadd_newline = false\n\n[palettes.mine]\nred = \"#ff0000\"\n\n[character]\nsuccess_symbol = \"x\"\n",
+        ),
+        ("neovim", "nvim/init.lua", "vim.o.number = true\n"),
+        (
+            "helix",
+            "helix/config.toml",
+            "theme = \"mine\"\n\n[editor]\nmouse = false\n",
+        ),
+        (
+            "btop",
+            "btop/btop.conf",
+            "color_theme = \"Default\"\ntruecolor = true\n",
+        ),
+        (
+            "lazygit",
+            "lazygit/config.yml",
+            "git:\n  paging: {}\ngui:\n  theme:\n    activeBorderColor:\n      - red\n  mouseEvents: true\n",
+        ),
+        (
+            "rofi",
+            "rofi/config.rasi",
+            "configuration { modi: \"run\"; }\n@theme \"mine\"\n",
+        ),
     ];
+
+    /// To see one in the real app: `WEAR="kitty nord dracula"`, light then dark, or
+    /// only `kitty` to give it back. It changes the settings under `HOME`.
+    #[test]
+    #[ignore = "changes the settings of real apps"]
+    fn wear() {
+        let asked = std::env::var("WEAR").expect("WEAR says which app");
+        let asked: Vec<_> = asked.split_whitespace().collect();
+        let pair = asked.get(1).map(|light| pair(light, asked[2]));
+        follow(&System::here().unwrap(), app(asked[0]), pair.as_ref()).unwrap();
+    }
 
     #[test]
     fn an_app_gets_every_byte_back_after_many_themes() {
@@ -310,7 +432,7 @@ pub mod tests {
             let before = all(&s.home);
             follow(&s, app(id), Some(&pair("nord", "dracula"))).unwrap();
             let one = all(&s.home);
-            assert!(one.len() > before.len(), "{id}");
+            assert_ne!(one, before, "{id}");
             follow(&s, app(id), Some(&pair("gruvbox", "gruvbox"))).unwrap();
             let two = all(&s.home);
             // The same files, in other colors.
@@ -332,16 +454,54 @@ pub mod tests {
             follow(&s, app(id), Some(&pair("nord", "nord"))).unwrap();
             let edit = |text: &str| match id {
                 "zed" => text.replacen('{', "{\n  \"vim\": true,", 1),
+                "wezterm" | "neovim" => format!("-- new\n{text}"),
+                "zellij" | "rofi" => format!("// new\n{text}"),
                 _ => format!("# new\n{text}"),
             };
             let now = read(&path).unwrap().unwrap();
             fs::write(&path, edit(&now)).unwrap();
             // It isn't lost with the next theme either.
             follow(&s, app(id), Some(&pair("dracula", "dracula"))).unwrap();
-            assert_eq!(read(&path).unwrap().unwrap(), edit(&now), "{id}");
+            let next = read(&path).unwrap().unwrap();
+            match id {
+                // Its colors are in the same file.
+                "alacritty" | "foot" | "lazygit" | "starship" => assert_ne!(next, edit(&now)),
+                _ => assert_eq!(next, edit(&now), "{id}"),
+            }
+            assert!(next.contains("new\n") || id == "zed", "{id}");
             follow(&s, app(id), None).unwrap();
             assert_eq!(read(&path).unwrap().unwrap(), edit(text), "{id}");
         }
+    }
+
+    #[test]
+    fn every_app_can_be_given_a_theme_before_it_has_settings() {
+        for app in APPS.iter() {
+            let folder = tempfile::tempdir().unwrap();
+            let s = computer(folder.path(), &["code", "cursor", "codium", "bat"]);
+            follow(&s, app, Some(&pair("nord", "dracula"))).unwrap();
+            assert!(!all(&s.home).is_empty(), "{}", app.id);
+            // Every place in a file was filled.
+            for (path, text) in all(&s.home) {
+                assert!(!text.contains("{{"), "{}", path.display());
+            }
+            follow(&s, app, None).unwrap();
+            assert_eq!(all(&s.home), [], "{}", app.id);
+        }
+    }
+
+    #[test]
+    fn what_someone_took_out_or_changed_around_ours_stays() {
+        let before = "a\nb\nc\nd\ne\n";
+        let after = "a\nX\nc\ne\nY\n";
+        assert_eq!(put_back(before, after, after).unwrap(), before);
+        let now = "0\na\nX\nc\nnew\ne\nY\n";
+        // Where a line went, only the one above it tells.
+        assert_eq!(
+            put_back(before, after, now).unwrap(),
+            "0\na\nb\nc\nd\nnew\ne\n"
+        );
+        assert!(put_back(before, after, "a\nZ\nc\ne\nY\n").is_none());
     }
 
     #[test]
@@ -371,6 +531,20 @@ pub mod tests {
         fs::write(&list, "[]").unwrap();
         follow(&s, code, Some(&pair("nord", "nord"))).unwrap();
         assert_eq!(ran().matches("--install-extension").count(), 2);
+    }
+
+    #[test]
+    fn a_script_called_cursor_is_never_asked() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut s = computer(folder.path(), &["cursor"]);
+        let script = tempfile::tempdir().unwrap();
+        let other = computer(script.path(), &["cursor"]);
+        fs::remove_dir_all(script.path().join("resources")).unwrap();
+        assert!(!(app("cursor").found)(&other));
+        s.path = std::env::join_paths([&other.path, &s.path]).unwrap();
+        follow(&s, app("cursor"), Some(&pair("nord", "nord"))).unwrap();
+        assert!(folder.path().join("ran").exists());
+        assert!(!script.path().join("ran").exists());
     }
 
     #[test]

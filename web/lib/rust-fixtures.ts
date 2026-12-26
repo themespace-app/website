@@ -7,6 +7,7 @@ import {
   type Theme,
 } from "./theme.js";
 import { encodeThemeShare } from "./color-tools";
+import { appTemplates, templateTargets } from "./app-templates";
 import { generateTarget } from "./exporters";
 import { extractColors, palettesFromImage } from "./palette-tools";
 import { shippedCodes } from "./shipped-codes";
@@ -189,7 +190,7 @@ function themed(pixels: number[]) {
 }
 
 /** Themes whose names, colours or modes could trip up a file for an app. */
-function exported() {
+function awkwardThemes() {
   const [first, second] = presets;
   const awkward = structuredClone(first);
   Object.assign(awkward, {
@@ -207,7 +208,11 @@ function exported() {
       defaultAppearance: appearance,
       modes: appearance === "dark" ? { dark } : { light },
     }) as Theme;
-  return [first, awkward, one("dark"), one("light")].map((theme) => ({
+  return [first, awkward, one("dark"), one("light")];
+}
+
+function exported() {
+  return awkwardThemes().map((theme) => ({
     theme: parseTheme(theme),
     files: Object.fromEntries(
       ["ghostty", "vscode", "zed", "bat", "tmux"]
@@ -217,6 +222,24 @@ function exported() {
         .map((f) => [f.path, f.content]),
     ),
   }));
+}
+
+/** What each template must turn into. */
+function filled() {
+  return awkwardThemes()
+    .slice(1)
+    .map((theme) => {
+      // Fonts are the theme's own business, and never put in an app.
+      const plain = parseTheme({ ...theme, fonts: {} });
+      const files = (target: string) =>
+        generateTarget(plain, target)
+          .filter((f) => f.path !== "README.md")
+          .map((f) => [f.path, f.content]);
+      return {
+        theme: plain,
+        files: Object.fromEntries(templateTargets.map((t) => [t, files(t)])),
+      };
+    });
 }
 
 function parsed(input: unknown) {
@@ -255,7 +278,10 @@ export async function rustFiles(): Promise<Record<string, string>> {
         1,
       ) + "\n",
     "data/assigned-fonts.json": JSON.stringify(assignedFonts, null, 1) + "\n",
+    "../themespace-cli/data/templates.json":
+      JSON.stringify(appTemplates(), null, 1) + "\n",
     "../themespace-cli/tests/fixtures/files.json": list(exported()),
+    "../themespace-cli/tests/fixtures/templates.json": list(filled()),
     "tests/fixtures/colors.json": list(colours),
     "tests/fixtures/image.json": list(
       pictures().map(([name, pixels]) => ({

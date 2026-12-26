@@ -11,6 +11,7 @@ mod history;
 mod jsonc;
 mod logos;
 mod system;
+mod templates;
 mod window;
 
 use std::{
@@ -208,7 +209,7 @@ struct Listed {
 }
 
 fn apps(system: &System, json: bool) {
-    let list = APPS.map(|app| Listed {
+    let list = APPS.each_ref().map(|app| Listed {
         id: app.id,
         name: app.name,
         found: (app.found)(system),
@@ -225,7 +226,7 @@ fn apps(system: &System, json: bool) {
 
 fn status(system: &System, json: bool) -> Result<(), Error> {
     let mut wearing = applied(system)?;
-    let list = APPS.map(|app| Listed {
+    let list = APPS.each_ref().map(|app| Listed {
         id: app.id,
         name: app.name,
         found: (app.found)(system),

@@ -20,7 +20,8 @@ the hub (14) then uses.
 
 - `web/lib/exporters.ts` stays the owner of every theme file. The program makes only the
   files of the apps it themes (Ghostty, VS Code, Zed, bat, tmux), and
-  `web/lib/rust-fixtures.ts` writes what they must equal, byte for byte.
+  `web/lib/rust-fixtures.ts` writes what they must equal, byte for byte. For the other apps
+  (slice 14) the website's own files come with it as templates, with a place for each color.
 - Themes, codes, looking up and signing in come from the `themespace` crate.
 - `cli/` keeps the tests that run the program from outside, and becomes the npm package (02).
 

@@ -192,6 +192,12 @@ pub fn set(text: &str, values: &[(&str, Json)]) -> Result<String> {
     Ok(out)
 }
 
+fn comma_after(text: &str, at: usize) -> Result<Option<usize>> {
+    let mut r = Reader { text, at };
+    r.space()?;
+    Ok((r.byte() == Some(b',')).then_some(r.at))
+}
+
 /// Takes back what changed from `before` to `after`, in what the file is `now`. A
 /// value someone changed since stays.
 pub fn take_back(before: &str, after: &str, now: &str) -> Result<String> {
@@ -218,13 +224,38 @@ pub fn take_back(before: &str, after: &str, now: &str) -> Result<String> {
             out.replace_range(member.start..member.end, &was);
             continue;
         }
-        // Without it, the commas around it are one too many.
-        let range = match (at.checked_sub(1), found.get(at + 1)) {
-            (_, Some(next)) => member.first..next.first,
-            (Some(last), None) => found[last].end..member.end,
-            (None, None) => member.first..member.end,
+        // Without it, one of the commas around it is one too many.
+        let (first, end) = (member.first, member.end);
+        let last = at.checked_sub(1).map(|last| found[last].end);
+        let comma = match (last, found.get(at + 1)) {
+            (Some(last), None) => comma_after(&out, last)?,
+            _ => comma_after(&out, end)?,
         };
-        out.replace_range(range, "");
+        out.replace_range(first..end, "");
+        let first = match comma {
+            Some(comma) if comma < first => {
+                out.remove(comma);
+                first - 1
+            }
+            Some(comma) => {
+                out.remove(comma - (end - first));
+                first
+            }
+            None => first,
+        };
+        // Someone's notes around it stay, but not the line it had to itself.
+        let line = out[..first].rfind('\n').map_or(0, |at| at + 1);
+        let rest = out[first..].find('\n').map(|at| first + at + 1);
+        let is_blank = |text: &str| text.trim().is_empty();
+        match rest {
+            Some(rest) if line > 0 && is_blank(&out[line..rest]) => {
+                out.replace_range(line..rest, "");
+            }
+            _ => {
+                let gap = out[first..].len() - out[first..].trim_start_matches([' ', '\t']).len();
+                out.replace_range(first..first + gap, "");
+            }
+        }
     }
     members(&out)?;
     Ok(out)
@@ -255,6 +286,20 @@ mod tests {
         let now = set_one(&after, "theme", "mine").unwrap();
         let back = take_back("{}", &after, &now).unwrap();
         assert!(back.contains("mine") && !back.contains("follow"), "{back}");
+    }
+
+    #[test]
+    fn taking_back_keeps_the_notes_around_it() {
+        let before = "{\n  // mine\n  \"a\": 1, // one\n  /* two */ \"b\": 2\n}\n";
+        let after = set(before, &[("x", "1".into()), ("y", true.into())]).unwrap();
+        let more = |text: &str| text.replace("\"b\": 2", "\"b\": 2,\n  \"c\": 3");
+        let back = |now: &str| take_back(before, &after, now).unwrap();
+        assert_eq!(back(&more(&after)), more(before));
+        // Ours the last, or on one line with others.
+        let now = "{ \"a\": 1, // one\n  \"y\": true // ours\n}\n";
+        assert_eq!(back(now), "{ \"a\": 1 // one\n  // ours\n}\n");
+        assert_eq!(back("{\"y\": true, \"a\": 1}"), "{\"a\": 1}");
+        assert_eq!(back("{\"a\": 1, \"y\": true}"), "{\"a\": 1 }");
     }
 
     fn set_one(text: &str, key: &str, value: impl Into<Json>) -> Result<String> {

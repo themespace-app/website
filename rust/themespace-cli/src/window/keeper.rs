@@ -32,8 +32,7 @@ pub struct Keeper {
 }
 
 pub fn known(program: &str) -> Option<&'static App> {
-    static KNOWN: [App; 5] = APPS;
-    KNOWN.iter().find(|app| app.id == program)
+    APPS.iter().find(|app| app.id == program)
 }
 
 impl Keeper {

@@ -1,8 +1,11 @@
 //! The apps it can theme, and what it would change in each. Nothing here
 //! changes anything.
+mod terminals;
+mod tools;
 use std::{
-    fs, io,
+    env, fs, io,
     path::{Path, PathBuf},
+    process::{self, Stdio},
 };
 
 use serde::{Deserialize, Serialize};
@@ -68,7 +71,10 @@ pub struct App {
     pub plan: fn(&System, &Theme, Mode, &Path) -> Result<Plan, Error>,
 }
 
-pub const APPS: [App; 5] = [
+const EXTENSION: &str = "Installs one extension, called ThemeSpace hub.";
+const DARK_ONLY: &str = "It can't tell light from dark, so it always wears the dark one.";
+
+pub static APPS: [App; 18] = [
     App {
         id: "ghostty",
         name: "Ghostty",
@@ -85,9 +91,9 @@ pub const APPS: [App; 5] = [
         found: |s| s.which("code").is_some(),
         starts: &["code"],
         icons: &["vscode", "com.visualstudio.code"],
-        file: vscode_file,
-        also: "Installs one extension, called ThemeSpace hub.",
-        plan: vscode,
+        file: |s| VS_CODE.file(s),
+        also: EXTENSION,
+        plan: |s, theme, mode, temporary| VS_CODE.plan(s, theme, mode, temporary),
     },
     App {
         id: "zed",
@@ -120,8 +126,138 @@ pub const APPS: [App; 5] = [
         starts: &[],
         icons: &[],
         file: tmux_file,
-        also: "It can't tell light from dark, so it always wears the dark one.",
+        also: DARK_ONLY,
         plan: tmux,
+    },
+    App {
+        id: "cursor",
+        name: "Cursor",
+        found: |s| CURSOR.command(s).is_some(),
+        starts: &["cursor"],
+        icons: &["cursor", "co.anysphere.cursor"],
+        file: |s| CURSOR.file(s),
+        also: EXTENSION,
+        plan: |s, theme, mode, temporary| CURSOR.plan(s, theme, mode, temporary),
+    },
+    App {
+        id: "vscodium",
+        name: "VSCodium",
+        found: |s| s.which("codium").is_some(),
+        starts: &["codium"],
+        icons: &["vscodium", "com.vscodium.codium"],
+        file: |s| VSCODIUM.file(s),
+        also: EXTENSION,
+        plan: |s, theme, mode, temporary| VSCODIUM.plan(s, theme, mode, temporary),
+    },
+    App {
+        id: "kitty",
+        name: "kitty",
+        found: |s| s.which("kitty").is_some(),
+        starts: &["kitty"],
+        icons: &["kitty"],
+        file: |s| s.config.join("kitty/dark-theme.auto.conf"),
+        also: "Its first theme, and later its own colors, show when it next starts.",
+        plan: terminals::kitty,
+    },
+    App {
+        id: "alacritty",
+        name: "Alacritty",
+        found: |s| s.which("alacritty").is_some(),
+        starts: &["alacritty"],
+        icons: &["Alacritty"],
+        file: terminals::alacritty_file,
+        also: DARK_ONLY,
+        plan: terminals::alacritty,
+    },
+    App {
+        id: "foot",
+        name: "foot",
+        found: |s| s.which("foot").is_some(),
+        starts: &["foot"],
+        icons: &["foot"],
+        file: |s| s.config.join("foot/foot.ini"),
+        also: "It doesn't follow the computer's light and dark by itself. New windows show the theme.",
+        plan: terminals::foot,
+    },
+    App {
+        id: "wezterm",
+        name: "WezTerm",
+        found: |s| s.which("wezterm").is_some(),
+        starts: &["wezterm-gui", "wezterm"],
+        icons: &["org.wezfurlong.wezterm"],
+        file: terminals::wezterm_file,
+        also: "",
+        plan: terminals::wezterm,
+    },
+    App {
+        id: "zellij",
+        name: "Zellij",
+        found: |s| s.which("zellij").is_some(),
+        starts: &[],
+        icons: &[],
+        file: |s| s.config.join("zellij/config.kdl"),
+        also: "",
+        plan: terminals::zellij,
+    },
+    App {
+        id: "starship",
+        name: "Starship",
+        found: |s| s.which("starship").is_some(),
+        starts: &[],
+        icons: &[],
+        file: tools::starship_file,
+        also: DARK_ONLY,
+        plan: tools::starship,
+    },
+    App {
+        id: "neovim",
+        name: "Neovim",
+        found: |s| s.which("nvim").is_some(),
+        starts: &[],
+        icons: &["nvim"],
+        file: tools::neovim_file,
+        also: "Shows from the next time it runs.",
+        plan: tools::neovim,
+    },
+    App {
+        id: "helix",
+        name: "Helix",
+        found: |s| s.which("hx").is_some(),
+        starts: &[],
+        icons: &["helix"],
+        file: |s| s.config.join("helix/config.toml"),
+        also: DARK_ONLY,
+        plan: tools::helix,
+    },
+    App {
+        id: "btop",
+        name: "btop",
+        found: |s| s.which("btop").is_some(),
+        starts: &[],
+        icons: &["btop"],
+        file: |s| s.config.join("btop/btop.conf"),
+        also: DARK_ONLY,
+        plan: tools::btop,
+    },
+    App {
+        id: "lazygit",
+        name: "Lazygit",
+        found: |s| s.which("lazygit").is_some(),
+        starts: &[],
+        icons: &[],
+        file: |s| s.config.join("lazygit/config.yml"),
+        also: "Shows from the next time it runs.",
+        plan: tools::lazygit,
+    },
+    App {
+        id: "rofi",
+        name: "Rofi",
+        found: |s| s.which("rofi").is_some(),
+        starts: &[],
+        icons: &["rofi"],
+        file: |s| s.config.join("rofi/config.rasi"),
+        also: DARK_ONLY,
+        plan: tools::rofi,
     },
 ];
 
@@ -165,6 +301,29 @@ fn set_line(text: &str, counts: impl Fn(&str) -> bool, line: &str) -> String {
         }
     }
     lines.join("\n")
+}
+
+/// The dark one, or the only one there is: for an app that can't tell them apart.
+fn darkest(theme: &Theme, mode: Mode) -> Result<Appearance, Error> {
+    let has = |mode| theme.palette(mode).is_some();
+    let mode = match single(mode) {
+        Some(one) => one,
+        None if has(Appearance::Dark) => Appearance::Dark,
+        None => theme.default_appearance(),
+    };
+    has(mode).then_some(mode).ok_or_else(|| lacks(theme, mode))
+}
+
+/// The first two numbers of a program's version, if it says one.
+fn version(s: &System, program: &str) -> Option<(u32, u32)> {
+    let mut asked = process::Command::new(s.which(program)?);
+    let said = asked.arg("--version").stdin(Stdio::null()).output().ok()?;
+    let said = String::from_utf8_lossy(&said.stdout).into_owned();
+    let mut words = said.split(|c: char| !c.is_ascii_digit() && c != '.');
+    words.find_map(|word| {
+        let mut numbers = word.split('.').map(str::parse);
+        Some((numbers.next()?.ok()?, numbers.next()?.ok()?))
+    })
 }
 
 fn first_of(paths: [PathBuf; 2], otherwise: &Path) -> PathBuf {
@@ -253,95 +412,148 @@ fn follows_computer(settings: &str) -> bool {
         .any(|value| value.trim_start().starts_with("true"))
 }
 
-fn vscode_file(s: &System) -> PathBuf {
-    let folder = if cfg!(target_os = "macos") {
-        s.home.join("Library/Application Support/Code")
-    } else if cfg!(windows) {
-        variable("APPDATA")
-            .unwrap_or_else(|| s.home.join("AppData/Roaming"))
-            .join("Code")
-    } else {
-        s.config.join("Code")
-    };
-    folder.join("User").join("settings.json")
+/// VS Code, or one made from it. They all take the same extensions.
+struct Code {
+    /// The app it's for.
+    id: &'static str,
+    program: &'static str,
+    /// Where its settings are.
+    folder: &'static str,
+    /// Where its extensions are, at home.
+    extensions: &'static str,
 }
 
-/// Where the hub's extension is, while it's installed. VS Code leaves the folder
-/// behind when it removes one, so only its list tells.
-pub fn hub_extension(s: &System) -> Option<PathBuf> {
-    let folder = s.home.join(".vscode/extensions");
-    let name = format!("{}.{}-{}", files::PUBLISHER, slugify(HUB), files::GENERATOR);
-    let list = read(&folder.join("extensions.json")).ok()??;
-    let path = folder.join(&name);
-    (list.contains(&name) && path.exists()).then_some(path)
+const VS_CODE: Code = Code {
+    id: "vscode",
+    program: "code",
+    folder: "Code",
+    extensions: ".vscode/extensions",
+};
+const CURSOR: Code = Code {
+    id: "cursor",
+    program: "cursor",
+    folder: "Cursor",
+    extensions: ".cursor/extensions",
+};
+const VSCODIUM: Code = Code {
+    id: "vscodium",
+    program: "codium",
+    folder: "VSCodium",
+    extensions: ".vscode-oss/extensions",
+};
+
+/// Whether undoing would find nothing to remove: someone removed the hub's
+/// extension already.
+pub fn lost_extension(s: &System, app: &App) -> bool {
+    let code = [VS_CODE, CURSOR, VSCODIUM];
+    let code = code.iter().find(|code| code.id == app.id);
+    code.is_some_and(|code| code.hub_extension(s).is_none())
 }
 
-fn vscode(s: &System, theme: &Theme, mode: Mode, temporary: &Path) -> Result<Plan, Error> {
-    let path = vscode_file(s);
-    let code = s
-        .which("code")
-        .ok_or_else(|| Error("The code command isn't installed.".to_owned()))?;
-    let slug = slugify(&theme.name);
-    let package = temporary.join(format!("{slug}.vsix"));
-    let text = read(&path)?.unwrap_or_default();
-    let named = |mode: &str| Json::from(format!("{} {mode}", theme.name));
-    let mut values = Vec::new();
-    match single(mode) {
-        None => values.extend([
-            ("window.autoDetectColorScheme", true.into()),
-            ("workbench.preferredLightColorTheme", named("light")),
-            ("workbench.preferredDarkColorTheme", named("dark")),
-        ]),
-        Some(one) => {
-            // Left on, the system's choice would hide this one.
-            if follows_computer(&text) {
-                values.push(("window.autoDetectColorScheme", false.into()));
-            }
-            values.push(("workbench.colorTheme", named(mode_name(one))));
+impl Code {
+    /// The command that installs extensions. Some install Cursor with a script of
+    /// that name instead, which only opens a window, whatever it's asked.
+    fn command(&self, s: &System) -> Option<PathBuf> {
+        if self.id != CURSOR.id {
+            return s.which(self.program);
         }
+        let mut named = env::split_paths(&s.path).map(|folder| folder.join(self.program));
+        named.find(|path| {
+            // Its own is beside what it runs.
+            let own = path.canonicalize().ok().filter(|path| path.is_file());
+            let app = own.as_deref().and_then(|own| own.ancestors().nth(2));
+            app.is_some_and(|app| app.ends_with("app") || app.join("resources/app").is_dir())
+        })
     }
-    let extension = files::vscode(theme);
-    let identity = format!("{}.{}", extension.publisher, extension.name);
-    let command = |args: [PathBuf; 2], why: &str| Command {
-        run: [code.clone()].into_iter().chain(args).collect(),
-        why: why.to_owned(),
-    };
-    let mut install = command(
-        ["--install-extension".into(), package.clone()],
-        "install the theme",
-    );
-    install.run.push("--force".into());
-    let mut changes = vec![Change {
-        content: jsonc::set(&text, &values)?,
-        path,
-        why: format!("Set the color theme to {}", theme.name),
-    }];
-    // VS Code reads the hub's again when they change, so once is enough.
-    if let Some(installed) = hub_extension(s).filter(|_| theme.name == HUB) {
-        changes.extend(extension.themes.into_iter().map(|file| Change {
-            path: installed.join(file.path),
-            content: file.content,
-            why: "Change the colors".to_owned(),
-        }));
-        return Ok(Plan {
+
+    fn file(&self, s: &System) -> PathBuf {
+        let folder = if cfg!(target_os = "macos") {
+            s.home.join("Library/Application Support")
+        } else if cfg!(windows) {
+            variable("APPDATA").unwrap_or_else(|| s.home.join("AppData/Roaming"))
+        } else {
+            s.config.clone()
+        };
+        folder.join(self.folder).join("User").join("settings.json")
+    }
+
+    /// Where the hub's extension is, while it's installed. VS Code leaves the folder
+    /// behind when it removes one, so only its list tells.
+    fn hub_extension(&self, s: &System) -> Option<PathBuf> {
+        let folder = s.home.join(self.extensions);
+        let name = format!("{}.{}-{}", files::PUBLISHER, slugify(HUB), files::GENERATOR);
+        let list = read(&folder.join("extensions.json")).ok()??;
+        let path = folder.join(&name);
+        (list.contains(&name) && path.exists()).then_some(path)
+    }
+
+    fn plan(&self, s: &System, theme: &Theme, mode: Mode, temporary: &Path) -> Result<Plan, Error> {
+        let path = self.file(s);
+        let code = self
+            .command(s)
+            .ok_or_else(|| Error(format!("The {} command isn't installed.", self.program)))?;
+        let slug = slugify(&theme.name);
+        let package = temporary.join(format!("{slug}.vsix"));
+        let text = read(&path)?.unwrap_or_default();
+        let named = |mode: &str| Json::from(format!("{} {mode}", theme.name));
+        let mut values = Vec::new();
+        match single(mode) {
+            None => values.extend([
+                ("window.autoDetectColorScheme", true.into()),
+                ("workbench.preferredLightColorTheme", named("light")),
+                ("workbench.preferredDarkColorTheme", named("dark")),
+            ]),
+            Some(one) => {
+                // Left on, the system's choice would hide this one.
+                if follows_computer(&text) {
+                    values.push(("window.autoDetectColorScheme", false.into()));
+                }
+                values.push(("workbench.colorTheme", named(mode_name(one))));
+            }
+        }
+        let extension = files::vscode(theme);
+        let identity = format!("{}.{}", extension.publisher, extension.name);
+        let command = |args: [PathBuf; 2], why: &str| Command {
+            run: [code.clone()].into_iter().chain(args).collect(),
+            why: why.to_owned(),
+        };
+        let mut install = command(
+            ["--install-extension".into(), package.clone()],
+            "install the theme",
+        );
+        install.run.push("--force".into());
+        let mut changes = vec![Change {
+            content: jsonc::set(&text, &values)?,
+            path,
+            why: format!("Set the color theme to {}", theme.name),
+        }];
+        // VS Code reads the hub's again when they change, so once is enough.
+        if let Some(installed) = self.hub_extension(s).filter(|_| theme.name == HUB) {
+            changes.extend(extension.themes.into_iter().map(|file| Change {
+                path: installed.join(file.path),
+                content: file.content,
+                why: "Change the colors".to_owned(),
+            }));
+            return Ok(Plan {
+                changes,
+                undo: vec![command(
+                    ["--uninstall-extension".into(), identity.into()],
+                    "remove the theme",
+                )],
+                ..Plan::default()
+            });
+        }
+        Ok(Plan {
             changes,
             undo: vec![command(
                 ["--uninstall-extension".into(), identity.into()],
                 "remove the theme",
             )],
-            ..Plan::default()
-        });
+            after: vec![install],
+            package: Some((package, vsix(theme, extension))),
+            note: None,
+        })
     }
-    Ok(Plan {
-        changes,
-        undo: vec![command(
-            ["--uninstall-extension".into(), identity.into()],
-            "remove the theme",
-        )],
-        after: vec![install],
-        package: Some((package, vsix(theme, extension))),
-        note: None,
-    })
 }
 
 /// An extension package, so VS Code installs and removes it as its own.
@@ -531,6 +743,10 @@ pub fn reload(s: &System, app: &App, theme: Option<&Path>) -> Vec<Command> {
             let run = |tmux| std::iter::once(tmux).chain(words).collect();
             s.which("tmux").map(run).into_iter().collect()
         }
+        // Each reads its settings again when it's sent this.
+        ("kitty", _) => signal(s, "kitty", 10),
+        ("btop", _) => signal(s, "btop", 12),
+        ("helix", _) => signal(s, "hx", 10),
         _ => Vec::new(),
     };
     let command = |run| Command {
@@ -538,6 +754,29 @@ pub fn reload(s: &System, app: &App, theme: Option<&Path>) -> Vec<Command> {
         why: "show it now".to_owned(),
     };
     runs.into_iter().map(command).collect()
+}
+
+/// Sends a signal to a person's open ones, but only to those that listen for it: it
+/// would end any other.
+fn signal(s: &System, name: &str, number: u32) -> Vec<Vec<PathBuf>> {
+    let Some(kill) = s.which("kill") else {
+        return Vec::new();
+    };
+    let own = fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let line = |status: &str, key: &str| {
+        let line = status.lines().find_map(|line| line.strip_prefix(key));
+        line.map(|line| line.trim().to_owned())
+    };
+    let processes = fs::read_dir("/proc").into_iter().flatten().flatten();
+    let listens = processes.filter_map(|process| {
+        let id = process.file_name().into_string().ok()?;
+        let status = fs::read_to_string(process.path().join("status")).ok()?;
+        let caught = u64::from_str_radix(&line(&status, "SigCgt:")?, 16).ok()?;
+        let is_it = line(&status, "Name:")? == name && line(&status, "Uid:") == line(&own, "Uid:");
+        (is_it && caught & (1 << (number - 1)) != 0).then_some(id)
+    });
+    let send = |id: String| vec![kill.clone(), format!("-{number}").into(), id.into()];
+    listens.map(send).collect()
 }
 
 /// An open tmux keeps what a theme set, so this unsets it all and reads the
