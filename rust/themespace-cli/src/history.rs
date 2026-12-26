@@ -5,6 +5,7 @@ use std::{
     io::Write as _,
     path::{Path, PathBuf},
     process::{self, Stdio},
+    thread,
 };
 
 use jiff::{SignedDuration, Timestamp};
@@ -12,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use themespace::{Error, Mode, Theme};
 
 use crate::{
-    apps::{App, Command, Plan, hand_over},
+    apps::{APPS, App, Command, Plan, hand_over},
+    follow::show_now,
     system::{System, random, read, remove, write},
 };
 
@@ -122,7 +124,10 @@ pub fn apply(s: &System, app: &App, theme: &Theme, mode: Mode, plan: &Plan) -> R
     let kept = keep(&s.history(), &record)?;
     let mut done = 0;
     let mut change = || {
-        for saved in &record.files {
+        for (i, saved) in record.files.iter().enumerate() {
+            if i + 1 == record.files.len() {
+                thread::sleep(plan.wait);
+            }
             write(&saved.path, &saved.after)?;
             done += 1;
         }
@@ -130,6 +135,10 @@ pub fn apply(s: &System, app: &App, theme: &Theme, mode: Mode, plan: &Plan) -> R
         plan.after.iter().try_for_each(run)
     };
     let Err(error) = change() else {
+        // The others say how to show it.
+        if plan.note.is_none() {
+            show_now(s, app, plan.changes.first().map(|change| &*change.path));
+        }
         return Ok(());
     };
     for saved in record.files[..done].iter().rev() {
@@ -210,6 +219,10 @@ fn one_step(records: &[&(PathBuf, Record)]) -> usize {
     records.iter().enumerate().take_while(same).count()
 }
 
+fn installs(app: &str) -> bool {
+    APPS.iter().any(|a| a.id == app && a.installs())
+}
+
 /// Takes back the last theme, or an app's last one. Files edited since are left
 /// alone. With `dry`, only says what it would do.
 pub fn undo(s: &System, only: Option<&str>, dry: bool) -> Result<Vec<Undone>, Error> {
@@ -252,7 +265,7 @@ pub fn undo(s: &System, only: Option<&str>, dry: bool) -> Result<Vec<Undone>, Er
             let earlier = !step.iter().any(|(path, _)| path == other);
             earlier && r.app == record.app && r.theme == record.theme
         });
-        if !shared || record.app != "vscode" {
+        if !shared || !installs(&record.app) {
             for command in &record.undo {
                 result.runs.push(command.why.clone());
                 if !dry {

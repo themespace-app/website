@@ -30,15 +30,6 @@ pub fn variable(name: &str) -> Option<PathBuf> {
     env::var_os(name).filter(|v| !v.is_empty()).map(Into::into)
 }
 
-/// Where programs are, and Cursor's own command when a script unpacked it there and
-/// took its name.
-fn programs() -> OsString {
-    let path = env::var_os("PATH").unwrap_or_default();
-    let cursor = PathBuf::from("/opt/cursor/squashfs-root/usr/share/cursor/bin");
-    let all = env::split_paths(&path).chain([cursor]);
-    env::join_paths(all).unwrap_or(path)
-}
-
 impl System {
     pub fn here() -> Result<Self, Error> {
         let home = env::home_dir()
@@ -58,7 +49,7 @@ impl System {
             config: variable("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")),
             state: variable("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state")),
             home,
-            path: programs(),
+            path: env::var_os("PATH").unwrap_or_default(),
         })
     }
 

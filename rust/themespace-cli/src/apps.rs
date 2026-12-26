@@ -542,8 +542,15 @@ impl Code {
         if self.id != CURSOR.id {
             return s.which(self.program);
         }
-        let mut named = env::split_paths(&s.path).map(|folder| folder.join(self.program));
-        named.find(|path| {
+        let named = env::split_paths(&s.path).map(|folder| folder.join(self.program));
+        // One that was only unpacked is just in the menu of programs.
+        let unpacked = s.data.iter().filter_map(|data| {
+            let entry = read(&data.join("applications/cursor.desktop")).ok()??;
+            let starts = entry.lines().find_map(|line| line.strip_prefix("Exec="))?;
+            let folder = Path::new(starts.split(' ').next()?).parent()?;
+            Some(folder.join("usr/share/cursor/bin/cursor"))
+        });
+        named.chain(unpacked).find(|path| {
             // Its own is beside what it runs.
             let own = path.canonicalize().ok().filter(|path| path.is_file());
             let app = own.as_deref().and_then(|own| own.ancestors().nth(2));
@@ -813,6 +820,15 @@ pub fn mode_for(theme: &Theme, asked: Option<Mode>) -> Result<Mode, Error> {
             Some(one) if !has(one) => Err(lacks(theme, one)),
             _ => Ok(mode),
         },
+    }
+}
+
+/// A theme's name as the name of a file, so it can't lead to another folder.
+fn file_name(name: &str) -> String {
+    let safe = name.replace(|c: char| r#"/\:*?"<>|"#.contains(c), "-");
+    match safe.trim_matches(['.', ' ']) {
+        "" => slugify(name),
+        safe => safe.to_owned(),
     }
 }
 

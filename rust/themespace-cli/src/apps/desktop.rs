@@ -10,7 +10,7 @@ use themespace::{Appearance, Error, Mode, Theme, slugify};
 use toml_edit::{InlineTable, Item, Table, value};
 
 use super::{
-    Change, Plan, darkest, lacks, open, single,
+    Change, Plan, darkest, file_name, lacks, open, single,
     terminals::{ended, toml},
 };
 use crate::{
@@ -104,13 +104,14 @@ pub fn obsidian_file(s: &System) -> PathBuf {
 /// Each vault has settings and themes of its own.
 pub fn obsidian(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     let mut changes = Vec::new();
+    let name = file_name(&theme.name);
     for vault in vaults(s) {
-        let folder = vault.join("themes").join(&theme.name);
+        let folder = vault.join("themes").join(&name);
         changes.extend(added("obsidian", &folder, theme, mode));
         let path = vault.join("appearance.json");
         let text = read(&path)?.unwrap_or_default();
         changes.push(Change {
-            content: jsonc::set(&text, &[("cssTheme", (&*theme.name).into())])?,
+            content: jsonc::set(&text, &[("cssTheme", (&*name).into())])?,
             path,
             why: format!("Set its theme to {}", theme.name),
         });
@@ -282,8 +283,8 @@ pub fn warp(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
             Appearance::Light => "lighter",
         };
         let content = format!(
-            "name: {:?}\naccent: \"{}\"\nbackground: \"{}\"\nforeground: \"{}\"\ndetails: {details}\nterminal_colors:\n  normal:\n{}  bright:\n{}",
-            format!("{} {}", theme.name, mode_name(mode)),
+            "name: {}\naccent: \"{}\"\nbackground: \"{}\"\nforeground: \"{}\"\ndetails: {details}\nterminal_colors:\n  normal:\n{}  bright:\n{}",
+            serde_json::Value::from(format!("{} {}", theme.name, mode_name(mode))),
             c.accent,
             c.background,
             c.foreground,
@@ -303,7 +304,7 @@ pub fn warp(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
     });
     // An open one takes that long to see its files. Asked for one it hasn't seen, it
     // shows plain black.
-    let wait = if open("warp").is_empty() { 0 } else { 4 };
+    let wait = if warp_open(s) { 4 } else { 0 };
     Ok(Plan {
         changes,
         wait: Duration::from_secs(wait),
@@ -311,11 +312,15 @@ pub fn warp(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
     })
 }
 
+fn warp_open(s: &System) -> bool {
+    s.which("warp-terminal").is_some() && !open("warp").is_empty()
+}
+
 /// An open Warp reads the colors again only when its settings change, so they do
 /// for a moment.
 pub fn warp_again(s: &System) -> Result<(), Error> {
     let path = warp_file(s);
-    let Some(text) = read(&path)?.filter(|_| !open("warp").is_empty()) else {
+    let Some(text) = read(&path)?.filter(|_| warp_open(s)) else {
         return Ok(());
     };
     let mut settings = toml(&path)?;
@@ -363,7 +368,8 @@ pub fn konsole(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, 
         })
     };
     let colors = ("Appearance", "ColorScheme", &*scheme);
-    let ours = folder.join(format!("{}.profile", theme.name));
+    let file = format!("{}.profile", file_name(&theme.name));
+    let ours = folder.join(&file);
     match konsole_profile(s).filter(|path| *path != ours) {
         Some(own) => changes.push(set(own, &[colors])?),
         None => {
@@ -372,7 +378,6 @@ pub fn konsole(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, 
                 ("General", "Name", &theme.name),
                 ("General", "Parent", "FALLBACK/"),
             ];
-            let file = format!("{}.profile", theme.name);
             changes.push(set(ours, &named)?);
             changes.push(set(
                 konsole_settings(s),

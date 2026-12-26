@@ -306,7 +306,6 @@ These apps know nothing of the hub, so the hub changes their settings for them, 
 | Zed | `theme` in its settings, and theme files | At once. An open Zed watches the settings file itself, so it's written into and never replaced |
 | bat | Three lines, and theme files. `bat cache --build` runs | The next time it runs |
 | tmux | One line, and a theme file | At once in a running tmux. Its own look comes back by unsetting what the theme set and reading its settings again |
-
 | Cursor, VSCodium | The same as VS Code | The same |
 | kitty | Three files it reads by itself, for dark, light and neither. Never `kitty.conf` | At once, except the first theme and going back to its own colors, which wait until it next starts. It needs 0.38 |
 | Alacritty | The colors in its settings, as those hide any from another file | At once |
@@ -332,10 +331,16 @@ Konsole and GitComet can't tell light from dark, so they wear the pair's dark on
 
 - **A signal only goes to an open app that listens for it**, as it would end any other.
 - **A command has to be the app's own.** Some install Cursor with a script called `cursor` that
-  opens a window whatever it's asked, so the hub looks for the one beside the app itself.
+  opens a window whatever it's asked, so the hub looks for the one beside the app itself. One
+  that was only unpacked is found by where the menu of programs says it is.
+- **A theme's name never leads out of an app's folder.** `themespace apply` uses the theme's own
+  name, which anyone can write, so what a file can't be called becomes a dash.
+- **`themespace apply` changes the same files the same way**: it waits for an open Warp too, and
+  tells open apps to show it. Ghostty and tmux say how instead.
 - **Each app is changed on its own**, so a slow one never holds up the rest of its group.
 - An app goes in the table once it has been seen wearing a theme for real: light, dark, a second
   theme while it's open, and its own settings back, byte for byte. A test checks the files too.
+  Vesktop has only been seen as far as Discord's sign-in page, in the dark, and not from Flatpak.
 
 ### The website's other apps
 

@@ -35,6 +35,7 @@ async function home(programs: string[] = []) {
     XDG_STATE_HOME: join(dir, ".state"),
     XDG_CACHE_HOME: join(dir, ".cache"),
     XDG_DATA_HOME: join(dir, ".data"),
+    XDG_DATA_DIRS: join(dir, ".data"),
     TMPDIR: dir,
   };
   const at = (path: string) => join(dir, path);

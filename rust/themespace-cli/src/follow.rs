@@ -291,7 +291,7 @@ fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
 }
 
 /// It isn't open, or can't be told: then it shows when it next starts.
-fn show_now(s: &System, app: &App, theme: Option<&Path>) {
+pub fn show_now(s: &System, app: &App, theme: Option<&Path>) {
     for command in reload(s, app, theme) {
         let _ = run(&command);
     }
@@ -302,12 +302,12 @@ fn show_now(s: &System, app: &App, theme: Option<&Path>) {
 
 #[cfg(all(test, unix))]
 pub mod tests {
-    use std::os::unix::fs::PermissionsExt as _;
+    use std::{os::unix::fs::PermissionsExt as _, path::Component};
 
     use themespace::Theme;
 
     use super::*;
-    use crate::apps::APPS;
+    use crate::{apps::APPS, history};
 
     /// A computer of its own, whose programs only write down what they were asked.
     pub fn computer(folder: &Path, programs: &[&str]) -> System {
@@ -567,6 +567,38 @@ pub mod tests {
     }
 
     #[test]
+    fn apply_stays_in_an_apps_own_folders_and_undo_gives_all_back() {
+        for name in ["a/../../../b", "..", r#"*/ "x": 'y' {{"#, "Ros\u{200d}é 🌹"] {
+            for mode in [Mode::Dark, Mode::Light, Mode::System] {
+                for app in APPS.iter() {
+                    let folder = tempfile::tempdir().unwrap();
+                    let programs = ["code", "cursor", "codium", "bat", "tmux"];
+                    let s = computer(folder.path(), &programs);
+                    let mut had = opened(&s);
+                    for (id, path, text) in SETTINGS {
+                        if id == app.id {
+                            write(&s.config.join(path), text).unwrap();
+                            had = all(&s.home);
+                        }
+                    }
+                    let mut theme = pair("nord", "dracula").as_one("x");
+                    name.clone_into(&mut theme.name);
+                    let plan = (app.plan)(&s, &theme, mode, folder.path()).unwrap();
+                    for change in &plan.changes {
+                        let up = change.path.components().any(|c| c == Component::ParentDir);
+                        assert!(!up, "{}: {}", app.id, change.path.display());
+                        assert!(change.path.starts_with(&s.home), "{}", app.id);
+                    }
+                    history::apply(&s, app, &theme, mode, &plan).unwrap();
+                    assert!(all(&s.home) != had, "{}", app.id);
+                    history::undo(&s, None, false).unwrap();
+                    assert_eq!(all(&s.home), had, "{}: {name}", app.id);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn what_someone_took_out_or_changed_around_ours_stays() {
         let before = "a\nb\nc\nd\ne\n";
         let after = "a\nX\nc\ne\nY\n";
@@ -621,6 +653,38 @@ pub mod tests {
         follow(&s, app("cursor"), Some(&pair("nord", "nord"))).unwrap();
         assert!(folder.path().join("ran").exists());
         assert!(!script.path().join("ran").exists());
+    }
+
+    #[test]
+    fn a_cursor_thats_only_in_the_menu_is_found() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut s = computer(folder.path(), &[]);
+        assert!(!(app("cursor").found)(&s));
+        let unpacked = folder.path().join("opt");
+        let own = unpacked.join("usr/share/cursor/bin/cursor");
+        write(&own, "").unwrap();
+        fs::create_dir_all(unpacked.join("usr/share/cursor/resources/app")).unwrap();
+        let entry = format!("[Desktop Entry]\nExec={}/AppRun %F\n", unpacked.display());
+        s.data.push(folder.path().join("share"));
+        write(&s.data[1].join("applications/cursor.desktop"), &entry).unwrap();
+        assert!((app("cursor").found)(&s));
+    }
+
+    #[test]
+    fn vesktop_from_flatpak_keeps_its_settings_in_its_own_folder() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &[]);
+        let own = s.home.join(".var/app/dev.vencord.Vesktop/config/vesktop");
+        let text = r#"{"autoUpdate":true}"#;
+        write(&own.join("settings/settings.json"), text).unwrap();
+        let had = all(&s.home);
+        assert!((app("vesktop").found)(&s));
+        follow(&s, app("vesktop"), Some(&pair("nord", "dracula"))).unwrap();
+        let settings = read(&own.join("settings/settings.json")).unwrap().unwrap();
+        assert!(settings.contains("enabledThemes"));
+        assert!(!s.config.join("vesktop").exists());
+        follow(&s, app("vesktop"), None).unwrap();
+        assert_eq!(all(&s.home), had);
     }
 
     #[test]
