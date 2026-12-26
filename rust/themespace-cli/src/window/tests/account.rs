@@ -403,6 +403,10 @@ fn files_bring_themes_without_an_account() {
     h.state_mut().import("KQMX-HTZR");
     h.run();
     assert!(says(&h, "That file isn't a theme."));
+    h.state_mut().import(&file);
+    h.state_mut().import("a shopping list");
+    h.run();
+    assert!(says(&h, "That file isn't a theme."));
     assert_eq!(other.themes("Notes"), ["One", "Two"]);
 }
 

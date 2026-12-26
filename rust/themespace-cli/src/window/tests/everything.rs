@@ -268,7 +268,7 @@ fn anything(seed: u64, steps: usize) {
         };
         let is_undo = matches!(act, Act::Undo);
         let waits = !state.changes.steps.is_empty();
-        did.push(format!("{}", name_of(&act)));
+        did.push(name_of(&act).to_string());
         h.state_mut().act(&ctx, act);
         check_all(&h, &did);
         // What was undone can be redone.

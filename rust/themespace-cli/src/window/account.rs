@@ -500,7 +500,12 @@ impl Window {
     }
 
     pub(super) fn import(&mut self, text: &str) {
-        let found = match Pasted::read(text.trim_start_matches('\u{feff}')) {
+        let text = text.trim_start_matches('\u{feff}').trim_start();
+        // Codes and links are for pasting, so a file isn't told how they look.
+        if !text.starts_with(['{', '[']) {
+            return self.say("That file isn't a theme.", false);
+        }
+        let found = match Pasted::read(text) {
             Ok(Pasted::Themes(found)) => found,
             Ok(Pasted::Theme(theme)) => vec![Added {
                 theme: *theme,

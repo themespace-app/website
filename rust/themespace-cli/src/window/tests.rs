@@ -612,6 +612,7 @@ fn a_preview_is_only_on_the_hub() {
     click(&mut h, "Themes");
     search(&mut h, "gruvbox");
     click(&mut h, "Preview Gruvbox");
+    assert!(says(&h, "Previewing Gruvbox. Only the hub wears it."));
     assert_ne!(fill(&h), own);
     assert_eq!(desk.shows("Paint")[1], "nord");
     click(&mut h, "Stop previewing Gruvbox");

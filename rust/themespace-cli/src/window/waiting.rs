@@ -630,6 +630,8 @@ fn divide(ui: &Ui, row: Rect, wanted: bool, look: &Look) {
 fn words(ui: &Ui, left: f32, right: f32, row: Rect, name: &str, about: &str, look: &Look) {
     let room = right - left;
     let at = eframe::egui::pos2(left, row.center().y);
+    let shown = Rect::from_x_y_ranges(left..=right.max(left), row.y_range());
+    super::apps::spoken(ui, shown, name, format!("{name}. {about}"));
     let name = line(ui, name, 14.0, true, look.board, room);
     write(ui.painter(), at - vec2(0.0, 8.5), name);
     let soft = look.ink.lerp_to_gamma(look.board, 0.8);

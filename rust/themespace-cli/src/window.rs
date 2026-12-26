@@ -826,7 +826,12 @@ impl Window {
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
  ui.spacing_mut().item_spacing.x = 18.0;
- ui.visuals_mut().widgets.inactive.bg_stroke.color = look.line;
+ let widgets = &mut ui.visuals_mut().widgets;
+ widgets.inactive.bg_stroke.color = look.line;
+ // The ring stays while the mouse is on it.
+ for on in [&mut widgets.hovered, &mut widgets.active] {
+     on.bg_stroke = egui::Stroke::new(1.0, look.quiet);
+ }
                     for (mode, name) in [
                         (Mode::System, "Same as this computer"),
                         (Mode::Light, "Light"),

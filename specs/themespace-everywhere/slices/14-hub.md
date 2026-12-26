@@ -102,6 +102,7 @@ Settings are built.
   dropped onto a group takes the group's. One dragged out keeps what it wears. A group of one
   is no group.
 - Everything dragging does can be done without it.
+- A screen reader is told what every button does, and what the bar and notes say.
 - **The hub gets a window**, `themespace hub`, that shows every connected app and its group.
   **Add apps** there lists what `themespace apps` finds. Each app's panel gets **Open hub**
   where the hub is installed. Sharing works without it.
@@ -316,7 +317,7 @@ without one, and contacts ThemeSpace only while someone is signed in, or signing
   signs each out. The hub doesn't show that list, since its token would have to be able to end
   other sign-ins.
 - **Export** saves every theme here to one file, and **Import** takes such a file, or one theme.
-  Both work without an account.
+  Both work without an account. Any other file changes nothing, and the hub says it isn't a theme.
 
 ## In order, each usable by itself
 
