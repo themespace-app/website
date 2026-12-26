@@ -19,10 +19,14 @@ use crate::{
 
 type Want = Option<Pair>;
 
+type Done = (&'static str, Want, Result<(), Error>);
+
 pub struct Keeper {
-    jobs: Option<Sender<(&'static App, Want)>>,
-    done: Receiver<(&'static str, Want, Result<(), Error>)>,
-    thread: Option<JoinHandle<()>>,
+    system: System,
+    /// One each, so a slow app doesn't hold up the others in its group.
+    workers: BTreeMap<&'static str, (Sender<Want>, JoinHandle<()>)>,
+    say: Sender<Done>,
+    done: Receiver<Done>,
     /// What each was last asked to wear.
     asked: BTreeMap<&'static str, Want>,
     /// Those that aren't there yet.
@@ -37,27 +41,12 @@ pub fn known(program: &str) -> Option<&'static App> {
 
 impl Keeper {
     pub fn new(system: System) -> Self {
-        let (jobs, todo) = channel::<(&'static App, Want)>();
         let (say, done) = channel();
-        let work = move || {
-            while let Ok(first) = todo.recv() {
-                // Only the last of several for one app matters.
-                let mut next = BTreeMap::new();
-                for (app, want) in [first].into_iter().chain(todo.try_iter()) {
-                    next.insert(app.id, (app, want));
-                }
-                for (id, (app, want)) in next {
-                    let result = follow(&system, app, want.as_ref());
-                    if say.send((id, want, result)).is_err() {
-                        return;
-                    }
-                }
-            }
-        };
         Self {
-            jobs: Some(jobs),
+            system,
+            workers: BTreeMap::new(),
+            say,
             done,
-            thread: Some(thread::spawn(work)),
             asked: BTreeMap::new(),
             busy: BTreeSet::new(),
             problems: BTreeMap::new(),
@@ -107,9 +96,22 @@ impl Keeper {
     fn ask(&mut self, app: &'static App, want: Want) {
         self.asked.insert(app.id, want.clone());
         self.busy.insert(app.id);
-        if let Some(jobs) = &self.jobs {
-            let _ = jobs.send((app, want));
-        }
+        let worker = self.workers.entry(app.id).or_insert_with(|| {
+            let (jobs, todo) = channel::<Want>();
+            let (system, say) = (self.system.clone(), self.say.clone());
+            let work = move || {
+                while let Ok(first) = todo.recv() {
+                    // Only the last of several matters.
+                    let want = todo.try_iter().last().unwrap_or(first);
+                    let result = follow(&system, app, want.as_ref());
+                    if say.send((app.id, want, result)).is_err() {
+                        return;
+                    }
+                }
+            };
+            (jobs, thread::spawn(work))
+        });
+        let _ = worker.0.send(want);
     }
 
     /// Those that couldn't be changed since the last time.
@@ -142,8 +144,10 @@ impl Keeper {
 impl Drop for Keeper {
     /// Finishes what it started, so no app is left half changed.
     fn drop(&mut self) {
-        self.jobs = None;
-        if let Some(thread) = self.thread.take() {
+        // All are told to stop before any is waited for.
+        let workers = std::mem::take(&mut self.workers).into_values();
+        let threads: Vec<_> = workers.map(|(_, thread)| thread).collect();
+        for thread in threads {
             let _ = thread.join();
         }
     }

@@ -279,8 +279,9 @@ Every app is shown with its real logo, wherever the hub names it.
 
 These apps know nothing of the hub, so the hub changes their settings for them, with the same code as `themespace apply`. Built as **Add apps**.
 
-- **The Apps tab** lists what `themespace apps` finds that isn't on the Board, with the file it
-  would change, and **Add**. Below that is everything on the Board. **Add apps** on the Board
+- **The Apps tab** lists what `themespace apps` finds that isn't on the Board, in two columns when
+  there's room: its logo, its name, the file it would change, and **Add**. One that needs an
+  extension says so instead. Pointing at it says the rest. Below that is everything on the Board. **Add apps** on the Board
   opens it.
 - **Adding changes nothing in the app.** It's then a piece like any other, wearing its own theme,
   which the hub doesn't know and draws in gray. The first theme it's given changes its settings.
@@ -318,16 +319,40 @@ These apps know nothing of the hub, so the hub changes their settings for them, 
 | btop | `color_theme`, and a theme file | At once, by signal |
 | Lazygit | The colors under `gui`, for light and dark | The next time it runs |
 | Rofi | One line at the end, and a theme file | The next time it opens |
+| Warp | Its theme in `settings.toml`, and theme files | At once, after about six seconds. An open Warp only knows a file it has seen for a while, so the hub writes the files first and waits, then turns following the computer off and on so the colors are read again |
+| Konsole | The colors of the profile it starts with, or a profile of the hub's | In new windows |
+| Sublime Text | The three color scheme settings, and scheme files | At once |
+| Obsidian | `cssTheme` in every vault, and a theme in each | At once. Obsidian's own light or dark setting picks which |
+| Vesktop | `enabledThemes`, and theme files, in Flatpak's folder if that's the only one | A changed theme at once. The first when it next starts, and it should be closed then: an open one writes its settings over the hub's |
+| SmartGit | `light-patch.theme` and `dark-patch.theme` of the newest version | When it next starts. SmartGit's own setting picks which |
+| GitComet | `theme_mode` in its session, and one theme file | When it next starts |
 
-A pair can be two different themes. tmux, Alacritty, Starship, Helix, btop and Rofi can't tell
-light from dark, so they wear the pair's dark one, or the only one a theme has.
+A pair can be two different themes. tmux, Alacritty, Starship, Helix, btop, Rofi,
+Konsole and GitComet can't tell light from dark, so they wear the pair's dark one, or the only one a theme has.
 
 - **A signal only goes to an open app that listens for it**, as it would end any other.
 - **A command has to be the app's own.** Some install Cursor with a script called `cursor` that
   opens a window whatever it's asked, so the hub looks for the one beside the app itself.
+- **Each app is changed on its own**, so a slow one never holds up the rest of its group.
 - An app goes in the table once it has been seen wearing a theme for real: light, dark, a second
   theme while it's open, and its own settings back, byte for byte. A test checks the files too.
 
+### The website's other apps
+
+Not yet, though nothing rules them out:
+
+- **JetBrains IDEs, Waybar, GTK, GNOME Terminal, Zen, BetterDiscord.** GTK is every app on the
+  desktop at once, and GNOME Terminal keeps its colors in dconf instead of a file.
+- **KDE Plasma and Hyprland** need a desktop of their own to be tried on.
+- **Spicetify** changes Spotify itself, so it needs a question of its own first.
+- **T3 Code** keeps its theme in the data of a running server.
+
+And these can't be, as nothing outside them can choose their theme:
+
+- Windows Terminal, iTerm2 and Termux aren't on Linux, where the hub is.
+- Slack and Stylus only take a pasted theme. Firefox wants a signed extension, and Chrome and
+  Vivaldi have no way in.
+- CSS, SCSS, Tailwind, shadcn, tokens and Xresources are files for someone to use, not apps.
 
 ## Account
 

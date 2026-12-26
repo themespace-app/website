@@ -915,7 +915,29 @@ fn apps_pictures() {
         picture.save(out.join(format!("{name}.png"))).unwrap();
     };
     let desk = Desk::new(&[("Notes", "nord"), ("Paint", "orchid")]).with_ghostty();
-    desk.computer(&["code", "bat", "tmux", "zed"]);
+    desk.computer(&[
+        "code",
+        "cursor",
+        "codium",
+        "bat",
+        "tmux",
+        "zed",
+        "kitty",
+        "alacritty",
+        "foot",
+        "wezterm",
+        "zellij",
+        "starship",
+        "nvim",
+        "hx",
+        "btop",
+        "lazygit",
+        "rofi",
+        "warp-terminal",
+        "konsole",
+        "subl",
+        "vesktop",
+    ]);
     save(
         &mut Desk::new(&[]).with_ghostty().open(1100.0),
         "apps-first",

@@ -91,7 +91,7 @@ fn named(s: &System, icon: &str) -> Option<Logo> {
     if icon.contains('/') {
         return None;
     }
-    const FOLDERS: [&str; 9] = [
+    const FOLDERS: [&str; 10] = [
         "icons/hicolor/scalable/apps",
         "icons/hicolor/256x256/apps",
         "icons/hicolor/512x512/apps",
@@ -101,6 +101,8 @@ fn named(s: &System, icon: &str) -> Option<Logo> {
         "icons/hicolor/48x48/apps",
         "icons",
         "pixmaps",
+        // KDE's own apps have theirs only here.
+        "icons/breeze/apps/48",
     ];
     s.data.iter().find_map(|data| {
         FOLDERS.iter().find_map(|folder| {

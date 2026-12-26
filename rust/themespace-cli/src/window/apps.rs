@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    FontSelection, Galley, Rect, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind,
+    FontSelection, Galley, Rect, Response, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind,
     TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, pos2, vec2,
 };
 use themespace::{Appearance, hub::BoardApp};
@@ -53,8 +53,18 @@ impl Window {
                 ui.add_space(10.0);
                 heading(ui, "Found on this computer", 15.0, look);
                 ui.add_space(4.0);
-                for app in &self.found {
-                    act = act.take().or(self.to_add(ui, app, look));
+                // Two beside each other, when there's room.
+                let columns = if ui.available_width() < 640.0 { 1 } else { 2 };
+                for apps in self.found.chunks(columns) {
+                    let size = vec2(ui.available_width(), ROW + 2.0);
+                    let row = ui.allocate_exact_size(size, Sense::hover()).0;
+                    let row = row.shrink2(vec2(SIDE, 0.0)).with_max_y(row.bottom() - 6.0);
+                    let wide = (row.width() - 10.0 * (columns - 1) as f32) / columns as f32;
+                    for (i, app) in apps.iter().enumerate() {
+                        let corner = row.min + vec2((wide + 10.0) * i as f32, 0.0);
+                        let at = Rect::from_min_size(corner, vec2(wide, row.height()));
+                        act = act.take().or(self.to_add(ui, at, app, look));
+                    }
                 }
             }
             ui.add_space(10.0);
@@ -83,29 +93,23 @@ impl Window {
         act
     }
 
-    fn to_add(&self, ui: &mut Ui, app: &App, look: &Look) -> Option<Act> {
-        let wide = look::key_width(ui, "Add") + 8.0;
-        let mut about = format!("Changes its theme in {}", short(&self.system, app));
-        if !app.also.is_empty() {
-            about = format!("{about}. {}", app.also);
-        }
-        // All of it: it's what someone agrees to.
-        let soft = &Look {
-            ink: look.quiet,
-            ..*look
+    fn to_add(&self, ui: &mut Ui, row: Rect, app: &App, look: &Look) -> Option<Act> {
+        on_plate(ui, row, look);
+        let file = short(&self.system, app);
+        let about = match app.installs() {
+            true => "Installs one extension",
+            false => &file,
         };
-        let room = ui.available_width() - SIDE * 2.0 - INSET - wide - 28.0;
-        let shown = wrapped(ui, &about, soft, room);
-        let row = plate(ui, ROW - 17.0 + shown.size().y, look);
-        let at = key_at(row, row.right() - 14.0, wide);
+        let at = key_at(row, row.right() - 14.0, look::key_width(ui, "Add") + 8.0);
+        title(ui, row, [app.name, about], None, at.left() - 14.0, look);
+        // All of it, for someone who asks.
+        let mut whole = format!("Changes its theme in {file}");
+        if !app.also.is_empty() {
+            whole = format!("{whole}. {}", app.also);
+        }
+        spoken(ui, row.with_max_x(at.left()), "about", whole.clone()).on_hover_text(whole);
         let name = format!("Add {}", app.name);
         let clicked = look::key(ui, at, "Add", &name, Key::Accent, look).clicked();
-        let first = row.with_max_y(row.top() + ROW - 8.0);
-        title(ui, first, [app.name, ""], None, at.left() - 14.0, look);
-        let corner = first.left_center() + vec2(INSET, 1.5);
-        let words = Rect::from_min_size(corner, shown.size());
-        spoken(ui, words, "about", about);
-        ui.painter().galley(corner, shown, look.quiet);
         clicked.then_some(Act::Add(app.id))
     }
 
@@ -301,10 +305,11 @@ pub fn wrapped(ui: &Ui, text: &str, look: &Look, width: f32) -> Arc<Galley> {
 }
 
 /// Text that's drawn, for someone who hears it.
-pub fn spoken(ui: &Ui, at: Rect, id: &str, text: String) {
+pub fn spoken(ui: &Ui, at: Rect, id: &str, text: String) -> Response {
     let id = ui.scope_id().with(("words", id, at.top() as i32));
     let response = ui.interact(at, id, Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
+    response
 }
 
 pub fn heading(ui: &mut Ui, text: &str, size: f32, look: &Look) {
@@ -323,12 +328,16 @@ fn plate(ui: &mut Ui, height: f32, look: &Look) -> Rect {
         row.min + vec2(SIDE, 0.0),
         Vec2::new(row.width() - SIDE * 2.0, height - 4.0),
     );
+    on_plate(ui, at, look);
+    at
+}
+
+fn on_plate(ui: &Ui, at: Rect, look: &Look) {
     look::raised(ui.painter(), at, 12.into(), look.plate, look.side);
     if look.appearance == Appearance::Light {
         let edge = Stroke::new(1.0, look.side);
         ui.painter().rect_stroke(at, 12, edge, StrokeKind::Inside);
     }
-    at
 }
 
 fn key_at(row: Rect, right: f32, wide: f32) -> Rect {

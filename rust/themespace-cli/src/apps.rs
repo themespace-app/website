@@ -1,11 +1,13 @@
 //! The apps it can theme, and what it would change in each. Nothing here
 //! changes anything.
+pub mod desktop;
 mod terminals;
 mod tools;
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
     process::{self, Stdio},
+    time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
@@ -48,6 +50,8 @@ pub struct Plan {
     pub changes: Vec<Change>,
     /// A file only for the commands below, which goes away afterwards.
     pub package: Option<(PathBuf, Vec<u8>)>,
+    /// How long an open one needs to see its new files before the last is written.
+    pub wait: Duration,
     /// Run after the files are in place, and what undoing needs instead.
     pub after: Vec<Command>,
     pub undo: Vec<Command>,
@@ -71,10 +75,17 @@ pub struct App {
     pub plan: fn(&System, &Theme, Mode, &Path) -> Result<Plan, Error>,
 }
 
+impl App {
+    /// Whether it needs something installed.
+    pub fn installs(&self) -> bool {
+        self.also == EXTENSION
+    }
+}
+
 const EXTENSION: &str = "Installs one extension, called ThemeSpace hub.";
 const DARK_ONLY: &str = "It can't tell light from dark, so it always wears the dark one.";
 
-pub static APPS: [App; 18] = [
+pub static APPS: [App; 25] = [
     App {
         id: "ghostty",
         name: "Ghostty",
@@ -134,7 +145,11 @@ pub static APPS: [App; 18] = [
         name: "Cursor",
         found: |s| CURSOR.command(s).is_some(),
         starts: &["cursor"],
-        icons: &["cursor", "co.anysphere.cursor"],
+        icons: &[
+            "cursor",
+            "co.anysphere.cursor",
+            "/opt/cursor/squashfs-root/co.anysphere.cursor.png",
+        ],
         file: |s| CURSOR.file(s),
         also: EXTENSION,
         plan: |s, theme, mode, temporary| CURSOR.plan(s, theme, mode, temporary),
@@ -258,6 +273,76 @@ pub static APPS: [App; 18] = [
         file: |s| s.config.join("rofi/config.rasi"),
         also: DARK_ONLY,
         plan: tools::rofi,
+    },
+    App {
+        id: "warp",
+        name: "Warp",
+        found: |s| s.which("warp-terminal").is_some(),
+        starts: &["warp-terminal"],
+        icons: &["dev.warp.Warp"],
+        file: desktop::warp_file,
+        also: "",
+        plan: desktop::warp,
+    },
+    App {
+        id: "konsole",
+        name: "Konsole",
+        found: |s| s.which("konsole").is_some(),
+        starts: &["konsole"],
+        icons: &["utilities-terminal", "org.kde.konsole"],
+        file: desktop::konsole_file,
+        also: DARK_ONLY,
+        plan: desktop::konsole,
+    },
+    App {
+        id: "sublime",
+        name: "Sublime Text",
+        found: |s| s.which("subl").is_some() || s.config.join("sublime-text").exists(),
+        starts: &["subl"],
+        icons: &["sublime-text"],
+        file: desktop::sublime_file,
+        also: "",
+        plan: desktop::sublime,
+    },
+    App {
+        id: "obsidian",
+        name: "Obsidian",
+        found: desktop::obsidian_found,
+        starts: &["obsidian"],
+        icons: &["obsidian", "md.obsidian.Obsidian"],
+        file: desktop::obsidian_file,
+        also: "In every vault.",
+        plan: desktop::obsidian,
+    },
+    App {
+        id: "vesktop",
+        name: "Vesktop",
+        found: desktop::vesktop_found,
+        starts: &["vesktop"],
+        icons: &["vesktop", "dev.vencord.Vesktop"],
+        file: desktop::vesktop_file,
+        also: "Close it before its first theme, which shows when it next starts.",
+        plan: desktop::vesktop,
+    },
+    App {
+        id: "smartgit",
+        name: "SmartGit",
+        found: desktop::smartgit_found,
+        starts: &["smartgit"],
+        icons: &["smartgit"],
+        file: desktop::smartgit_file,
+        also: "Shows from the next time it starts.",
+        plan: desktop::smartgit,
+    },
+    App {
+        id: "gitcomet",
+        name: "GitComet",
+        found: |s| desktop::gitcomet_file(s).exists(),
+        starts: &["gitcomet"],
+        icons: &["gitcomet"],
+        file: desktop::gitcomet_file,
+        also: DARK_ONLY,
+        plan: desktop::gitcomet,
     },
 ];
 
@@ -551,7 +636,7 @@ impl Code {
             )],
             after: vec![install],
             package: Some((package, vsix(theme, extension))),
-            note: None,
+            ..Plan::default()
         })
     }
 }
@@ -756,27 +841,37 @@ pub fn reload(s: &System, app: &App, theme: Option<&Path>) -> Vec<Command> {
     runs.into_iter().map(command).collect()
 }
 
+/// A person's open ones, each with what the computer says of it.
+fn open(name: &str) -> Vec<(String, String)> {
+    let line = |status: &str, key: &str| {
+        let line = status.lines().find_map(|line| line.strip_prefix(key));
+        line.map(|line| line.trim().to_owned())
+    };
+    let own = fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let processes = fs::read_dir("/proc").into_iter().flatten().flatten();
+    let found = processes.filter_map(|process| {
+        let id = process.file_name().into_string().ok()?;
+        let status = fs::read_to_string(process.path().join("status")).ok()?;
+        let is_it = line(&status, "Name:")? == name && line(&status, "Uid:") == line(&own, "Uid:");
+        is_it.then_some((id, status))
+    });
+    found.collect()
+}
+
 /// Sends a signal to a person's open ones, but only to those that listen for it: it
 /// would end any other.
 fn signal(s: &System, name: &str, number: u32) -> Vec<Vec<PathBuf>> {
     let Some(kill) = s.which("kill") else {
         return Vec::new();
     };
-    let own = fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let line = |status: &str, key: &str| {
-        let line = status.lines().find_map(|line| line.strip_prefix(key));
-        line.map(|line| line.trim().to_owned())
+    let listens = |status: &str| {
+        let caught = status.lines().find_map(|line| line.strip_prefix("SigCgt:"));
+        let caught = caught.and_then(|caught| u64::from_str_radix(caught.trim(), 16).ok());
+        caught.is_some_and(|caught| caught & (1 << (number - 1)) != 0)
     };
-    let processes = fs::read_dir("/proc").into_iter().flatten().flatten();
-    let listens = processes.filter_map(|process| {
-        let id = process.file_name().into_string().ok()?;
-        let status = fs::read_to_string(process.path().join("status")).ok()?;
-        let caught = u64::from_str_radix(&line(&status, "SigCgt:")?, 16).ok()?;
-        let is_it = line(&status, "Name:")? == name && line(&status, "Uid:") == line(&own, "Uid:");
-        (is_it && caught & (1 << (number - 1)) != 0).then_some(id)
-    });
-    let send = |id: String| vec![kill.clone(), format!("-{number}").into(), id.into()];
-    listens.map(send).collect()
+    let all = open(name).into_iter().filter(|(_, status)| listens(status));
+    let send = |(id, _): (String, _)| vec![kill.clone(), format!("-{number}").into(), id.into()];
+    all.map(send).collect()
 }
 
 /// An open tmux keeps what a theme set, so this unsets it all and reads the

@@ -63,10 +63,15 @@ fn fill(text: &str, theme: &Theme, colors: &BTreeMap<String, Color>) -> String {
         let (place, rest) = part.split_once("}}").expect("every place ends");
         let (what, how) = place.split_once('|').unwrap_or((place, ""));
         out += &match what {
+            "slug" if how == "under" => slugify(&theme.name).replace('-', "_"),
             "slug" => slugify(&theme.name),
-            "radius" => theme.style.radius.to_string(),
-            "radius*0.6" => (theme.style.radius * 0.6).to_string(),
-            "radius*1.4" => (theme.style.radius * 1.4).to_string(),
+            size if size.starts_with("radius") => {
+                let times = size.strip_prefix("radius*").map_or(1.0, number);
+                let size = theme.style.radius * times;
+                let ends = how.split_once('-');
+                let size = ends.map_or(size, |(a, b)| size.clamp(number(a), number(b)));
+                size.to_string()
+            }
             "name" => written(&theme.name, how),
             "author" => written(&theme.author, how),
             "description" => written(&theme.description, how),
@@ -75,6 +80,11 @@ fn fill(text: &str, theme: &Theme, colors: &BTreeMap<String, Color>) -> String {
         out += rest;
     }
     out
+}
+
+fn number<T: std::str::FromStr>(text: &str) -> T {
+    text.parse()
+        .unwrap_or_else(|_| panic!("{text} isn't a number"))
 }
 
 fn written(text: &str, how: &str) -> String {
@@ -97,8 +107,7 @@ fn mixed(what: &str, colors: &BTreeMap<String, Color>) -> Color {
         return color(what);
     };
     let (second, weight) = rest.split_once('*').expect("a mix says how much");
-    let weight = weight.parse().expect("it's a number");
-    color(first).mix(color(second), weight)
+    color(first).mix(color(second), number(weight))
 }
 
 fn shown(color: Color, how: &str) -> String {

@@ -192,6 +192,14 @@ pub fn set(text: &str, values: &[(&str, Json)]) -> Result<String> {
     Ok(out)
 }
 
+/// However an app spaced it when it wrote it again.
+fn same(a: &Option<String>, b: &Option<String>) -> bool {
+    let read = |text: &Option<String>| -> Option<serde_json::Value> {
+        serde_json::from_str(text.as_deref()?).ok()
+    };
+    a == b || read(a).is_some_and(|a| Some(a) == read(b))
+}
+
 fn comma_after(text: &str, at: usize) -> Result<Option<usize>> {
     let mut r = Reader { text, at };
     r.space()?;
@@ -213,7 +221,7 @@ pub fn take_back(before: &str, after: &str, now: &str) -> Result<String> {
         let was = value(before, &old, key);
         let given = value(after, &new, key);
         let found = members(&out)?.1;
-        if was == given || value(&out, &found, key) != given {
+        if same(&was, &given) || !same(&value(&out, &found, key), &given) {
             continue;
         }
         let Some(at) = found.iter().rposition(|m| m.key == *key) else {
@@ -299,6 +307,10 @@ mod tests {
         let now = "{ \"a\": 1, // one\n  \"y\": true // ours\n}\n";
         assert_eq!(back(now), "{ \"a\": 1 // one\n  // ours\n}\n");
         assert_eq!(back("{\"y\": true, \"a\": 1}"), "{\"a\": 1}");
+        // An app may write a list again in its own way.
+        let list = |text: &str| format!("{{\"on\": {text}}}");
+        let own = take_back(&list("[1]"), &list("[2,3]"), &list("[\n  2,\n  3\n]"));
+        assert_eq!(own.unwrap(), list("[1]"));
         assert_eq!(back("{\"a\": 1, \"y\": true}"), "{\"a\": 1 }");
     }
 

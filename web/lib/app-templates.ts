@@ -25,6 +25,7 @@ export const templateTargets = [
   "betterdiscord",
   "btop",
   "foot",
+  "gitcomet",
   "gtk",
   "helix",
   "jetbrains",
@@ -67,7 +68,9 @@ function sentinel(modes: Appearance[], light: string[] = []): Theme {
     const high = light.includes(role) ? 0xa1 : 0x11;
     const part = (n: number) =>
       (high + (n % 83)).toString(16).padStart(2, "0");
-    return `#${part(next * 37)}${part(next * 53 + 3)}${part(Math.floor(next / 83) + next * 19)}`;
+    // Other steps, so two mixes that are alike in one theme aren't in the next.
+    const [r, g, b] = light.length ? [29, 61, 43] : [37, 53, 19];
+    return `#${part(next * r)}${part(next * g + 3)}${part(Math.floor(next / 83) + next * b)}`;
   };
   const palette = () => {
     const own = Object.fromEntries(base.map((role) => [role, color(role)]));
@@ -126,7 +129,7 @@ function template(target: string, modes: Appearance[]) {
   const hex = /#[0-9a-f]{6}/gi;
   /** Those the exporter always writes, whatever the theme. */
   // Far from what they're mixed with, so how much of each is clear.
-  const second = sentinel(modes, [...base.slice(2), "info"]);
+  const second = sentinel(modes, [...base.slice(2), "info", "accentFill"]);
   const others = roles(second);
   const again = files(second).map(
     (file) => file.content.match(hex) ?? [],
@@ -159,6 +162,10 @@ function template(target: string, modes: Appearance[]) {
         text = text.replaceAll(written, `{{${place}${how && "|" + how}}}`);
     return text
       .replaceAll(slugify(name), "{{slug}}")
+      .replaceAll(slugify(name).replaceAll("-", "_"), "{{slug|under}}")
+      .replace(/"(panel|window)": 11\.5/g, '"$1": {{radius|0-18}}')
+      .replace(/"popover": 11\.5/g, '"popover": {{radius|0-16}}')
+      .replace(/"(row|control)": 8\.0\d+/g, '"$1": {{radius*0.7|4-12}}')
       .replaceAll("11.5px", "{{radius}}px")
       .replaceAll(`${11.5 * 0.6}px`, "{{radius*0.6}}px")
       .replaceAll(`${11.5 * 1.4}px`, "{{radius*1.4}}px");

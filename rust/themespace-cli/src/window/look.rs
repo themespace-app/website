@@ -211,7 +211,7 @@ pub fn worn(painter: &Painter, rect: Rect, wears: Option<&Pair>, look: &Look) {
 }
 
 pub fn pair_name(wears: Option<&Pair>) -> String {
-    wears.map_or("Its own theme".to_owned(), Pair::name)
+    wears.map_or("Own theme".to_owned(), Pair::name)
 }
 
 /// The color of an app's letter, and what's behind it.

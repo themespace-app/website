@@ -5,13 +5,14 @@ use std::{
     io::Write as _,
     ops::Range,
     path::{Path, PathBuf},
+    thread,
 };
 
 use serde::{Deserialize, Serialize};
 use themespace::{Error, Mode, hub::Pair};
 
 use crate::{
-    apps::{App, Command, HUB, hand_over, lost_extension, reload},
+    apps::{App, Command, HUB, desktop::warp_again, hand_over, lost_extension, reload},
     history::run,
     jsonc,
     system::{System, read, remove, write},
@@ -43,7 +44,8 @@ impl Held {
             return self.before.clone();
         }
         let before = self.before.as_deref().unwrap_or_default();
-        let back = match self.path.extension().is_some_and(|e| e == "json") {
+        let is_json = |ending| ending == "json" || ending == "sublime-settings";
+        let back = match self.path.extension().is_some_and(is_json) {
             true => jsonc::take_back(before, &self.after, now).ok(),
             false => put_back(before, &self.after, now),
         };
@@ -179,14 +181,14 @@ fn put(path: &Path, text: Option<&str>) -> Result<(), Error> {
 }
 
 /// Two hub windows never change one app at once.
-fn alone(s: &System) -> Result<fs::File, Error> {
+fn alone(s: &System, app: &App) -> Result<fs::File, Error> {
     let lock = || {
         let mut make = fs::DirBuilder::new();
         make.recursive(true);
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut make, 0o700);
         make.create(folder(s))?;
-        let file = fs::File::create(folder(s).join("lock"))?;
+        let file = fs::File::create(folder(s).join(format!("{}.lock", app.id)))?;
         file.lock()?;
         Ok(file)
     };
@@ -204,7 +206,7 @@ pub fn follow(s: &System, app: &App, pair: Option<&Pair>) -> Result<(), Error> {
     if pair.is_none() && !is_kept(s, app) {
         return Ok(());
     }
-    let _lock = alone(s)?;
+    let _lock = alone(s, app)?;
     let kept = kept(s, app)?;
     match (pair, kept) {
         (None, None) => Ok(()),
@@ -243,8 +245,13 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
     keep(s, app, &next)?;
     let changed = |held: &&Held| held.was.as_ref() != Some(&held.after);
     let change = || {
-        for held in next.files.iter().filter(changed) {
-            write(&held.path, &held.after)?;
+        for (i, held) in next.files.iter().enumerate() {
+            if i + 1 == next.files.len() {
+                thread::sleep(plan.wait);
+            }
+            if changed(&held) {
+                write(&held.path, &held.after)?;
+            }
         }
         hand_over(&plan)?;
         plan.after.iter().try_for_each(run)
@@ -287,6 +294,9 @@ fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
 fn show_now(s: &System, app: &App, theme: Option<&Path>) {
     for command in reload(s, app, theme) {
         let _ = run(&command);
+    }
+    if app.id == "warp" && theme.is_some() {
+        let _ = warp_again(s);
     }
 }
 
@@ -344,7 +354,11 @@ pub mod tests {
             let path = entry.unwrap().path();
             if path.is_dir() {
                 found.extend(all(&path));
-            } else if !path.components().any(|c| c.as_os_str() == ".local") {
+            } else if !path
+                .display()
+                .to_string()
+                .contains(".local/state/themespace")
+            {
                 found.push((path.clone(), fs::read_to_string(&path).unwrap()));
             }
         }
@@ -352,7 +366,27 @@ pub mod tests {
         found
     }
 
-    const SETTINGS: [(&str, &str, &str); 13] = [
+    const SETTINGS: [(&str, &str, &str); 17] = [
+        (
+            "warp",
+            "warp-terminal/settings.toml",
+            "# mine\n[appearance]\nx = 1\n\n[appearance.themes]\ntheme = \"dracula\"\n",
+        ),
+        (
+            "konsole",
+            "konsolerc",
+            "[General]\nConfigVersion=1\n\n[Desktop Entry]\nDefaultProfile=Gone.profile\n",
+        ),
+        (
+            "sublime",
+            "sublime-text/Packages/User/Preferences.sublime-settings",
+            "// mine\n{\n\t\"font_size\": 11, // big\n\t\"color_scheme\": \"Mariana.sublime-color-scheme\",\n}\n",
+        ),
+        (
+            "vesktop",
+            "vesktop/settings/settings.json",
+            "{\n    \"autoUpdate\": true,\n    \"enabledThemes\": [\n        \"mine.css\"\n    ]\n}",
+        ),
         (
             "ghostty",
             "ghostty/config",
@@ -453,7 +487,7 @@ pub mod tests {
             write(&path, text).unwrap();
             follow(&s, app(id), Some(&pair("nord", "nord"))).unwrap();
             let edit = |text: &str| match id {
-                "zed" => text.replacen('{', "{\n  \"vim\": true,", 1),
+                "zed" | "sublime" | "vesktop" => text.replacen('{', "{\n  \"vim\": true,", 1),
                 "wezterm" | "neovim" => format!("-- new\n{text}"),
                 "zellij" | "rofi" => format!("// new\n{text}"),
                 _ => format!("# new\n{text}"),
@@ -468,10 +502,51 @@ pub mod tests {
                 "alacritty" | "foot" | "lazygit" | "starship" => assert_ne!(next, edit(&now)),
                 _ => assert_eq!(next, edit(&now), "{id}"),
             }
-            assert!(next.contains("new\n") || id == "zed", "{id}");
+            assert!(next.contains("new\n") || next.contains("vim"), "{id}");
             follow(&s, app(id), None).unwrap();
             assert_eq!(read(&path).unwrap().unwrap(), edit(text), "{id}");
         }
+    }
+
+    /// What those that have to be opened once would have made.
+    fn opened(s: &System) -> Vec<(PathBuf, String)> {
+        let vault = s.home.join("Notes");
+        fs::create_dir_all(vault.join(".obsidian")).unwrap();
+        let list = format!(r#"{{"vaults":{{"a":{{"path":{vault:?},"open":true}}}}}}"#);
+        write(&s.config.join("obsidian/obsidian.json"), &list).unwrap();
+        for version in ["9.1", "26.1"] {
+            let path = s.config.join("smartgit").join(version);
+            write(&path.join("light-patch.theme"), "# mine\n").unwrap();
+        }
+        write(&s.state.join("gitcomet/session.json"), GITCOMET).unwrap();
+        all(&s.home)
+    }
+
+    const GITCOMET: &str = r#"{"version":6,"theme_mode":null,"sidebar_width":null}"#;
+
+    #[test]
+    fn the_newest_smartgit_every_vault_and_gitcomet_wear_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &[]);
+        let had = opened(&s);
+        for id in ["smartgit", "obsidian", "gitcomet"] {
+            assert!((app(id).found)(&s), "{id}");
+            follow(&s, app(id), Some(&pair("nord", "dracula"))).unwrap();
+        }
+        let read = |path: PathBuf| read(&path).unwrap().unwrap();
+        let old = read(s.config.join("smartgit/9.1/light-patch.theme"));
+        let new = read(s.config.join("smartgit/26.1/light-patch.theme"));
+        assert!(old == "# mine\n" && new.contains("background1="));
+        let vault = s.home.join("Notes/.obsidian");
+        assert!(read(vault.join("appearance.json")).contains("\"cssTheme\": \"ThemeSpace hub\""));
+        assert!(vault.join("themes/ThemeSpace hub/manifest.json").exists());
+        let session = s.state.join("gitcomet/session.json");
+        assert!(read(session.clone()).contains(r#""theme_mode":"themespace_hub_dark""#));
+        for id in ["smartgit", "obsidian", "gitcomet"] {
+            follow(&s, app(id), None).unwrap();
+        }
+        assert_eq!(all(&s.home), had);
+        assert_eq!(read(session), GITCOMET);
     }
 
     #[test]
@@ -479,14 +554,15 @@ pub mod tests {
         for app in APPS.iter() {
             let folder = tempfile::tempdir().unwrap();
             let s = computer(folder.path(), &["code", "cursor", "codium", "bat"]);
+            let had = opened(&s);
             follow(&s, app, Some(&pair("nord", "dracula"))).unwrap();
-            assert!(!all(&s.home).is_empty(), "{}", app.id);
+            assert!(all(&s.home) != had, "{}", app.id);
             // Every place in a file was filled.
             for (path, text) in all(&s.home) {
                 assert!(!text.contains("{{"), "{}", path.display());
             }
             follow(&s, app, None).unwrap();
-            assert_eq!(all(&s.home), [], "{}", app.id);
+            assert_eq!(all(&s.home), had, "{}", app.id);
         }
     }
 
