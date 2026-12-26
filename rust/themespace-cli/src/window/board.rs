@@ -630,6 +630,8 @@ impl Window {
             return None;
         }
         let [x, y] = *self.now.places.get(id)?;
+        let apps = self.items().into_iter().find(|(item, _)| item == id)?.1;
+        let last = (self.columns - places::size(apps, self.columns).0).max(0);
         let mut act = None;
         ui.horizontal(|ui| {
             ui.label(RichText::new("Move").weak());
@@ -639,13 +641,13 @@ impl Window {
                 ("↑", "Move up", [0, -1]),
                 ("↓", "Move down", [0, 1]),
             ] {
-                let button = ui.button(text);
-                button.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+                let to = [(x + by[0]).clamp(0, last), (y + by[1]).max(0)];
+                // At the edge there's nowhere to go.
+                let can = to != [x, y];
+                let button = ui.add_enabled(can, Button::new(text));
+                button.widget_info(|| WidgetInfo::labeled(Role::Button, can, name));
                 if button.clicked() {
-                    act = Some(Act::Move(
-                        id.to_owned(),
-                        [(x + by[0]).max(0), (y + by[1]).max(0)],
-                    ));
+                    act = Some(Act::Move(id.to_owned(), to));
                 }
             }
         });

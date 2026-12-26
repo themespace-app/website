@@ -243,6 +243,18 @@ impl History {
     }
 
     #[cfg(test)]
+    pub fn count(&self) -> usize {
+        self.kept.entries.len()
+    }
+
+    /// How it says the Board is, and how it was after the entry it's at.
+    #[cfg(test)]
+    pub fn boards(&self) -> (&[Piece], &[Piece]) {
+        let now = self.kept.now.as_deref().unwrap_or_default();
+        (now, self.after(self.kept.undone))
+    }
+
+    #[cfg(test)]
     pub fn undone(&self) -> usize {
         self.kept.undone
     }
@@ -283,6 +295,11 @@ fn swapped(board: &[Piece], from: &[Piece], to: &[Piece]) -> Option<Vec<Piece>> 
     }
     rest.extend_from_slice(to);
     Some(rest)
+}
+
+#[cfg(test)]
+pub fn same_board(a: &[Piece], b: &[Piece]) -> bool {
+    a.len() == b.len() && without(a, b).is_empty()
 }
 
 fn is_group(piece: &Piece) -> bool {

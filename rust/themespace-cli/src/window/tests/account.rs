@@ -273,6 +273,33 @@ fn cancelling_leaves_nobody_signed_in() {
 }
 
 #[test]
+fn it_opens_the_right_pages() {
+    thread_local! {
+        static OPENED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let (desk, site) = (Desk::new(&[("Mail", "nord")]), Site::new());
+    let mut h = site.open(&desk);
+    h.state_mut().account.browse = |page| OPENED.with_borrow_mut(|all| all.push(page.to_owned()));
+    click(&mut h, "Sign in with your browser");
+    let start = Instant::now();
+    while !says(&h, "ABCD-EFGH") {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        h.step();
+    }
+    h.get_by_label("Open the page again").click();
+    while OPENED.with_borrow(Vec::len) < 2 {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        h.step();
+    }
+    site.kept().approved = true;
+    until(&mut h, "in your account.");
+    click(&mut h, "Your account online");
+    let device = format!("{}/device?user_code=ABCDEFGH", site.address);
+    let account = format!("{}/account", site.address);
+    assert_eq!(OPENED.take(), [device.clone(), device, account]);
+}
+
+#[test]
 fn a_theme_made_in_an_app_is_saved_by_itself() {
     let (mut desk, site) = (Desk::new(&[("Mail", "nord")]), Site::new());
     let mut h = site.signed_in(&desk);
