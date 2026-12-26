@@ -14,7 +14,9 @@
       "error": "#ff9c90",
       "foreground": "#f1f1f5",
       "muted": "#b3b3c1",
-      "overrides": {},
+      "overrides": {
+        "info": "#7cc4f5"
+      },
       "success": "#86c9a0",
       "surface": "#131318",
       "warning": "#dcb67a"
@@ -25,7 +27,9 @@
       "error": "#b3261e",
       "foreground": "#262735",
       "muted": "#61626f",
-      "overrides": {},
+      "overrides": {
+        "info": "#1f6cad"
+      },
       "success": "#2f7a4f",
       "surface": "#dddde6",
       "warning": "#8a5a12"

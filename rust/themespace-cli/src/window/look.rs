@@ -29,6 +29,9 @@ pub struct Look {
     pub accent: Color32,
     pub on_accent: Color32,
     pub accent_side: Color32,
+    /// For what comes together, and what comes apart.
+    pub join: Color32,
+    pub part: Color32,
 }
 
 impl Look {
@@ -60,6 +63,8 @@ impl Look {
             accent: color32(c.accent_fill),
             on_accent: color32(c.accent_foreground),
             accent_side: color32(c.accent_fill.mix(black, 0.32)),
+            join: color32(c.info),
+            part: color32(c.error),
         }
     }
 
@@ -79,6 +84,8 @@ impl Look {
             accent: mix(self.accent, other.accent),
             on_accent: mix(self.on_accent, other.on_accent),
             accent_side: mix(self.accent_side, other.accent_side),
+            join: mix(self.join, other.join),
+            part: mix(self.part, other.part),
         }
     }
 }
@@ -565,7 +572,7 @@ pub fn open_icon(painter: &Painter, at: Pos2, color: Color32) {
 }
 
 /// What a menu's lines have in front of them, all as big.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sign {
     Start,
     Theme,
@@ -573,6 +580,9 @@ pub enum Sign {
     Paste,
     Group,
     Out,
+    In,
+    Add,
+    Look,
     History,
     Rename,
     Split,
@@ -624,6 +634,25 @@ pub fn sign(painter: &Painter, at: Pos2, color: Color32, sign: Sign) {
             path(&[(-1.5, 0.0), (6.5, 0.0)]);
             path(&[(3.0, -3.5), (6.5, 0.0), (3.0, 3.5)]);
         }
+        Sign::In => {
+            path(&[(0.0, -6.0), (6.0, -6.0), (6.0, 6.0), (0.0, 6.0)]);
+            path(&[(-6.5, 0.0), (2.0, 0.0)]);
+            path(&[(-1.5, -3.5), (2.0, 0.0), (-1.5, 3.5)]);
+        }
+        Sign::Add => {
+            path(&[(-5.5, 0.0), (5.5, 0.0)]);
+            path(&[(0.0, -5.5), (0.0, 5.5)]);
+        }
+        Sign::Look => {
+            path(&[
+                (0.0, -6.5),
+                (7.0, -2.7),
+                (0.0, 1.1),
+                (-7.0, -2.7),
+                (0.0, -6.5),
+            ]);
+            path(&[(-7.0, 1.7), (0.0, 5.5), (7.0, 1.7)]);
+        }
         Sign::History => clock(painter, at, color, 0.78),
         Sign::Rename => {
             path(&[
@@ -636,8 +665,11 @@ pub fn sign(painter: &Painter, at: Pos2, color: Color32, sign: Sign) {
             ]);
         }
         Sign::Split => {
-            area(-7.0, -4.5, 5.0, 9.0);
-            area(2.0, -4.5, 5.0, 9.0);
+            path(&[(0.0, -6.0), (0.0, 6.0)]);
+            for side in [-1.0, 1.0] {
+                path(&[(3.0 * side, 0.0), (7.5 * side, 0.0)]);
+                path(&[(5.0 * side, -2.5), (7.5 * side, 0.0), (5.0 * side, 2.5)]);
+            }
         }
         Sign::Back | Sign::Again => undo_icon(
             painter,

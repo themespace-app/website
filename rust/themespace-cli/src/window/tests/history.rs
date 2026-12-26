@@ -32,6 +32,32 @@ fn changed() -> (Desk, Harness<'static, Window>) {
     (desk, h)
 }
 
+/// One of each kind of change.
+fn every_kind() -> (Desk, Harness<'static, Window>) {
+    let apps = [("Mail", "orchid"), ("Notes", "dracula"), ("Paint", "nord")];
+    let mut desk = Desk::new(&apps).with_ghostty();
+    let mut h = desk.open(1100.0);
+    group(&mut h, "Mail, on its own", "Notes");
+    desk.choose("Notes", "matcha");
+    h.run();
+    group(&mut h, "Paint, on its own", "Mail and Notes");
+    click(&mut h, "Group: Mail, Notes and 1 more");
+    click(&mut h, "Rename");
+    h.event(Event::Text("Desk".to_owned()));
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+    click(&mut h, "Paint, in Desk");
+    click(&mut h, "Take out of its group");
+    click(&mut h, "Group: Desk");
+    click(&mut h, "Split up");
+    click(&mut h, "Apps");
+    click(&mut h, "Add Ghostty");
+    click(&mut h, "Details on Ghostty");
+    click(&mut h, "Take off the hub: Ghostty");
+    (desk, h)
+}
+
 #[test]
 fn undoing_moves_down_the_list_and_redoing_moves_up() {
     let (mut desk, mut h) = changed();
@@ -456,6 +482,14 @@ fn it_says_what_happened_to_a_group() {
 }
 
 #[test]
+fn each_kind_of_change_has_its_icon() {
+    use crate::window::look::Sign::*;
+    let (_desk, h) = every_kind();
+    let expected = [Remove, Add, Split, Out, Rename, In, Theme, Group];
+    assert_eq!(h.state().history.signs(), expected.map(|sign| vec![sign]));
+}
+
+#[test]
 fn it_keeps_the_last_fifty_and_starts_over_when_damaged() {
     let mut desk = Desk::new(&[("Mail", "orchid")]);
     let mut h = desk.open(1100.0);
@@ -540,6 +574,12 @@ fn history_pictures() {
     let mut h = desk.open_at(vec2(400.0, 750.0));
     click(&mut h, "History");
     save(&mut h, "history-narrow");
+    drop(h);
+    let (_desk, mut h) = every_kind();
+    click(&mut h, "History");
+    save(&mut h, "history-kinds");
+    click(&mut h, "Dark hub");
+    save(&mut h, "history-kinds-light");
 }
 
 /// Every other moment of going down two steps, for `history_pictures` by eye.

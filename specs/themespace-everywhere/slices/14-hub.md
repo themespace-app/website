@@ -230,8 +230,13 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - Each says when, and whether it was done in the hub, in an app while the hub was open, or while
   the hub was closed. The hub keeps how the Board was last, and finds the last kind by comparing
   when it opens. Those are one entry, however many there were.
-- Each change has a line: who, and what happened to them. For a theme that's a picture of the one
-  before, an arrow, and the one after with its name. Hovering says it in words, and clicking finds
+- Each change has a line, made to be read at a glance. First an icon for the kind of change, in a
+  color of its own: the accent for themes and looks, one color for what comes together (grouped,
+  joined, added), one for what comes apart (left, split up, taken off), and gray for names. A
+  look has one icon, for all of it, and so do lines of the same kind after each other. Then
+  who, with the letter badges from the Board in the theme they wore then, and what happened to
+  them. For a theme that's a picture of the one before, an arrow, and the one after with its name.
+  When it was is at the right, on the same line, or under it in a narrow window. Hovering says it in words, and clicking finds
   it on the Board. There are three at most, themes first, and the rest are counted. A look has a
   title above them, such as **Put on Look 1**.
 - **It works like the history in Photoshop.** The list is steps, and the one the Board is at has a

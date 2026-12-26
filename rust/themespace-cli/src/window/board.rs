@@ -233,7 +233,7 @@ fn pick(ui: &mut Ui, look: &Look, sign: Sign, text: &str) -> bool {
 }
 
 /// The letter that stands for an app.
-fn draw_badge(
+pub fn draw_badge(
     ui: &Ui,
     painter: &Painter,
     badge: Rect,
