@@ -220,6 +220,8 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - **It works like the history in Photoshop.** The list is steps, and the one the Board is at has a
   ring. Undoing adds nothing to the list: the ring moves down to the step below, and what was
   undone stays above it, faded, until it's redone. **Start**, at the foot, is before all of them.
+- The ring slides, steps fade and arrows turn over, for a quarter of a second, and the list
+  scrolls to keep the ring in view. The hub's own colors change over the same moment, everywhere.
 - Something new, in the hub or in an app, takes the place of the faded steps above the ring.
 - The buttons are icons, with their names on hover: one arrow for this change, two for to here.
 - **Undo to here** undoes that one and everything above it that isn't undone, so the ring lands

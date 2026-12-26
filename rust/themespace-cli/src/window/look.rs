@@ -2,8 +2,9 @@
 use std::{f32::consts::FRAC_PI_4, sync::Arc};
 
 use eframe::egui::{
-    Color32, CornerRadius, FontSelection, Galley, Painter, Pos2, Rect, Response, RichText, Role,
-    Sense, Shape, Stroke, StrokeKind, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, pos2, vec2,
+    self, Color32, Context, CornerRadius, FontSelection, Galley, Id, Painter, Pos2, Rect, Response,
+    RichText, Role, Sense, Shape, Stroke, StrokeKind, TextWrapMode, Ui, Vec2, WidgetInfo,
+    WidgetText, pos2, vec2,
 };
 use themespace::{Appearance, Color, Settings, Theme, hub::Pair};
 use themespace_egui::color32;
@@ -13,7 +14,7 @@ pub fn own() -> Theme {
     Theme::from_json(include_str!("hub.theme.json")).expect("a test reads it")
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Look {
     pub appearance: Appearance,
     pub board: Color32,
@@ -59,6 +60,25 @@ impl Look {
             accent: color32(c.accent_fill),
             on_accent: color32(c.accent_foreground),
             accent_side: color32(c.accent_fill.mix(black, 0.32)),
+        }
+    }
+
+    /// Part of the way to another.
+    pub fn toward(self, other: Self, much: f32) -> Self {
+        let mix = |a: Color32, b: Color32| a.lerp_to_gamma(b, much);
+        Self {
+            appearance: other.appearance,
+            board: mix(self.board, other.board),
+            hole: mix(self.hole, other.hole),
+            plate: mix(self.plate, other.plate),
+            side: mix(self.side, other.side),
+            rail: mix(self.rail, other.rail),
+            ink: mix(self.ink, other.ink),
+            quiet: mix(self.quiet, other.quiet),
+            line: mix(self.line, other.line),
+            accent: mix(self.accent, other.accent),
+            on_accent: mix(self.on_accent, other.on_accent),
+            accent_side: mix(self.accent_side, other.accent_side),
         }
     }
 }
@@ -421,20 +441,12 @@ pub fn history_icon(painter: &Painter, at: Pos2, color: Color32) {
     painter.line(hands.map(|(x, y)| at + vec2(x, y)).to_vec(), stroke);
 }
 
-/// An arrow that turns back, with two heads for more than one thing.
-pub fn undo_icon(painter: &Painter, at: Pos2, color: Color32, is_more: bool) {
-    turned(painter, at, color, is_more, 1.0);
-}
-
-/// The same, the other way.
-pub fn redo_icon(painter: &Painter, at: Pos2, color: Color32, is_more: bool) {
-    turned(painter, at, color, is_more, -1.0);
-}
-
-fn turned(painter: &Painter, middle: Pos2, color: Color32, is_more: bool, way: f32) {
+/// An arrow that turns back. `redo` turns it over, from 0 to 1, and `more` adds a
+/// second head.
+pub fn undo_icon(painter: &Painter, middle: Pos2, color: Color32, redo: f32, more: f32) {
     let stroke = Stroke::new(1.8, color);
-    let from = if is_more { 2.0 } else { 0.0 };
-    let at = |x: f32, y: f32| middle + vec2((from + x) * way, y);
+    let way = 1.0 - 2.0 * redo;
+    let at = |x: f32, y: f32| middle + vec2((more * 2.0 + x) * way, y);
     let turn = (0..=12).map(|i| {
         let turn = Vec2::angled(i as f32 * FRAC_PI_4 / 3.0 - FRAC_PI_4 * 2.0);
         at(2.8 + turn.x * 4.2, 2.0 + turn.y * 4.2)
@@ -443,10 +455,38 @@ fn turned(painter: &Painter, middle: Pos2, color: Color32, is_more: bool, way: f
     path.extend(turn);
     path.push(at(-0.5, 6.2));
     painter.line(path, stroke);
-    for more in [0.0, -4.6].into_iter().take(1 + usize::from(is_more)) {
-        let head = [(-3.0, -6.0), (-6.8, -2.2), (-3.0, 1.6)];
-        painter.line(head.map(|(x, y)| at(more + x, y)).to_vec(), stroke);
+    for (from, much) in [(0.0, 1.0), (-4.6, more)] {
+        if much > 0.0 {
+            let head = [(-3.0, -6.0), (-6.8, -2.2), (-3.0, 1.6)];
+            let head = head.map(|(x, y)| at(from + x, y)).to_vec();
+            painter.line(head, Stroke::new(1.8, color.gamma_multiply(much)));
+        }
     }
+}
+
+/// Goes to a new number over a moment, quick at first.
+pub fn glide(ctx: &Context, id: Id, to: f32) -> f32 {
+    /// From where, to where, and since when.
+    #[derive(Clone, Copy)]
+    struct Way(f32, f32, f64);
+    let now = ctx.input(|i| i.time);
+    let takes = ctx.global_style().animation_time * 1.25;
+    let mut way = ctx
+        .data(|data| data.get_temp(id))
+        .unwrap_or(Way(to, to, f64::NEG_INFINITY));
+    let at = |Way(from, to, since): Way| {
+        let left = 1.0 - ((now - since) as f32 / takes.max(0.001)).min(1.0);
+        egui::lerp(to..=from, left * left * left)
+    };
+    if way.1 != to {
+        way = Way(at(way), to, now);
+    }
+    ctx.data_mut(|data| data.insert_temp(id, way));
+    let value = at(way);
+    if value != to {
+        ctx.request_repaint();
+    }
+    value
 }
 
 pub fn more_icon(painter: &Painter, at: Pos2, color: Color32) {
@@ -576,6 +616,29 @@ pub fn outline(painter: &Painter, middle: Pos2, look: &Look) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gliding_starts_quick_and_can_turn_halfway() {
+        let ctx = Context::default();
+        let step = |at: f64, to: f32| {
+            let input = egui::RawInput {
+                time: Some(at),
+                ..Default::default()
+            };
+            let mut value = 0.0;
+            let mut out = ctx.run_ui(input, |ui| value = glide(ui.ctx(), Id::unique("one"), to));
+            out.textures_delta.clear();
+            value
+        };
+        assert_eq!(step(0.0, 0.0), 0.0);
+        assert_eq!(step(5.0, 1.0), 0.0, "it starts where it was");
+        let some = step(5.05, 1.0);
+        assert!(some > 0.3 && some < 1.0, "{some}");
+        assert_eq!(step(5.06, 0.0), step(5.06, 0.0));
+        let back = step(5.1, 0.0);
+        assert!(back > 0.0 && back < 1.0, "{back}");
+        assert_eq!(step(6.0, 0.0), 0.0);
+    }
 
     #[test]
     fn its_own_look_is_a_theme_with_both() {

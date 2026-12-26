@@ -534,3 +534,31 @@ fn history_pictures() {
     click(&mut h, "History");
     save(&mut h, "history-narrow");
 }
+
+/// Every other moment of going down two steps, for `history_pictures` by eye.
+#[test]
+#[ignore = "makes pictures to look at"]
+fn history_moving_pictures() {
+    let out = PathBuf::from(std::env::var("SHOTS").unwrap());
+    let mut desk = Desk::new(&[("Mail", "orchid"), ("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    group(&mut h, "Hub, on its own", "Mail");
+    for (app, theme) in [("Notes", "nord"), ("Mail", "matcha"), ("Paint", "gruvbox")] {
+        desk.choose(app, theme);
+        h.run();
+    }
+    click(&mut h, "History");
+    let moment = |h: &mut Harness<'static, Window>, i: usize| {
+        let time = h.ctx.input(|i| i.time) + 1.0 / 30.0;
+        h.input_mut().time = Some(time);
+        h.step();
+        let picture = h.render().unwrap();
+        picture.save(out.join(format!("moving-{i}.png"))).unwrap();
+    };
+    moment(&mut h, 0);
+    h.get_by_label("Undo to here: Hub and Mail changed to Matcha")
+        .click();
+    for i in 1..11 {
+        moment(&mut h, i);
+    }
+}

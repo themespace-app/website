@@ -222,6 +222,8 @@ pub struct Window {
     toast: Option<Toast>,
     problem: Option<String>,
     dressed: Option<Settings>,
+    /// The colors it had, the ones it's getting, and how many times they changed.
+    looks: Option<(Look, Look, u32)>,
     drag: Option<Drag>,
     /// The group whose name is being typed.
     naming: Option<(String, String)>,
@@ -273,6 +275,7 @@ impl Window {
             toast: None,
             problem: None,
             dressed: None,
+            looks: None,
             drag: None,
             naming: None,
             naming_look: None,
@@ -908,6 +911,19 @@ impl Window {
         act
     }
 
+    /// New colors come over a moment.
+    fn fade(&mut self, ctx: &Context, new: Look) -> Look {
+        let id = egui::Id::unique("colors");
+        let (mut from, mut to, mut count) = self.looks.unwrap_or((new, new, 0));
+        let mut left = count as f32 - look::glide(ctx, id, count as f32);
+        if to != new {
+            (from, to, count) = (to.toward(from, left), new, count + 1);
+            left = count as f32 - look::glide(ctx, id, count as f32);
+        }
+        self.looks = Some((from, to, count));
+        to.toward(from, left.clamp(0.0, 1.0))
+    }
+
     fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.hear();
@@ -925,7 +941,7 @@ impl Window {
             self.dressed = Some(outfit.clone());
         }
         let system_is_dark = ctx.system_theme() != Some(egui::Theme::Light);
-        let look = Look::new(&outfit, system_is_dark);
+        let look = self.fade(&ctx, Look::new(&outfit, system_is_dark));
         let mut act = None;
         if self.naming.is_none() && self.naming_look.is_none() {
             let back = Modifiers::COMMAND | Modifiers::SHIFT;

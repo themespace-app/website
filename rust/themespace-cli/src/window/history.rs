@@ -2,8 +2,8 @@
 use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 
 use eframe::egui::{
-    Galley, Pos2, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, pos2,
-    vec2,
+    self, Galley, Id, Pos2, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2,
+    WidgetInfo, pos2, vec2,
 };
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -99,6 +99,8 @@ pub struct History {
     file: PathBuf,
     kept: Kept,
     is_news: bool,
+    /// Where the ring was last drawn.
+    ring: usize,
 }
 
 impl History {
@@ -125,6 +127,7 @@ impl History {
             file,
             kept,
             is_news: false,
+            ring: usize::MAX,
         }
     }
 
@@ -591,12 +594,16 @@ impl Window {
                 ui.painter().galley(corner, about, look.quiet);
             }
             ui.add_space(8.0);
-            for i in 0..self.history.kept.entries.len() {
-                let did = ui.push_id(i, |ui| self.entry(ui, i, look)).inner;
+            let count = self.history.kept.entries.len();
+            let mut faces = Vec::new();
+            for i in 0..count {
+                let (face, did) = ui.push_id(i, |ui| self.entry(ui, i, look)).inner;
+                faces.push(face);
                 act = act.take().or(did);
             }
-            if !self.history.kept.entries.is_empty() {
-                self.start(ui, look);
+            if count > 0 {
+                faces.push(self.start(ui, look));
+                self.ring(ui, &faces, look);
             }
             // So a note over the end can be scrolled clear of it.
             ui.add_space(70.0 + self.changes.height);
@@ -605,7 +612,7 @@ impl Window {
     }
 
     /// Before all of it.
-    fn start(&self, ui: &mut Ui, look: &Look) {
+    fn start(&self, ui: &mut Ui, look: &Look) -> Rect {
         let size = vec2(ui.available_width(), 42.0);
         let row = ui.allocate_exact_size(size, Sense::hover()).0;
         let row = row.shrink2(vec2(SIDE, 0.0)).with_max_y(row.bottom() - 6.0);
@@ -617,20 +624,42 @@ impl Window {
         spoken(ui, row, "start", text.to_owned());
         let text = line(ui, "Start", 14.0, true, color, row.width());
         write(ui.painter(), row.left_center() + vec2(14.0, 0.0), text);
-        if is_here {
-            ring(ui, row, look);
+        row
+    }
+
+    /// Around where the Board is. It goes from one to the next, over those between.
+    fn ring(&mut self, ui: &mut Ui, faces: &[Rect], look: &Look) {
+        let here = self.history.kept.undone;
+        let id = Id::unique("history ring");
+        let at = look::glide(ui.ctx(), id, here as f32).clamp(0.0, faces.len() as f32 - 1.0);
+        let (above, below) = (faces[at.floor() as usize], faces[at.ceil() as usize]);
+        let stroke = Stroke::new(2.5, look.accent);
+        let around = above.lerp_towards(&below, at.fract());
+        ui.painter()
+            .rect_stroke(around, 12, stroke, StrokeKind::Inside);
+        if std::mem::replace(&mut self.history.ring, here) != here {
+            // Clear of a note over the end.
+            let mut seen = faces[here].expand(24.0);
+            seen.max.y += self.changes.height;
+            ui.scroll_to_rect(seen, None);
         }
     }
 
-    fn entry(&self, ui: &mut Ui, i: usize, look: &Look) -> Option<Act> {
+    fn entry(&self, ui: &mut Ui, i: usize, look: &Look) -> (Rect, Option<Act>) {
         let entry = &self.history.kept.entries[i];
         let text = entry.text();
         let here = self.history.kept.undone;
         let is_undone = i < here || entry.off.is_some();
         // Below where the Board is, one can be undone or redone by itself.
         let is_below = i > here;
-        let is_stuck = (is_below || entry.off.is_some()) && !self.history.can_flip(i);
         let is_more = is_below && !is_undone;
+        let glide = |what: &str, on: bool| {
+            let id = Id::unique(("history", what, entry.id));
+            look::glide(ui.ctx(), id, f32::from(u8::from(on)))
+        };
+        let faded = glide("faded", is_undone);
+        let heads = glide("heads", i + 1 < here);
+        let beside = glide("beside", is_more);
         let keys = KEY.x * if is_more { 2.0 } else { 1.0 } + 8.0;
         // The buttons are beside what changed, or beside when, under that.
         let narrow = ui.available_width() < 640.0;
@@ -667,19 +696,18 @@ impl Window {
         let high = size.y + 22.0;
         let row = vec2(ui.available_width(), high + 11.0);
         let whole = ui.allocate_exact_size(row, Sense::hover()).0;
-        if !ui.is_rect_visible(whole) {
-            return None;
-        }
         let corner = whole.min + vec2(SIDE, 0.0);
         let face = Rect::from_min_size(corner, vec2(whole.width() - SIDE * 2.0, high));
+        if !ui.is_rect_visible(whole) {
+            return (face, None);
+        }
+        let is_stuck = (is_below || entry.off.is_some()) && !self.history.can_flip(i);
+        let id = Id::unique(("history", "stuck", entry.id));
+        let stuck = look::glide(ui.ctx(), id, f32::from(u8::from(is_stuck)));
         look::raised(ui.painter(), face, 12.into(), look.plate, look.side);
         if look.appearance == Appearance::Light {
             let edge = Stroke::new(1.0, look.side);
             ui.painter().rect_stroke(face, 12, edge, StrokeKind::Inside);
-        }
-
-        if i == here {
-            ring(ui, face, look);
         }
 
         let words = Rect::from_min_size(face.min + vec2(14.0, 11.0), size);
@@ -690,9 +718,7 @@ impl Window {
         };
         spoken(ui, words, "entry", format!("{state}{text}. {when}"));
         let full = ui.opacity();
-        if is_undone {
-            ui.set_opacity(full * 0.55);
-        }
+        ui.set_opacity(full * egui::lerp(1.0..=0.55, faded));
         write(
             ui.painter(),
             words.left_bottom() - vec2(0.0, under / 2.0),
@@ -726,26 +752,30 @@ impl Window {
                 0.0
             };
             let middle = at.center() + vec2(0.0, down - 1.5);
-            let is_more = what == TO || what == REDO_TO;
-            match is_undone {
-                true => look::redo_icon(ui.painter(), middle, look.ink, is_more),
-                false => look::undo_icon(ui.painter(), middle, look.ink, is_more),
-            }
+            let more = if what == TO { 1.0 } else { heads };
+            look::undo_icon(ui.painter(), middle, look.ink, faded, more);
             key.on_hover_text(about).clicked()
         };
+        // One that's going, or on its way.
+        let plate = |at: Rect, much: f32| {
+            let mut painter = ui.painter().clone();
+            painter.multiply_opacity(much);
+            painter.rect_filled(at, 9, look.side);
+            painter.rect_filled(at.with_max_y(at.bottom() - 3.0), 9, look.board);
+        };
         if is_stuck {
-            let faint = look.quiet.gamma_multiply(0.45);
+            if stuck < 1.0 {
+                plate(first, 1.0 - stuck);
+            }
+            let faint = look
+                .ink
+                .lerp_to_gamma(look.quiet.gamma_multiply(0.45), stuck);
             let middle = first.center() - vec2(0.0, 1.5);
             let what = match is_undone {
-                true => {
-                    look::redo_icon(ui.painter(), middle, faint, false);
-                    "redone"
-                }
-                false => {
-                    look::undo_icon(ui.painter(), middle, faint, false);
-                    "undone"
-                }
+                true => "redone",
+                false => "undone",
             };
+            look::undo_icon(ui.painter(), middle, faint, faded, heads);
             let id = ui.scope_id().with("why");
             let response = ui.interact(first, id, Sense::hover());
             let name = format!("{SINCE}: {text}");
@@ -772,10 +802,17 @@ impl Window {
                 act = Some(Act::Flip(i));
             }
         }
-        if is_more && button(second, TO, "Undo to here: this and everything above it") {
-            act = Some(Act::UndoTo(i));
+        if is_more {
+            if button(second, TO, "Undo to here: this and everything above it") {
+                act = Some(Act::UndoTo(i));
+            }
+        } else if beside > 0.0 {
+            plate(second, beside);
+            let middle = second.center() - vec2(0.0, 1.5);
+            let color = look.ink.gamma_multiply(beside);
+            look::undo_icon(ui.painter(), middle, color, 0.0, 1.0);
         }
-        act
+        (face, act)
     }
 
     /// Clicking a change finds its app on the Board.
@@ -835,12 +872,6 @@ impl Window {
         response.on_hover_text(about);
         clicked.then(|| Act::Show(app.to_owned()))
     }
-}
-
-/// Around where the Board is.
-fn ring(ui: &Ui, at: Rect, look: &Look) {
-    let stroke = Stroke::new(2.5, look.accent);
-    ui.painter().rect_stroke(at, 12, stroke, StrokeKind::Inside);
 }
 
 /// One line of an entry, or two where there's little room.
