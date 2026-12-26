@@ -13,6 +13,7 @@ use themespace::hub::{BoardApp, Pair};
 use super::{
     Act, Look, Window,
     keeper::known,
+    logo,
     look::{self, Sign, line, write, write_middle},
     places::{self, Area},
 };
@@ -241,6 +242,9 @@ pub fn draw_badge(
     wears: Option<&Pair>,
     look: &Look,
 ) {
+    if logo::draw(ui, painter, badge, name) {
+        return;
+    }
     let [ink, fill] = look::face(wears, look.appearance, look);
     painter.rect_filled(badge, badge.width() * 0.3, fill);
     let letter = name

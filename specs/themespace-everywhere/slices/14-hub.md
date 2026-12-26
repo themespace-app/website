@@ -234,7 +234,7 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
   color of its own: the accent for themes and looks, one color for what comes together (grouped,
   joined, added), one for what comes apart (left, split up, taken off), and gray for names. A
   look has one icon, for all of it, and so do lines of the same kind after each other. Then
-  who, with the letter badges from the Board in the theme they wore then, and what happened to
+  who, with the apps' logos from the Board, and what happened to
   them. For a theme that's a picture of the one before, an arrow, and the one after with its name.
   When it was is at the right, on the same line, or under it in a narrow window. Hovering says it in words, and clicking finds
   it on the Board. There are three at most, themes first, and the rest are counted. A look has a
@@ -263,6 +263,17 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - The last 50 are in `$XDG_STATE_HOME/themespace/hub-history.json`, on this computer only. If that's
   damaged it's set aside, as `hub-history.damaged.json`, and the list starts over. `themespace undo`
   never touches it.
+
+## Logos
+
+Every app is shown with its real logo, wherever the hub names it.
+
+- **It's the one the app came with.** The hub looks for the app's entry in the computer's menu,
+  Flatpaks included, and takes its icon from there. So it's also right for apps the hub has never
+  heard of, and nothing is fetched from anywhere.
+- A few terminal programs come without one. The hub has those of bat, tmux, Zellij and Starship.
+- Where there's none, it's the app's first letter, in the colors of the theme it wears. A logo
+  keeps its own colors: the picture of the theme beside it says what's worn.
 
 ## Apps we don't make
 

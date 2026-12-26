@@ -5,6 +5,7 @@ mod apps;
 mod board;
 mod history;
 mod keeper;
+mod logo;
 mod look;
 mod looks;
 mod places;
@@ -460,6 +461,7 @@ impl Window {
                 return;
             }
             Act::Apps => {
+                logo::again(ctx);
                 self.find_apps();
                 self.page = Page::Apps;
                 return;
@@ -801,6 +803,7 @@ impl Window {
             self.library.settled();
         }
         if tab(ui, nth(2.0), Page::Apps, "Apps", self.page) {
+            logo::again(ui.ctx());
             self.find_apps();
             self.page = Page::Apps;
         }
@@ -996,6 +999,9 @@ impl Window {
     fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.hear();
+        let apps = self.shown.apps.iter();
+        let apps = apps.map(|app| (&*app.program, &*app.name));
+        logo::know(&ctx, &self.system, self.hub.program(), apps);
         self.keep_in_step(&ctx);
         for (id, error) in self.keeper.hear() {
             let name = keeper::known(id).map_or(id, |app| app.name);

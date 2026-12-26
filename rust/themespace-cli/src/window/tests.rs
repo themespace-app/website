@@ -60,7 +60,12 @@ impl Desk {
 
     /// With these programs, besides the ones it has.
     fn computer(&self, programs: &[&str]) -> System {
-        computer(self.folder.path(), programs)
+        let mut system = computer(self.folder.path(), programs);
+        // Pictures are better with the logos of the apps here.
+        if std::env::var_os("SHOTS").is_some() {
+            system.data.extend(System::here().unwrap().data);
+        }
+        system
     }
 
     /// Ghostty's settings.

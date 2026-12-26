@@ -9,6 +9,7 @@ mod find;
 mod follow;
 mod history;
 mod jsonc;
+mod logos;
 mod system;
 mod window;
 

@@ -19,6 +19,8 @@ pub struct System {
     pub config: PathBuf,
     /// `~/.local/state`, likewise.
     pub state: PathBuf,
+    /// `~/.local/share`, likewise, and then those every person here shares.
+    pub data: Vec<PathBuf>,
     /// Where programs are.
     pub path: OsString,
 }
@@ -33,7 +35,17 @@ impl System {
         let home = env::home_dir()
             .filter(|home| !home.as_os_str().is_empty())
             .ok_or_else(|| Error("Couldn't find your home folder. Set HOME.".to_owned()))?;
+        let mut data = vec![variable("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"))];
+        let shared = env::var_os("XDG_DATA_DIRS").filter(|dirs| !dirs.is_empty());
+        let shared = shared.unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+        data.extend(env::split_paths(&shared));
+        // Not in the list everywhere.
+        data.extend([
+            home.join(".local/share/flatpak/exports/share"),
+            "/var/lib/flatpak/exports/share".into(),
+        ]);
         Ok(Self {
+            data,
             config: variable("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")),
             state: variable("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state")),
             home,

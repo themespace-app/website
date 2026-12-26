@@ -18,8 +18,10 @@ doc = false
 
 [dependencies]
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 lexopt = "0.3"
+resvg = { version = "0.51", default-features = false, features = ["raster-images"] }
 rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -30,4 +32,3 @@ zip = { version = "8", default-features = false }
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }
-image = { version = "0.25", default-features = false, features = ["png"] }

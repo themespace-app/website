@@ -9,7 +9,7 @@ use themespace::{Appearance, Color, Tab, Theme, hub::Pair, theme_link};
 use themespace_egui::color32;
 
 use super::{
-    Act, Look, Window,
+    Act, Look, Window, logo,
     look::{self, Key, line, write, write_middle},
     waiting::{has, only},
 };
@@ -1054,6 +1054,9 @@ pub fn letter(
     [ink, fill]: [Color32; 2],
 ) {
     let at = Rect::from_center_size(middle, Vec2::splat(size));
+    if logo::draw(ui, painter, at, app) {
+        return;
+    }
     painter.rect_filled(at, size * 0.3, fill);
     let first = app.chars().next().unwrap_or(' ').to_uppercase().to_string();
     let first = line(ui, &first, size * 0.62, true, ink, size);

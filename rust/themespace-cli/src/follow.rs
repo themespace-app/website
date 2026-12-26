@@ -255,6 +255,7 @@ pub mod tests {
             home: folder.join("home"),
             config: folder.join("home/.config"),
             state: folder.join("home/.local/state"),
+            data: vec![folder.join("home/.local/share")],
             path: bin.into(),
         }
     }
