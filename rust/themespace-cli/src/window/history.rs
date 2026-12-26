@@ -26,6 +26,10 @@ const ONE: &str = "Undo this change";
 const TO: &str = "Undo to here";
 const REDO_ONE: &str = "Redo this change";
 const REDO_TO: &str = "Redo to here";
+const NONE_ABOVE: &str = "Nothing above it to undo";
+const NONE_BELOW: &str = "Nothing below it to redo";
+const BELOW: &str = "Redo the one below it first";
+const ALREADY: &str = "It's undone already";
 const SINCE: &str = "Changed again since";
 /// How many changes are shown. The rest are counted.
 const SHOWN: usize = 3;
@@ -652,15 +656,13 @@ impl Window {
         let is_undone = i < here || entry.off.is_some();
         // Below where the Board is, one can be undone or redone by itself.
         let is_below = i > here;
-        let is_more = is_below && !is_undone;
+        let ctx = ui.ctx().clone();
         let glide = |what: &str, on: bool| {
             let id = Id::unique(("history", what, entry.id));
-            look::glide(ui.ctx(), id, f32::from(u8::from(on)))
+            look::glide(&ctx, id, f32::from(u8::from(on)))
         };
         let faded = glide("faded", is_undone);
-        let heads = glide("heads", i + 1 < here);
-        let beside = glide("beside", is_more);
-        let keys = KEY.x * if is_more { 2.0 } else { 1.0 } + 8.0;
+        let keys = KEY.x * 2.0 + 16.0;
         // The buttons are beside what changed, or beside when, under that.
         let narrow = ui.available_width() < 640.0;
         let inside = ui.available_width() - SIDE * 2.0 - 28.0;
@@ -701,9 +703,38 @@ impl Window {
         if !ui.is_rect_visible(whole) {
             return (face, None);
         }
+        // What each button does, or why it can't.
         let is_stuck = (is_below || entry.off.is_some()) && !self.history.can_flip(i);
-        let id = Id::unique(("history", "stuck", entry.id));
-        let stuck = look::glide(ui.ctx(), id, f32::from(u8::from(is_stuck)));
+        let one = match () {
+            () if is_stuck => Err((
+                SINCE,
+                if is_undone {
+                    "Changed again since, so it can't be redone by itself"
+                } else {
+                    "Changed again since, so it can't be undone by itself"
+                },
+            )),
+            () if i + 1 < here => Err((BELOW, BELOW)),
+            () if i < here => Ok((REDO_ONE, REDO_ONE, Act::RedoTo(i))),
+            () if i == here => Ok((ONE, ONE, Act::UndoTo(i))),
+            () if is_undone => Ok((REDO_ONE, REDO_ONE, Act::Flip(i))),
+            () => Ok((ONE, "Undo just this change", Act::Flip(i))),
+        };
+        let to = match () {
+            () if i == here => Err((NONE_ABOVE, NONE_ABOVE)),
+            () if i + 1 == here => Err((NONE_BELOW, NONE_BELOW)),
+            () if is_below && is_undone => Err((ALREADY, ALREADY)),
+            () if is_below => {
+                let about = "Undo to here: this and everything above it";
+                Ok((TO, about, Act::UndoTo(i)))
+            }
+            () if is_stuck => Err((SINCE, SINCE)),
+            () => {
+                let about = "Redo to here: this and everything below it";
+                Ok((REDO_TO, about, Act::RedoTo(i)))
+            }
+        };
+        let [can_one, can_to] = [glide("one", one.is_ok()), glide("to", to.is_ok())];
         look::raised(ui.painter(), face, 12.into(), look.plate, look.side);
         if look.appearance == Appearance::Light {
             let edge = Stroke::new(1.0, look.side);
@@ -730,7 +761,7 @@ impl Window {
         }
         ui.set_opacity(full);
 
-        // Undoing just this one is always the last, so the same ones are in line.
+        // Both are always there, so nothing comes or goes. Just this one is the last.
         let middle = match narrow {
             true => words.bottom() - under / 2.0,
             false => face.center().y,
@@ -743,74 +774,40 @@ impl Window {
             plate: look.board,
             ..*look
         };
-        let button = |at: Rect, what: &str, about: &str| {
-            let name = format!("{what}: {text}");
-            let key = look::key(ui, at, "", &name, Key::Plain, on_plate);
+        let gray = look.quiet.gamma_multiply(0.45);
+        for (at, does, can, more) in [(second, to, can_to, 1.0), (first, one, can_one, 0.0)] {
+            let middle = at.center() - vec2(0.0, 1.5);
+            let (what, about, does) = match does {
+                Ok((what, about, does)) => (what, about, does),
+                Err((what, why)) => {
+                    let mut painter = ui.painter().clone();
+                    painter.multiply_opacity(egui::lerp(0.4..=1.0, can));
+                    painter.rect_filled(at, 9, look.side);
+                    painter.rect_filled(at.with_max_y(at.bottom() - 3.0), 9, look.board);
+                    let color = gray.lerp_to_gamma(look.ink, can);
+                    look::undo_icon(ui.painter(), middle, color, faded, more);
+                    let id = ui.scope_id().with(("why", at.left() as i32));
+                    let response = ui.interact(at, id, Sense::hover());
+                    let name = format!("{what}: {text}");
+                    response.widget_info(|| WidgetInfo::labeled(Role::Button, false, &name));
+                    response.on_hover_text(why);
+                    continue;
+                }
+            };
+            let full = ui.opacity();
+            ui.set_opacity(full * egui::lerp(0.4..=1.0, can));
+            let key = look::key(ui, at, "", &format!("{what}: {text}"), Key::Plain, on_plate);
+            ui.set_opacity(full);
             let down = if key.is_pointer_button_down_on() {
                 2.0
             } else {
                 0.0
             };
-            let middle = at.center() + vec2(0.0, down - 1.5);
-            let more = if what == TO { 1.0 } else { heads };
-            look::undo_icon(ui.painter(), middle, look.ink, faded, more);
-            key.on_hover_text(about).clicked()
-        };
-        // One that's going, or on its way.
-        let plate = |at: Rect, much: f32| {
-            let mut painter = ui.painter().clone();
-            painter.multiply_opacity(much);
-            painter.rect_filled(at, 9, look.side);
-            painter.rect_filled(at.with_max_y(at.bottom() - 3.0), 9, look.board);
-        };
-        if is_stuck {
-            if stuck < 1.0 {
-                plate(first, 1.0 - stuck);
+            let color = gray.lerp_to_gamma(look.ink, can);
+            look::undo_icon(ui.painter(), middle + vec2(0.0, down), color, faded, more);
+            if key.on_hover_text(about).clicked() {
+                act = Some(does);
             }
-            let faint = look
-                .ink
-                .lerp_to_gamma(look.quiet.gamma_multiply(0.45), stuck);
-            let middle = first.center() - vec2(0.0, 1.5);
-            let what = match is_undone {
-                true => "redone",
-                false => "undone",
-            };
-            look::undo_icon(ui.painter(), middle, faint, faded, heads);
-            let id = ui.scope_id().with("why");
-            let response = ui.interact(first, id, Sense::hover());
-            let name = format!("{SINCE}: {text}");
-            response.widget_info(|| WidgetInfo::labeled(Role::Button, false, &name));
-            response.on_hover_text(format!("{SINCE}, so it can't be {what} by itself"));
-        } else if i + 1 < here {
-            if button(first, REDO_TO, "Redo to here: this and everything below it") {
-                act = Some(Act::RedoTo(i));
-            }
-        } else if i < here {
-            if button(first, REDO_ONE, REDO_ONE) {
-                act = Some(Act::RedoTo(i));
-            }
-        } else if i == here {
-            if button(first, ONE, ONE) {
-                act = Some(Act::UndoTo(i));
-            }
-        } else {
-            let (what, about) = match is_undone {
-                true => (REDO_ONE, REDO_ONE),
-                false => (ONE, "Undo just this change"),
-            };
-            if button(first, what, about) {
-                act = Some(Act::Flip(i));
-            }
-        }
-        if is_more {
-            if button(second, TO, "Undo to here: this and everything above it") {
-                act = Some(Act::UndoTo(i));
-            }
-        } else if beside > 0.0 {
-            plate(second, beside);
-            let middle = second.center() - vec2(0.0, 1.5);
-            let color = look.ink.gamma_multiply(beside);
-            look::undo_icon(ui.painter(), middle, color, 0.0, 1.0);
         }
         (face, act)
     }

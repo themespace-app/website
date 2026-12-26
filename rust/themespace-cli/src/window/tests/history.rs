@@ -53,6 +53,8 @@ fn undoing_moves_down_the_list_and_redoing_moves_up() {
     click(&mut h, &format!("Undo this change: {group}"));
     assert_eq!(worn(&mut desk, THREE), old);
     assert!(says(&h, "You are here: Start"));
+    assert!(says(&h, &format!("Nothing below it to redo: {group}")));
+    assert!(says(&h, &format!("Redo the one below it first: {theme}")));
 
     // It's all there after opening it again.
     drop(h);
@@ -125,6 +127,9 @@ fn undoing_one_keeps_what_came_after() {
     let to = |text: &str| format!("Undo to here: {text}");
     // The one it's at has nothing above it to undo too.
     assert!(says(&h, &one(paint)) && !says(&h, &to(paint)));
+    let none = format!("Nothing above it to undo: {paint}");
+    click(&mut h, &none);
+    assert_eq!(h.state().history.undone(), 0, "a gray one does nothing");
     assert!(says(&h, &one(theme)) && says(&h, &to(theme)));
     // The group was given a theme since.
     assert!(says(&h, &format!("Changed again since: {group}")));

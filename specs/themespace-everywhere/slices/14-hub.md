@@ -225,8 +225,9 @@ does these), and the Board's shelf. **Change theme…** in a Board menu opens Th
 - Something new, in the hub or in an app, takes the place of the faded steps above the ring.
 - The buttons are icons, with their names on hover: one arrow for this change, two for to here.
 - **Undo to here** undoes that one and everything above it that isn't undone, so the ring lands
-  below it. **Redo to here**, on a faded step, brings back everything up to it. The step at the
-  ring, and the first faded one, only have one arrow.
+  below it. **Redo to here**, on a faded step, brings back everything up to it.
+- Every step always has both buttons, in the same place. One that can't be used is gray, and
+  hovering says why: at the ring there's nothing above it to undo.
 - **Undo this change**, further down, undoes that one and keeps everything later. It fades where it
   is, the ring stays, and **Redo this change** brings it back. It's only there when no
   step above it, faded or not, changed the same groups or apps. Otherwise it's faint, and hovering says **Changed
