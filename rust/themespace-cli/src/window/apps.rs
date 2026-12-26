@@ -32,6 +32,23 @@ fn short(system: &System, app: &App) -> String {
     }
 }
 
+/// As much of a path as there's room for, from its end: that's what tells it apart.
+fn ending(ui: &Ui, path: &str, room: f32, look: &Look) -> String {
+    let fits = |text: &str| {
+        let whole = line(ui, text, 13.0, false, look.quiet, f32::INFINITY);
+        whole.size().x <= room
+    };
+    let mut shown = path.to_owned();
+    let mut rest = path;
+    while !fits(&shown)
+        && let Some((_, end)) = rest.split_once('/')
+    {
+        rest = end;
+        shown = format!("…/{rest}");
+    }
+    shown
+}
+
 impl Window {
     /// Looks for apps it could add.
     pub(super) fn find_apps(&mut self) {
@@ -96,12 +113,13 @@ impl Window {
     fn to_add(&self, ui: &mut Ui, row: Rect, app: &App, look: &Look) -> Option<Act> {
         on_plate(ui, row, look);
         let file = short(&self.system, app);
-        let about = match app.installs() {
-            true => "Installs one extension",
-            false => &file,
-        };
         let at = key_at(row, row.right() - 14.0, look::key_width(ui, "Add") + 8.0);
-        title(ui, row, [app.name, about], None, at.left() - 14.0, look);
+        let right = at.left() - 14.0;
+        let about = match app.installs() {
+            true => "+ 1 extension".to_owned(),
+            false => ending(ui, &file, right - row.left() - INSET, look),
+        };
+        title(ui, row, [app.name, &about], None, right, look);
         // All of it, for someone who asks.
         let mut whole = format!("Changes its theme in {file}");
         if !app.also.is_empty() {
