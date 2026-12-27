@@ -48,6 +48,18 @@ local function stamp(path)
   return failed == nil and about:ModTime():UnixNano() or 0
 end
 
+-- It only knows the colors that were there when it started, and shows its default for
+-- any other.
+local function knows(scheme)
+  local all = config.ListRuntimeFiles(config.RTColorscheme)
+  for i = 1, #all do
+    if all[i] == scheme then
+      return true
+    end
+  end
+  return false
+end
+
 -- An open one wears a new theme by itself: another one in its settings, or the same one
 -- in other colors.
 local function changed()
@@ -58,7 +70,7 @@ local function changed()
   local scheme = asked:read("*a"):match('"colorscheme"%s*:%s*"([^"]+)"') or "default"
   asked:close()
   local now = scheme .. stamp(config.ConfigDir .. "/colorschemes/" .. scheme .. ".micro")
-  if last ~= nil and now ~= last then
+  if last ~= nil and now ~= last and knows(scheme) then
     config.SetGlobalOption("colorscheme", "default")
     config.SetGlobalOption("colorscheme", scheme)
   end

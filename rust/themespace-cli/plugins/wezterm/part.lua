@@ -25,7 +25,9 @@ local function list(mode)
         local on = theme.id == all.light or theme.id == all.dark
         local label = {}
         for _, name in ipairs(swatches) do
+          -- Both, as the chosen row swaps them.
           label[#label + 1] = { Foreground = { Color = colors[name] } }
+          label[#label + 1] = { Background = { Color = colors[name] } }
           label[#label + 1] = { Text = "██" }
         end
         label[#label + 1] = "ResetAttributes"

@@ -56,7 +56,8 @@ k9s (its plugins only run a program).
   key at all.
 - Obsidian runs no plugin until someone allows it, once for each vault. The hub says so before
   **Add**, and never allows it for them. Until then the theme file does the work.
-- It contacts nobody, and watches no files.
+- It contacts nobody, and takes no file watcher. micro doesn't look at its colors again by itself, so
+  its plugin asks once a second whether they changed.
 - `themespace apply` alone still only writes themes.
 - A plugin that can't start never keeps the app from starting.
 

@@ -196,6 +196,24 @@ fn put(path: &Path, text: Option<&str>) -> Result<(), Error> {
     }
 }
 
+/// Removes the folders that were made for a file and are empty now, up to the one with
+/// ThemeSpace's name.
+fn leave_folders(file: &Path) {
+    let is_ours = |folder: &&Path| {
+        let name = folder.file_name().unwrap_or_default();
+        name.to_string_lossy()
+            .to_lowercase()
+            .starts_with("themespace")
+    };
+    let above: Vec<_> = file.ancestors().skip(1).take(3).collect();
+    if let Some(last) = above.iter().position(is_ours) {
+        for folder in &above[..=last] {
+            // One with something in it stays.
+            let _ = fs::remove_dir(folder);
+        }
+    }
+}
+
 /// Two hub windows never change one app at once.
 fn alone(s: &System, app: &App) -> Result<fs::File, Error> {
     let lock = || {
@@ -394,6 +412,9 @@ fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
         }
         if back != now {
             put(&held.path, back.as_deref())?;
+        }
+        if back.is_none() {
+            leave_folders(&held.path);
         }
     }
     // Someone may have removed the extension already.
@@ -922,12 +943,28 @@ pub mod tests {
             assert!(all(&s.home) != had, "{}", app.id);
             // Every place in a file was filled. Lazygit fills its own, with a dot.
             for (path, text) in all(&s.home) {
-                let text = text.replace("{{.", "").replace("{{ .", "");
+                let text = match app.id {
+                    "lazygit" => text.replace("{{.", "").replace("{{ .", ""),
+                    _ => text,
+                };
                 assert!(!text.contains("{{"), "{}", path.display());
             }
             follow(&s, app, None).unwrap();
             assert_eq!(all(&s.home), had, "{}", app.id);
+            assert!(!has_folder(&s.home), "{}", app.id);
         }
+    }
+
+    /// Whether one of ThemeSpace's is left in an app's settings.
+    fn has_folder(at: &Path) -> bool {
+        let inside = fs::read_dir(at).unwrap().map(|one| one.unwrap().path());
+        inside.filter(|path| path.is_dir()).any(|path| {
+            let name = path.file_name().unwrap().to_string_lossy().to_lowercase();
+            // What the hub keeps for itself, and shares.
+            let is_hubs = path.ends_with(".local/state/themespace")
+                || path.ends_with(".local/share/themespace");
+            !is_hubs && (name.starts_with("themespace") || has_folder(&path))
+        })
     }
 
     #[test]
@@ -1279,7 +1316,7 @@ pub mod tests {
             let says = [app.live.first, app.live.change, app.live.own];
             assert_eq!(["first", "change", "own"].map(shown), says, "{}", app.id);
             // One with another name, as `themespace apply` gives, is no worse.
-            // micro has a gruvbox of its own, and that name is only the new one's later.
+            // An open micro only knows the names that were there when it started.
             let named = if app.id == "micro" {
                 Shows::Fresh
             } else {
