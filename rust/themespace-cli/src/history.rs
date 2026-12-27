@@ -6,6 +6,7 @@ use std::{
     path::{Path, PathBuf},
     process::{self, Stdio},
     thread,
+    time::{Duration, Instant},
 };
 
 use jiff::{SignedDuration, Timestamp};
@@ -45,18 +46,38 @@ impl Record {
     }
 }
 
-pub fn run(Command { run, why }: &Command) -> Result<(), Error> {
+pub fn run(command: &Command) -> Result<(), Error> {
+    run_within(command, None)
+}
+
+/// Ends it if it takes longer than that.
+pub fn run_within(Command { run, why }: &Command, limit: Option<Duration>) -> Result<(), Error> {
     let [program, args @ ..] = &run[..] else {
         return Ok(());
     };
     let failed = |problem: &str| Err(Error(format!("Couldn't {why}: {problem}")));
-    let output = process::Command::new(program)
+    let started = process::Command::new(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
-        .output();
-    match output {
+        .spawn();
+    let mut started = match started {
+        Ok(started) => started,
+        Err(error) => return failed(&error.to_string()),
+    };
+    if let Some(limit) = limit {
+        let since = Instant::now();
+        while matches!(started.try_wait(), Ok(None)) {
+            if since.elapsed() > limit {
+                let _ = started.kill();
+                let _ = started.wait();
+                return failed("it didn't answer");
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+    match started.wait_with_output() {
         Ok(output) if output.status.success() => Ok(()),
         Ok(output) => {
             let problem = String::from_utf8_lossy(&output.stderr);
@@ -125,9 +146,7 @@ pub fn apply(s: &System, app: &App, theme: &Theme, mode: Mode, plan: &Plan) -> R
     let mut done = 0;
     let mut change = || {
         for (i, saved) in record.files.iter().enumerate() {
-            if i + 1 == record.files.len() {
-                thread::sleep(plan.wait);
-            }
+            plan.pause(i);
             write(&saved.path, &saved.after)?;
             done += 1;
         }
@@ -135,10 +154,7 @@ pub fn apply(s: &System, app: &App, theme: &Theme, mode: Mode, plan: &Plan) -> R
         plan.after.iter().try_for_each(run)
     };
     let Err(error) = change() else {
-        // The others say how to show it.
-        if plan.note.is_none() {
-            show_now(s, app, plan.changes.first().map(|change| &*change.path));
-        }
+        show_now(s, app, Some((theme, mode)), plan.first());
         return Ok(());
     };
     for saved in record.files[..done].iter().rev() {
@@ -275,6 +291,9 @@ pub fn undo(s: &System, only: Option<&str>, dry: bool) -> Result<Vec<Undone>, Er
         }
         if !dry {
             remove(path)?;
+            if let Some(app) = APPS.iter().find(|app| app.id == record.app) {
+                show_now(s, app, None, None);
+            }
         }
         results.push(result);
     }

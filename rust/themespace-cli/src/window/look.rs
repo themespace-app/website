@@ -257,6 +257,8 @@ pub enum Key {
     Accent,
     /// Pressed in, or open.
     On,
+    /// There, but with nothing to do now.
+    Faint,
 }
 
 pub fn key_width(ui: &Ui, text: &str) -> f32 {
@@ -268,13 +270,19 @@ pub fn key_width(ui: &Ui, text: &str) -> f32 {
 
 /// A button. `name` says what it does when `text` alone doesn't.
 pub fn key(ui: &Ui, at: Rect, text: &str, name: &str, kind: Key, look: &Look) -> Response {
-    let response = ui.interact(at, ui.scope_id().with(("key", name)), Sense::click());
+    let sense = match kind {
+        Key::Faint => Sense::hover(),
+        _ => Sense::click(),
+    };
+    let response = ui.interact(at, ui.scope_id().with(("key", name)), sense);
     response.widget_info(|| match kind {
+        Key::Faint => WidgetInfo::labeled(Role::Button, false, name),
         Key::On => WidgetInfo::selected(Role::Button, true, true, name),
         _ => WidgetInfo::labeled(Role::Button, true, name),
     });
     let (fill, side, ink) = match kind {
         Key::Plain => (look.plate, look.side, look.ink),
+        Key::Faint => (look.plate, look.plate, look.quiet.gamma_multiply(0.6)),
         Key::Accent => (look.accent, look.accent_side, look.on_accent),
         Key::On => (look.ink, look.ink, look.board),
     };
@@ -288,7 +296,7 @@ pub fn key(ui: &Ui, at: Rect, text: &str, name: &str, kind: Key, look: &Look) ->
     };
     painter.rect_filled(at, 9, side);
     painter.rect_filled(face, 9, fill);
-    if response.hovered() && kind != Key::On {
+    if response.hovered() && !matches!(kind, Key::On | Key::Faint) {
         // On a card, a plain one is as dark as the board, and 0.09 would be the card.
         let more = if kind == Key::Plain { 0.18 } else { 0.09 };
         painter.rect_filled(face, 9, ink.gamma_multiply(more));

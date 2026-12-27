@@ -76,7 +76,14 @@ fn draw_plate(painter: &Painter, plate: Rect, tab: bool, hot: bool, look: &Look)
     look::raised(painter, body(plate), corners, fill, side);
 }
 
-fn draw_app(ui: &Ui, painter: &Painter, cell: Rect, app: &BoardApp, hot: bool, look: &Look) {
+fn draw_app(
+    ui: &Ui,
+    painter: &Painter,
+    cell: Rect,
+    app: &BoardApp,
+    [hot, behind]: [bool; 2],
+    look: &Look,
+) {
     let tile = Rect::from_min_size(cell.min + vec2(4.0, 9.0), vec2(102.0, 74.0));
     look::worn(painter, tile, app.wears.as_ref(), look);
     let badge = Rect::from_min_size(cell.min + vec2(4.0, 91.0), Vec2::splat(26.0));
@@ -93,7 +100,10 @@ fn draw_app(ui: &Ui, painter: &Painter, cell: Rect, app: &BoardApp, hot: bool, l
     let whole = words.all(|word| !line(ui, word, 13.0, true, ink, room).elided);
     if !name.elided || !whole {
         write(painter, left - vec2(0.0, 7.0), name);
-        let pair = look::pair_name(app.wears.as_ref());
+        let pair = match behind {
+            true => "Restart to see".to_owned(),
+            false => look::pair_name(app.wears.as_ref()),
+        };
         write(
             painter,
             left + vec2(0.0, 8.0),
@@ -480,7 +490,8 @@ impl Window {
             } else {
                 painter.clone()
             };
-            draw_app(ui, &painter, cell, app, hot, look);
+            let behind = self.keeper.is_behind(&app.program);
+            draw_app(ui, &painter, cell, app, [hot, behind], look);
             if self.keeper.problems.contains_key(&*app.program) {
                 look::flag(ui, &painter, cell.min + vec2(103.0, 12.0), look);
             }
@@ -733,7 +744,13 @@ impl Window {
             }
             ui.separator();
         }
-        if self.starter(&app.program).is_some() {
+        if self.keeper.is_behind(&app.program) {
+            ui.label(RichText::new("It's open in an older theme.").small());
+            if pick(ui, look, Sign::Again, &format!("Restart {}", app.name)) {
+                act = Some(Act::Restart(program()));
+            }
+            ui.separator();
+        } else if self.starter(&app.program).is_some() {
             if pick(ui, look, Sign::Start, &format!("Open {}", app.name)) {
                 act = Some(Act::Open(program()));
             }
@@ -837,7 +854,7 @@ impl Window {
         }
         let across = places::across(apps.len(), columns);
         for (i, app) in apps.into_iter().enumerate() {
-            draw_app(ui, &painter, cell(plate, across, i), app, false, look);
+            draw_app(ui, &painter, cell(plate, across, i), app, [false; 2], look);
         }
     }
 

@@ -7,6 +7,7 @@ use std::{
     env, fs, io,
     path::{Path, PathBuf},
     process::{self, Stdio},
+    thread,
     time::Duration,
 };
 
@@ -16,7 +17,7 @@ use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     files::{self, File, Json, map, mode_name},
-    jsonc,
+    jsonc, running,
     system::{System, read, variable},
 };
 
@@ -35,6 +36,22 @@ pub struct Command {
 
 /// The one the hub gives an app, in place of any theme's own name.
 pub const HUB: &str = "ThemeSpace hub";
+
+impl Plan {
+    /// The first file, which is the theme if it has one of its own.
+    pub fn first(&self) -> Option<&Path> {
+        self.changes.first().map(|change| &*change.path)
+    }
+
+    /// Waits before the last change, if there's a reason to. Whether it did.
+    pub fn pause(&self, change: usize) -> bool {
+        let is_time = change + 1 == self.changes.len();
+        if is_time {
+            thread::sleep(self.wait);
+        }
+        is_time && !self.wait.is_zero()
+    }
+}
 
 impl Command {
     pub fn again(&self) -> Self {
@@ -55,8 +72,6 @@ pub struct Plan {
     /// Run after the files are in place, and what undoing needs instead.
     pub after: Vec<Command>,
     pub undo: Vec<Command>,
-    /// What the person still has to do, if anything.
-    pub note: Option<String>,
 }
 
 pub struct App {
@@ -71,11 +86,87 @@ pub struct App {
     pub file: fn(&System) -> PathBuf,
     /// What else the hub should say it does there.
     pub also: &'static str,
+    pub live: Live,
     /// The folder is a temporary one, for the package.
     pub plan: fn(&System, &Theme, Mode, &Path) -> Result<Plan, Error>,
 }
 
+/// When a change shows in one that's open.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Shows {
+    AtOnce,
+    /// When someone goes back to its window.
+    OnReturn,
+    /// In new windows, or the next time it runs.
+    Fresh,
+    /// Once it was closed and opened again.
+    Restart,
+}
+
+/// How a change gets there.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum How {
+    /// It watches its files.
+    Watches,
+    /// So it does, but it misses new ones without help. See `Plan::wait` and
+    /// `follow::show_now`.
+    Slowly,
+    /// The hub tells each open one. See `reload`.
+    Told,
+    /// The hub sends the colors to its windows. See `running::paint`.
+    Painted,
+    /// It reads them each time it runs, which is often.
+    EachRun,
+    Never,
+}
+
+/// What an open one does with a theme. Every app has to say, and
+/// `data/behavior.json` has what was measured in the real one.
+pub struct Live {
+    pub how: How,
+    /// With its first theme, with every later one, and with its own colors back.
+    pub first: Shows,
+    pub change: Shows,
+    pub own: Shows,
+}
+
+impl Live {
+    const fn new(how: How, first: Shows, change: Shows, own: Shows) -> Self {
+        Self {
+            how,
+            first,
+            change,
+            own,
+        }
+    }
+
+    /// What someone should know of it, if there's anything.
+    pub fn says(&self) -> Option<&'static str> {
+        match (self.how, self.first, self.change) {
+            (How::EachRun, ..) => Some("Shows the next time it runs."),
+            (_, _, Shows::Restart) => Some("Shows once it's restarted."),
+            (_, _, Shows::Fresh) => Some("Shows in new windows."),
+            (_, _, Shows::OnReturn) => Some("Shows when you go back to its window."),
+            (_, Shows::Restart, _) => Some("Its first theme shows once it's restarted."),
+            _ if self.own == Shows::Fresh => {
+                Some("Its own colors come back in new windows, later.")
+            }
+            _ => None,
+        }
+    }
+
+    pub fn needs_restart(&self) -> bool {
+        [self.first, self.change].contains(&Shows::Restart)
+    }
+}
+
 impl App {
+    /// What else the hub should say of it.
+    pub fn notes(&self) -> impl Iterator<Item = &'static str> {
+        let also = Some(self.also).filter(|also| !also.is_empty());
+        self.live.says().into_iter().chain(also)
+    }
+
     /// Whether it needs something installed.
     pub fn installs(&self) -> bool {
         self.also == EXTENSION
@@ -84,6 +175,8 @@ impl App {
 
 const EXTENSION: &str = "Installs one extension, called ThemeSpace hub.";
 const DARK_ONLY: &str = "It can't tell light from dark, so it always wears the dark one.";
+
+use Shows::{AtOnce, Fresh, OnReturn, Restart};
 
 pub static APPS: [App; 25] = [
     App {
@@ -94,6 +187,7 @@ pub static APPS: [App; 25] = [
         icons: &["com.mitchellh.ghostty"],
         file: ghostty_file,
         also: "",
+        live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
         plan: ghostty,
     },
     App {
@@ -104,6 +198,7 @@ pub static APPS: [App; 25] = [
         icons: &["vscode", "com.visualstudio.code"],
         file: |s| VS_CODE.file(s),
         also: EXTENSION,
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         plan: |s, theme, mode, temporary| VS_CODE.plan(s, theme, mode, temporary),
     },
     App {
@@ -118,6 +213,7 @@ pub static APPS: [App; 25] = [
         icons: &["dev.zed.Zed", "zed"],
         file: |s| s.config.join("zed/settings.json"),
         also: "",
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         plan: zed,
     },
     App {
@@ -127,7 +223,8 @@ pub static APPS: [App; 25] = [
         starts: &[],
         icons: &[],
         file: |s| bat_files(s).1,
-        also: "Shows from the next time it runs.",
+        also: "",
+        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
         plan: bat,
     },
     App {
@@ -138,6 +235,7 @@ pub static APPS: [App; 25] = [
         icons: &[],
         file: tmux_file,
         also: DARK_ONLY,
+        live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
         plan: tmux,
     },
     App {
@@ -152,6 +250,7 @@ pub static APPS: [App; 25] = [
         ],
         file: |s| CURSOR.file(s),
         also: EXTENSION,
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         plan: |s, theme, mode, temporary| CURSOR.plan(s, theme, mode, temporary),
     },
     App {
@@ -162,6 +261,7 @@ pub static APPS: [App; 25] = [
         icons: &["vscodium", "com.vscodium.codium"],
         file: |s| VSCODIUM.file(s),
         also: EXTENSION,
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         plan: |s, theme, mode, temporary| VSCODIUM.plan(s, theme, mode, temporary),
     },
     App {
@@ -171,7 +271,8 @@ pub static APPS: [App; 25] = [
         starts: &["kitty"],
         icons: &["kitty"],
         file: |s| s.config.join("kitty/dark-theme.auto.conf"),
-        also: "Its first theme, and later its own colors, show when it next starts.",
+        also: "",
+        live: Live::new(How::Painted, AtOnce, AtOnce, Fresh),
         plan: terminals::kitty,
     },
     App {
@@ -182,6 +283,7 @@ pub static APPS: [App; 25] = [
         icons: &["Alacritty"],
         file: terminals::alacritty_file,
         also: DARK_ONLY,
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         plan: terminals::alacritty,
     },
     App {
@@ -191,7 +293,8 @@ pub static APPS: [App; 25] = [
         starts: &["foot"],
         icons: &["foot"],
         file: |s| s.config.join("foot/foot.ini"),
-        also: "It doesn't follow the computer's light and dark by itself. New windows show the theme.",
+        also: "It doesn't follow the computer's light and dark by itself.",
+        live: Live::new(How::Painted, AtOnce, AtOnce, Fresh),
         plan: terminals::foot,
     },
     App {
@@ -202,6 +305,7 @@ pub static APPS: [App; 25] = [
         icons: &["org.wezfurlong.wezterm"],
         file: terminals::wezterm_file,
         also: "",
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         plan: terminals::wezterm,
     },
     App {
@@ -212,6 +316,7 @@ pub static APPS: [App; 25] = [
         icons: &[],
         file: |s| s.config.join("zellij/config.kdl"),
         also: "",
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         plan: terminals::zellij,
     },
     App {
@@ -222,6 +327,7 @@ pub static APPS: [App; 25] = [
         icons: &[],
         file: tools::starship_file,
         also: DARK_ONLY,
+        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
         plan: tools::starship,
     },
     App {
@@ -231,7 +337,8 @@ pub static APPS: [App; 25] = [
         starts: &[],
         icons: &["nvim"],
         file: tools::neovim_file,
-        also: "Shows from the next time it runs.",
+        also: "",
+        live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
         plan: tools::neovim,
     },
     App {
@@ -242,6 +349,7 @@ pub static APPS: [App; 25] = [
         icons: &["helix"],
         file: |s| s.config.join("helix/config.toml"),
         also: DARK_ONLY,
+        live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
         plan: tools::helix,
     },
     App {
@@ -252,6 +360,7 @@ pub static APPS: [App; 25] = [
         icons: &["btop"],
         file: |s| s.config.join("btop/btop.conf"),
         also: DARK_ONLY,
+        live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
         plan: tools::btop,
     },
     App {
@@ -261,7 +370,8 @@ pub static APPS: [App; 25] = [
         starts: &[],
         icons: &[],
         file: |s| s.config.join("lazygit/config.yml"),
-        also: "Shows from the next time it runs.",
+        also: "",
+        live: Live::new(How::Watches, OnReturn, OnReturn, OnReturn),
         plan: tools::lazygit,
     },
     App {
@@ -272,6 +382,7 @@ pub static APPS: [App; 25] = [
         icons: &["rofi"],
         file: |s| s.config.join("rofi/config.rasi"),
         also: DARK_ONLY,
+        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
         plan: tools::rofi,
     },
     App {
@@ -282,6 +393,7 @@ pub static APPS: [App; 25] = [
         icons: &["dev.warp.Warp"],
         file: desktop::warp_file,
         also: "",
+        live: Live::new(How::Slowly, AtOnce, AtOnce, AtOnce),
         plan: desktop::warp,
     },
     App {
@@ -292,6 +404,7 @@ pub static APPS: [App; 25] = [
         icons: &["utilities-terminal", "org.kde.konsole"],
         file: desktop::konsole_file,
         also: DARK_ONLY,
+        live: Live::new(How::Painted, AtOnce, AtOnce, Fresh),
         plan: desktop::konsole,
     },
     App {
@@ -302,6 +415,7 @@ pub static APPS: [App; 25] = [
         icons: &["sublime-text"],
         file: desktop::sublime_file,
         also: "",
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         plan: desktop::sublime,
     },
     App {
@@ -312,6 +426,7 @@ pub static APPS: [App; 25] = [
         icons: &["obsidian", "md.obsidian.Obsidian"],
         file: desktop::obsidian_file,
         also: "In every vault.",
+        live: Live::new(How::Slowly, AtOnce, AtOnce, AtOnce),
         plan: desktop::obsidian,
     },
     App {
@@ -321,7 +436,8 @@ pub static APPS: [App; 25] = [
         starts: &["vesktop"],
         icons: &["vesktop", "dev.vencord.Vesktop"],
         file: desktop::vesktop_file,
-        also: "Close it before its first theme, which shows when it next starts.",
+        also: "",
+        live: Live::new(How::Watches, Restart, AtOnce, AtOnce),
         plan: desktop::vesktop,
     },
     App {
@@ -331,7 +447,8 @@ pub static APPS: [App; 25] = [
         starts: &["smartgit"],
         icons: &["smartgit"],
         file: desktop::smartgit_file,
-        also: "Shows from the next time it starts.",
+        also: "",
+        live: Live::new(How::Never, Restart, Restart, Restart),
         plan: desktop::smartgit,
     },
     App {
@@ -342,6 +459,7 @@ pub static APPS: [App; 25] = [
         icons: &["gitcomet"],
         file: desktop::gitcomet_file,
         also: DARK_ONLY,
+        live: Live::new(How::Never, Restart, Restart, Restart),
         plan: desktop::gitcomet,
     },
 ];
@@ -452,7 +570,6 @@ fn ghostty(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Erro
     });
     Ok(Plan {
         changes,
-        note: Some("Reload it with Ctrl+Shift+, (or Cmd+Shift+, on macOS).".to_owned()),
         ..Plan::default()
     })
 }
@@ -776,10 +893,6 @@ fn tmux(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> 
         &format!("source-file \"{shown}\" # ThemeSpace"),
     );
     Ok(Plan {
-        note: Some(format!(
-            "Reload it with: tmux source-file {}",
-            path.display()
-        )),
         changes: vec![
             Change {
                 path: themed,
@@ -835,19 +948,22 @@ fn file_name(name: &str) -> String {
 /// How to make one that's open show it now, if it can be told to.
 pub fn reload(s: &System, app: &App, theme: Option<&Path>) -> Vec<Command> {
     let runs = match (app.id, theme) {
-        ("ghostty", _) => ghosttys(s),
+        ("ghostty", _) => ghosttys(s, app),
         ("tmux", theme) => {
             let words = match theme {
                 Some(theme) => vec!["source-file".into(), theme.to_owned()],
                 None => tmux_own(s),
             };
             let run = |tmux| std::iter::once(tmux).chain(words).collect();
-            s.which("tmux").map(run).into_iter().collect()
+            let is_open = !running::of(s, app).is_empty();
+            let tmux = s.which("tmux").filter(|_| is_open);
+            tmux.map(run).into_iter().collect()
         }
         // Each reads its settings again when it's sent this.
-        ("kitty", _) => signal(s, "kitty", 10),
-        ("btop", _) => signal(s, "btop", 12),
-        ("helix", _) => signal(s, "hx", 10),
+        ("kitty", _) => signal(s, app, 10),
+        ("btop", _) => signal(s, app, 12),
+        ("helix", _) => signal(s, app, 10),
+        ("neovim", theme) => neovims(s, app, theme),
         _ => Vec::new(),
     };
     let command = |run| Command {
@@ -857,37 +973,46 @@ pub fn reload(s: &System, app: &App, theme: Option<&Path>) -> Vec<Command> {
     runs.into_iter().map(command).collect()
 }
 
-/// A person's open ones, each with what the computer says of it.
-fn open(name: &str) -> Vec<(String, String)> {
-    let line = |status: &str, key: &str| {
-        let line = status.lines().find_map(|line| line.strip_prefix(key));
-        line.map(|line| line.trim().to_owned())
-    };
-    let own = fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let processes = fs::read_dir("/proc").into_iter().flatten().flatten();
-    let found = processes.filter_map(|process| {
-        let id = process.file_name().into_string().ok()?;
-        let status = fs::read_to_string(process.path().join("status")).ok()?;
-        let is_it = line(&status, "Name:")? == name && line(&status, "Uid:") == line(&own, "Uid:");
-        is_it.then_some((id, status))
-    });
-    found.collect()
-}
-
-/// Sends a signal to a person's open ones, but only to those that listen for it: it
-/// would end any other.
-fn signal(s: &System, name: &str, number: u32) -> Vec<Vec<PathBuf>> {
+/// Sends a signal to the open ones, but only to those that listen for it: it would
+/// end any other.
+fn signal(s: &System, app: &App, number: u32) -> Vec<Vec<PathBuf>> {
     let Some(kill) = s.which("kill") else {
         return Vec::new();
     };
-    let listens = |status: &str| {
-        let caught = status.lines().find_map(|line| line.strip_prefix("SigCgt:"));
-        let caught = caught.and_then(|caught| u64::from_str_radix(caught.trim(), 16).ok());
-        caught.is_some_and(|caught| caught & (1 << (number - 1)) != 0)
+    let all = running::of(s, app).into_iter();
+    let all = all.filter(|one| one.listens(number));
+    let send = |one: running::Process| {
+        vec![
+            kill.clone(),
+            format!("-{number}").into(),
+            one.id.to_string().into(),
+        ]
     };
-    let all = open(name).into_iter().filter(|(_, status)| listens(status));
-    let send = |(id, _): (String, _)| vec![kill.clone(), format!("-{number}").into(), id.into()];
     all.map(send).collect()
+}
+
+/// Asks each open Neovim for a colorscheme, over the socket it opens for that. It does
+/// so between two keys, so text and half a command stay as they are.
+fn neovims(s: &System, app: &App, theme: Option<&Path>) -> Vec<Vec<PathBuf>> {
+    let Some(nvim) = s.which("nvim") else {
+        return Vec::new();
+    };
+    let name = theme.and_then(|theme| theme.file_stem()?.to_str());
+    let line = match name {
+        Some(name) => format!("colorscheme {name}"),
+        None => tools::neovim_own(s),
+    };
+    let line = format!("execute('{}')", line.replace('\'', "''"));
+    let ask = |one: running::Process| {
+        let folder = one.variable("XDG_RUNTIME_DIR")?;
+        let socket = folder.join(format!("nvim.{}.0", one.id));
+        let words = ["--remote-expr".into(), line.clone().into()];
+        let start = [nvim.clone(), "--server".into(), socket.clone()];
+        socket
+            .exists()
+            .then(|| start.into_iter().chain(words).collect())
+    };
+    running::of(s, app).into_iter().filter_map(ask).collect()
 }
 
 /// An open tmux keeps what a theme set, so this unsets it all and reads the
@@ -910,8 +1035,9 @@ fn tmux_own(s: &System) -> Vec<PathBuf> {
 
 /// Asks each open Ghostty, as one started from a terminal hasn't its name on the
 /// bus. Never a signal: a Ghostty from before it had one would end.
-fn ghosttys(s: &System) -> Vec<Vec<PathBuf>> {
-    let Some(busctl) = s.which("busctl") else {
+fn ghosttys(s: &System, app: &App) -> Vec<Vec<PathBuf>> {
+    let open: Vec<_> = running::of(s, app).iter().map(|one| one.id).collect();
+    let Some(busctl) = s.which("busctl").filter(|_| !open.is_empty()) else {
         return Vec::new();
     };
     let list = std::process::Command::new(&busctl)
@@ -919,9 +1045,9 @@ fn ghosttys(s: &System) -> Vec<Vec<PathBuf>> {
         .output();
     let list = list.map(|list| list.stdout).unwrap_or_default();
     let list: Vec<serde_json::Value> = serde_json::from_slice(&list).unwrap_or_default();
-    let is_ghostty = |one: &&serde_json::Value| {
-        let process = one["process"].as_str();
-        process.is_some_and(|process| process.contains("ghostty"))
+    let is_ours = |one: &&serde_json::Value| {
+        let id = one["pid"].as_u64();
+        id.is_some_and(|id| open.iter().any(|open| u64::from(*open) == id))
     };
     let ask = |name: &str| {
         let words = [
@@ -941,7 +1067,7 @@ fn ghosttys(s: &System) -> Vec<Vec<PathBuf>> {
         let words = words.iter().map(PathBuf::from);
         std::iter::once(busctl.clone()).chain(words).collect()
     };
-    let names = list.iter().filter(is_ghostty);
+    let names = list.iter().filter(is_ours);
     names
         .filter_map(|one| one["name"].as_str())
         .map(ask)

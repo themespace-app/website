@@ -1,7 +1,10 @@
 use std::fs;
 
 use eframe::egui::{Event, Modifiers, PointerButton};
-use egui_kittest::{Harness, kittest::Queryable as _};
+use egui_kittest::{
+    Harness,
+    kittest::{NodeT as _, Queryable as _},
+};
 use themespace::Theme;
 
 use super::*;
@@ -11,7 +14,7 @@ mod everything;
 mod history;
 mod looks;
 mod menu;
-use crate::follow::tests::computer;
+use crate::follow::tests::{computer, opens};
 use looks::group;
 
 const MINE: &str = "font-size = 12\n";
@@ -810,6 +813,63 @@ fn one_that_cannot_be_changed_says_why_and_can_be_tried_again() {
             .contains("ThemeSpace hub")
     );
     assert!(h.state().keeper.problems.is_empty());
+}
+
+/// With `SHOTS`, also pictures.
+#[test]
+fn one_that_shows_nothing_until_a_restart_says_so_and_can_be_restarted() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let system = desk.computer(&["gitcomet"]);
+    let session = system.state.join("gitcomet/session.json");
+    fs::create_dir_all(session.parent().unwrap()).unwrap();
+    fs::write(&session, r#"{"version":6}"#).unwrap();
+    let save = |h: &mut Harness<'static, Window>, name: &str| {
+        if let Some(out) = std::env::var_os("SHOTS") {
+            let picture = h.render().unwrap();
+            picture.save(PathBuf::from(out).join(name)).unwrap();
+        }
+    };
+    let mut h = desk.open(1100.0);
+    click(&mut h, "Apps");
+    click(&mut h, "Add GitComet");
+    settled(&mut h);
+    click(&mut h, "Details on GitComet");
+    let is_faint = |h: &Harness<'_, Window>| {
+        let button = h.get_by_label("Restart: GitComet");
+        button.accesskit_node().is_disabled()
+    };
+    assert!(is_faint(&h) && says(&h, "Shows once it's restarted."));
+    save(&mut h, "restart-faint.png");
+
+    let open = opens(&system, 7, "gitcomet");
+    let program = "gitcomet".to_owned();
+    let nord = Theme::all().iter().find(|t| t.id == "nord").unwrap();
+    let act = Act::PutOn {
+        id: program,
+        theme: Box::new(nord.clone()),
+        mode: None,
+    };
+    let ctx = h.ctx.clone();
+    h.state_mut().act(&ctx, act);
+    h.run();
+    click(&mut h, "Accept the change to GitComet");
+    settled(&mut h);
+    assert!(says(&h, "Nord. Not showing yet") && !is_faint(&h));
+    save(&mut h, "restart.png");
+
+    click(&mut h, "Board");
+    click(&mut h, "GitComet, on its own");
+    assert!(says(&h, "It's open in an older theme.") && !says(&h, "Open GitComet"));
+    save(&mut h, "restart-menu.png");
+    let kill = desk.folder.path().join("bin/kill");
+    fs::write(&kill, format!("#!/bin/sh\nrm -r '{}'\n", open.display())).unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    fs::set_permissions(&kill, mode).unwrap();
+    click(&mut h, "Restart GitComet");
+    settled(&mut h);
+    assert!(!open.exists() && h.state().keeper.problems.is_empty());
+    click(&mut h, "GitComet, on its own");
+    assert!(says(&h, "Open GitComet") && !says(&h, "Restart GitComet"));
 }
 
 /// `SHOTS=<folder> cargo test -p themespace-cli pictures -- --ignored`

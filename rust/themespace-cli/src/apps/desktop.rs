@@ -10,12 +10,13 @@ use themespace::{Appearance, Error, Mode, Theme, slugify};
 use toml_edit::{InlineTable, Item, Table, value};
 
 use super::{
-    Change, Plan, darkest, file_name, lacks, open, single,
+    App, Change, Plan, darkest, file_name, lacks, single,
     terminals::{ended, toml},
 };
 use crate::{
     files::{Json, mode_name},
     jsonc,
+    running::{called, of},
     system::{System, read, write},
     templates,
 };
@@ -44,7 +45,7 @@ fn folder_of(s: &System, name: &str, flatpak: &str) -> PathBuf {
     }
 }
 
-fn vesktop_folder(s: &System) -> PathBuf {
+pub fn vesktop_folder(s: &System) -> PathBuf {
     folder_of(s, "vesktop", "dev.vencord.Vesktop")
 }
 
@@ -123,6 +124,30 @@ pub fn obsidian(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan,
         changes,
         ..Plan::default()
     })
+}
+
+/// An open one doesn't see that a theme was added, only that one changed. So it's
+/// written again, once the settings ask for it.
+pub fn obsidian_again(s: &System, app: &App) -> Result<(), Error> {
+    if of(s, app).is_empty() {
+        return Ok(());
+    }
+    thread::sleep(Duration::from_secs(1));
+    for vault in vaults(s) {
+        let settings = read(&vault.join("appearance.json"))?.unwrap_or_default();
+        let settings: serde_json::Value = serde_json::from_str(&settings).unwrap_or_default();
+        let Some(name) = settings["cssTheme"]
+            .as_str()
+            .filter(|name| !name.is_empty())
+        else {
+            continue;
+        };
+        let path = vault.join("themes").join(name).join("theme.css");
+        if let Some(text) = read(&path)? {
+            write(&path, &text)?;
+        }
+    }
+    Ok(())
 }
 
 fn sublime_folder(s: &System) -> PathBuf {
@@ -313,7 +338,7 @@ pub fn warp(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
 }
 
 fn warp_open(s: &System) -> bool {
-    s.which("warp-terminal").is_some() && !open("warp").is_empty()
+    !called(s, "warp").is_empty()
 }
 
 /// An open Warp reads the colors again only when its settings change, so they do

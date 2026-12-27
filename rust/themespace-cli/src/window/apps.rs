@@ -122,8 +122,8 @@ impl Window {
         title(ui, row, [app.name, &about], None, right, look);
         // All of it, for someone who asks.
         let mut whole = format!("Changes its theme in {file}");
-        if !app.also.is_empty() {
-            whole = format!("{whole}. {}", app.also);
+        for note in app.notes() {
+            whole = format!("{}. {note}", whole.trim_end_matches('.'));
         }
         spoken(ui, row.with_max_x(at.left()), "about", whole.clone()).on_hover_text(whole);
         let name = format!("Add {}", app.name);
@@ -203,6 +203,9 @@ impl Window {
             "Changing its settings…".to_owned()
         } else if problem {
             "Couldn't be changed".to_owned()
+        } else if self.keeper.is_behind(id) {
+            let wears = look::pair_name(app.wears.as_ref());
+            format!("{wears}. Not showing yet")
         } else {
             let wears = look::pair_name(app.wears.as_ref());
             match group {
@@ -244,6 +247,14 @@ impl Window {
             choices.push(("Change theme…", Key::Plain, Act::SetFor(item)));
         }
         choices.push(("Show on Board", Key::Plain, Act::Show(id())));
+        // Always there, so nothing moves when it's needed.
+        if known(&app.program).is_some_and(|app| app.live.needs_restart()) {
+            let kind = match self.keeper.is_behind(&app.program) {
+                true => Key::Accent,
+                false => Key::Faint,
+            };
+            choices.push(("Restart", kind, Act::Restart(id())));
+        }
         if app.by_hub {
             if app.wears.is_some() {
                 choices.push(("Use its own theme", Key::Plain, Act::Own(id())));
@@ -287,9 +298,7 @@ impl Window {
             (Some(_), _) => format!("It still has the theme it had in {file}"),
             (None, _) => format!("Nothing is changed yet. A theme goes in {file}"),
         });
-        if !known.also.is_empty() {
-            lines.push(known.also.to_owned());
-        }
+        lines.extend(known.notes().map(str::to_owned));
         lines
     }
 }

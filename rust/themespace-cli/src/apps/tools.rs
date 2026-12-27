@@ -194,6 +194,18 @@ pub fn neovim(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, E
     })
 }
 
+/// What gives an open one a person's own colors back: their line, or none.
+pub fn neovim_own(s: &System) -> String {
+    let path = neovim_file(s);
+    let text = read(&path).ok().flatten().unwrap_or_default();
+    let line = text.lines().rfind(|line| is_scheme(line));
+    match line {
+        Some(line) if path.extension().is_some_and(|e| e == "lua") => format!("lua {line}"),
+        Some(line) => line.to_owned(),
+        None => "colorscheme default".to_owned(),
+    }
+}
+
 /// A line that only sets a colorscheme. Most also set the background, after which
 /// Neovim no longer asks the terminal.
 fn is_scheme(line: &str) -> bool {

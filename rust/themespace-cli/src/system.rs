@@ -23,6 +23,10 @@ pub struct System {
     pub data: Vec<PathBuf>,
     /// Where programs are.
     pub path: OsString,
+    /// What tells which programs are open, `/proc`.
+    pub proc: PathBuf,
+    /// The terminals of open windows, `/dev/pts`.
+    pub terminals: PathBuf,
 }
 
 /// A variable that's set to something.
@@ -50,6 +54,8 @@ impl System {
             state: variable("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state")),
             home,
             path: env::var_os("PATH").unwrap_or_default(),
+            proc: "/proc".into(),
+            terminals: "/dev/pts".into(),
         })
     }
 

@@ -307,21 +307,21 @@ These apps know nothing of the hub, so the hub changes their settings for them, 
 | bat | Three lines, and theme files. `bat cache --build` runs | The next time it runs |
 | tmux | One line, and a theme file | At once in a running tmux. Its own look comes back by unsetting what the theme set and reading its settings again |
 | Cursor, VSCodium | The same as VS Code | The same |
-| kitty | Three files it reads by itself, for dark, light and neither. Never `kitty.conf` | At once, except the first theme and going back to its own colors, which wait until it next starts. It needs 0.38 |
+| kitty | Three files it reads by itself, for dark, light and neither. Never `kitty.conf` | At once, by signal. The first is painted. It needs 0.38 |
 | Alacritty | The colors in its settings, as those hide any from another file | At once |
-| foot | The colors in its settings, for light and dark | In new windows |
+| foot | The colors in its settings, for light and dark | At once, painted |
 | WezTerm | One line before its settings end, and a file with the colors | At once. Settings that don't end with `return` and a name are left alone |
 | Zellij | `theme_dark` and `theme_light`, and theme files. Before 0.45, `theme` | At once |
 | Starship | One palette that gives the 16 color names the theme's colors, so any prompt wears it | With the next prompt |
-| Neovim | One line in place of the colorscheme it had, and a colorscheme for light and dark | The next time it runs. After that it follows the terminal's light and dark |
+| Neovim | One line in place of the colorscheme it had, and a colorscheme for light and dark | At once: each open one is asked through its own socket, which leaves text and half-typed commands alone. It follows the terminal's light and dark |
 | Helix | `theme` in its settings, and a theme file | At once, by the signal it reads its settings again for |
 | btop | `color_theme`, and a theme file | At once, by signal |
-| Lazygit | The colors under `gui`, for light and dark | The next time it runs |
+| Lazygit | The colors under `gui`, for light and dark | When someone goes back to its window |
 | Rofi | One line at the end, and a theme file | The next time it opens |
 | Warp | Its theme in `settings.toml`, and theme files | At once, after about six seconds. An open Warp only knows a file it has seen for a while, so the hub writes the files first and waits, then turns following the computer off and on so the colors are read again |
-| Konsole | The colors of the profile it starts with, or a profile of the hub's | In new windows |
+| Konsole | The colors of the profile it starts with, or a profile of the hub's | At once, painted |
 | Sublime Text | The three color scheme settings, and scheme files | At once |
-| Obsidian | `cssTheme` in every vault, and a theme in each | At once. Obsidian's own light or dark setting picks which |
+| Obsidian | `cssTheme` in every vault, and a theme in each | At once. An open one doesn't see a new theme, only a changed one, so its file is written again after the setting. Obsidian's own light or dark setting picks which |
 | Vesktop | `enabledThemes`, and theme files, in Flatpak's folder if that's the only one | A changed theme at once. The first when it next starts, and it should be closed then: an open one writes its settings over the hub's |
 | SmartGit | `light-patch.theme` and `dark-patch.theme` of the newest version | When it next starts. SmartGit's own setting picks which |
 | GitComet | `theme_mode` in its session, and one theme file | When it next starts |
@@ -341,6 +341,51 @@ Konsole and GitComet can't tell light from dark, so they wear the pair's dark on
 - An app goes in the table once it has been seen wearing a theme for real: light, dark, a second
   theme while it's open, and its own settings back, byte for byte. A test checks the files too.
   Vesktop has only been seen as far as Discord's sign-in page, in the dark, and not from Flatpak.
+
+### How a change shows
+
+Every app says how a theme gets to one that's already open. It's part of adding an app: without
+it the program doesn't compile, and a test fails if nobody has measured it.
+
+- **When it shows**, for three moments: its first theme, a later one, and its own colors back.
+  - *At once*, in what's open.
+  - *On return*, when someone goes back to its window.
+  - *Fresh*, in new windows, or the next time it runs.
+  - *Restart*, when the open one has to be closed first.
+- **How it gets there.** It watches its files, watches them but misses new ones without help
+  (*slowly*), is told by the hub, has its windows painted, reads them each time it runs, or never
+  hears of it.
+- **What was measured** is in `rust/themespace-cli/data/behavior.json`: for each app its version,
+  the day, and what an open one did at each moment, plus with a theme of another name, as
+  `themespace apply` gives. The test compares it with what the app says. One that couldn't be
+  measured says why there, and the test lists those by name, so there's never one nobody noticed.
+- `rust/themespace-cli/bench/live.py` measures them in the real apps, each in a home of its own.
+  A probe first sees another color, so nothing passes for what was already there.
+
+An app that watches its files needs one of the few file watchers Linux gives each person: 128 by
+default, shared by everything they run. When none are left, it misses changes without a word, and
+the hub can't tell.
+
+Every theme works in every app this way, so none is limited to themes that never change.
+
+**Painting** sends the colors to the open windows of a terminal, as any program in it could.
+foot and Konsole read their settings only when they start, and kitty misses its first theme.
+
+- One message for each window, and never a wait: a window that can't take it now is left out.
+- The hub finds the windows by what the terminal itself holds, so never one inside tmux or ssh.
+- If it lands in the middle of what a program is drawing, a few characters are wrong until that's
+  drawn again. It took dozens of messages a second to see it.
+- Its own colors come back in windows that had them. One that started in the theme keeps it, and
+  so does a new tab in a Konsole that was open before.
+
+**The hub only talks to programs of its own home**: those whose `HOME` and settings folder are the
+hub's. So a test or a sample hub never reaches a person's. Whatever it asks gets three seconds.
+
+**Restarting is never automatic**, since it could end a push, a call or a half-written message.
+An app that needs one has a **Restart** button in its details, faint until it's open with an older
+theme, and its row says so. In its menu on the Board, **Restart** takes the place of **Open**. It
+asks the app to close, waits, puts in the settings again in case the app wrote over them, and
+opens it. If it doesn't close, it's left open and the hub says so.
 
 ### The website's other apps
 

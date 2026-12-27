@@ -2,8 +2,11 @@
 //! extension takes seconds.
 use std::{
     collections::{BTreeMap, BTreeSet},
+    io,
+    path::Path,
     sync::mpsc::{Receiver, Sender, channel},
     thread::{self, JoinHandle},
+    time::{Duration, Instant},
 };
 
 use themespace::{
@@ -13,18 +16,30 @@ use themespace::{
 
 use crate::{
     apps::{APPS, App},
-    follow::{follow, is_kept},
+    follow::{self, follow, is_behind, is_kept},
     system::System,
 };
 
 type Want = Option<Pair>;
 
-type Done = (&'static str, Want, Result<(), Error>);
+/// What starts a program.
+type Start = fn(&Path) -> io::Result<()>;
+
+struct Job {
+    want: Want,
+    restart: Option<Start>,
+}
+
+struct Done {
+    id: &'static str,
+    want: Want,
+    result: Result<(), Error>,
+}
 
 pub struct Keeper {
     system: System,
     /// One each, so a slow app doesn't hold up the others in its group.
-    workers: BTreeMap<&'static str, (Sender<Want>, JoinHandle<()>)>,
+    workers: BTreeMap<&'static str, (Sender<Job>, JoinHandle<()>)>,
     say: Sender<Done>,
     done: Receiver<Done>,
     /// What each was last asked to wear.
@@ -33,6 +48,10 @@ pub struct Keeper {
     busy: BTreeSet<&'static str>,
     /// Why one couldn't be changed.
     pub problems: BTreeMap<&'static str, String>,
+    /// Those open in an older theme, which only a restart changes, and when that was
+    /// looked at.
+    behind: BTreeSet<&'static str>,
+    looked: Option<Instant>,
 }
 
 pub fn known(program: &str) -> Option<&'static App> {
@@ -50,6 +69,8 @@ impl Keeper {
             asked: BTreeMap::new(),
             busy: BTreeSet::new(),
             problems: BTreeMap::new(),
+            behind: BTreeSet::new(),
+            looked: None,
         }
     }
 
@@ -81,7 +102,7 @@ impl Keeper {
             return;
         };
         if self.asked.get(app.id) != Some(&want) {
-            self.ask(app, want);
+            self.ask(app, want, None);
         }
     }
 
@@ -89,41 +110,82 @@ impl Keeper {
         if let Some(app) = known(program)
             && let Some(want) = self.asked.get(app.id).cloned()
         {
-            self.ask(app, want);
+            self.ask(app, want, None);
         }
     }
 
-    fn ask(&mut self, app: &'static App, want: Want) {
+    pub fn restart(&mut self, program: &str, start: Start) {
+        if let Some(app) = known(program)
+            && let Some(want) = self.asked.get(app.id).cloned()
+        {
+            self.ask(app, want, Some(start));
+        }
+    }
+
+    /// Whether an app is open in an older theme, until it's restarted.
+    pub fn is_behind(&self, program: &str) -> bool {
+        self.behind.contains(program)
+    }
+
+    /// Looks for those again, now and then. Whether there are any that could be.
+    pub fn look(&mut self) -> bool {
+        let could = |id: &&&'static str| {
+            let wears = self.asked.get(*id).is_some_and(Option::is_some);
+            wears && known(id).is_some_and(|app| app.live.needs_restart())
+        };
+        let all: Vec<_> = self.asked.keys().filter(could).copied().collect();
+        let is_soon = |at: Instant| at.elapsed() < Duration::from_secs(2);
+        if !self.looked.is_some_and(is_soon) {
+            let is_behind = |id: &&str| known(id).is_some_and(|app| is_behind(&self.system, app));
+            self.behind = all.iter().copied().filter(is_behind).collect();
+            self.looked = Some(Instant::now());
+        }
+        !all.is_empty()
+    }
+
+    fn ask(&mut self, app: &'static App, want: Want, restart: Option<Start>) {
         self.asked.insert(app.id, want.clone());
         self.busy.insert(app.id);
         let worker = self.workers.entry(app.id).or_insert_with(|| {
-            let (jobs, todo) = channel::<Want>();
+            let (jobs, todo) = channel::<Job>();
             let (system, say) = (self.system.clone(), self.say.clone());
             let work = move || {
-                while let Ok(first) = todo.recv() {
-                    // Only the last of several matters.
-                    let want = todo.try_iter().last().unwrap_or(first);
-                    let result = follow(&system, app, want.as_ref());
-                    if say.send((app.id, want, result)).is_err() {
+                while let Ok(mut job) = todo.recv() {
+                    // Only the last of several matters, but for a restart.
+                    for next in todo.try_iter() {
+                        let restart = next.restart.or(job.restart);
+                        job = Job { restart, ..next };
+                    }
+                    let Job {
+                        want,
+                        restart: start,
+                    } = job;
+                    let mut result = follow(&system, app, want.as_ref());
+                    if let Some(start) = start.filter(|_| result.is_ok()) {
+                        result = follow::restart(&system, app, want.as_ref(), start);
+                    }
+                    let id = app.id;
+                    if say.send(Done { id, want, result }).is_err() {
                         return;
                     }
                 }
             };
             (jobs, thread::spawn(work))
         });
-        let _ = worker.0.send(want);
+        let _ = worker.0.send(Job { want, restart });
     }
 
     /// Those that couldn't be changed since the last time.
     pub fn hear(&mut self) -> Vec<(&'static str, Error)> {
         let mut failed = Vec::new();
-        for (id, want, result) in self.done.try_iter() {
+        for Done { id, want, result } in self.done.try_iter() {
             // It was asked something else meanwhile.
             if self.asked.get(id) != Some(&want) {
                 continue;
             }
             self.busy.remove(id);
             self.problems.remove(id);
+            self.looked = None;
             if let Err(error) = result {
                 self.problems.insert(id, error.to_string());
                 failed.push((id, error));

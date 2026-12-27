@@ -2,7 +2,6 @@
 use std::cell::Cell;
 
 use eframe::egui::accesskit::Toggled;
-use egui_kittest::kittest::NodeT as _;
 
 use super::{looks::group, *};
 use crate::window::history::same_board;

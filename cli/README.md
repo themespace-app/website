@@ -37,6 +37,10 @@ Ghostty, VS Code, bat, and tmux load the theme themselves. Zed has no headless
 mode, so its settings and theme file are checked instead. The others were each
 tried by hand in the real app, and the tests check their files.
 
+**Open apps change too, wherever they can.** What an open one does with a theme was
+measured in the real app, and is in `rust/themespace-cli/data/behavior.json`. Most show
+it at once. After `apply`, one that doesn't has a line that says when it will.
+
 **The same exports.** Theme files are byte for byte what the website makes.
 
 ## Signing in

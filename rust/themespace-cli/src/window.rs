@@ -175,6 +175,8 @@ enum Act {
     Own(String),
     /// Tries to change one that failed again.
     Again(String),
+    /// Closes an app and opens it again.
+    Restart(String),
     /// Finds an app on the Board.
     Show(String),
     /// Opens Themes to pick one for a group or app.
@@ -468,6 +470,11 @@ impl Window {
             }
             Act::Account(what) => {
                 self.do_account(ctx, what);
+                return;
+            }
+            Act::Restart(app) => {
+                self.keeper.restart(&app, self.start);
+                self.say(format!("Restarting {}…", name(&self.board, &app)), false);
                 return;
             }
             Act::Again(app) => {
@@ -1006,6 +1013,9 @@ impl Window {
         for (id, error) in self.keeper.hear() {
             let name = keeper::known(id).map_or(id, |app| app.name);
             self.say(format!("Couldn't change {name}. {error}"), false);
+        }
+        if self.keeper.look() {
+            ctx.request_repaint_after(Duration::from_secs(2));
         }
         if self.keeper.is_busy() {
             ctx.request_repaint_after(Duration::from_millis(100));

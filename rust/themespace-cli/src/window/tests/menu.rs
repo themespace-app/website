@@ -1,8 +1,6 @@
 //! What a click on a piece offers, and a group's name.
 use std::cell::RefCell;
 
-use egui_kittest::kittest::NodeT as _;
-
 use super::{looks::group, *};
 
 thread_local! {

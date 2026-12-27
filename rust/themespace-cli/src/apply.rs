@@ -58,7 +58,8 @@ struct Applied {
     #[serde(skip_serializing_if = "Option::is_none")]
     message: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    note: Option<String>,
+    /// When it shows, if that isn't at once.
+    note: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -129,7 +130,7 @@ pub fn apply(system: &System, args: &Args) -> Result<ExitCode, Error> {
     for (app, plan) in &plans {
         let done = plan.as_ref().map_err(Error::clone).and_then(|plan| {
             history::apply(system, app, &theme, mode, plan)?;
-            Ok(plan.note.clone())
+            Ok(app.live.says())
         });
         if !args.json {
             match &done {

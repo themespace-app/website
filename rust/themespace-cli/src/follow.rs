@@ -2,19 +2,25 @@
 //! file per app, apart from the history of `themespace apply`.
 use std::{
     fs,
-    io::Write as _,
+    io::{self, Write as _},
     ops::Range,
     path::{Path, PathBuf},
     thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
-use themespace::{Error, Mode, hub::Pair};
+use themespace::{Appearance, Error, Mode, Theme, hub::Pair};
 
 use crate::{
-    apps::{App, Command, HUB, desktop::warp_again, hand_over, lost_extension, reload},
-    history::run,
+    apps::{
+        App, Command, HUB, How, Shows,
+        desktop::{obsidian_again, warp_again},
+        hand_over, lost_extension, reload,
+    },
+    history::{run, run_within},
     jsonc,
+    running::{self, PATIENCE},
     system::{System, read, remove, write},
 };
 
@@ -32,6 +38,11 @@ struct Held {
 #[derive(Serialize, Deserialize)]
 struct Kept {
     pair: Pair,
+    /// When it got its first theme, and this one, in seconds since 1970.
+    #[serde(default)]
+    first: u64,
+    #[serde(default)]
+    at: u64,
     files: Vec<Held>,
     undo: Vec<Command>,
 }
@@ -237,26 +248,37 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
             after: change.content.clone(),
         });
     }
+    let at = SystemTime::now().duration_since(UNIX_EPOCH);
+    let at = at.map_or(0, |at| at.as_secs());
     let next = Kept {
         pair: pair.clone(),
+        first: last.as_ref().map_or(at, |last| last.first),
+        at,
         files,
         undo: plan.undo.iter().map(Command::again).collect(),
     };
     keep(s, app, &next)?;
     let changed = |held: &&Held| held.was.as_ref() != Some(&held.after);
+    let is_stale = |held: &Held| read(&held.path).ok().is_some_and(|now| now != held.was);
     let change = || {
         for (i, held) in next.files.iter().enumerate() {
-            if i + 1 == next.files.len() {
-                thread::sleep(plan.wait);
+            // The app may have written its settings meanwhile, which stay.
+            if plan.pause(i) && next.files[i..].iter().any(is_stale) {
+                return Ok(false);
             }
             if changed(&held) {
                 write(&held.path, &held.after)?;
             }
         }
         hand_over(&plan)?;
-        plan.after.iter().try_for_each(run)
+        plan.after.iter().try_for_each(run)?;
+        Ok(true)
     };
-    if let Err(error) = change() {
+    let done = change();
+    if matches!(done, Ok(false)) {
+        return dress(s, app, pair, Some(next));
+    }
+    if let Err(error) = done {
         for held in next.files.iter().filter(changed) {
             put(&held.path, held.was.as_deref())?;
         }
@@ -266,7 +288,8 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
         }
         return Err(error);
     }
-    show_now(s, app, plan.changes.first().map(|change| &*change.path));
+    let worn = pair.as_one(HUB);
+    show_now(s, app, Some((&worn, Mode::System)), plan.first());
     Ok(())
 }
 
@@ -286,25 +309,99 @@ fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
         kept.undo.iter().try_for_each(run)?;
     }
     remove(&file(s, app))?;
-    show_now(s, app, None);
+    show_now(s, app, None, None);
     Ok(())
 }
 
-/// It isn't open, or can't be told: then it shows when it next starts.
-pub fn show_now(s: &System, app: &App, theme: Option<&Path>) {
-    for command in reload(s, app, theme) {
-        let _ = run(&command);
+/// Shows it in those that are open, or their own colors, given its first file. One that
+/// can't be told shows it when it next starts.
+pub fn show_now(s: &System, app: &App, worn: Option<(&Theme, Mode)>, file: Option<&Path>) {
+    let tell = || {
+        let all = reload(s, app, file);
+        for command in &all {
+            let _ = run_within(command, Some(PATIENCE));
+        }
+        !all.is_empty()
+    };
+    // While it's still busy with the last time, it misses this one.
+    if tell() && app.id == "kitty" {
+        thread::sleep(Duration::from_millis(500));
+        tell();
+        // It would take painted colors for its own.
+        thread::sleep(Duration::from_millis(300));
     }
-    if app.id == "warp" && theme.is_some() {
-        let _ = warp_again(s);
+    if app.live.how == How::Painted {
+        let colors = worn.map(|(theme, mode)| {
+            let mode = match mode {
+                Mode::Light => Appearance::Light,
+                // Only kitty can tell them apart by itself.
+                Mode::System if app.id == "kitty" => running::appearance(s),
+                _ => Appearance::Dark,
+            };
+            let has = theme.palette(mode).is_some();
+            (
+                theme,
+                if has {
+                    mode
+                } else {
+                    theme.default_appearance()
+                },
+            )
+        });
+        running::paint(s, app, colors);
+    }
+    let _ = match app.id {
+        "warp" if worn.is_some() => warp_again(s),
+        "obsidian" if worn.is_some() => obsidian_again(s, app),
+        _ => Ok(()),
+    };
+}
+
+/// Whether one is open that only shows this theme once it's restarted.
+pub fn is_behind(s: &System, app: &App) -> bool {
+    if !app.live.needs_restart() {
+        return false;
+    }
+    let Ok(Some(kept)) = kept(s, app) else {
+        return false;
+    };
+    let since = match app.live.change {
+        Shows::Restart => kept.at,
+        _ => kept.first,
+    };
+    // It can only be told to a second or two.
+    let is_older = |one: &running::Process| one.started + 2 < since;
+    running::of(s, app).iter().any(is_older)
+}
+
+/// Closes an app and opens it again, in the theme it should wear.
+pub fn restart(
+    s: &System,
+    app: &App,
+    pair: Option<&Pair>,
+    start: fn(&Path) -> io::Result<()>,
+) -> Result<(), Error> {
+    if !running::close(s, app) {
+        let text = "It's still open. Close it yourself, and open it again.";
+        return Err(Error(text.to_owned()));
+    }
+    // It may have written its settings over ours while it closed.
+    if let Some(pair) = pair {
+        let _lock = alone(s, app)?;
+        let kept = kept(s, app)?;
+        dress(s, app, pair, kept)?;
+    }
+    let program = app.starts.iter().find_map(|name| s.which(name));
+    let started = program.map(|program| start(&program));
+    match started {
+        Some(Ok(())) => Ok(()),
+        _ => Err(Error("It's closed, but couldn't be opened.".to_owned())),
     }
 }
 
 #[cfg(all(test, unix))]
 pub mod tests {
     use std::{os::unix::fs::PermissionsExt as _, path::Component};
-
-    use themespace::Theme;
 
     use super::*;
     use crate::{apps::APPS, history};
@@ -332,7 +429,43 @@ pub mod tests {
             state: folder.join("home/.local/state"),
             data: vec![folder.join("home/.local/share")],
             path: bin.into(),
+            proc: folder.join("proc"),
+            terminals: folder.join("pts"),
         }
+    }
+
+    /// An open program of this computer, started a day after the last.
+    pub fn opens(s: &System, id: u32, name: &str) -> PathBuf {
+        let at = s.proc.join(id.to_string());
+        let home = format!(
+            "HOME={}\0XDG_RUNTIME_DIR={}\0",
+            s.home.display(),
+            s.proc.display()
+        );
+        write(&at.join("environ"), &home).unwrap();
+        write(&at.join("comm"), &format!("{name}\n")).unwrap();
+        let ticks = id * 100;
+        let stat = format!("{id} (a) b) S {}{ticks} 0", "0 ".repeat(18));
+        write(&at.join("stat"), &stat).unwrap();
+        write(&s.proc.join("stat"), "cpu 1\nbtime 1000\n").unwrap();
+        // It listens to every signal.
+        write(&at.join("status"), "SigCgt:\tffffffffffffffff\n").unwrap();
+        at
+    }
+
+    /// Gives it a window, and says where what's sent there goes.
+    fn window(s: &System, program: &Path, number: u32) -> PathBuf {
+        fs::create_dir_all(program.join("fd")).unwrap();
+        std::os::unix::fs::symlink("/dev/ptmx", program.join(format!("fd/{number}"))).unwrap();
+        let about = format!("pos:\t0\ntty-index:\t{number}\n");
+        write(&program.join(format!("fdinfo/{number}")), &about).unwrap();
+        let shown = s.terminals.join(number.to_string());
+        write(&shown, "").unwrap();
+        shown
+    }
+
+    fn ran(folder: &Path) -> String {
+        read(&folder.join("ran")).unwrap().unwrap_or_default()
     }
 
     fn pair(light: &str, dark: &str) -> Pair {
@@ -447,14 +580,20 @@ pub mod tests {
     ];
 
     /// To see one in the real app: `WEAR="kitty nord dracula"`, light then dark, or
-    /// only `kitty` to give it back. It changes the settings under `HOME`.
+    /// only `kitty` to give it back. `restart` after a pair opens it again. It changes the settings under `HOME`.
     #[test]
     #[ignore = "changes the settings of real apps"]
     fn wear() {
         let asked = std::env::var("WEAR").expect("WEAR says which app");
         let asked: Vec<_> = asked.split_whitespace().collect();
         let pair = asked.get(1).map(|light| pair(light, asked[2]));
-        follow(&System::here().unwrap(), app(asked[0]), pair.as_ref()).unwrap();
+        let (s, app) = (System::here().unwrap(), app(asked[0]));
+        follow(&s, app, pair.as_ref()).unwrap();
+        println!("BEHIND {}", is_behind(&s, app));
+        if asked.last() == Some(&"restart") {
+            restart(&s, app, pair.as_ref(), crate::system::start).unwrap();
+            println!("BEHIND {}", is_behind(&s, app));
+        }
     }
 
     #[test]
@@ -704,9 +843,189 @@ pub mod tests {
     }
 
     #[test]
+    fn every_app_does_what_was_measured_in_the_real_one() {
+        let rows = include_str!("../data/behavior.json");
+        let rows: serde_json::Map<String, serde_json::Value> = serde_json::from_str(rows).unwrap();
+        let known = |id: &String| APPS.iter().any(|app| app.id == id);
+        assert!(rows.keys().all(known), "one that isn't an app");
+        let mut unmeasured = Vec::new();
+        for app in &APPS {
+            let how = "Measure it with bench/live.py";
+            let row = rows
+                .get(app.id)
+                .unwrap_or_else(|| panic!("{}: {how}", app.id));
+            if row["why"].is_string() {
+                unmeasured.push(app.id);
+                continue;
+            }
+            assert!(
+                row["version"].is_string() && row["on"].is_string(),
+                "{}",
+                app.id
+            );
+            let shown = |moment: &str| match &row[moment] {
+                took if took.is_number() => Shows::AtOnce,
+                said => match said.as_str() {
+                    Some("return") => Shows::OnReturn,
+                    Some("fresh") => Shows::Fresh,
+                    Some("restart") => Shows::Restart,
+                    _ => panic!("{} {moment}: {how}", app.id),
+                },
+            };
+            let says = [app.live.first, app.live.change, app.live.own];
+            assert_eq!(["first", "change", "own"].map(shown), says, "{}", app.id);
+            // One with another name, as `themespace apply` gives, is no worse.
+            assert_eq!(shown("named"), app.live.change, "{}", app.id);
+            let needs = app.live.change == Shows::Restart;
+            assert_eq!(row["restarted"] == true, needs, "{}", app.id);
+        }
+        // Each has why in its row. Adding one here is a decision.
+        assert_eq!(unmeasured, ["vesktop"]);
+    }
+
+    #[test]
+    fn only_open_windows_of_this_home_are_painted() {
+        for id in ["foot", "konsole", "kitty"] {
+            let folder = tempfile::tempdir().unwrap();
+            let s = computer(folder.path(), &["kill"]);
+            let shown = window(&s, &opens(&s, 7, id), 3);
+            let other = opens(&s, 8, id);
+            let others = window(&s, &other, 4);
+            write(&other.join("environ"), "HOME=/home/someone\0").unwrap();
+            let editor = window(&s, &opens(&s, 9, "vim"), 5);
+            follow(&s, app(id), Some(&pair("github", "nord"))).unwrap();
+            let text = read(&shown).unwrap().unwrap();
+            assert!(text.contains("\x1b]11;#2e3440\x1b\\"), "{id}: {text:?}");
+            assert_eq!(text.matches("\x1b]4;").count(), 16);
+            assert_eq!(read(&others).unwrap().unwrap(), "");
+            assert_eq!(read(&editor).unwrap().unwrap(), "");
+            write(&shown, "").unwrap();
+            follow(&s, app(id), None).unwrap();
+            let text = read(&shown).unwrap().unwrap();
+            assert!(text.contains("\x1b]111\x1b\\"), "{id}: {text:?}");
+        }
+    }
+
+    #[test]
+    fn a_window_that_cant_take_it_holds_nothing_up() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &[]);
+        let shown = window(&s, &opens(&s, 7, "foot"), 3);
+        fs::remove_file(&shown).unwrap();
+        // Nobody reads it, so to open it the usual way would wait forever.
+        let made = std::process::Command::new("mkfifo").arg(&shown).status();
+        assert!(made.unwrap().success());
+        follow(&s, app("foot"), Some(&pair("nord", "nord"))).unwrap();
+    }
+
+    #[test]
+    fn an_open_neovim_is_asked_and_one_that_never_answers_is_left() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["nvim"]);
+        let own = (app("neovim").file)(&s);
+        write(&own, "vim.cmd.colorscheme('mine')\n").unwrap();
+        opens(&s, 7, "nvim");
+        // It has no socket.
+        opens(&s, 8, "nvim");
+        write(&s.proc.join("nvim.7.0"), "").unwrap();
+        follow(&s, app("neovim"), Some(&pair("nord", "nord"))).unwrap();
+        let ran_now = ran(folder.path());
+        assert_eq!(ran_now.lines().count(), 1, "{ran_now}");
+        assert!(
+            ran_now.contains("nvim.7.0 --remote-expr execute('colorscheme themespace-hub-auto')")
+        );
+        fs::write(
+            folder.path().join("bin/nvim"),
+            "#!/bin/sh\necho \"$*\" > \"$0-said\"\nexec sleep 60\n",
+        )
+        .unwrap();
+        let since = std::time::Instant::now();
+        follow(&s, app("neovim"), None).unwrap();
+        assert!(since.elapsed() < Duration::from_secs(10));
+        let said = read(&folder.path().join("bin/nvim-said")).unwrap().unwrap();
+        assert!(
+            said.contains("execute('lua vim.cmd.colorscheme(''mine'')')"),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn a_restart_closes_it_puts_the_theme_in_and_opens_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["gitcomet"]);
+        opened(&s);
+        let session = (app("gitcomet").file)(&s);
+        let at = opens(&s, 7, "gitcomet");
+        assert!(!is_behind(&s, app("gitcomet")), "it has its own theme");
+        let worn = pair("nord", "nord");
+        follow(&s, app("gitcomet"), Some(&worn)).unwrap();
+        assert!(is_behind(&s, app("gitcomet")));
+        // As it closes, it writes what it had.
+        let kill = folder.path().join("bin/kill");
+        let text = format!(
+            "#!/bin/sh\necho \"kill $*\" >> '{}'\necho '{GITCOMET}' > '{}'\nrm -r '{}'\n",
+            folder.path().join("ran").display(),
+            session.display(),
+            at.display(),
+        );
+        fs::write(&kill, text).unwrap();
+        fs::set_permissions(&kill, fs::Permissions::from_mode(0o755)).unwrap();
+        restart(&s, app("gitcomet"), Some(&worn), |program| {
+            fs::write(program.with_extension("opened"), "")
+        })
+        .unwrap();
+        assert_eq!(ran(folder.path()), "kill -15 7\n");
+        assert!(folder.path().join("bin/gitcomet.opened").exists());
+        assert!(
+            read(&session)
+                .unwrap()
+                .unwrap()
+                .contains("themespace_hub_dark")
+        );
+        assert!(!is_behind(&s, app("gitcomet")));
+        follow(&s, app("gitcomet"), None).unwrap();
+        assert_eq!(read(&session).unwrap().unwrap().trim(), GITCOMET);
+    }
+
+    #[test]
+    fn a_restart_only_opens_one_that_closed() {
+        let folder = tempfile::tempdir().unwrap();
+        // This one's `kill` does nothing.
+        let s = computer(folder.path(), &["gitcomet", "kill"]);
+        opened(&s);
+        opens(&s, 7, "gitcomet");
+        let error = restart(&s, app("gitcomet"), None, |_| panic!("it's open")).unwrap_err();
+        assert!(error.0.contains("still open"), "{error}");
+        // What ended but is still listed doesn't count.
+        let stat = s.proc.join("7/stat");
+        fs::write(
+            &stat,
+            fs::read_to_string(&stat).unwrap().replace(") S", ") Z"),
+        )
+        .unwrap();
+        assert!(restart(&s, app("gitcomet"), None, |_| Ok(())).is_ok());
+    }
+
+    #[test]
+    fn an_open_obsidian_gets_its_theme_written_again() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &[]);
+        opened(&s);
+        opens(&s, 7, "obsidian");
+        std::os::unix::fs::symlink("here-7", s.config.join("obsidian/SingletonLock")).unwrap();
+        let since = std::time::SystemTime::now() + Duration::from_millis(900);
+        follow(&s, app("obsidian"), Some(&pair("nord", "nord"))).unwrap();
+        let theme = s
+            .home
+            .join("Notes/.obsidian/themes/ThemeSpace hub/theme.css");
+        assert!(fs::metadata(theme).unwrap().modified().unwrap() > since);
+    }
+
+    #[test]
     fn an_open_tmux_lets_go_of_the_theme() {
         let folder = tempfile::tempdir().unwrap();
         let s = computer(folder.path(), &["tmux"]);
+        opens(&s, 7, "tmux: server");
         let own = (app("tmux").file)(&s);
         write(&own, "set -g mouse on\n").unwrap();
         follow(&s, app("tmux"), Some(&pair("nord", "nord"))).unwrap();
@@ -726,7 +1045,9 @@ pub mod tests {
     fn every_open_ghostty_is_told() {
         let folder = tempfile::tempdir().unwrap();
         let s = computer(folder.path(), &["busctl"]);
-        let list = r#"[{"name":":1.4","process":"zed"},{"name":":1.7","process":"ghostty"},{"name":":1.9","process":"ghostty"}]"#;
+        let list = r#"[{"name":":1.4","pid":4},{"name":":1.7","pid":7},{"name":":1.8","pid":8},{"name":":1.9","pid":9}]"#;
+        opens(&s, 7, "ghostty");
+        opens(&s, 9, "ghostty");
         let busctl = folder.path().join("bin/busctl");
         let mut text = fs::read_to_string(&busctl).unwrap();
         text.push_str(&format!("[ \"$2\" != list ] || echo '{list}'\n"));
