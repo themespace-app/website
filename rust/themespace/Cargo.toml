@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 description = "Hundreds of themes, and every colour they define. No UI, and no network unless you ask for it."
-repository = "https://github.com/hashimkarim/themespace"
+repository = "https://github.com/themespace-app/website"
 homepage = "https://themespace.app"
 keywords = ["theme", "color", "palette", "gui"]
 

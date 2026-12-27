@@ -13,7 +13,7 @@ class DeploymentScopeTest(unittest.TestCase):
             'target': json.loads((self.directory / 'target.json').read_text()),
             'compose': json.loads((self.directory / 'compose.json').read_text()),
             'root': '/var/docker',
-            'image': 'ghcr.io/hashimkarim/themespace@sha256:' + 'a' * 64,
+            'image': 'ghcr.io/themespace-app/website@sha256:' + 'a' * 64,
             'registry_user': 'test',
             'registry_token': 'synthetic',
         }

@@ -66,14 +66,14 @@ jobs:
           file: "Dockerfile"
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/hashimkarim/themespace:sha-${{ github.sha }}
+          tags: ghcr.io/themespace-app/website:sha-${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=web-deploy-production
           cache-to: type=gha,mode=max,scope=web-deploy-production
       - name: Record the exact built image
         id: result
         env:
-          IMAGE: ghcr.io/hashimkarim/themespace
+          IMAGE: ghcr.io/themespace-app/website
           DIGEST: ${{ steps.image.outputs.digest }}
         run: |
           test -n "$DIGEST"

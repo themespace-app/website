@@ -229,3 +229,8 @@ has not been certified.
 
 See the [product direction](docs/product-direction.md) for the broader roadmap
 and [`web/THIRD_PARTY_NOTICES.md`](web/THIRD_PARTY_NOTICES.md) for attribution.
+
+## License
+
+ThemeSpace is under the [MIT license](LICENSE). Typefaces, themes and code from others keep
+their own: see the `THIRD_PARTY_NOTICES.md` files, and the license files beside what they cover.
