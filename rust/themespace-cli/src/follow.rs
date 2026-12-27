@@ -537,7 +537,47 @@ pub mod tests {
         found
     }
 
-    const SETTINGS: [(&str, &str, &str); 17] = [
+    const SETTINGS: [(&str, &str, &str); 25] = [
+        (
+            "claude",
+            "../.claude/settings.json",
+            "{\n  \"theme\": \"dark-ansi\",\n  \"permissions\": {\n    \"allow\": [\"Bash(ls)\"]\n  }\n}\n",
+        ),
+        (
+            "opencode",
+            "opencode/cli.json",
+            "{\n  // mine\n  \"theme\": {\n    \"name\": \"nord\"\n  },\n  \"mouse\": true\n}\n",
+        ),
+        (
+            "yazi",
+            "yazi/theme.toml",
+            "[flavor]\ndark = \"mine\" # good\n\n[mgr]\nborder_symbol = \"|\"\n",
+        ),
+        (
+            "k9s",
+            "k9s/config.yaml",
+            "k9s:\n  refreshRate: 2\n  ui:\n    logoless: true\n    skin: mine\n  thresholds:\n    cpu:\n      critical: 90\n",
+        ),
+        (
+            "micro",
+            "micro/settings.json",
+            "{\n    \"autosu\": true,\n    \"colorscheme\": \"simple\"\n}\n",
+        ),
+        (
+            "vim",
+            "../.vimrc",
+            "set number\nset background=dark\ncolorscheme desert\n\" done\n",
+        ),
+        (
+            "lazydocker",
+            "lazydocker/config.yml",
+            "gui:\n  scrollHeight: 2\n  theme:\n    activeBorderColor:\n      - green\nlogs:\n  since: 60m\n",
+        ),
+        (
+            "cava",
+            "cava/config",
+            "[general]\nbars = 0\n\n[color]\n; mine\nforeground = red\n\n[smoothing]\nmonstercat = 1\n",
+        ),
         (
             "warp",
             "warp-terminal/settings.toml",
@@ -674,9 +714,12 @@ pub mod tests {
             write(&path, text).unwrap();
             follow(&s, app(id), Some(&pair("nord", "nord"))).unwrap();
             let edit = |text: &str| match id {
-                "zed" | "sublime" | "vesktop" => text.replacen('{', "{\n  \"vim\": true,", 1),
+                "zed" | "sublime" | "vesktop" | "claude" | "opencode" | "micro" => {
+                    text.replacen('{', "{\n  \"vim\": true,", 1)
+                }
                 "wezterm" | "neovim" => format!("-- new\n{text}"),
                 "zellij" | "rofi" => format!("// new\n{text}"),
+                "vim" => format!("\" new\n{text}"),
                 _ => format!("# new\n{text}"),
             };
             let now = read(&path).unwrap().unwrap();
@@ -686,7 +729,9 @@ pub mod tests {
             let next = read(&path).unwrap().unwrap();
             match id {
                 // Its colors are in the same file.
-                "alacritty" | "foot" | "lazygit" | "starship" => assert_ne!(next, edit(&now)),
+                "alacritty" | "foot" | "lazygit" | "starship" | "lazydocker" | "cava" => {
+                    assert_ne!(next, edit(&now))
+                }
                 _ => assert_eq!(next, edit(&now), "{id}"),
             }
             assert!(next.contains("new\n") || next.contains("vim"), "{id}");

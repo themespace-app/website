@@ -259,6 +259,14 @@ SETTINGS = {
     "warp": {".config/warp-terminal/settings.toml": '[appearance.themes]\ntheme = "solarized_dark"\n'},
     "konsole": {".config/konsolerc": "[General]\nConfigVersion=1\n"},
     "sublime": {".config/sublime-text/Packages/User/Preferences.sublime-settings": '{\n\t"font_size": 11\n}\n'},
+    "claude": {".claude/settings.json": '{\n  "theme": "light"\n}\n', ".claude.json": '{"hasCompletedOnboarding":true,"projects":{"$HOME/work":{"hasTrustDialogAccepted":true}},"customApiKeyResponses":{"approved":["bench-no-key"]}}'},
+    "opencode": {".config/opencode/cli.json": '{\n  "theme": { "name": "tokyonight", "mode": "dark" }\n}\n'},
+    "yazi": {".config/yazi/theme.toml": '[app]\n\n[flavor]\ndark = "mine"\n', ".config/yazi/flavors/mine.yazi/flavor.toml": '[app]\noverall = { bg = "#010203" }\n'},
+    "k9s": {".config/k9s/config.yaml": "k9s:\n  ui:\n    skin: mine\n", ".config/k9s/skins/mine.yaml": 'k9s:\n  body:\n    bgColor: "#010203"\n'},
+    "micro": {".config/micro/settings.json": '{\n    "colorscheme": "material-tc"\n}\n'},
+    "vim": {".vimrc": "set termguicolors\ncolorscheme habamax\n"},
+    "lazydocker": {".config/lazydocker/config.yml": "gui:\n  theme:\n    activeBorderColor:\n      - '#010203'\n"},
+    "cava": {".config/cava/config": "[input]\nmethod = fifo\nsource = $HOME/sound\n\n[color]\nbackground = '#010203'\nforeground = '#ab12cd'\n"},
     "obsidian": {"notes/a.md": "# One\ntext\n", "notes/.obsidian/appearance.json": '{\n  "theme": "obsidian"\n}', ".config/obsidian/obsidian.json": '{"vaults":{"0123456789abcdef":{"path":"$HOME/notes","ts":1,"open":true}}}'},
 }
 APPS = {
@@ -286,8 +294,18 @@ APPS = {
     "obsidian": (Screen, ["obsidian", *ELECTRON, "--no-sandbox", "obsidian://open?vault=notes"], 8),
     "gitcomet": (Screen, ["gitcomet", "$HOME/work"], 6),
     "smartgit": (Screen, ["smartgit"], 8),
+    "claude": (Inside, ["claude"], 6),
+    "opencode": (Inside, ["opencode"], 6),
+    "yazi": (Inside, ["yazi", "$HOME/work"]),
+    "k9s": (Inside, ["k9s"], 4),
+    "micro": (Inside, ["micro", "$HOME/a.rs"]),
+    "vim": (Inside, ["vim", "$HOME/a.rs"]),
+    "lazydocker": (Inside, ["lazydocker"]),
+    "cava": (Inside, ["cava"]),
 }
-WHAT = {"zellij": "accent", "lazygit": "accent", "bat": "syntaxString", "starship": "error", "tmux": "surface", "smartgit": "surface"}
+# So it never asks anyone to sign in, nor reaches its server.
+OFFLINE = {"claude": {"ANTHROPIC_API_KEY": "bench-no-key", "ANTHROPIC_BASE_URL": "http://127.0.0.1:9", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"}}
+WHAT = {"claude": "muted", "lazydocker": "accent", "zellij": "accent", "lazygit": "accent", "bat": "syntaxString", "starship": "error", "tmux": "surface", "smartgit": "surface"}
 # One of these at a time: opening another only asks the one that's open.
 # All of an Obsidian window that never opened its notes, as when no file watcher is left.
 EMPTY = {"#1c1c1c"}
@@ -302,7 +320,7 @@ def version(app, home):
     """What the program says, or its package. Some can't say: give those as `obsidian=1.12.7`."""
     if app in GIVEN:
         return GIVEN[app]
-    flags = {"tmux": "-V", "rofi": "-version", "ghostty": "+version", "warp": None, "smartgit": None, "gitcomet": None, "obsidian": None}
+    flags = {"cava": "-v", "k9s": "version", "micro": "-version", "tmux": "-V", "rofi": "-version", "ghostty": "+version", "warp": None, "smartgit": None, "gitcomet": None, "obsidian": None}
     program = VERSION.get(app, app)
     flag = flags.get(app, "--version")
 
@@ -340,6 +358,11 @@ def measure(app, tools):
         sp.run(["git", "init", "-q", home.path + "/work"], env=home.env)
         for path, text in SETTINGS.get(app, {}).items():
             write(f"{home.path}/{path}", fill(text))
+        home.env.update(OFFLINE.get(app, {}))
+        if app == "cava":
+            os.mkfifo(home.path + "/sound")
+            home.run(["sh", "-c", f"while :; do head -c 4096 /dev/urandom; sleep 0.05; done > {home.path}/sound"])
+            home.helpers |= {k.pid for k in home.kids}
         if app == "foot":
             home.run(["mutter", "--headless", "--wayland", "--no-x11", "--virtual-monitor", "1100x750", "--wayland-display", "bench-0"])
             home.env.update(WAYLAND_DISPLAY="bench-0", XDG_SESSION_TYPE="wayland")

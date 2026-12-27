@@ -104,24 +104,30 @@ pub fn foot(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
         false => colors(first),
     };
     let text = read(&path)?.unwrap_or_default();
-    let mut is_colors = false;
-    let keep = |line: &&str| {
-        if let Some(name) = line.trim().strip_prefix('[') {
-            let name = name.split(']').next().unwrap_or_default();
-            is_colors = matches!(name, "colors" | "colors2" | "colors-dark" | "colors-light");
-        }
-        !is_colors
-    };
-    let rest: String = text.split_inclusive('\n').filter(keep).collect();
-    let gap = if rest.trim().is_empty() { "" } else { "\n" };
+    let sections = ["colors", "colors2", "colors-dark", "colors-light"];
+    let content = in_sections(&text, &sections, &ours);
     Ok(Plan {
         changes: vec![Change {
             path,
-            content: format!("{}{gap}{ours}", ended(rest)),
+            content,
             why: format!("Set its colors to {}", theme.name),
         }],
         ..Plan::default()
     })
+}
+
+/// Puts ours at the end, in place of the sections with these names.
+pub fn in_sections(text: &str, names: &[&str], ours: &str) -> String {
+    let mut is_theirs = false;
+    let keep = |line: &&str| {
+        if let Some(name) = line.trim().strip_prefix('[') {
+            is_theirs = names.contains(&name.split(']').next().unwrap_or_default());
+        }
+        !is_theirs
+    };
+    let rest: String = text.split_inclusive('\n').filter(keep).collect();
+    let gap = if rest.trim().is_empty() { "" } else { "\n" };
+    format!("{}{gap}{ours}", ended(rest))
 }
 
 pub fn wezterm_file(s: &System) -> PathBuf {

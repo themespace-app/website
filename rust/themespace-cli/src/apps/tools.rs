@@ -208,7 +208,7 @@ pub fn neovim_own(s: &System) -> String {
 
 /// A line that only sets a colorscheme. Most also set the background, after which
 /// Neovim no longer asks the terminal.
-fn is_scheme(line: &str) -> bool {
+pub fn is_scheme(line: &str) -> bool {
     let line = line.trim_end();
     let lua = line.strip_prefix("vim.cmd").map(|rest| {
         let rest = rest.trim_start_matches(['.', ' ', '(', '[', '"', '\'', ':']);
@@ -220,7 +220,7 @@ fn is_scheme(line: &str) -> bool {
 }
 
 /// Sets a line where the last one that counts is, and takes out the others.
-fn in_place_of(text: &str, counts: impl Fn(&str) -> bool, line: &str) -> String {
+pub fn in_place_of(text: &str, counts: impl Fn(&str) -> bool, line: &str) -> String {
     let set = set_line(text, &counts, line);
     let is_kept = |l: &&str| *l == line || !counts(l);
     set.split('\n')
@@ -241,13 +241,18 @@ pub fn lazygit(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, 
     // An older one that doesn't know light from dark shows the first.
     let first = darkest(theme, mode)?;
     let ours = [of(first, "theme"), of(Appearance::Light, "lightTheme")].concat();
-    let content =
-        under_gui(&text, &["theme", "darkTheme", "lightTheme"], &ours).ok_or_else(|| {
-            let path = path.display();
-            Error(format!(
-                "{path} is written in a way it can't change, so it was left alone."
-            ))
-        })?;
+    let content = under(
+        &text,
+        &["gui"],
+        &["theme", "darkTheme", "lightTheme"],
+        &ours,
+    )
+    .ok_or_else(|| {
+        let path = path.display();
+        Error(format!(
+            "{path} is written in a way it can't change, so it was left alone."
+        ))
+    })?;
     Ok(Plan {
         changes: vec![Change {
             path,
@@ -258,19 +263,24 @@ pub fn lazygit(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, 
     })
 }
 
-/// Puts lines, set in by two, at the start of `gui:` and takes those keys out of it.
-fn under_gui(text: &str, keys: &[&str], ours: &str) -> Option<String> {
+/// Puts lines, set in by two, at the start of what's under a name, and takes those keys
+/// out of it. The names are one inside the other, and the lines start with the last.
+/// Nothing if it's written some other way.
+pub fn under(text: &str, names: &[&str], keys: &[&str], ours: &str) -> Option<String> {
     let depth = |line: &str| line.len() - line.trim_start().len();
     let is_code = |line: &str| !line.trim().is_empty() && !line.trim_start().starts_with('#');
+    let (name, deeper) = names.split_first()?;
+    let start = format!("{name}:");
     let lines: Vec<_> = text.split_inclusive('\n').collect();
-    let is_gui = |line: &&str| line.starts_with("gui:") || line.starts_with("\"gui\"");
-    let Some(at) = lines.iter().position(is_gui) else {
+    let quoted = format!("\"{name}\"");
+    let is_it = |line: &&str| line.starts_with(&start) || line.starts_with(&quoted);
+    let Some(at) = lines.iter().position(is_it) else {
         // All of it on one line, or a list.
         let is_odd = lines.iter().find(|line| is_code(line));
         let is_odd = is_odd.is_some_and(|line| line.starts_with(['{', '[', '-', ' ']));
-        return (!is_odd).then(|| format!("{}gui:\n{ours}", ended(text.to_owned())));
+        return (!is_odd).then(|| format!("{}{start}\n{ours}", ended(text.to_owned())));
     };
-    let rest = lines[at].strip_prefix("gui:")?.split('#').next()?.trim();
+    let rest = lines[at].strip_prefix(&start)?.split('#').next()?.trim();
     if !rest.is_empty() && rest != "{}" {
         return None;
     }
@@ -285,7 +295,24 @@ fn under_gui(text: &str, keys: &[&str], ours: &str) -> Option<String> {
     if inside.iter().any(|line| line.starts_with('\t')) {
         return None;
     }
-    let mut out = lines[..at].concat() + "gui:\n";
+    let mut out = lines[..at].concat() + &start + "\n";
+    if !deeper.is_empty() {
+        // The same again, as if what's in it was all there is.
+        let line = |line: &&str| line.get(step.min(depth(line))..).map(str::to_owned);
+        let inner: String = inside.iter().filter_map(line).collect();
+        let ours: String = ours
+            .split_inclusive('\n')
+            .skip(1)
+            .map(|l| &l[2..])
+            .collect();
+        for line in under(&inner, deeper, keys, &ours)?.split_inclusive('\n') {
+            if !line.trim().is_empty() {
+                out += &" ".repeat(step);
+            }
+            out += line;
+        }
+        return Some(out + &after.concat());
+    }
     for line in ours.split_inclusive('\n') {
         let deep = depth(line) / 2 * step;
         out += &" ".repeat(deep);
@@ -337,7 +364,7 @@ mod tests {
 
     #[test]
     fn only_the_colors_under_gui_change() {
-        let set = |text: &str| under_gui(text, &["theme"], "  theme:\n    a:\n      - b\n");
+        let set = |text: &str| under(text, &["gui"], &["theme"], "  theme:\n    a:\n      - b\n");
         let new = "gui:\n  theme:\n    a:\n      - b\n";
         assert_eq!(set("").unwrap(), new);
         assert_eq!(set("git: {}\n").unwrap(), format!("git: {{}}\n{new}"));

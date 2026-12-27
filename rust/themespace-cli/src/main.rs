@@ -74,7 +74,7 @@ fn say(text: impl std::fmt::Display) {
     let _ = writeln!(io::stdout(), "{text}");
 }
 
-fn print(value: &impl Serialize) {
+fn print(value: &(impl Serialize + ?Sized)) {
     say(serde_json::to_string_pretty(value).expect("plain JSON"));
 }
 
@@ -218,7 +218,7 @@ fn apps(system: &System, json: bool) {
         wearing: None,
     });
     if json {
-        return print(&list);
+        return print(&list[..]);
     }
     for app in list {
         let mark = if app.found { "✓" } else { " " };
@@ -235,7 +235,7 @@ fn status(system: &System, json: bool) -> Result<(), Error> {
         wearing: wearing.remove(app.id),
     });
     if json {
-        print(&list);
+        print(&list[..]);
         return Ok(());
     }
     for app in list {

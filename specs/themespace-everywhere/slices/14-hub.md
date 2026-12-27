@@ -271,7 +271,8 @@ Every app is shown with its real logo, wherever the hub names it.
 - **It's the one the app came with.** The hub looks for the app's entry in the computer's menu,
   Flatpaks included, and takes its icon from there. So it's also right for apps the hub has never
   heard of, and nothing is fetched from anywhere.
-- A few terminal programs come without one. The hub has those of bat, tmux, Zellij and Starship.
+- A few terminal programs come without one. The hub has those of bat,
+  micro, OpenCode, Starship, tmux and Zellij.
 - Where there's none, it's the app's first letter, in the colors of the theme it wears. A logo
   keeps its own colors: the picture of the theme beside it says what's worn.
 
@@ -325,11 +326,23 @@ These apps know nothing of the hub, so the hub changes their settings for them, 
 | Vesktop | `enabledThemes`, and theme files, in Flatpak's folder if that's the only one | A changed theme at once. The first when it next starts, and it should be closed then: an open one writes its settings over the hub's |
 | SmartGit | `light-patch.theme` and `dark-patch.theme` of the newest version | When it next starts. SmartGit's own setting picks which |
 | GitComet | `theme_mode` in its session, and one theme file | When it next starts |
+| Claude Code | `theme` in `~/.claude/settings.json`, and one theme file | The first in the next session. Later ones at once, as it watches the file |
+| OpenCode | `theme` in `cli.json`, or in `tui.json` before version 2, and one theme file for light and dark | At once, by the signal it reads its themes again for. Before version 2, the next time it runs |
+| Yazi | `flavor` in its theme file, and a flavor for light and one for dark | The next time it runs |
+| k9s | `skin` and `reactive` under `ui`, and a skin. `reactive` is k9s's own setting for reading them again | The first when it next starts, later ones at once |
+| micro | `colorscheme` in its settings, and a color scheme | The next time it runs |
+| Vim | One line in place of the colorscheme it had, and a colorscheme for light and dark | The first when it next starts. Later ones at once: the colorscheme looks at its own file every second. An idle Vim hears no signal |
+| lazydocker | The colors under `gui` | The next time it runs |
+| cava | The colors in its settings | At once, by the signal it reads its settings again for |
 
 A pair can be two different themes. tmux, Alacritty, Starship, Helix, btop, Rofi,
-Konsole and GitComet can't tell light from dark, so they wear the pair's dark one, or the only one a theme has.
+Konsole, GitComet, Claude Code, k9s, micro, lazydocker and cava can't tell light from dark, so they wear the pair's dark one, or the only one a theme has.
 
 - **A signal only goes to an open app that listens for it**, as it would end any other.
+- **Claude Code, k9s and Vim get one file that's always called `themespace`**, whichever theme it is, by
+  `themespace apply` too. An open one only watches the file it wears, so a new name would wait.
+- **A Vim without settings of its own gets the ones it would have had.** Any settings file turns off
+  Vim's defaults, so the hub's first line there reads them.
 - **A command has to be the app's own.** Some install Cursor with a script called `cursor` that
   opens a window whatever it's asked, so the hub looks for the one beside the app itself. One
   that was only unpacked is found by where the menu of programs says it is.

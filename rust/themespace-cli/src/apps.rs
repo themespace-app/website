@@ -1,6 +1,7 @@
 //! The apps it can theme, and what it would change in each. Nothing here
 //! changes anything.
 pub mod desktop;
+mod open;
 mod terminals;
 mod tools;
 use std::{
@@ -150,6 +151,7 @@ impl Live {
             (_, _, Shows::Fresh) => Some("Shows in new windows."),
             (_, _, Shows::OnReturn) => Some("Shows when you go back to its window."),
             (_, Shows::Restart, _) => Some("Its first theme shows once it's restarted."),
+            (_, Shows::Fresh, _) => Some("Its first theme shows the next time it runs."),
             _ if self.own == Shows::Fresh => {
                 Some("Its own colors come back in new windows, later.")
             }
@@ -180,7 +182,7 @@ const DARK_ONLY: &str = "It can't tell light from dark, so it always wears the d
 
 use Shows::{AtOnce, Fresh, OnReturn, Restart};
 
-pub static APPS: [App; 25] = [
+pub static APPS: [App; 33] = [
     App {
         id: "ghostty",
         name: "Ghostty",
@@ -488,6 +490,102 @@ pub static APPS: [App; 25] = [
         live: Live::new(How::Never, Restart, Restart, Restart),
         picks: false,
         plan: desktop::gitcomet,
+    },
+    App {
+        id: "claude",
+        name: "Claude Code",
+        found: |s| s.which("claude").is_some(),
+        starts: &[],
+        icons: &["claude-desktop"],
+        file: open::claude_file,
+        also: DARK_ONLY,
+        live: Live::new(How::Watches, Fresh, AtOnce, AtOnce),
+        picks: false,
+        plan: open::claude,
+    },
+    App {
+        id: "opencode",
+        name: "OpenCode",
+        found: |s| s.which("opencode").is_some(),
+        starts: &[],
+        icons: &[],
+        file: open::opencode_file,
+        also: "",
+        live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
+        picks: false,
+        plan: open::opencode,
+    },
+    App {
+        id: "yazi",
+        name: "Yazi",
+        found: |s| s.which("yazi").is_some(),
+        starts: &[],
+        icons: &["yazi"],
+        file: |s| s.config.join("yazi/theme.toml"),
+        also: "",
+        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        picks: false,
+        plan: open::yazi,
+    },
+    App {
+        id: "k9s",
+        name: "k9s",
+        found: |s| s.which("k9s").is_some(),
+        starts: &[],
+        icons: &[],
+        file: |s| s.config.join("k9s/config.yaml"),
+        also: DARK_ONLY,
+        live: Live::new(How::Watches, Fresh, AtOnce, AtOnce),
+        picks: false,
+        plan: open::k9s,
+    },
+    App {
+        id: "micro",
+        name: "micro",
+        found: |s| s.which("micro").is_some(),
+        starts: &[],
+        icons: &["micro"],
+        file: |s| s.config.join("micro/settings.json"),
+        also: DARK_ONLY,
+        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        picks: false,
+        plan: open::micro,
+    },
+    App {
+        id: "vim",
+        name: "Vim",
+        found: |s| s.which("vim").is_some(),
+        starts: &[],
+        icons: &["gvim"],
+        file: open::vim_file,
+        also: "",
+        live: Live::new(How::Watches, Fresh, AtOnce, Fresh),
+        picks: false,
+        plan: open::vim,
+    },
+    App {
+        id: "lazydocker",
+        name: "lazydocker",
+        found: |s| s.which("lazydocker").is_some(),
+        starts: &[],
+        icons: &[],
+        file: |s| s.config.join("lazydocker/config.yml"),
+        also: DARK_ONLY,
+        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        picks: false,
+        plan: open::lazydocker,
+    },
+    App {
+        id: "cava",
+        name: "cava",
+        found: |s| s.which("cava").is_some(),
+        starts: &[],
+        icons: &["cava"],
+        file: |s| s.config.join("cava/config"),
+        also: DARK_ONLY,
+        live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
+        picks: false,
+        plan: open::cava,
     },
 ];
 
@@ -1007,6 +1105,9 @@ pub fn reload(s: &System, app: &App, theme: Option<&Path>) -> Vec<Command> {
         ("kitty", _) => signal(s, app, 10),
         ("btop", _) => signal(s, app, 12),
         ("helix", _) => signal(s, app, 10),
+        ("opencode", _) => signal(s, app, 12),
+        // Its other one only reads the colors, and not whether there's a gradient.
+        ("cava", _) => signal(s, app, 10),
         ("neovim", theme) => neovims(s, app, theme),
         _ => Vec::new(),
     };
