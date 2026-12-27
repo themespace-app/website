@@ -22,6 +22,7 @@ pub enum Logo {
 fn ours(app: &str) -> Option<&'static [u8]> {
     Some(match app {
         "bat" => include_bytes!("../logos/bat.svg"),
+        "gitui" => include_bytes!("../logos/gitui.svg"),
         "micro" => include_bytes!("../logos/micro.svg"),
         "opencode" => include_bytes!("../logos/opencode.png"),
         "starship" => include_bytes!("../logos/starship.svg"),

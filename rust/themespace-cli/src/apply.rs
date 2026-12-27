@@ -9,10 +9,10 @@ use crate::{
     apps::{APPS, App, Plan, mode_for, name_of},
     ask, can_ask,
     choose::{self, Choice, choose_apps, read_pick},
-    confirm,
+    confirm, dconf,
     find::find,
     history, print, problem, say,
-    system::System,
+    system::{System, read},
 };
 
 #[derive(Serialize)]
@@ -215,7 +215,10 @@ fn steps(plans: &[Planned]) -> Steps {
         steps.changes.extend(plan.changes.iter().map(|c| Changed {
             app: app.id.to_owned(),
             path: c.path.clone(),
-            action: if c.path.exists() { "change" } else { "create" },
+            action: match read(&c.path) {
+                Ok(None) => "create",
+                _ => "change",
+            },
             summary: c.why.clone(),
         }));
         steps.runs.extend(plan.after.iter().map(|c| Run {
@@ -234,12 +237,9 @@ fn show(plans: &[Planned]) {
         }
         let steps = steps(std::slice::from_ref(planned));
         for c in steps.changes {
-            say(format!(
-                "  {} {}\n         {}",
-                c.action,
-                c.path.display(),
-                c.summary
-            ));
+            let setting = dconf::named(&c.path).map(|(_, name)| format!("{name} in dconf"));
+            let place = setting.unwrap_or_else(|| c.path.display().to_string());
+            say(format!("  {} {place}\n         {}", c.action, c.summary));
         }
         for run in steps.runs {
             say(format!("  run    to {}", run.why));

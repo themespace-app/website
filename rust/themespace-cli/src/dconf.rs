@@ -15,6 +15,11 @@ pub fn setting(s: &System, name: &str) -> PathBuf {
     s.config.join("dconf/user").join(name)
 }
 
+/// Whether it's a setting, and no file someone could open.
+pub fn is_one(s: &System, path: &Path) -> bool {
+    path.starts_with(s.config.join("dconf/user"))
+}
+
 /// The computer it's on and its name, if it's a setting.
 pub fn named(path: &Path) -> Option<(System, String)> {
     let s = System::here().ok()?;

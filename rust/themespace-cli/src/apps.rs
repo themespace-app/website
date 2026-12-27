@@ -625,7 +625,8 @@ pub static APPS: [App; 38] = [
         found: |s| s.which("gnome-terminal").is_some() && s.which("dconf").is_some(),
         starts: &["gnome-terminal"],
         icons: &["org.gnome.Terminal"],
-        file: |s| dconf::setting(s, &gnome::profile(s)),
+        // Which profile takes asking, and this is read each time it's drawn.
+        file: |s| dconf::setting(s, gnome::PROFILES),
         also: DARK_ONLY,
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         picks: false,

@@ -744,9 +744,16 @@ impl Window {
             }
             ui.separator();
         }
+        let behind = self.keeper.is_behind(&app.program);
         let can = known(&app.program).is_some_and(crate::apps::App::can_restart);
-        if can && self.keeper.is_behind(&app.program) {
-            ui.label(RichText::new("It's open in an older theme.").small());
+        if behind {
+            let text = match can {
+                true => "It's open in an older theme.",
+                false => "It's open in an older theme. Close it, then open it again.",
+            };
+            ui.label(RichText::new(text).small());
+        }
+        if behind && can {
             if pick(ui, look, Sign::Again, &format!("Restart {}", app.name)) {
                 act = Some(Act::Restart(program()));
             }

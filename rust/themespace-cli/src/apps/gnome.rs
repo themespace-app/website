@@ -10,12 +10,12 @@ use crate::{
     system::{System, read},
 };
 
-const PROFILES: &str = "org/gnome/terminal/legacy/profiles:";
+pub const PROFILES: &str = "org/gnome/terminal/legacy/profiles:";
 /// The profile a new GNOME Terminal has.
 const FIRST: &str = "b1dcc9dd-5262-4d8d-a863-c897e6d979b9";
 
 /// The start of every setting of its default profile.
-pub fn profile(s: &System) -> String {
+fn profile(s: &System) -> String {
     let id = read(&setting(s, &format!("{PROFILES}/default")));
     let id = id.ok().flatten().unwrap_or_default();
     let id = id.trim().trim_matches('\'');

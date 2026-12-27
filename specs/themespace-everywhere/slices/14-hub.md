@@ -272,7 +272,7 @@ Every app is shown with its real logo, wherever the hub names it.
   Flatpaks included, and takes its icon from there. So it's also right for apps the hub has never
   heard of, and nothing is fetched from anywhere.
 - A few terminal programs come without one. The hub has those of bat,
-  micro, OpenCode, Starship, tmux and Zellij.
+  GitUI, micro, OpenCode, Starship, tmux and Zellij.
 - Where there's none, it's the app's first letter, in the colors of the theme it wears. A logo
   keeps its own colors: the picture of the theme beside it says what's worn.
 
@@ -343,6 +343,8 @@ These apps know nothing of the hub, so the hub changes their settings for them, 
 A pair can be two different themes. tmux, Alacritty, Starship, Helix, btop, Rofi,
 Konsole, GitComet, Claude Code, k9s, micro, lazydocker, cava, GitUI, eza and GNOME Terminal can't tell light from dark, so they wear the pair's dark one, or the only one a theme has.
 
+- **Known, not solved:** Claude Code, lazydocker, GitUI and eza draw on whatever the terminal is, so
+  in a light terminal the dark theme's paler colors are hard to read.
 - **A signal only goes to an open app that listens for it**, as it would end any other.
 - **Claude Code, k9s and Vim get one file that's always called `themespace`**, whichever theme it is, by
   `themespace apply` too. An open one only watches the file it wears, so a new name would wait.
@@ -368,6 +370,7 @@ GNOME's apps keep their settings in one database, dconf, instead of files.
   One that wasn't set goes back to not being set.
 - **An open Text Editor or gedit falls back to its usual scheme with its first theme**, as it only
   knows the schemes that were there when it started. Later ones leave it as it is until a restart.
+- Where the hub names an app's file, it says **GNOME's settings** for these.
 - **Only the settings that hold colors change**, and in GNOME Terminal only those of the default
   profile. Other profiles are left alone.
 - **The database that's written belongs to whoever runs the session**, whatever home the hub has.

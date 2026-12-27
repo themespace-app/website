@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     apps::{APPS, App},
+    dconf,
     system::System,
 };
 
@@ -26,6 +27,9 @@ const INSET: f32 = 60.0;
 /// A path as people write it.
 fn short(system: &System, app: &App) -> String {
     let path = (app.file)(system);
+    if dconf::is_one(system, &path) {
+        return "GNOME's settings".to_owned();
+    }
     match path.strip_prefix(&system.home) {
         Ok(rest) => format!("~/{}", rest.display()),
         Err(_) => path.display().to_string(),

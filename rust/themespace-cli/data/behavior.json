@@ -1,7 +1,7 @@
 {
   "alacritty": {"version": "0.17.0", "on": "2026-12-27", "first": 1.1, "change": 0.8, "named": 1.0, "own": 1.1},
   "bat": {"version": "0.26.1", "on": "2026-12-27", "first": "fresh", "change": "fresh", "named": "fresh", "own": "fresh"},
-  "btop": {"version": "1.4.7", "on": "2026-12-27", "first": 0.5, "change": 0.5, "named": 0.5, "own": 0.5},
+  "btop": {"version": "1.4.7", "on": "2026-12-27", "first": 0.4, "change": 0.4, "named": 0.4, "own": 0.6},
   "cava": {"version": "0.10.2", "on": "2026-12-27", "first": 0.9, "change": 0.8, "named": 0.6, "own": 0.7},
   "claude": {"version": "2.1.358", "on": "2026-12-27", "first": "fresh", "change": 0.8, "named": 0.7, "own": 0.3},
   "cursor": {"version": "3.32.4", "on": "2026-12-27", "first": 1.9, "change": 1.2, "named": 2.4, "own": 1.9},
@@ -15,7 +15,7 @@
   "gnome-text-editor": {"version": "50.1", "on": "2026-12-27", "first": "restart", "change": "restart", "named": "restart", "own": 1.6, "restarted": true},
   "helix": {"version": "25.07.1", "on": "2026-12-27", "first": 0.7, "change": 0.6, "named": 0.7, "own": 0.5},
   "k9s": {"version": "0.51.0", "on": "2026-12-27", "first": "fresh", "change": 0.4, "named": 0.3, "own": 0.3},
-  "kitty": {"version": "0.47.1", "on": "2026-12-27", "first": 0.6, "change": 0.6, "named": 0.6, "own": "fresh"},
+  "kitty": {"version": "0.47.1", "on": "2026-12-27", "first": 1.0, "change": 0.7, "named": 0.9, "own": "fresh"},
   "konsole": {"version": "26.12.0", "on": "2026-12-27", "first": 0.9, "change": 0.8, "named": 0.7, "own": "fresh"},
   "lazydocker": {"version": "0.25.2", "on": "2026-12-27", "first": "fresh", "change": "fresh", "named": "fresh", "own": "fresh"},
   "lazygit": {"version": "0.67.0", "on": "2026-12-27", "first": "return", "change": "return", "named": "return", "own": "return"},
