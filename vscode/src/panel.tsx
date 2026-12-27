@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { everything } from "../../js/src/core/catalog";
 import { systemDark } from "../../js/src/core/css";
@@ -63,6 +63,18 @@ function Hears() {
   return null;
 }
 
+const list = new Intl.ListFormat("en");
+/** Whom a pick changes too, since it isn't asked about. */
+function Others() {
+  const [others, setOthers] = useState(window.start.others);
+  useEffect(() => {
+    const hear = ({ data }: MessageEvent<ToPanel>) => setOthers(data.others);
+    window.addEventListener("message", hear);
+    return () => window.removeEventListener("message", hear);
+  }, []);
+  return others.length ? <p className="others">Themes here also change {list.format(others)}</p> : null;
+}
+
 createRoot(document.getElementById("root")!).render(
   <ThemeSpaceProvider
     storageKey={null}
@@ -72,6 +84,7 @@ createRoot(document.getElementById("root")!).render(
     }}
   >
     <Hears />
+    <Others />
     <AppearancePanel popup={false} sliders={false} />
   </ThemeSpaceProvider>,
 );

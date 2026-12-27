@@ -312,6 +312,12 @@ impl Window {
         self.changes.steps.push(pairs);
     }
 
+    /// What someone picked in ThemeSpace's panel inside an app, which is for its whole group.
+    pub(super) fn hear_panels(&mut self) -> Option<Act> {
+        let (app, pair) = self.keeper.panels.first_key_value()?;
+        Some(Act::Panel((*app).to_owned(), Box::new(pair.clone())))
+    }
+
     /// Takes in what someone picked inside an app. In a group it's asked about, like any
     /// change. Otherwise it's what to do about it.
     pub(super) fn hear_picks(&mut self) -> Option<Act> {

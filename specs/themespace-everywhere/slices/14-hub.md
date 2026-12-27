@@ -303,7 +303,7 @@ These apps know nothing of the hub, so the hub changes their settings for them, 
 | App | What changes | When it shows |
 |---|---|---|
 | Ghostty | Its `theme` line, and theme files | At once. Each open one is asked over D-Bus, also one started from a terminal, and never by a signal, which would end an old one |
-| VS Code | Three settings, and one extension, "ThemeSpace hub", installed the first time | At once. The extension's themes are marked `_watch`, so VS Code reads them again when they change |
+| VS Code | Three settings, and the ThemeSpace extension with its panel ([17](17-vscode-extension.md)), installed the first time | At once. The extension's themes are marked `_watch`, so VS Code reads them again when they change |
 | Zed | `theme` in its settings, and theme files | At once. An open Zed watches the settings file itself, so it's written into and never replaced |
 | bat | Three lines, and theme files. `bat cache --build` runs | The next time it runs |
 | tmux | One line, and a theme file | At once in a running tmux. Its own look comes back by unsetting what the theme set and reading its settings again |
@@ -400,9 +400,8 @@ An app that watches its files needs one of the few file watchers Linux gives eac
 default, shared by everything they run. When none are left, it misses changes without a word, and
 the hub can't tell.
 
-**Known, not solved:** an open VS Code, Cursor or VSCodium that has shown both its light and dark
-theme only takes new colors for the one it has on. When the computer then switches, the other shows
-its old colors until the app restarts. The hub would have to notice the switch and write them again.
+VS Code, Cursor and VSCodium only take new colors for the theme they have on, and remember the
+other one. The extension notices when they turn to it, and writes it again.
 
 Every theme works in every app this way, so none is limited to themes that never change.
 
@@ -431,9 +430,11 @@ that off, so the hub leaves those open and asks for them to be closed by hand.
 
 ### When someone picks a theme inside an app
 
-VS Code, Cursor and VSCodium, so far. Every app says whether the hub can tell.
+VS Code, Cursor and VSCodium, so far. Every app says whether the hub can tell. This is about the
+app's own list of themes. One picked in ThemeSpace's panel is for the whole group at once, as
+[17](17-vscode-extension.md) says.
 
-- **How it's noticed.** While it's open, the hub reads the app's settings every two seconds, and
+- **How it's noticed.** While it's open, the hub looks at the date of the app's settings twice a second, and
   once when it opens. It never needs a file watcher. It only looks at the settings that choose the
   theme, since these apps write others by themselves. One the hub hasn't given a theme is nobody's
   business.

@@ -24,3 +24,14 @@ export function themeFile(settings: Settings, mode: Appearance): string {
   const file = generateTarget(theme, "vscode").find((f) => f.path.endsWith(`-${half}.json`))!;
   return file.content;
 }
+
+/** The other apps the hub changes with this one, if it's still open. */
+export function othersFrom(text?: string): string[] {
+  try {
+    const { pid, apps } = JSON.parse(text ?? "");
+    process.kill(pid, 0);
+    return apps.map(String);
+  } catch {
+    return [];
+  }
+}

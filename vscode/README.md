@@ -10,5 +10,8 @@ VSCodium, and should in Cursor, where it hasn't been tried.
 It works offline and contacts nobody. Nothing changes until you pick a theme. To go back, pick any
 other theme with **Preferences: Color Theme**, or remove the extension.
 
+The ThemeSpace hub installs it too. Then a theme picked here is for every app in VS Code's group, and
+the panel says which. The hub carries its own copy: after a change here, run `npm run hub`.
+
 It isn't in a store yet. To build it: `npm install && npm run pack`, then
 `code --install-extension themespace.vsix`.

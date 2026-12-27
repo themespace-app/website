@@ -3,13 +3,15 @@ import { dirname, join } from "node:path";
 import * as vscode from "vscode";
 import { modeOf, type Settings } from "../../js/src/core/settings";
 import type { Appearance } from "../../web/lib/theme";
-import { settingsFrom, themeFile } from "./files";
+import { othersFrom, settingsFrom, themeFile } from "./files";
 import type { ToPanel, ToVSCode } from "./messages";
 
 const modes = ["light", "dark"] as const;
 const names = { light: "ThemeSpace Light", dark: "ThemeSpace Dark" };
 /** How long VS Code takes to put a theme on, before it hears that its file changed. */
 const settling = 700;
+/** How often a panel someone can see looks for what the hub or another window changed. */
+const often = 1000;
 
 const read = (path: string) => {
   try {
@@ -32,6 +34,9 @@ export function activate(context: vscode.ExtensionContext) {
   let view: vscode.WebviewView | undefined;
   /** What the panel here has, so it isn't told what it said. */
   let known = read(kept);
+  /** The apps the hub changes with this one, while it's open. */
+  const others = () => othersFrom(read(join(dirname(kept), "group.json")));
+  let told = "";
 
   /** Puts the theme files where VS Code looks, if they aren't there: an update brings new ones. */
   function put(settings: Settings) {
@@ -50,8 +55,9 @@ export function activate(context: vscode.ExtensionContext) {
     };
     const mode = modeOf(settings);
     if (mode !== "system") {
-      await set("window.autoDetectColorScheme", false);
+      // In this order the settings never name another theme in between.
       await set("workbench.colorTheme", names[mode]);
+      await set("window.autoDetectColorScheme", false);
     } else {
       await set("workbench.preferredLightColorTheme", names.light);
       await set("workbench.preferredDarkColorTheme", names.dark);
@@ -59,20 +65,31 @@ export function activate(context: vscode.ExtensionContext) {
     }
   }
 
-  const state = (): ToPanel => ({ settings: known, mode: follows() ? "system" : modeOn(), worn: isWorn() });
-  const tell = () => void view?.webview.postMessage(state());
-  /** Another window may have changed it. */
+  const state = (): ToPanel => ({
+    settings: known,
+    mode: follows() ? "system" : modeOn(),
+    worn: isWorn(),
+    others: others(),
+  });
+  function tell() {
+    const now = state();
+    told = JSON.stringify(now.others);
+    void view?.webview.postMessage(now);
+  }
+  /** The hub or another window may have changed it. */
   function look() {
     const now = read(kept);
-    if (!now || now === known) return;
-    known = now;
-    tell();
+    const isNew = now !== known && !!now && !!settingsFrom(now);
+    if (isNew) known = now;
+    if (isNew || JSON.stringify(others()) !== told) tell();
   }
 
   const provider: vscode.WebviewViewProvider = {
     resolveWebviewView(shown) {
       view = shown;
       known = read(kept);
+      told = JSON.stringify(others());
+      const looking = setInterval(() => shown.visible && look(), often);
       const { webview } = shown;
       const dist = vscode.Uri.joinPath(context.extensionUri, "dist");
       webview.options = { enableScripts: true, localResourceRoots: [dist] };
@@ -89,7 +106,10 @@ export function activate(context: vscode.ExtensionContext) {
           void vscode.window.showErrorMessage(`ThemeSpace couldn't change the theme: ${(error as Error).message}`);
         }
       });
-      shown.onDidDispose(() => (view = undefined));
+      shown.onDidDispose(() => {
+        clearInterval(looking);
+        view = undefined;
+      });
     },
   };
 
@@ -105,20 +125,17 @@ export function activate(context: vscode.ExtensionContext) {
       .get<string>(follows() ? `preferred${half}ColorTheme` : "colorTheme");
   }
   const isWorn = () => modes.some((mode) => names[mode] === wornName());
-  /** Whose file is on now: this extension's, or the hub's. */
+  /** The file VS Code has on, if it's one of these. */
   function wornFile(): string | undefined {
     const name = wornName();
     const mode = modes.find((mode) => names[mode] === name);
-    if (mode) return fileOf(mode);
-    const hub = vscode.extensions.getExtension("themespace-local.themespace-hub");
-    const themes: { label: string; path: string }[] = hub?.packageJSON.contributes?.themes ?? [];
-    const theirs = themes.find((theme) => theme.label === name);
-    return hub && theirs && join(hub.extensionPath, theirs.path);
+    return mode && fileOf(mode);
   }
   /** What VS Code last read of each. */
   const shown = new Map<string, string>();
   let again: NodeJS.Timeout | undefined;
   function turn() {
+    look();
     tell();
     const file = wornFile(),
       text = file && read(file);

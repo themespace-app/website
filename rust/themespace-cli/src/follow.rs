@@ -16,7 +16,7 @@ use crate::{
     apps::{
         App, Command, HUB, How, Shows,
         desktop::{obsidian_again, warp_again},
-        hand_over, lost_extension, reload,
+        hand_over, panel, reload,
     },
     history::{run, run_within},
     jsonc,
@@ -24,6 +24,9 @@ use crate::{
     running::{self, PATIENCE},
     system::{System, read, remove, write},
 };
+
+/// How long the panel takes to change several settings.
+pub const SETTLING: Duration = Duration::from_millis(400);
 
 /// A file the hub changed.
 #[derive(Clone, Serialize, Deserialize)]
@@ -218,11 +221,57 @@ fn pick_in(s: &System, app: &App, held: &Held, now: Option<&str>) -> Option<Pick
     picks::picked(now.filter(|_| is_it)?).ok()?
 }
 
-/// A file as it would be without that.
+/// A file as the hub left it, but for what someone changed that isn't the theme.
 fn unpicked(s: &System, app: &App, held: &Held, now: Option<&str>) -> Option<String> {
-    let hidden = pick_in(s, app, held, now).and(now);
-    let hidden = hidden.and_then(|now| picks::without(now, &held.after).ok());
-    hidden.or(now.map(str::to_owned))
+    let now = now?;
+    Some(if !app.picks {
+        now.to_owned()
+    } else if held.path == (app.file)(s) {
+        picks::without(now, &held.after).unwrap_or_else(|_| now.to_owned())
+    } else {
+        panel::without(&held.path, now, &held.after)
+    })
+}
+
+/// What someone picked in ThemeSpace's panel inside an app, since the hub gave it a theme.
+pub fn picked_in_panel(s: &System, app: &App) -> Option<Pair> {
+    let kept = kept(s, app).ok()??;
+    panel::picked(s, app, &kept.pair)
+}
+
+/// Takes that in. The panel put it on itself, and it may have a newer one by now, so
+/// nothing is written.
+pub fn adopt(s: &System, app: &App, pair: &Pair) -> Result<(), Error> {
+    let lock = alone(s, app)?;
+    let Some(mut kept) = kept(s, app)? else {
+        drop(lock);
+        return follow(s, app, Some(pair));
+    };
+    kept.pair = pair.clone();
+    keep(s, app, &kept)
+}
+
+fn written(path: &Path) -> Option<SystemTime> {
+    fs::metadata(path).and_then(|about| about.modified()).ok()
+}
+
+/// Whether which theme it has on was only just written, so there may be more.
+pub fn is_settling(s: &System, app: &App) -> bool {
+    let age = written(&(app.file)(s)).and_then(|at| at.elapsed().ok());
+    age.is_some_and(|age| age < SETTLING)
+}
+
+/// Whether the panel has yet to tell the app what it has on.
+fn is_ahead(s: &System, app: &App) -> bool {
+    let panel = panel::settings(s, app).and_then(|path| written(&path));
+    let settings = written(&(app.file)(s));
+    panel.zip(settings).is_some_and(|(panel, at)| panel > at)
+}
+
+/// The files that say what someone picked inside it.
+pub fn picked_in(s: &System, app: &App) -> Vec<PathBuf> {
+    let panel = panel::settings(s, app);
+    panel.into_iter().chain([(app.file)(s)]).collect()
 }
 
 /// What someone picked inside an app the hub gave a theme. It fails while its settings
@@ -230,6 +279,9 @@ fn unpicked(s: &System, app: &App, held: &Held, now: Option<&str>) -> Option<Str
 pub fn picked(s: &System, app: &App) -> Result<Option<Pick>, Error> {
     if !app.picks || !is_kept(s, app) {
         return Ok(None);
+    }
+    if is_settling(s, app) || is_ahead(s, app) {
+        return Err(Error("Its settings are being changed.".to_owned()));
     }
     let settings = read(&(app.file)(s))?;
     settings.map_or(Ok(None), |settings| picks::picked(&settings))
@@ -256,7 +308,7 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
         .prefix("themespace-")
         .tempdir()
         .map_err(|error| Error(format!("Couldn't make a temporary folder: {error}.")))?;
-    let plan = (app.plan)(s, &pair.as_one(HUB), Mode::System, temporary.path())?;
+    let plan = app.dress(s, pair, temporary.path())?;
     let mut files = Vec::new();
     for change in &plan.changes {
         let now = read(&change.path)?;
@@ -279,7 +331,14 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
         first: last.as_ref().map_or(at, |last| last.first),
         at,
         files,
-        undo: plan.undo.iter().map(Command::again).collect(),
+        undo: match &last {
+            // It's only the hub's to remove if the hub installed it, now or before.
+            Some(last) if plan.undo.is_empty() => &last.undo,
+            _ => &plan.undo,
+        }
+        .iter()
+        .map(Command::again)
+        .collect(),
     };
     keep(s, app, &next)?;
     let changed = |held: &&Held| held.was.as_ref() != Some(&held.after);
@@ -317,15 +376,6 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
     }
     let worn = pair.as_one(HUB);
     show_now(s, app, Some((&worn, Mode::System)), plan.first());
-    let was_picked = |held: &Held| pick_in(s, app, held, held.was.as_deref()).is_some();
-    if next.files.iter().any(was_picked) {
-        // An open one only watches the theme it has on, so it put ours on again as it
-        // remembered it.
-        thread::sleep(Duration::from_millis(1500));
-        for held in next.files.iter().filter(|held| held.path != (app.file)(s)) {
-            write(&held.path, &held.after)?;
-        }
-    }
     Ok(())
 }
 
@@ -346,10 +396,11 @@ fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
         }
     }
     // Someone may have removed the extension already.
-    if !lost_extension(s, app) {
+    if !panel::is_gone(s, app) {
         kept.undo.iter().try_for_each(run)?;
     }
     remove(&file(s, app))?;
+    panel::forget(s, app);
     show_now(s, app, None, None);
     Ok(())
 }
@@ -917,41 +968,172 @@ pub mod tests {
         assert!(put_back(before, after, "a\nZ\nc\ne\nY\n").is_none());
     }
 
+    /// What the real VS Code does with a package: unpack it, and list it.
+    fn unpacked(s: &System, version: &str) -> PathBuf {
+        let extensions = s.home.join(".vscode/extensions");
+        let name = format!("themespace.themespace-{version}");
+        let themes = extensions.join(&name).join("dist/themes");
+        for mode in ["light", "dark"] {
+            write(
+                &themes.join(format!("{mode}.json")),
+                "{\"name\": \"Comfy\"}",
+            )
+            .unwrap();
+        }
+        let list = format!(
+            r#"[{{"identifier": {{"id": "themespace.themespace"}}, "version": "{version}", "relativeLocation": "{name}"}}]"#
+        );
+        write(&extensions.join("extensions.json"), &list).unwrap();
+        themes
+    }
+
+    /// What VS Code does with a setting: at the end, or in the place it has.
+    fn choose_in_vs_code(path: &Path, values: &[(&str, &str)]) {
+        let mut text = read(path).unwrap().unwrap();
+        for (key, value) in values {
+            let line = |line: &&str| line.contains(&format!("\"{key}\""));
+            let old = text.lines().find(line).map(str::to_owned);
+            text = match old {
+                Some(old) => {
+                    let end = if old.ends_with(',') { "," } else { "" };
+                    text.replace(&old, &format!("  \"{key}\": {value}{end}"))
+                }
+                None => {
+                    let kept = text.trim_end().trim_end_matches('}').trim_end();
+                    let kept = kept.trim_end_matches(',');
+                    format!("{kept},\n  \"{key}\": {value}\n}}\n")
+                }
+            };
+        }
+        write(path, &text).unwrap();
+    }
+
+    fn panel_of(s: &System) -> PathBuf {
+        s.config
+            .join("Code/User/globalStorage/themespace.themespace/settings.json")
+    }
+
     #[test]
     fn vs_code_installs_one_extension_and_then_only_its_colors_change() {
         let folder = tempfile::tempdir().unwrap();
         let s = computer(folder.path(), &["code"]);
         let code = app("vscode");
         follow(&s, code, Some(&pair("nord", "nord"))).unwrap();
-        // What the real one would have done.
-        let extensions = s.home.join(".vscode/extensions");
-        let name = "themespace-local.themespace-hub-0.1.0";
-        let themes = extensions.join(name).join("themes");
-        fs::create_dir_all(&themes).unwrap();
-        let list = extensions.join("extensions.json");
-        fs::write(&list, format!(r#"[{{"relativeLocation":"{name}"}}]"#)).unwrap();
+        let themes = unpacked(&s, "0.1.0");
         follow(&s, code, Some(&pair("gruvbox", "dracula"))).unwrap();
         let ran = || fs::read_to_string(folder.path().join("ran")).unwrap();
         assert_eq!(ran().matches("--install-extension").count(), 1);
-        let dark = fs::read_to_string(themes.join("themespace-hub-dark.json")).unwrap();
+        let dark = fs::read_to_string(themes.join("dark.json")).unwrap();
         let color = pair("dracula", "dracula").dark;
         let color = color.palette(themespace::Appearance::Dark).unwrap();
         assert!(dark.contains(&color.background.to_string()));
-        // After a pick, the colors come again once the setting had time to be read.
-        let path = (code.file)(&s);
-        let text = read(&path).unwrap().unwrap();
-        write(&path, &text.replace("ThemeSpace hub dark", "Deep")).unwrap();
-        follow(&s, code, Some(&pair("gruvbox", "nord"))).unwrap();
-        let written = |path: &Path| fs::metadata(path).unwrap().modified().unwrap();
-        let colors = written(&themes.join("themespace-hub-dark.json"));
-        assert!(colors.duration_since(written(&path)).unwrap() > Duration::from_secs(1));
         follow(&s, code, None).unwrap();
-        assert!(ran().ends_with("--uninstall-extension themespace-local.themespace-hub\n"));
+        assert!(ran().ends_with("--uninstall-extension themespace.themespace\n"));
         assert_eq!(read(&(code.file)(&s)).unwrap(), None);
+        assert!(!panel_of(&s).parent().unwrap().exists());
         // It leaves the folder behind, and still has to install it again.
-        fs::write(&list, "[]").unwrap();
+        fs::write(s.home.join(".vscode/extensions/extensions.json"), "[]").unwrap();
         follow(&s, code, Some(&pair("nord", "nord"))).unwrap();
         assert_eq!(ran().matches("--install-extension").count(), 2);
+    }
+
+    #[test]
+    fn an_extension_someone_had_stays_with_what_they_made_in_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["code"]);
+        let code = app("vscode");
+        let ran = || fs::read_to_string(folder.path().join("ran")).unwrap_or_default();
+        let own = serde_json::json!({
+            "mode": "dark", "changes": {}, "added": [],
+            "light": pair("github", "nord").light, "dark": pair("github", "nord").dark,
+        });
+        write(&panel_of(&s), &own.to_string()).unwrap();
+        let had = "{\n  \"workbench.colorTheme\": \"ThemeSpace Dark\"\n}\n";
+        write(&(code.file)(&s), had).unwrap();
+        // An older one is brought up to date.
+        unpacked(&s, "0.0.9");
+        follow(&s, code, Some(&pair("nord", "nord"))).unwrap();
+        assert_eq!(ran().matches("--install-extension").count(), 1);
+        let themes = unpacked(&s, "0.1.0");
+        follow(&s, code, Some(&pair("nord", "dracula"))).unwrap();
+        assert!(
+            !read(&themes.join("dark.json"))
+                .unwrap()
+                .unwrap()
+                .contains("Comfy")
+        );
+        // They chose dark only.
+        assert_eq!(read(&(code.file)(&s)).unwrap().unwrap(), had);
+
+        let read_own = || -> serde_json::Value {
+            serde_json::from_str(&read(&panel_of(&s)).unwrap().unwrap()).unwrap()
+        };
+        let mut now = read_own();
+        now["added"] = serde_json::json!([{"theme": pair("nord", "nord").dark}]);
+        now["dark"] = serde_json::json!(pair("nord", "gruvbox").dark);
+        now["mode"] = "light".into();
+        write(&panel_of(&s), &now.to_string()).unwrap();
+        follow(&s, code, None).unwrap();
+        assert!(!ran().contains("--uninstall-extension"));
+        let left = read_own();
+        assert_eq!(left["added"], now["added"]);
+        assert_eq!((&left["dark"], &left["mode"]), (&own["dark"], &own["mode"]));
+        assert_eq!(read(&(code.file)(&s)).unwrap().unwrap(), had);
+    }
+
+    /// The panel's Light, Dark and System change VS Code's own settings.
+    #[test]
+    fn light_and_dark_chosen_in_the_panel_stay_until_the_hub_lets_go() {
+        for own in [
+            "{\n  // mine\n  \"editor.fontSize\": 13\n}\n",
+            "{\n  \"workbench.colorTheme\": \"Comfy\",\n  \"editor.fontSize\": 13\n}\n",
+        ] {
+            let folder = tempfile::tempdir().unwrap();
+            let s = computer(folder.path(), &["code"]);
+            let code = app("vscode");
+            let path = (code.file)(&s);
+            write(&path, own).unwrap();
+            follow(&s, code, Some(&pair("nord", "nord"))).unwrap();
+            unpacked(&s, "0.1.0");
+            let dark = [
+                ("workbench.colorTheme", "\"ThemeSpace Dark\""),
+                ("window.autoDetectColorScheme", "false"),
+            ];
+            choose_in_vs_code(&path, &dark);
+            let chosen = read(&path).unwrap();
+            for next in ["dracula", "gruvbox"] {
+                follow(&s, code, Some(&pair("nord", next))).unwrap();
+                assert_eq!(read(&path).unwrap(), chosen);
+            }
+            follow(&s, code, None).unwrap();
+            assert_eq!(read(&path).unwrap().unwrap(), own);
+        }
+    }
+
+    #[test]
+    fn a_theme_for_dark_only_reaches_the_panel_whole() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["code"]);
+        let mut dark: serde_json::Value =
+            serde_json::from_str(&pair("nord", "nord").dark.to_json()).unwrap();
+        dark["modes"].as_object_mut().unwrap().remove("light");
+        dark["defaultAppearance"] = "dark".into();
+        let dark = Theme::from_json(&dark.to_string()).unwrap();
+        let both = Pair {
+            light: dark.clone(),
+            dark,
+        };
+        let code = app("vscode");
+        follow(&s, code, Some(&both)).unwrap();
+        let mut now: serde_json::Value =
+            serde_json::from_str(&read(&panel_of(&s)).unwrap().unwrap()).unwrap();
+        assert!(now["light"]["modes"]["light"].is_object());
+        assert_eq!(picked_in_panel(&s, code), None);
+        // Another for dark leaves light as the hub had it.
+        now["dark"] = serde_json::json!(pair("nord", "dracula").dark);
+        write(&panel_of(&s), &now.to_string()).unwrap();
+        let picked = picked_in_panel(&s, code).unwrap();
+        assert_eq!((picked.light, &*picked.dark.id), (both.light, "dracula"));
     }
 
     #[test]
@@ -1015,15 +1197,18 @@ pub mod tests {
             }
             let pick = || {
                 let text = read(&path).unwrap().unwrap();
-                write(&path, &text.replace("ThemeSpace hub dark", "Deep")).unwrap();
+                write(&path, &text.replace("ThemeSpace Dark", "Deep")).unwrap();
             };
             follow(&s, app, Some(&pair("github", "nord"))).unwrap();
+            thread::sleep(SETTLING);
             assert_eq!(picked(&s, app).unwrap(), None);
             pick();
+            thread::sleep(SETTLING);
             assert_eq!(picked(&s, app).unwrap().unwrap().name(), "Deep");
 
             // One the hub replaces is gone for good.
             follow(&s, app, Some(&pair("github", "dracula"))).unwrap();
+            thread::sleep(SETTLING);
             assert_eq!(picked(&s, app).unwrap(), None);
             pick();
             follow(&s, app, None).unwrap();
@@ -1032,6 +1217,7 @@ pub mod tests {
                 "" => assert_eq!(left, "{\n  \"workbench.colorTheme\": \"Deep\"\n}\n"),
                 own => assert_eq!(left, own.replace("Comfy", "Deep")),
             }
+            thread::sleep(SETTLING);
             assert_eq!(picked(&s, app).unwrap(), None);
         }
     }
@@ -1286,7 +1472,12 @@ pub mod tests {
         assert!(!is_kept(&s, app("vscode")));
         fs::remove_file(stop).unwrap();
         follow(&s, app("vscode"), Some(&pair("nord", "nord"))).unwrap();
-        assert!(read(&settings).unwrap().unwrap().contains(HUB));
+        assert!(
+            read(&settings)
+                .unwrap()
+                .unwrap()
+                .contains("ThemeSpace Dark")
+        );
     }
 
     #[test]

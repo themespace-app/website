@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 use themespace::{Appearance, Color, Error, Theme, slugify};
 
 use crate::{
-    apps::{HUB, code_themes},
+    apps::{code_themes, panel::label},
     files::{Json, mode_name},
     find::shipped,
     jsonc,
@@ -39,11 +39,47 @@ impl Pick {
     }
 }
 
-/// What the settings have in place of the hub's theme.
+/// Empty settings are none.
+fn all(settings: &str) -> Result<Value, Error> {
+    match settings.trim() {
+        "" => Ok(json!({})),
+        _ => jsonc::read(settings),
+    }
+}
+
+/// The settings with ThemeSpace's themes on. If they are already, they stay as they are:
+/// someone may have chosen light or dark.
+pub fn choose(settings: &str, mode: &str) -> Result<String, Error> {
+    if picked(settings)?.is_none() {
+        return Ok(settings.to_owned());
+    }
+    let one = EACH.iter().find(|(each, _)| mode_name(*each) == mode);
+    let mut values = Vec::new();
+    match one {
+        Some((mode, _)) => {
+            values.push((ONE, Json::from(label(*mode))));
+            // Left on, the computer's choice would hide this one.
+            if all(settings)?[FOLLOWS] == true {
+                values.push((FOLLOWS, false.into()));
+            }
+        }
+        None => {
+            values.push((FOLLOWS, true.into()));
+            values.extend(
+                EACH.iter()
+                    .rev()
+                    .map(|(mode, key)| (*key, label(*mode).into())),
+            );
+        }
+    }
+    jsonc::set(settings, &values)
+}
+
+/// What the settings have in place of ThemeSpace's themes.
 pub fn picked(settings: &str) -> Result<Option<Pick>, Error> {
-    let settings = jsonc::read(settings)?;
+    let settings = all(settings)?;
     let named = |key: &str| settings[key].as_str().unwrap_or_default().to_owned();
-    let is_ours = |name: &str, mode| name == format!("{HUB} {}", mode_name(mode));
+    let is_ours = |name: &str, mode| name == label(mode);
     let themes: Vec<_> = if settings[FOLLOWS] == true {
         let each = EACH.iter();
         each.map(|(mode, key)| (Some(*mode), named(key)))
@@ -59,26 +95,28 @@ pub fn picked(settings: &str) -> Result<Option<Pick>, Error> {
 
 /// The settings as the hub left them, but for what else changed since.
 pub fn without(now: &str, after: &str) -> Result<String, Error> {
-    let after = jsonc::read(after)?;
-    let keys = [FOLLOWS]
+    let after = all(after)?;
+    let had = all(now)?;
+    let keys = [FOLLOWS, ONE]
         .into_iter()
         .chain(EACH.iter().map(|(_, key)| *key));
     let values: Vec<_> = keys
+        .clone()
         .filter_map(|key| match &after[key] {
             Value::String(text) => Some((key, Json::from(text.clone()))),
             Value::Bool(yes) => Some((key, (*yes).into())),
             _ => None,
         })
         .collect();
-    jsonc::set(now, &values)
+    let new = keys.filter(|key| after[key].is_null() && !had[key].is_null());
+    let new: Map<_, _> = new.map(|key| (key.to_owned(), had[key].clone())).collect();
+    let now = jsonc::take_back("{}", &Value::Object(new).to_string(), now)?;
+    jsonc::set(&now, &values)
 }
 
 /// Puts a pick where the app looks for it in these settings, which are the person's own.
 pub fn keep(settings: &str, pick: &Pick) -> Result<String, Error> {
-    let own = match settings.trim() {
-        "" => Value::Null,
-        _ => jsonc::read(settings)?,
-    };
+    let own = all(settings)?;
     let follows = own[FOLLOWS] == true;
     // VS Code says its default by saying nothing. On its own, that's the dark one.
     let default = |(mode, name): &(Option<Appearance>, String)| {
@@ -388,7 +426,7 @@ pub mod tests {
     /// The hub's settings, with this for dark mode.
     fn dark(name: &str) -> Pick {
         let text = format!(
-            r#"{{"{FOLLOWS}": true, "{}": "{HUB} light", "{}": "{name}"}}"#,
+            r#"{{"{FOLLOWS}": true, "{}": "ThemeSpace Light", "{}": "{name}"}}"#,
             EACH[1].1, EACH[0].1
         );
         picked(&text).unwrap().unwrap()
@@ -397,7 +435,7 @@ pub mod tests {
     #[test]
     fn only_the_settings_that_choose_a_theme_count() {
         let ours = format!(
-            r#"{{"{FOLLOWS}": true, "{}": "{HUB} light", "{}": "{HUB} dark", // mine
+            r#"{{"{FOLLOWS}": true, "{}": "ThemeSpace Light", "{}": "ThemeSpace Dark", // mine
             "cursor.other": 1,}}"#,
             EACH[1].1, EACH[0].1
         );

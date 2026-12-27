@@ -29,7 +29,7 @@ tempfile = "3"
 toml_edit = "0.25"
 themespace = { version = "0.1.0", path = "../themespace", features = ["online"] }
 themespace-egui = { version = "0.1.0", path = "../themespace-egui", default-features = false }
-zip = { version = "8", default-features = false }
+zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }

@@ -31,3 +31,9 @@ body {
 .own .tsp-circle i {
   display: none;
 }
+
+.others {
+  margin: 2px 0 16px;
+  color: var(--ts-muted);
+  font: 12px/1.45 var(--ts-font-sans);
+}

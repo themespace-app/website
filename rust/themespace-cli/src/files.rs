@@ -3,8 +3,6 @@
 use serde::{Serialize, Serializer};
 use themespace::{Appearance, Color, Colors, Theme, slugify};
 
-use crate::apps::HUB;
-
 /// The website's generator, which some files name.
 pub const GENERATOR: &str = "0.1.0";
 pub const PUBLISHER: &str = "themespace-local";
@@ -324,7 +322,7 @@ pub fn vscode(theme: &Theme) -> Extension {
     let (publisher, version) = (PUBLISHER, GENERATOR);
     let listed = modes.iter().map(|(mode, _)| {
         let mode_name = mode_name(*mode);
-        let mut listed = vec![
+        let listed = vec![
             (
                 "label".to_owned(),
                 format!("{} {mode_name}", theme.name).into(),
@@ -343,10 +341,6 @@ pub fn vscode(theme: &Theme) -> Extension {
                 format!("./themes/{slug}-{mode_name}.json").into(),
             ),
         ];
-        // Reads it again when it changes.
-        if theme.name == HUB {
-            listed.push(("_watch".to_owned(), true.into()));
-        }
         Json::Map(listed)
     });
     let manifest = map! {

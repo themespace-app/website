@@ -3,10 +3,13 @@
 pub mod desktop;
 pub mod gnome;
 mod open;
+pub mod panel;
 mod terminals;
 mod tools;
 use std::{
-    env, fs, io,
+    env,
+    ffi::OsStr,
+    fs, io,
     path::{Path, PathBuf},
     process::{self, Stdio},
     thread,
@@ -14,7 +17,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use themespace::{Appearance, Colors, Error, Mode, Theme, slugify};
+use themespace::{Appearance, Colors, Error, Mode, Theme, hub::Pair, slugify};
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::{
@@ -179,13 +182,21 @@ impl App {
         self.live.needs_restart() && self.id != "gedit"
     }
 
+    /// What the hub would change to put a pair on. The folder is a temporary one.
+    pub fn dress(&self, s: &System, pair: &Pair, temporary: &Path) -> Result<Plan, Error> {
+        match code(self) {
+            Some(code) => panel::plan(code, s, pair, temporary),
+            None => (self.plan)(s, &pair.as_one(HUB), Mode::System, temporary),
+        }
+    }
+
     /// Whether it needs something installed.
     pub fn installs(&self) -> bool {
         self.also == EXTENSION
     }
 }
 
-const EXTENSION: &str = "Installs one extension, called ThemeSpace hub.";
+const EXTENSION: &str = "Installs the ThemeSpace extension, whose panel changes the whole group.";
 const DARK_ONLY: &str = "It can't tell light from dark, so it always wears the dark one.";
 
 use Shows::{AtOnce, Fresh, OnReturn, Restart};
@@ -819,37 +830,36 @@ struct Code {
     extensions: &'static str,
 }
 
-const VS_CODE: Code = Code {
+static VS_CODE: Code = Code {
     id: "vscode",
     program: "code",
     folder: "Code",
     extensions: ".vscode/extensions",
 };
-const CURSOR: Code = Code {
+static CURSOR: Code = Code {
     id: "cursor",
     program: "cursor",
     folder: "Cursor",
     extensions: ".cursor/extensions",
 };
-const VSCODIUM: Code = Code {
+static VSCODIUM: Code = Code {
     id: "vscodium",
     program: "codium",
     folder: "VSCodium",
     extensions: ".vscode-oss/extensions",
 };
 
-/// Whether undoing would find nothing to remove: someone removed the hub's
-/// extension already.
-pub fn lost_extension(s: &System, app: &App) -> bool {
-    let code = [VS_CODE, CURSOR, VSCODIUM];
-    let code = code.iter().find(|code| code.id == app.id);
-    code.is_some_and(|code| code.hub_extension(s).is_none())
+/// Those that take ThemeSpace's own extension.
+fn code(app: &App) -> Option<&'static Code> {
+    [&VS_CODE, &CURSOR, &VSCODIUM]
+        .into_iter()
+        .find(|code| code.id == app.id)
 }
 
 /// Where one made from VS Code has its themes: those someone installed, then its own.
 pub fn code_themes(s: &System, app: &str) -> Vec<PathBuf> {
-    let code = [VS_CODE, CURSOR, VSCODIUM].into_iter();
-    let Some(code) = code.into_iter().find(|code| code.id == app) else {
+    let mut all = [&VS_CODE, &CURSOR, &VSCODIUM].into_iter();
+    let Some(code) = all.find(|code| code.id == app) else {
         return Vec::new();
     };
     let program = code.command(s).and_then(|path| path.canonicalize().ok());
@@ -897,21 +907,8 @@ impl Code {
         folder.join(self.folder).join("User").join("settings.json")
     }
 
-    /// Where the hub's extension is, while it's installed. VS Code leaves the folder
-    /// behind when it removes one, so only its list tells.
-    fn hub_extension(&self, s: &System) -> Option<PathBuf> {
-        let folder = s.home.join(self.extensions);
-        let name = format!("{}.{}-{}", files::PUBLISHER, slugify(HUB), files::GENERATOR);
-        let list = read(&folder.join("extensions.json")).ok()??;
-        let path = folder.join(&name);
-        (list.contains(&name) && path.exists()).then_some(path)
-    }
-
     fn plan(&self, s: &System, theme: &Theme, mode: Mode, temporary: &Path) -> Result<Plan, Error> {
         let path = self.file(s);
-        let code = self
-            .command(s)
-            .ok_or_else(|| Error(format!("The {} command isn't installed.", self.program)))?;
         let slug = slugify(&theme.name);
         let package = temporary.join(format!("{slug}.vsix"));
         let text = read(&path)?.unwrap_or_default();
@@ -933,46 +930,48 @@ impl Code {
         }
         let extension = files::vscode(theme);
         let identity = format!("{}.{}", extension.publisher, extension.name);
-        let command = |args: [PathBuf; 2], why: &str| Command {
-            run: [code.clone()].into_iter().chain(args).collect(),
-            why: why.to_owned(),
-        };
-        let mut install = command(
-            ["--install-extension".into(), package.clone()],
-            "install the theme",
-        );
-        install.run.push("--force".into());
-        let mut changes = vec![Change {
+        let (install, remove) = self.commands(s, &package, &identity)?;
+        let changes = vec![Change {
             content: jsonc::set(&text, &values)?,
             path,
             why: format!("Set the color theme to {}", theme.name),
         }];
-        // VS Code reads the hub's again when they change, so once is enough.
-        if let Some(installed) = self.hub_extension(s).filter(|_| theme.name == HUB) {
-            changes.extend(extension.themes.into_iter().map(|file| Change {
-                path: installed.join(file.path),
-                content: file.content,
-                why: "Change the colors".to_owned(),
-            }));
-            return Ok(Plan {
-                changes,
-                undo: vec![command(
-                    ["--uninstall-extension".into(), identity.into()],
-                    "remove the theme",
-                )],
-                ..Plan::default()
-            });
-        }
         Ok(Plan {
             changes,
-            undo: vec![command(
-                ["--uninstall-extension".into(), identity.into()],
-                "remove the theme",
-            )],
+            undo: vec![remove],
             after: vec![install],
             package: Some((package, vsix(theme, extension))),
             ..Plan::default()
         })
+    }
+
+    /// What installs this package, and what removes the extension in it.
+    fn commands(
+        &self,
+        s: &System,
+        package: &Path,
+        identity: &str,
+    ) -> Result<(Command, Command), Error> {
+        let program = self
+            .command(s)
+            .ok_or_else(|| Error(format!("The {} command isn't installed.", self.program)))?;
+        let command = |args: &[&OsStr], why: &str| Command {
+            run: [program.clone()]
+                .into_iter()
+                .chain(args.iter().map(PathBuf::from))
+                .collect(),
+            why: why.to_owned(),
+        };
+        let install = [
+            "--install-extension".as_ref(),
+            package.as_os_str(),
+            "--force".as_ref(),
+        ];
+        let remove = ["--uninstall-extension".as_ref(), identity.as_ref()];
+        Ok((
+            command(&install, "install the theme"),
+            command(&remove, "remove the theme"),
+        ))
     }
 }
 

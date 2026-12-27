@@ -175,6 +175,8 @@ enum Act {
     Own(String),
     /// Lets an app keep what someone picked in it, and says so.
     LetGo(String, String),
+    /// Takes in a theme picked in ThemeSpace's panel inside an app, for its whole group.
+    Panel(String, Box<Pair>),
     /// Tries to change one that failed again.
     Again(String),
     /// Closes an app and opens it again.
@@ -632,6 +634,37 @@ impl Window {
                 }
                 said = Some(text);
             }
+            Act::Panel(app, pair) => {
+                let item = self.item_of(&app);
+                let is_it = |item: &str| item == self.item_of(self.hub.program());
+                if is_it(&item) {
+                    self.preview = None;
+                }
+                let news = Change::Wear(Pairs::from([(item.clone(), (*pair).clone())]));
+                let done = self.change(&news);
+                // Its group may have it on already, and then nobody told it.
+                if self.keeper.panels.contains_key(&*app) {
+                    self.keeper.again(&app);
+                }
+                self.keeper.panels.remove(&*app);
+                if !done {
+                    return;
+                }
+                let is_pick = self.changes.picks.remove(&item).is_some();
+                let waited = self.changes.pairs.remove(&item).filter(|_| !is_pick);
+                let wears = if self.is_one(&item) { "wears" } else { "wear" };
+                let mut text = format!(
+                    "{} now {wears} {}, picked in {}.",
+                    self.title(&item),
+                    pair.name(),
+                    name(&self.board, &app)
+                );
+                if let Some(waited) = waited {
+                    text += " What waited for it is gone.";
+                    before.dropped = Pairs::from([(item, waited)]);
+                }
+                said = Some(text);
+            }
             Act::Move(item, at) => {
                 self.now.places.insert(item.clone(), at);
                 first = Some(item);
@@ -1022,26 +1055,35 @@ impl Window {
         to.toward(from, left.clamp(0.0, 1.0))
     }
 
-    fn show(&mut self, ui: &mut Ui) {
-        let ctx = ui.ctx().clone();
+    /// Takes in what happened elsewhere, also while the window can't be seen.
+    fn notice(&mut self, ctx: &Context) {
         self.hear();
-        let apps = self.shown.apps.iter();
-        let apps = apps.map(|app| (&*app.program, &*app.name));
-        logo::know(&ctx, &self.system, self.hub.program(), apps);
-        self.keep_in_step(&ctx);
+        self.keep_in_step(ctx);
         for (id, error) in self.keeper.hear() {
             let name = keeper::known(id).map_or(id, |app| app.name);
             self.say(format!("Couldn't change {name}. {error}"), false);
         }
-        if self.keeper.look() {
-            ctx.request_repaint_after(Duration::from_secs(2));
+        if let Some(soon) = self.keeper.look() {
+            ctx.request_repaint_after(soon);
+        }
+        self.keeper.watch(ctx);
+        while let Some(act) = self.hear_panels() {
+            self.act(ctx, act);
         }
         if let Some(act) = self.hear_picks() {
-            self.act(&ctx, act);
+            self.act(ctx, act);
         }
         if self.keeper.is_busy() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
+        self.keep();
+    }
+
+    fn show(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        let apps = self.shown.apps.iter();
+        let apps = apps.map(|app| (&*app.program, &*app.name));
+        logo::know(&ctx, &self.system, self.hub.program(), apps);
         let outfit = self.outfit();
         if self.dressed.as_ref() != Some(&outfit) {
             apply(&ctx, &outfit);
@@ -1102,6 +1144,10 @@ impl Window {
 }
 
 impl eframe::App for Window {
+    fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        self.notice(ctx);
+    }
+
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         self.show(ui);
     }

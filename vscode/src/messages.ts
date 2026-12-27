@@ -8,5 +8,7 @@ export type ToPanel = {
   mode: Mode;
   /** Whether VS Code wears a theme from here. */
   worn: boolean;
+  /** The apps that change with VS Code, by the hub. */
+  others: string[];
 };
 export type ToVSCode = { settings: string };

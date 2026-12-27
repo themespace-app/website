@@ -103,6 +103,7 @@ impl Desk {
                         fonts(ui.ctx());
                         started = true;
                     }
+                    window.notice(ui.ctx());
                     window.show(ui);
                 },
                 window,
@@ -810,7 +811,7 @@ fn one_that_cannot_be_changed_says_why_and_can_be_tried_again() {
     assert!(
         fs::read_to_string(settings)
             .unwrap()
-            .contains("ThemeSpace hub")
+            .contains("ThemeSpace Dark")
     );
     assert!(h.state().keeper.problems.is_empty());
 }
@@ -844,7 +845,7 @@ fn with_code(desk: &Desk, width: f32, grouped: bool) -> (Harness<'static, Window
     assert!(
         fs::read_to_string(&settings)
             .unwrap()
-            .contains("ThemeSpace hub dark")
+            .contains("ThemeSpace Dark")
     );
     (h, settings)
 }
@@ -855,6 +856,7 @@ fn pick(h: &mut Harness<'_, Window>, settings: &Path, name: &str) {
         serde_json::from_str(&fs::read_to_string(settings).unwrap()).unwrap();
     now["workbench.preferredDarkColorTheme"] = name.into();
     fs::write(settings, now.to_string()).unwrap();
+    thread::sleep(crate::follow::SETTLING);
     h.state_mut().keeper.look_now();
     h.run();
     settled(h);
@@ -888,7 +890,7 @@ fn a_theme_picked_inside_an_app_can_be_for_its_whole_group() {
     assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "dracula"]);
     assert_eq!(wears(&h, "VS Code"), wears(&h, "Notes"));
     let text = fs::read_to_string(&settings).unwrap();
-    assert!(text.contains("ThemeSpace hub dark"));
+    assert!(text.contains("ThemeSpace Dark"));
     h.state_mut().keeper.look_now();
     h.run();
     assert!(!says(&h, "picked") && h.state().changes.pairs.is_empty());
@@ -917,7 +919,7 @@ fn an_app_can_keep_the_theme_picked_in_it_to_itself() {
     settled(&mut h);
     assert_eq!(wears(&h, "VS Code").unwrap(), ["nord", "nord"]);
     let text = fs::read_to_string(&settings).unwrap();
-    assert!(text.contains("ThemeSpace hub dark"));
+    assert!(text.contains("ThemeSpace Dark"));
 }
 
 #[test]
@@ -965,7 +967,7 @@ fn a_pick_waits_for_a_change_that_waits_already_and_goes_when_it_s_taken_back() 
     // Another one, the group's own by its real name, and the hub's again.
     pick(&mut h, &settings, "Dracula Theme");
     assert!(says(&h, "VS Code picked Dracula Theme") && !says(&h, "picked Deep"));
-    pick(&mut h, &settings, "ThemeSpace hub dark");
+    pick(&mut h, &settings, "ThemeSpace Dark");
     assert!(!says(&h, "picked") && h.state().changes.pairs.is_empty());
     assert_eq!(wears(&h, "VS Code").unwrap(), ["nord", "nord"]);
 }
@@ -998,8 +1000,121 @@ fn a_pick_beside_another_change_is_answered_with_it() {
         assert_eq!(dark("Notes").as_deref(), code.or(Some("nord")));
         assert_eq!(dark("Mail").as_deref(), Some(alone));
         let text = fs::read_to_string(&settings).unwrap();
-        assert_eq!(text.contains("ThemeSpace hub"), code.is_some());
+        assert_eq!(text.contains("ThemeSpace Dark"), code.is_some());
     }
+}
+
+/// What the panel in VS Code has on, for light and dark, by name.
+fn in_panel(settings: &Path) -> (PathBuf, serde_json::Value) {
+    let file = "globalStorage/themespace.themespace/settings.json";
+    let file = settings.with_file_name(file);
+    let text = fs::read_to_string(&file).unwrap();
+    (file, serde_json::from_str(&text).unwrap())
+}
+
+/// Someone picks a theme for dark mode in ThemeSpace's panel in VS Code.
+fn pick_in_panel(settings: &Path, id: &str) {
+    let (file, mut now) = in_panel(settings);
+    let theme = Theme::all().iter().find(|t| t.id == id).unwrap();
+    now["dark"] = serde_json::to_value(theme).unwrap();
+    fs::write(file, now.to_string()).unwrap();
+}
+
+fn looks(h: &mut Harness<'_, Window>) {
+    h.state_mut().keeper.look_now();
+    h.run();
+    settled(h);
+}
+
+#[test]
+fn a_theme_picked_in_the_panel_is_for_the_whole_group_and_nobody_is_asked() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let (mut h, settings) = with_code(&desk, 1100.0, true);
+    // Something waits for them.
+    let id = h.state().board.groups[0].id.clone();
+    let gruvbox = Theme::all().iter().find(|t| t.id == "gruvbox").unwrap();
+    let put_on = Act::PutOn {
+        id,
+        theme: Box::new(gruvbox.clone()),
+        mode: None,
+    };
+    let ctx = h.ctx.clone();
+    h.state_mut().act(&ctx, put_on);
+
+    pick_in_panel(&settings, "dracula");
+    looks(&mut h);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "dracula"]);
+    assert_eq!(wears(&h, "VS Code"), wears(&h, "Notes"));
+    assert!(says(&h, "picked in VS Code. What waited for it is gone."));
+    assert!(h.state().changes.pairs.is_empty());
+
+    // The way back, in the panel too.
+    undo(&mut h);
+    settled(&mut h);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "nord"]);
+    assert_eq!(in_panel(&settings).1["dark"]["id"], "nord");
+    assert_eq!(h.state().changes.pairs.len(), 1);
+}
+
+/// The hub hears of the first when the panel has the second on already.
+#[test]
+fn the_last_of_two_quick_picks_in_the_panel_is_the_one_that_stays() {
+    for second in ["gruvbox", "nord"] {
+        let desk = Desk::new(&[("Notes", "nord")]);
+        let (mut h, settings) = with_code(&desk, 1100.0, true);
+        pick_in_panel(&settings, "dracula");
+        h.state_mut().keeper.look_now();
+        let ctx = h.ctx.clone();
+        h.state_mut().keeper.look();
+        let first = h.state_mut().hear_panels().unwrap();
+        pick_in_panel(&settings, second);
+        h.state_mut().act(&ctx, first);
+        settled(&mut h);
+        looks(&mut h);
+        assert_eq!(in_panel(&settings).1["dark"]["id"], second);
+        assert_eq!(wears(&h, "Notes").unwrap(), ["nord", second]);
+        assert_eq!(wears(&h, "VS Code"), wears(&h, "Notes"));
+    }
+}
+
+#[test]
+fn a_pick_in_the_panel_while_the_hub_was_closed_counts_once_it_opens() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let (h, settings) = with_code(&desk, 1100.0, true);
+    drop(h);
+    pick_in_panel(&settings, "dracula");
+    desk.computer(&["code"]);
+    let mut h = desk.open(1100.0);
+    settled(&mut h);
+    looks(&mut h);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "dracula"]);
+    assert_eq!(in_panel(&settings).1["dark"]["id"], "dracula");
+}
+
+#[test]
+fn the_panel_names_the_other_apps_while_the_hub_is_open() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let (mut h, settings) = with_code(&desk, 1100.0, true);
+    looks(&mut h);
+    let file = settings.with_file_name("globalStorage/themespace.themespace/group.json");
+    let said = |file: &Path| -> serde_json::Value {
+        serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
+    };
+    assert_eq!(said(&file)["apps"], serde_json::json!(["Notes"]));
+    assert_eq!(said(&file)["pid"], std::process::id());
+    let ctx = h.ctx.clone();
+    let out = Act::Out {
+        app: "vscode".to_owned(),
+        at: None,
+    };
+    h.state_mut().act(&ctx, out);
+    looks(&mut h);
+    assert!(!file.exists());
+    undo(&mut h);
+    looks(&mut h);
+    assert!(file.exists());
+    drop(h);
+    assert!(!file.exists());
 }
 
 #[test]
