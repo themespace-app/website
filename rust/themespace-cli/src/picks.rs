@@ -245,13 +245,15 @@ fn color(text: &str, under: Option<Color>) -> Option<Color> {
 /// A theme with the colors in a file of VS Code's. `web/lib/importers.ts` does the same.
 fn made(name: &str, mode: Appearance, file: &Colors) -> Option<Theme> {
     let of = |key: &str, under| color(file.colors.get(key)?.as_str()?, under);
-    let background = of("editor.background", None)?;
-    let foreground = of("editor.foreground", Some(background))?;
-    let first = |keys: &[&str]| keys.iter().find_map(|key| of(key, Some(background)));
     let dark = mode == Appearance::Dark;
     let or = |found: Option<Color>, in_dark, in_light| {
         found.unwrap_or(Color::hex(if dark { in_dark } else { in_light }))
     };
+    // What VS Code draws when a theme leaves these out, as some of its own do.
+    let background = or(of("editor.background", None), 0x1e1e1e, 0xffffff);
+    let foreground = of("editor.foreground", Some(background));
+    let foreground = or(foreground, 0xbbbbbb, 0x333333);
+    let first = |keys: &[&str]| keys.iter().find_map(|key| of(key, Some(background)));
     let mut overrides = Map::new();
     let mut add = |name: String, color: Option<Color>| {
         if let Some(color) = color {
@@ -316,9 +318,11 @@ fn made(name: &str, mode: Appearance, file: &Colors) -> Option<Theme> {
     // The rest as in any theme that says nothing of it.
     let plain: Value = serde_json::from_str(&Theme::all().first()?.to_json()).ok()?;
     let short: String = name.chars().take(80).collect();
+    let id: String = slugify(&short).chars().take(48).collect();
     let theme = json!({
         "schemaVersion": 1,
-        "id": slugify(&short),
+        // Never the same as one of ThemeSpace's, which looks different.
+        "id": format!("{id}-{:06x}", background.to_u32()),
         "name": short,
         "description": "Imported from VS Code JSON.",
         "author": "Imported",
@@ -434,7 +438,11 @@ pub mod tests {
         // ThemeSpace's own, when it's the same.
         assert_eq!(of("Dracula Theme").unwrap()[0].1.id, "dracula");
         assert!(of("Day").unwrap_err().contains("a light theme"));
-        for unknown in ["Empty", "Gone", "Deep Sea"] {
+        let (mode, empty) = of("Empty").unwrap().remove(0);
+        let colors = empty.colors(mode).unwrap();
+        let said = [colors.background, colors.foreground].map(|color| color.to_string());
+        assert_eq!(said, ["#1e1e1e", "#bbbbbb"]);
+        for unknown in ["Gone", "Deep Sea"] {
             assert!(of(unknown).unwrap_err().contains("can't read"), "{unknown}");
         }
         assert!(themes(&s, "cursor", &dark("Deep")).is_err());
@@ -453,6 +461,7 @@ pub mod tests {
             .unwrap()
             .remove(0);
         assert_eq!(theme.name, "Dracula Theme");
+        assert_eq!(theme.id, "dracula-theme-000000");
     }
 
     #[test]

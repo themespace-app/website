@@ -971,6 +971,38 @@ fn a_pick_waits_for_a_change_that_waits_already_and_goes_when_it_s_taken_back() 
 }
 
 #[test]
+fn a_pick_beside_another_change_is_answered_with_it() {
+    for (answer, code, alone) in [
+        ("Reject all", None, "nord"),
+        ("Accept all", Some("deep-001122"), "gruvbox"),
+    ] {
+        let desk = Desk::new(&[("Notes", "nord"), ("Mail", "nord")]);
+        let (mut h, settings) = with_code(&desk, 1100.0, true);
+        pick(&mut h, &settings, "Deep");
+        let mail = h.state().board.apps.iter().find(|app| app.name == "Mail");
+        let gruvbox = Theme::all().iter().find(|t| t.id == "gruvbox").unwrap();
+        let put_on = Act::PutOn {
+            id: mail.unwrap().program.clone(),
+            theme: Box::new(gruvbox.clone()),
+            mode: None,
+        };
+        let ctx = h.ctx.clone();
+        h.state_mut().act(&ctx, put_on);
+        h.run();
+        assert!(says(&h, "3 changes") && says(&h, "VS Code picked Deep"));
+        click(&mut h, answer);
+        settled(&mut h);
+        assert!(h.state().changes.pairs.is_empty() && !says(&h, "picked"));
+        let dark = |app: &str| wears(&h, app).map(|[_, dark]| dark);
+        assert_eq!(dark("VS Code").as_deref(), code, "{answer}");
+        assert_eq!(dark("Notes").as_deref(), code.or(Some("nord")));
+        assert_eq!(dark("Mail").as_deref(), Some(alone));
+        let text = fs::read_to_string(&settings).unwrap();
+        assert_eq!(text.contains("ThemeSpace hub"), code.is_some());
+    }
+}
+
+#[test]
 fn a_pick_can_be_answered_in_a_narrow_window() {
     let desk = Desk::new(&[("Notes", "nord")]);
     let (mut h, settings) = with_code(&desk, 380.0, true);
@@ -983,7 +1015,7 @@ fn a_pick_can_be_answered_in_a_narrow_window() {
     }
     click(&mut h, "Yes: VS Code's theme");
     settled(&mut h);
-    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "deep"]);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "deep-001122"]);
 }
 
 /// With `SHOTS`, also pictures.

@@ -366,6 +366,10 @@ An app that watches its files needs one of the few file watchers Linux gives eac
 default, shared by everything they run. When none are left, it misses changes without a word, and
 the hub can't tell.
 
+**Known, not solved:** an open VS Code, Cursor or VSCodium that has shown both its light and dark
+theme only takes new colors for the one it has on. When the computer then switches, the other shows
+its old colors until the app restarts. The hub would have to notice the switch and write them again.
+
 Every theme works in every app this way, so none is limited to themes that never change.
 
 **Painting** sends the colors to the open windows of a terminal, as any program in it could.
@@ -407,7 +411,8 @@ VS Code, Cursor and VSCodium, so far. Every app says whether the hub can tell.
   can't be found or read, or a light theme was picked for dark mode or the other way around, nobody
   is asked: the app keeps it, leaves its group, and a note says why.
 - Everyone in the group gets it from the hub, that app too, so small things may look different
-  there from the theme it came from.
+  there from the theme it came from. An open VS Code only watches the theme it has on, and puts the
+  hub's back on with the colors it remembers, so the hub writes them again a moment later.
 - **Letting go keeps the pick.** The hub's own settings go back to what they were, and the pick is
   put where the app then looks: VS Code only reads its choice for dark mode while it follows the
   computer.

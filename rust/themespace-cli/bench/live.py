@@ -384,6 +384,8 @@ def measure(app, tools):
             of = lambda theme: color(theme, key)
         if app == "warp":
             one.clicks = [(640, 476), (477, 735), (477, 735), (380, 735), (784, 459)]
+        if not version(app, home):
+            raise RuntimeError(f"which version is it? Run it as {app}=1.2.3")
         row = {"version": version(app, home), "on": datetime.date.today().isoformat()}
         # The first time, many look or ask otherwise, and make their settings.
         if kind is Screen and app != "rofi":

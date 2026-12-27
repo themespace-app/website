@@ -314,6 +314,15 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
     }
     let worn = pair.as_one(HUB);
     show_now(s, app, Some((&worn, Mode::System)), plan.first());
+    let was_picked = |held: &Held| pick_in(s, app, held, held.was.as_deref()).is_some();
+    if next.files.iter().any(was_picked) {
+        // An open one only watches the theme it has on, so it put ours on again as it
+        // remembered it.
+        thread::sleep(Duration::from_millis(1500));
+        for held in next.files.iter().filter(|held| held.path != (app.file)(s)) {
+            write(&held.path, &held.after)?;
+        }
+    }
     Ok(())
 }
 
@@ -810,6 +819,14 @@ pub mod tests {
         let color = pair("dracula", "dracula").dark;
         let color = color.palette(themespace::Appearance::Dark).unwrap();
         assert!(dark.contains(&color.background.to_string()));
+        // After a pick, the colors come again once the setting had time to be read.
+        let path = (code.file)(&s);
+        let text = read(&path).unwrap().unwrap();
+        write(&path, &text.replace("ThemeSpace hub dark", "Deep")).unwrap();
+        follow(&s, code, Some(&pair("gruvbox", "nord"))).unwrap();
+        let written = |path: &Path| fs::metadata(path).unwrap().modified().unwrap();
+        let colors = written(&themes.join("themespace-hub-dark.json"));
+        assert!(colors.duration_since(written(&path)).unwrap() > Duration::from_secs(1));
         follow(&s, code, None).unwrap();
         assert!(ran().ends_with("--uninstall-extension themespace-local.themespace-hub\n"));
         assert_eq!(read(&(code.file)(&s)).unwrap(), None);
