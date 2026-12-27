@@ -12,6 +12,8 @@ use std::{
 
 use themespace::Error;
 
+use crate::dconf;
+
 #[derive(Clone)]
 pub struct System {
     pub home: PathBuf,
@@ -101,6 +103,9 @@ pub fn start(program: &Path) -> io::Result<()> {
 
 /// What's in a file, or nothing if there's no such file.
 pub fn read(path: &Path) -> Result<Option<String>, Error> {
+    if let Some((s, name)) = dconf::named(path) {
+        return dconf::read(&s, &name);
+    }
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -150,6 +155,9 @@ fn write_into(path: &Path, content: &str) -> io::Result<()> {
 
 /// All or nothing, and with the permissions it had.
 pub fn write(path: &Path, content: &str) -> Result<(), Error> {
+    if let Some((s, name)) = dconf::named(path) {
+        return dconf::write(&s, &name, Some(content));
+    }
     let real = target(path);
     if is_watched_itself(path) && write_into(&real, content).is_ok() {
         return Ok(());
@@ -177,6 +185,9 @@ pub fn write(path: &Path, content: &str) -> Result<(), Error> {
 
 /// Removes a file, if it's there.
 pub fn remove(path: &Path) -> Result<(), Error> {
+    if let Some((s, name)) = dconf::named(path) {
+        return dconf::write(&s, &name, None);
+    }
     match fs::remove_file(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(Error(format!(
             "Couldn't remove {}: {error}.",

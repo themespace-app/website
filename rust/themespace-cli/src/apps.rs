@@ -1,6 +1,7 @@
 //! The apps it can theme, and what it would change in each. Nothing here
 //! changes anything.
 pub mod desktop;
+pub mod gnome;
 mod open;
 mod terminals;
 mod tools;
@@ -17,6 +18,7 @@ use themespace::{Appearance, Colors, Error, Mode, Theme, slugify};
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::{
+    dconf,
     files::{self, File, Json, map, mode_name},
     jsonc, running,
     system::{System, read, variable},
@@ -171,6 +173,12 @@ impl App {
         self.live.says().into_iter().chain(also)
     }
 
+    /// Whether the hub may close it and open it again. gedit asks nobody and keeps no
+    /// draft, so what's typed there would be lost.
+    pub fn can_restart(&self) -> bool {
+        self.live.needs_restart() && self.id != "gedit"
+    }
+
     /// Whether it needs something installed.
     pub fn installs(&self) -> bool {
         self.also == EXTENSION
@@ -182,7 +190,7 @@ const DARK_ONLY: &str = "It can't tell light from dark, so it always wears the d
 
 use Shows::{AtOnce, Fresh, OnReturn, Restart};
 
-pub static APPS: [App; 33] = [
+pub static APPS: [App; 38] = [
     App {
         id: "ghostty",
         name: "Ghostty",
@@ -586,6 +594,66 @@ pub static APPS: [App; 33] = [
         live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
         picks: false,
         plan: open::cava,
+    },
+    App {
+        id: "gitui",
+        name: "GitUI",
+        found: |s| s.which("gitui").is_some(),
+        starts: &[],
+        icons: &[],
+        file: |s| s.config.join("gitui/theme.ron"),
+        also: DARK_ONLY,
+        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        picks: false,
+        plan: open::gitui,
+    },
+    App {
+        id: "eza",
+        name: "eza",
+        found: |s| s.which("eza").is_some(),
+        starts: &[],
+        icons: &[],
+        file: open::eza_file,
+        also: DARK_ONLY,
+        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        picks: false,
+        plan: open::eza,
+    },
+    App {
+        id: "gnome-terminal",
+        name: "GNOME Terminal",
+        found: |s| s.which("gnome-terminal").is_some() && s.which("dconf").is_some(),
+        starts: &["gnome-terminal"],
+        icons: &["org.gnome.Terminal"],
+        file: |s| dconf::setting(s, &gnome::profile(s)),
+        also: DARK_ONLY,
+        live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: false,
+        plan: gnome::terminal,
+    },
+    App {
+        id: "gnome-text-editor",
+        name: "GNOME Text Editor",
+        found: |s| s.which("gnome-text-editor").is_some() && s.which("dconf").is_some(),
+        starts: &["gnome-text-editor"],
+        icons: &["org.gnome.TextEditor"],
+        file: |s| dconf::setting(s, gnome::TEXT_EDITOR),
+        also: "",
+        live: Live::new(How::Never, Restart, Restart, AtOnce),
+        picks: false,
+        plan: gnome::text_editor,
+    },
+    App {
+        id: "gedit",
+        name: "gedit",
+        found: |s| s.which("gedit").is_some() && s.which("dconf").is_some(),
+        starts: &["gedit"],
+        icons: &["org.gnome.gedit"],
+        file: |s| dconf::setting(s, gnome::GEDIT),
+        also: "Close it yourself, as it keeps no drafts.",
+        live: Live::new(How::Never, Restart, Restart, AtOnce),
+        picks: false,
+        plan: gnome::gedit,
     },
 ];
 

@@ -248,7 +248,7 @@ impl Window {
         }
         choices.push(("Show on Board", Key::Plain, Act::Show(id())));
         // Always there, so nothing moves when it's needed.
-        if known(&app.program).is_some_and(|app| app.live.needs_restart()) {
+        if known(&app.program).is_some_and(App::can_restart) {
             let kind = match self.keeper.is_behind(&app.program) {
                 true => Key::Accent,
                 false => Key::Faint,

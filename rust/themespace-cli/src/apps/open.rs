@@ -748,6 +748,203 @@ pub fn cava(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
     Ok(plan(theme, Vec::new(), (path, settings)))
 }
 
+/// Both files are its own: what it had is kept, but for how it shows the end of a line.
+pub fn gitui(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
+    let shown = darkest(theme, mode)?;
+    let c = colors(theme, mode, shown)?;
+    let folder = s.config.join("gitui");
+    let path = folder.join("theme.ron");
+    let text = read(&path)?.unwrap_or_default();
+    let own = text.lines().map(str::trim);
+    let own = own.filter(|line| line.starts_with("line_break:") && line.ends_with("),"));
+    let own: String = own.map(|line| format!("    {line}\n")).collect();
+    let all = [
+        ("selected_tab", c.accent),
+        ("command_fg", c.foreground),
+        ("selection_bg", c.selection),
+        ("selection_fg", c.selection_foreground),
+        ("cmdbar_bg", c.elevated),
+        ("disabled_fg", c.muted),
+        ("diff_line_add", c.success),
+        ("diff_line_delete", c.error),
+        ("diff_file_added", c.success),
+        ("diff_file_removed", c.error),
+        ("diff_file_moved", c.accent2),
+        ("diff_file_modified", c.warning),
+        ("commit_hash", c.accent2),
+        ("commit_time", c.info),
+        ("commit_author", c.success),
+        ("danger_fg", c.error),
+        ("push_gauge_bg", c.accent_fill),
+        ("push_gauge_fg", c.accent_foreground),
+        ("tag_fg", c.accent3),
+        ("branch_fg", c.warning),
+        ("block_title_focused", c.accent),
+    ];
+    let all = all.map(|(name, color)| format!("    {name}: Some(\"{color}\"),\n"));
+    let settings = format!(
+        "(\n{own}{}    syntax: Some(\"{ALWAYS}\"),\n)\n",
+        all.concat()
+    );
+    let syntax = files::bat(theme, shown, &c).content;
+    Ok(plan(
+        theme,
+        vec![(folder.join(format!("{ALWAYS}.tmTheme")), syntax)],
+        (path, settings),
+    ))
+}
+
+pub fn eza_file(s: &System) -> PathBuf {
+    s.config.join("eza/theme.yml")
+}
+
+/// The whole file is its theme.
+pub fn eza(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
+    let c = dark_colors(theme, mode)?;
+    let groups: [(&str, &[(&str, themespace::Color)]); 9] = [
+        (
+            "filekinds",
+            &[
+                ("normal", c.foreground),
+                ("directory", c.accent),
+                ("symlink", c.info),
+                ("pipe", c.muted),
+                ("block_device", c.warning),
+                ("char_device", c.warning),
+                ("socket", c.muted),
+                ("special", c.accent3),
+                ("executable", c.success),
+                ("mount_point", c.accent2),
+            ],
+        ),
+        (
+            "perms",
+            &[
+                ("user_read", c.foreground),
+                ("user_write", c.warning),
+                ("user_execute_file", c.success),
+                ("user_execute_other", c.success),
+                ("group_read", c.foreground),
+                ("group_write", c.warning),
+                ("group_execute", c.success),
+                ("other_read", c.foreground),
+                ("other_write", c.warning),
+                ("other_execute", c.success),
+                ("special_user_file", c.accent3),
+                ("special_other", c.muted),
+                ("attribute", c.muted),
+            ],
+        ),
+        (
+            "size",
+            &[
+                ("major", c.syntax_number),
+                ("minor", c.syntax_number),
+                ("number_byte", c.foreground),
+                ("number_kilo", c.foreground),
+                ("number_mega", c.syntax_number),
+                ("number_giga", c.warning),
+                ("number_huge", c.error),
+                ("unit_byte", c.muted),
+                ("unit_kilo", c.muted),
+                ("unit_mega", c.syntax_number),
+                ("unit_giga", c.warning),
+                ("unit_huge", c.error),
+            ],
+        ),
+        (
+            "users",
+            &[
+                ("user_you", c.foreground),
+                ("user_root", c.error),
+                ("user_other", c.accent3),
+                ("group_yours", c.foreground),
+                ("group_other", c.muted),
+                ("group_root", c.error),
+            ],
+        ),
+        (
+            "links",
+            &[("normal", c.muted), ("multi_link_file", c.warning)],
+        ),
+        (
+            "git",
+            &[
+                ("new", c.success),
+                ("modified", c.warning),
+                ("deleted", c.error),
+                ("renamed", c.info),
+                ("typechange", c.accent2),
+                ("ignored", c.muted),
+                ("conflicted", c.error),
+            ],
+        ),
+        (
+            "git_repo",
+            &[
+                ("branch_main", c.foreground),
+                ("branch_other", c.accent2),
+                ("git_clean", c.success),
+                ("git_dirty", c.warning),
+            ],
+        ),
+        (
+            "security_context",
+            &[
+                ("colon", c.muted),
+                ("user", c.foreground),
+                ("role", c.accent2),
+                ("typ", c.muted),
+                ("range", c.accent2),
+            ],
+        ),
+        (
+            "file_type",
+            &[
+                ("image", c.accent3),
+                ("video", c.accent3),
+                ("music", c.accent2),
+                ("lossless", c.accent2),
+                ("crypto", c.warning),
+                ("document", c.foreground),
+                ("compressed", c.error),
+                ("temp", c.muted),
+                ("compiled", c.muted),
+                ("build", c.warning),
+                ("source", c.syntax_function),
+            ],
+        ),
+    ];
+    let alone = [
+        ("punctuation", c.muted),
+        ("date", c.info),
+        ("inode", c.muted),
+        ("blocks", c.muted),
+        ("header", c.foreground),
+        ("octal", c.muted),
+        ("flags", c.muted),
+        ("symlink_path", c.info),
+        ("control_char", c.error),
+        ("broken_symlink", c.error),
+        ("broken_path_overlay", c.muted),
+    ];
+    let line = |(name, color): &(&str, themespace::Color)| {
+        // The terminal's own, which shows on whatever it's behind.
+        let color = match *color == c.foreground {
+            true => "Default".to_owned(),
+            false => format!("\"{color}\""),
+        };
+        format!("{name}: {{ foreground: {color} }}\n")
+    };
+    let mut text = format!("# {}\ncolourful: true\n", titled(theme));
+    for (name, all) in groups {
+        text += &format!("{name}:\n");
+        text.extend(all.iter().map(|one| format!("  {}", line(one))));
+    }
+    text.extend(alone.iter().map(line));
+    Ok(plan(theme, Vec::new(), (eza_file(s), text)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

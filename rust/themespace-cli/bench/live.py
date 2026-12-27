@@ -22,6 +22,13 @@ THEMES = {t["id"]: t for t in json.load(open(f"{CRATE}/../themespace/data/themes
 PATH = os.pathsep.join(filter(None, [os.environ.get("BENCH_BIN"), "/usr/bin", "/bin", "/usr/sbin"]))
 SIZE = (1100, 750)
 KEEPING = threading.Lock()
+# These keep their settings in dconf: what each has of its own.
+PROFILE = "/org/gnome/terminal/legacy/profiles:/"
+DCONF = {
+    "gnome-terminal": {PROFILE + "list": "['5f3a9c1e-2b7d-4c06-9e1a-7d4b8f0c6a21', '0c6a215f-2b7d-4c06-9e1a-7d4b8f3a9c1e']", PROFILE + "default": "'5f3a9c1e-2b7d-4c06-9e1a-7d4b8f0c6a21'", PROFILE + ":5f3a9c1e-2b7d-4c06-9e1a-7d4b8f0c6a21/use-theme-colors": "false", PROFILE + ":5f3a9c1e-2b7d-4c06-9e1a-7d4b8f0c6a21/background-color": "'#010203'"},
+    "gnome-text-editor": {"/org/gnome/TextEditor/style-scheme": "'cobalt'", "/org/gnome/TextEditor/style-variant": "'dark'"},
+    "gedit": {"/org/gnome/gedit/preferences/editor/style-scheme-for-dark-theme-variant": "'oblivion'"},
+}
 
 
 def color(theme, key="background", mode="dark"):
@@ -46,7 +53,7 @@ class Home:
             os.makedirs(env["XDG_" + name], mode=0o700)
         os.makedirs(self.path + "/tmp")
         env.update(TMPDIR=self.path + "/tmp", XDG_DATA_DIRS="/usr/local/share:/usr/share", XDG_CURRENT_DESKTOP="GNOME", XDG_SESSION_TYPE="x11", GDK_BACKEND="x11")
-        env.update(GSETTINGS_BACKEND="memory", LIBGL_ALWAYS_SOFTWARE="1", TMUX_TMPDIR=self.path + "/run", DBUS_SYSTEM_BUS_ADDRESS="unix:path=/nonexistent")
+        env.update(GSETTINGS_BACKEND="dconf" if app in DCONF else "memory", LIBGL_ALWAYS_SOFTWARE="1", TMUX_TMPDIR=self.path + "/run", DBUS_SYSTEM_BUS_ADDRESS="unix:path=/nonexistent")
         env.update({"ZED_ALLOW_EMULATED_GPU": "1", "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json", "GTK_THEME": "Adwaita:dark"})
         self.env = env
         # Dark, whoever asks.
@@ -62,6 +69,8 @@ class Home:
         os.close(tells)
         env["DISPLAY"] = ":" + os.read(says, 16).decode().strip()
         time.sleep(1)
+        # What the bus starts needs the screen too.
+        sp.run(["dbus-update-activation-environment", "DISPLAY"], env=env, stderr=sp.DEVNULL)
         self.helpers = {k.pid for k in self.kids}
 
     def run(self, args, **more):
@@ -266,6 +275,8 @@ SETTINGS = {
     "micro": {".config/micro/settings.json": '{\n    "colorscheme": "material-tc"\n}\n'},
     "vim": {".vimrc": "set termguicolors\ncolorscheme habamax\n"},
     "lazydocker": {".config/lazydocker/config.yml": "gui:\n  theme:\n    activeBorderColor:\n      - '#010203'\n"},
+    "gitui": {".config/gitui/theme.ron": '(\n    selected_tab: Some("#010203"),\n    block_title_focused: Some("#010203"),\n)\n'},
+    "eza": {".config/eza/theme.yml": 'filekinds:\n  directory: { foreground: "#010203" }\n'},
     "cava": {".config/cava/config": "[input]\nmethod = fifo\nsource = $HOME/sound\n\n[color]\nbackground = '#010203'\nforeground = '#ab12cd'\n"},
     "obsidian": {"notes/a.md": "# One\ntext\n", "notes/.obsidian/appearance.json": '{\n  "theme": "obsidian"\n}', ".config/obsidian/obsidian.json": '{"vaults":{"0123456789abcdef":{"path":"$HOME/notes","ts":1,"open":true}}}'},
 }
@@ -302,14 +313,19 @@ APPS = {
     "vim": (Inside, ["vim", "$HOME/a.rs"]),
     "lazydocker": (Inside, ["lazydocker"]),
     "cava": (Inside, ["cava"]),
+    "gitui": (Inside, ["gitui"]),
+    "eza": (Inside, ["eza", "--color=always", "-l", "$HOME"], 1),
+    "gnome-terminal": (Terminal, ["gnome-terminal", "--"]),
+    "gnome-text-editor": (Screen, ["gnome-text-editor", "$HOME/a.rs"], 3),
+    "gedit": (Screen, ["gedit", "$HOME/a.rs"], 3),
 }
 # So it never asks anyone to sign in, nor reaches its server.
 OFFLINE = {"claude": {"ANTHROPIC_API_KEY": "bench-no-key", "ANTHROPIC_BASE_URL": "http://127.0.0.1:9", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"}}
-WHAT = {"claude": "muted", "lazydocker": "accent", "zellij": "accent", "lazygit": "accent", "bat": "syntaxString", "starship": "error", "tmux": "surface", "smartgit": "surface"}
+WHAT = {"claude": "muted", "lazydocker": "accent", "zellij": "accent", "lazygit": "accent", "gitui": "accent", "eza": "accent", "bat": "syntaxString", "starship": "error", "tmux": "surface", "smartgit": "surface"}
 # One of these at a time: opening another only asks the one that's open.
 # All of an Obsidian window that never opened its notes, as when no file watcher is left.
 EMPTY = {"#1c1c1c"}
-SINGLE = {"smartgit", "gitcomet", "vesktop", "obsidian", "warp"}
+SINGLE = {"gnome-text-editor", "gedit", "smartgit", "gitcomet", "vesktop", "obsidian", "warp"}
 CANT = {"vesktop": "It needs someone signed in to Discord. By hand, on its sign-in page, version 1.7.3: a first theme only showed after a restart, a later one and its own colors at once."}
 VERSION = {"neovim": "nvim", "helix": "hx", "vscode": "code", "vscodium": "codium", "sublime": "subl", "warp": "warp-terminal"}
 
@@ -358,6 +374,10 @@ def measure(app, tools):
         sp.run(["git", "init", "-q", home.path + "/work"], env=home.env)
         for path, text in SETTINGS.get(app, {}).items():
             write(f"{home.path}/{path}", fill(text))
+        for name, value in DCONF.get(app, {}).items():
+            sp.run(["dconf", "write", name, value], env=home.env, check=True)
+        folder = os.path.commonpath([os.path.dirname(name) for name in DCONF.get(app, {"/a": 0})])
+        kept = lambda: app in DCONF and sp.run(["dconf", "dump", folder + "/"], env=home.env, capture_output=True, text=True, check=True).stdout
         home.env.update(OFFLINE.get(app, {}))
         if app == "cava":
             os.mkfifo(home.path + "/sound")
@@ -415,7 +435,7 @@ def measure(app, tools):
             one.start()
             one.stop()
         one.start()
-        own = one.seen()
+        own, had = one.seen(), kept()
         row["first"] = shows({of("dracula")}, lambda: wear("github", "dracula"))
         row["change"] = shows({of("nord")}, lambda: wear("github", "nord"))
         row["named"] = shows({of("gruvbox")}, lambda: cli("apply", "gruvbox", "--mode", "dark"))
@@ -427,7 +447,9 @@ def measure(app, tools):
         if not mine:
             raise RuntimeError(f"its own colors are the theme's: {own}")
         row["own"] = shows(mine, wear)
-        if app in ("gitcomet", "smartgit"):
+        if kept() != had:
+            raise RuntimeError(f"dconf had {had}, and now {kept()}")
+        if app in ("gitcomet", "smartgit", "gnome-text-editor"):
             home.stop()
             one.start()
             before = wear("github", "nord", "restart")

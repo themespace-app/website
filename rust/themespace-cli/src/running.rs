@@ -10,7 +10,7 @@ use std::{
 use themespace::{Appearance, Color, Theme};
 
 use crate::{
-    apps::{App, Command, desktop},
+    apps::{App, Command, desktop, gnome},
     history::run_within,
     system::System,
 };
@@ -55,6 +55,12 @@ impl Process {
         found.map(|(_, value)| value.into())
     }
 
+    fn is_in(&self, s: &System) -> bool {
+        let settings = self.variable("XDG_CONFIG_HOME");
+        self.variable("HOME").as_ref() == Some(&s.home)
+            && settings.unwrap_or_else(|| s.home.join(".config")) == s.config
+    }
+
     fn is_called(&self, name: &str) -> bool {
         self.says("comm").trim_end() == name
     }
@@ -92,13 +98,13 @@ pub fn called(s: &System, name: &str) -> Vec<Process> {
     let all = fs::read_dir(&s.proc).into_iter().flatten().flatten();
     let ids = all.filter_map(|one| one.file_name().to_str()?.parse().ok());
     let all = ids.map(|id| Process::new(s, id));
-    let is_ours = |one: &Process| {
-        let settings = one.variable("XDG_CONFIG_HOME");
-        one.is_called(name)
-            && one.variable("HOME").as_ref() == Some(&s.home)
-            && settings.unwrap_or_else(|| s.home.join(".config")) == s.config
-    };
-    all.filter(is_ours).collect()
+    all.filter(|one| one.is_called(name) && one.is_in(s))
+        .collect()
+}
+
+/// Whether a program is of this home.
+pub fn is_of(s: &System, id: u32) -> bool {
+    Process::new(s, id).is_in(s)
 }
 
 /// An Electron app clears what tells its home, but its settings folder says which one
@@ -133,6 +139,8 @@ pub fn of(s: &System, app: &App) -> Vec<Process> {
         "tmux" => called(s, "tmux: server"),
         "helix" => called(s, "hx"),
         "neovim" => called(s, "nvim"),
+        // The system cuts names off here.
+        "gnome-text-editor" => called(s, "gnome-text-edit"),
         id => called(s, id),
     }
 }
@@ -198,6 +206,13 @@ pub fn appearance(s: &System) -> Appearance {
 /// Asks the open ones to close, as their own Quit would. Whether they all did.
 pub fn close(s: &System, app: &App) -> bool {
     let open = of(s, app);
+    match app.id {
+        _ if !app.can_restart() => return open.is_empty(),
+        "gnome-text-editor" if !gnome::keeps_drafts(s) => return open.is_empty(),
+        // Its draft of what was just typed.
+        "gnome-text-editor" if !open.is_empty() => thread::sleep(Duration::from_secs(4)),
+        _ => {}
+    }
     let Some(kill) = s.which("kill").filter(|_| !open.is_empty()) else {
         return open.is_empty();
     };

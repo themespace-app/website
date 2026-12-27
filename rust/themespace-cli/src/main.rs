@@ -4,6 +4,7 @@ mod apply;
 mod apps;
 mod catalog;
 mod choose;
+mod dconf;
 mod files;
 mod find;
 mod follow;

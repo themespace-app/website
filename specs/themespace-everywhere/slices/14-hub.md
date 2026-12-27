@@ -334,9 +334,14 @@ These apps know nothing of the hub, so the hub changes their settings for them, 
 | Vim | One line in place of the colorscheme it had, and a colorscheme for light and dark | The first when it next starts. Later ones at once: the colorscheme looks at its own file every second. An idle Vim hears no signal |
 | lazydocker | The colors under `gui` | The next time it runs |
 | cava | The colors in its settings | At once, by the signal it reads its settings again for |
+| GitUI | `theme.ron`, and a syntax theme. Its own `line_break` stays | The next time it runs |
+| eza | `theme.yml` | The next time it runs. A color someone set for a kind of file in `LS_COLORS` wins |
+| GNOME Terminal | The colors of the default profile, in dconf | At once |
+| GNOME Text Editor | `style-scheme`, in dconf, and a scheme for light and one for dark | Once it's restarted |
+| gedit | Its schemes for light and for dark, in dconf, and one file for each | Once it's restarted |
 
 A pair can be two different themes. tmux, Alacritty, Starship, Helix, btop, Rofi,
-Konsole, GitComet, Claude Code, k9s, micro, lazydocker and cava can't tell light from dark, so they wear the pair's dark one, or the only one a theme has.
+Konsole, GitComet, Claude Code, k9s, micro, lazydocker, cava, GitUI, eza and GNOME Terminal can't tell light from dark, so they wear the pair's dark one, or the only one a theme has.
 
 - **A signal only goes to an open app that listens for it**, as it would end any other.
 - **Claude Code, k9s and Vim get one file that's always called `themespace`**, whichever theme it is, by
@@ -354,6 +359,19 @@ Konsole, GitComet, Claude Code, k9s, micro, lazydocker and cava can't tell light
 - An app goes in the table once it has been seen wearing a theme for real: light, dark, a second
   theme while it's open, and its own settings back, byte for byte. A test checks the files too.
   Vesktop has only been seen as far as Discord's sign-in page, in the dark, and not from Flatpak.
+
+### Settings in dconf
+
+GNOME's apps keep their settings in one database, dconf, instead of files.
+
+- **To the hub each setting is a small file**, so it's kept, changed and given back the same way.
+  One that wasn't set goes back to not being set.
+- **An open Text Editor or gedit falls back to its usual scheme with its first theme**, as it only
+  knows the schemes that were there when it started. Later ones leave it as it is until a restart.
+- **Only the settings that hold colors change**, and in GNOME Terminal only those of the default
+  profile. Other profiles are left alone.
+- **The database that's written belongs to whoever runs the session**, whatever home the hub has.
+  So the hub first asks the session who writes it, and changes nothing if that's another home.
 
 ### How a change shows
 
@@ -404,6 +422,10 @@ theme, and its row says so. In its menu on the Board, **Restart** takes the plac
 asks the app to close, waits, puts in the settings again in case the app wrote over them, and
 opens it. If it doesn't close, it's left open and the hub says so.
 
+**What was typed is never lost by it.** GNOME Text Editor keeps a draft three seconds after the
+last key, so the hub waits for that. gedit keeps none, and Text Editor doesn't when someone turned
+that off, so the hub leaves those open and asks for them to be closed by hand.
+
 ### When someone picks a theme inside an app
 
 VS Code, Cursor and VSCodium, so far. Every app says whether the hub can tell.
@@ -441,8 +463,9 @@ VS Code, Cursor and VSCodium, so far. Every app says whether the hub can tell.
 
 Not yet, though nothing rules them out:
 
-- **JetBrains IDEs, Waybar, GTK, GNOME Terminal, Zen, BetterDiscord.** GTK is every app on the
-  desktop at once, and GNOME Terminal keeps its colors in dconf instead of a file.
+- **JetBrains IDEs, Waybar, GTK, Zen, BetterDiscord.** GTK is every app on the desktop at once.
+- **Looked at, and possible:** Codex (a theme file, for code only), delta, dunst, SourceGit, Hyper,
+  Wave, Zotero and OBS. None has been tried yet.
 - **KDE Plasma and Hyprland** need a desktop of their own to be tried on.
 - **Spicetify** changes Spotify itself, so it needs a question of its own first.
 - **T3 Code** keeps its theme in the data of a running server.

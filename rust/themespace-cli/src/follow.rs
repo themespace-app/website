@@ -304,7 +304,10 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
     }
     if let Err(error) = done {
         for held in next.files.iter().filter(changed) {
-            put(&held.path, held.was.as_deref())?;
+            // It may not have come this far.
+            if is_stale(held) {
+                put(&held.path, held.was.as_deref())?;
+            }
         }
         match &last {
             Some(last) => keep(s, app, last)?,
@@ -657,6 +660,40 @@ pub mod tests {
         ),
     ];
 
+    /// Whose whole file, or setting, is the hub's while it has a theme.
+    const WHOLE: [(&str, &str, &str); 6] = [
+        (
+            "gitui",
+            "gitui/theme.ron",
+            "(\n    line_break: Some(\"\"),\n    tag_fg: Some(\"Red\"),\n)\n",
+        ),
+        (
+            "eza",
+            "eza/theme.yml",
+            "filekinds:\n  normal: { foreground: Red }\n",
+        ),
+        (
+            "gnome-terminal",
+            "dconf/user/org/gnome/terminal/legacy/profiles:/default",
+            "'5f3a9c1e-2b7d-4c06-9e1a-7d4b8f0c6a21'",
+        ),
+        (
+            "gnome-terminal",
+            "dconf/user/org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9/background-color",
+            "'#010203'",
+        ),
+        (
+            "gnome-text-editor",
+            "dconf/user/org/gnome/TextEditor/style-scheme",
+            "'kate'",
+        ),
+        (
+            "gedit",
+            "dconf/user/org/gnome/gedit/preferences/editor/style-scheme-for-dark-theme-variant",
+            "'oblivion'",
+        ),
+    ];
+
     /// To see one in the real app: `WEAR="kitty nord dracula"`, light then dark, or
     /// only `kitty` to give it back. `restart` after a pair opens it again, and `vscode
     /// picked` says what someone picked in it. It changes the settings under `HOME`.
@@ -686,7 +723,7 @@ pub mod tests {
 
     #[test]
     fn an_app_gets_every_byte_back_after_many_themes() {
-        for (id, file, text) in SETTINGS {
+        for (id, file, text) in SETTINGS.into_iter().chain(WHOLE) {
             let folder = tempfile::tempdir().unwrap();
             let s = computer(folder.path(), &["ghostty", "tmux", "busctl"]);
             write(&s.config.join(file), text).unwrap();
@@ -738,6 +775,42 @@ pub mod tests {
             follow(&s, app(id), None).unwrap();
             assert_eq!(read(&path).unwrap().unwrap(), edit(text), "{id}");
         }
+    }
+
+    #[test]
+    fn only_gnome_terminals_default_profile_changes() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &[]);
+        let (_, default, text) = WHOLE[2];
+        write(&s.config.join(default), text).unwrap();
+        let had = all(&s.home);
+        follow(&s, app("gnome-terminal"), Some(&pair("nord", "dracula"))).unwrap();
+        let mine = s.config.join(
+            "dconf/user/org/gnome/terminal/legacy/profiles:/:5f3a9c1e-2b7d-4c06-9e1a-7d4b8f0c6a21",
+        );
+        let new = all(&s.home).into_iter().filter(|one| !had.contains(one));
+        assert!(
+            new.map(|(path, _)| path)
+                .all(|path| path.starts_with(&mine))
+        );
+        let color = read(&mine.join("background-color")).unwrap();
+        assert_eq!(color.unwrap(), "'#282a36'");
+    }
+
+    #[test]
+    fn an_editor_that_would_lose_what_was_typed_stays_open() {
+        let folder = tempfile::tempdir().unwrap();
+        let s = computer(folder.path(), &["kill"]);
+        opens(&s, 7, "gedit");
+        opens(&s, 8, "gnome-text-edit");
+        let set = s
+            .config
+            .join("dconf/user/org/gnome/TextEditor/restore-session");
+        write(&set, "false").unwrap();
+        for id in ["gedit", "gnome-text-editor"] {
+            assert!(!running::close(&s, app(id)), "{id}");
+        }
+        assert_eq!(ran(folder.path()), "");
     }
 
     /// What those that have to be opened once would have made.
@@ -807,7 +880,7 @@ pub mod tests {
                     let programs = ["code", "cursor", "codium", "bat", "tmux"];
                     let s = computer(folder.path(), &programs);
                     let mut had = opened(&s);
-                    for (id, path, text) in SETTINGS {
+                    for (id, path, text) in SETTINGS.into_iter().chain(WHOLE) {
                         if id == app.id {
                             write(&s.config.join(path), text).unwrap();
                             had = all(&s.home);
@@ -1013,7 +1086,7 @@ pub mod tests {
             assert_eq!(["first", "change", "own"].map(shown), says, "{}", app.id);
             // One with another name, as `themespace apply` gives, is no worse.
             assert_eq!(shown("named"), app.live.change, "{}", app.id);
-            let needs = app.live.change == Shows::Restart;
+            let needs = app.live.change == Shows::Restart && app.can_restart();
             assert_eq!(row["restarted"] == true, needs, "{}", app.id);
         }
         // Each has why in its row. Adding one here is a decision.
