@@ -271,6 +271,7 @@
   .tsp-circles {
     grid-column: 1 / -1;
     display: flex;
+    align-items: center;
     justify-content: center;
     gap: 8px;
   }
@@ -278,7 +279,8 @@
     position: relative;
     z-index: 1;
     width: 68px;
-    height: 68px;
+    height: auto;
+    aspect-ratio: 1;
     padding: 6px;
     border-radius: 50%;
   }
@@ -1145,7 +1147,6 @@
     }
     .tsp-root .tsp-circle {
       width: 58px;
-      height: 58px;
     }
     /* Three or four icons need a line of their own. */
     .tsp-card {
