@@ -21,6 +21,7 @@ use crate::{
     history::{run, run_within},
     jsonc,
     picks::{self, Pick},
+    plugins,
     running::{self, PATIENCE},
     system::{System, read, remove, write},
 };
@@ -400,6 +401,9 @@ fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
         kept.undo.iter().try_for_each(run)?;
     }
     remove(&file(s, app))?;
+    if app.id == "zellij" {
+        let _ = fs::remove_file(s.data[0].join(plugins::ZELLIJ_AT));
+    }
     panel::forget(s, app);
     show_now(s, app, None, None);
     Ok(())

@@ -153,6 +153,17 @@ fn write_into(path: &Path, content: &str) -> io::Result<()> {
     })
 }
 
+/// Lets it be run, as a script has to be.
+fn runs(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755))?;
+    }
+    let _ = path;
+    Ok(())
+}
+
 /// All or nothing, and with the permissions it had.
 pub fn write(path: &Path, content: &str) -> Result<(), Error> {
     if let Some((s, name)) = dconf::named(path) {
@@ -173,6 +184,8 @@ pub fn write(path: &Path, content: &str) -> Result<(), Error> {
         file.write_all(content.as_bytes())?;
         if let Ok(before) = fs::metadata(&real) {
             fs::set_permissions(&next, before.permissions())?;
+        } else if content.starts_with("#!") {
+            runs(&next)?;
         }
         drop(file);
         fs::rename(&next, &real)

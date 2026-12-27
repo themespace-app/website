@@ -33,6 +33,7 @@ use themespace_egui::apply;
 
 use crate::{
     apps::App,
+    pick::{self, Note},
     system::{self, System},
 };
 use account::Account;
@@ -315,6 +316,8 @@ impl Window {
             window.keeper.catch_up(&window.system, &window.board);
             window.list(Who::Closed, None);
         }
+        // It's in the history as from while the hub was closed.
+        pick::heard(&window.system);
         window.show_waiting();
         window.keep();
         window.account.heard(&window.now.settings);
@@ -357,9 +360,13 @@ impl Window {
 
     fn listen(&mut self) {
         let before = self.board.clone();
+        let places = self.now.places.clone();
         let done = self.hub.sync(&mut self.now.settings);
         let left = matches!(done, Ok(Synced { left_group: true }));
         self.took(done);
+        // Asked each time, as an old one says nothing about the next change.
+        let picked = pick::heard(&self.system);
+        let waited = self.changes.pairs.clone();
         if self.board != before {
             // Going back now would undo what the app did.
             self.undo.clear();
@@ -369,8 +376,11 @@ impl Window {
             self.find_places(&before);
             self.give_way(&before);
         }
-        self.list(Who::App, None);
+        let listed = self.list(Who::App, None);
         self.show_waiting();
+        if let Some(picked) = picked.filter(|_| listed) {
+            self.say_picked(&picked, before, places, &waited);
+        }
         self.account.heard(&self.now.settings);
         if left {
             self.say(
@@ -378,6 +388,49 @@ impl Window {
                 false,
             );
         }
+    }
+
+    /// Says what was picked in ThemeSpace's plugin inside an app, which changed its whole
+    /// group already, and how to go back.
+    fn say_picked(&mut self, picked: &Note, before: Board, places: Places, waited: &Pairs) {
+        let Some(app) = self.board.app(&picked.app) else {
+            return;
+        };
+        if app.wears.as_ref() != Some(&picked.pair) {
+            return;
+        }
+        let gone = waited.get(&picked.item).filter(|_| {
+            let is_pick = self.changes.picks.contains_key(&picked.item);
+            !is_pick && !self.changes.pairs.contains_key(&picked.item)
+        });
+        let text = self.picked_said(
+            &picked.item,
+            &picked.pair,
+            &app.name.clone(),
+            gone.is_some(),
+        );
+        let gone = gone.map(|pair| (picked.item.clone(), pair.clone()));
+        self.undo.push(Before {
+            board: before,
+            places,
+            looks: self.now.looks.clone(),
+            dropped: gone.into_iter().collect(),
+            step: Step::Rows(1),
+        });
+        self.say(text, true);
+    }
+
+    fn picked_said(&self, item: &str, pair: &Pair, app: &str, waited: bool) -> String {
+        let wears = if self.is_one(item) { "wears" } else { "wear" };
+        let gone = match waited {
+            true => " What waited for it is gone.",
+            false => "",
+        };
+        format!(
+            "{} now {wears} {}, picked in {app}.{gone}",
+            self.title(item),
+            pair.name(),
+        )
     }
 
     fn say(&mut self, text: impl Into<String>, undo: bool) {
@@ -652,18 +705,11 @@ impl Window {
                 }
                 let is_pick = self.changes.picks.remove(&item).is_some();
                 let waited = self.changes.pairs.remove(&item).filter(|_| !is_pick);
-                let wears = if self.is_one(&item) { "wears" } else { "wear" };
-                let mut text = format!(
-                    "{} now {wears} {}, picked in {}.",
-                    self.title(&item),
-                    pair.name(),
-                    name(&self.board, &app)
-                );
+                let app = name(&self.board, &app);
+                said = Some(self.picked_said(&item, &pair, &app, waited.is_some()));
                 if let Some(waited) = waited {
-                    text += " What waited for it is gone.";
                     before.dropped = Pairs::from([(item, waited)]);
                 }
-                said = Some(text);
             }
             Act::Move(item, at) => {
                 self.now.places.insert(item.clone(), at);

@@ -1,0 +1,7 @@
+[Plugin]
+Loader=python3
+Module=themespace
+IAge=3
+Name=ThemeSpace
+Description=Themes for gedit and every app in its group, in the side panel.
+Icon=preferences-desktop-theme

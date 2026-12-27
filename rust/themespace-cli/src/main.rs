@@ -11,7 +11,9 @@ mod follow;
 mod history;
 mod jsonc;
 mod logos;
+mod pick;
 mod picks;
+mod plugins;
 mod running;
 mod system;
 mod templates;
@@ -55,6 +57,8 @@ const HELP: &str = "Put a ThemeSpace theme on the apps you pick.
   themespace whoami                        Whose account this is
   themespace hub                           Open the hub: your apps that share themes,
                                            to group so they change theme together
+  themespace pick --app <name>             Themes for an app in the hub
+  themespace pick <theme> --app <name>     Put one on it and the rest of its group
 
 <theme> is a code such as SHJLK, a starter's name, a .theme.json file, or a
 published theme's name or link from themespace.app.
@@ -113,6 +117,7 @@ struct Args {
     dry_run: bool,
     yes: bool,
     json: bool,
+    lines: bool,
     server: Option<String>,
     help: bool,
     version: bool,
@@ -137,6 +142,7 @@ impl Args {
                 Long("dry-run") => args.dry_run = true,
                 Short('y') | Long("yes") => args.yes = true,
                 Long("json") => args.json = true,
+                Long("lines") => args.lines = true,
                 Long("server") => args.server = Some(parser.value()?.string()?),
                 Short('h') | Long("help") => args.help = true,
                 Short('v') | Long("version") => args.version = true,
@@ -196,6 +202,7 @@ fn start(args: &Args) -> Result<ExitCode, Error> {
         "whoami" => who(&system, args.json)?,
         "undo" => take_back(&system, args)?,
         "hub" => window::open(system, args.server())?,
+        "pick" => pick::pick(&system, args)?,
         "catalog" => make_catalog(&system, args)?,
         _ => return problem(format!("There's no \"{command}\". Try: themespace --help")),
     }

@@ -59,6 +59,6 @@ it adds something. VS Code, Cursor and VSCodium come first.
 
 1. The extension by itself, built and installed from a file (`vscode/`).
 2. With the hub, as above.
-3. The same for other apps that take plugins and could hold a panel: Obsidian first.
+3. The same for other apps: [18](18-in-every-app.md).
 
 Publishing it to a store is the owner's to decide.

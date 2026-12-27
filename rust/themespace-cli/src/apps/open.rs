@@ -613,6 +613,7 @@ endif
 let s:file = expand("<sfile>:p")
 let s:worn = readfile(s:file)
 let s:mode = s:Mode()
+let g:themespace_mode = s:mode
 if s:mode ==# "light"
 {}else
 {}endif

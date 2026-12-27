@@ -158,6 +158,27 @@ impl Hub {
         self.commit(settings, next, &Move::Change(change))
     }
 
+    /// Gives groups, and apps on their own, what to wear, for a program that shares
+    /// nothing itself. The hub's window and the apps hear of it as of any change.
+    pub fn wear(&self, pairs: &BTreeMap<String, Pair>) -> Result<(), Error> {
+        let failed = |_| Error("Couldn't save the shared themes.".to_owned());
+        let Some(_lock) = self.lock("hub.lock").map_err(failed)? else {
+            return Err(Error(
+                "Another app is saving the shared themes. Try again.".to_owned(),
+            ));
+        };
+        let Some(mut shared) = self.open()? else {
+            return Ok(());
+        };
+        let before = shared.clone();
+        shared.change(&Change::Wear(pairs.clone()));
+        if shared == before {
+            return Ok(());
+        }
+        let text = serde_json::to_string(&shared).expect("plain JSON");
+        private_file::write(&self.file(), &text).map_err(failed)
+    }
+
     /// Which of the board's apps this is.
     pub fn program(&self) -> &str {
         &self.program

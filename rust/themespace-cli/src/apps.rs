@@ -5,6 +5,7 @@ pub mod gnome;
 mod open;
 pub mod panel;
 mod terminals;
+pub use terminals::ended;
 mod tools;
 use std::{
     env,
@@ -23,7 +24,7 @@ use zip::{ZipWriter, write::SimpleFileOptions};
 use crate::{
     dconf,
     files::{self, File, Json, map, mode_name},
-    jsonc, running,
+    jsonc, plugins, running,
     system::{System, read, variable},
 };
 
@@ -73,6 +74,8 @@ pub struct Plan {
     pub changes: Vec<Change>,
     /// A file only for the commands below, which goes away afterwards.
     pub package: Option<(PathBuf, Vec<u8>)>,
+    /// A plugin that isn't text, in the hub's own folder. It goes when the app does.
+    pub beside: Option<(PathBuf, &'static [u8])>,
     /// How long an open one needs to see its new files before the last is written.
     pub wait: Duration,
     /// Run after the files are in place, and what undoing needs instead.
@@ -173,7 +176,8 @@ impl App {
     /// What else the hub should say of it.
     pub fn notes(&self) -> impl Iterator<Item = &'static str> {
         let also = Some(self.also).filter(|also| !also.is_empty());
-        self.live.says().into_iter().chain(also)
+        let inside = plugins::opens(self);
+        self.live.says().into_iter().chain(also).chain(inside)
     }
 
     /// Whether the hub may close it and open it again. gedit asks nobody and keeps no
@@ -186,7 +190,11 @@ impl App {
     pub fn dress(&self, s: &System, pair: &Pair, temporary: &Path) -> Result<Plan, Error> {
         match code(self) {
             Some(code) => panel::plan(code, s, pair, temporary),
-            None => (self.plan)(s, &pair.as_one(HUB), Mode::System, temporary),
+            None => {
+                let mut plan = (self.plan)(s, &pair.as_one(HUB), Mode::System, temporary)?;
+                plugins::add(s, self, &mut plan);
+                Ok(plan)
+            }
         }
     }
 
@@ -1239,6 +1247,7 @@ fn tmux_own(s: &System) -> Vec<PathBuf> {
     let names = set.filter_map(|rest| rest.split(' ').next());
     let unset = |name| ["set", "-gu", name, ";"].map(PathBuf::from);
     let mut words: Vec<_> = names.flat_map(unset).collect();
+    words.extend(["set", "-su", plugins::ALIAS, ";"].map(PathBuf::from));
     let own = tmux_file(s);
     if own.exists() {
         words.extend(["source-file".into(), own]);
@@ -1289,6 +1298,18 @@ fn ghosttys(s: &System, app: &App) -> Vec<Vec<PathBuf>> {
 
 /// Puts the package where its command looks for it.
 pub fn hand_over(plan: &Plan) -> Result<(), Error> {
+    if let Some((path, content)) = plan.beside.as_ref().filter(|(path, content)| {
+        // An open app may be reading it.
+        fs::read(path).ok().as_deref() != Some(content)
+    }) {
+        let write = || {
+            fs::create_dir_all(path.parent().unwrap_or(path))?;
+            fs::write(path, content)
+        };
+        write().map_err(|error: io::Error| {
+            Error(format!("Couldn't write {}: {error}.", path.display()))
+        })?;
+    }
     let Some((path, content)) = &plan.package else {
         return Ok(());
     };
