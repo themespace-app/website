@@ -1,11 +1,11 @@
 {
-  "repo": "hashimkarim/themespace",
+  "repo": "themespace-app/website",
   "profile": "contabo-themespace",
   "environment": "production",
   "branch": "main",
   "stack": "themespace",
   "service": "app",
-  "image": "ghcr.io/hashimkarim/themespace",
+  "image": "ghcr.io/themespace-app/website",
   "dockerfile": "Dockerfile",
   "context": ".",
   "platforms": [

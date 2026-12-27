@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.95"
 license = "MIT"
 description = "ThemeSpace themes and a ready-made appearance panel for egui."
-repository = "https://github.com/hashimkarim/themespace"
+repository = "https://github.com/themespace-app/website"
 homepage = "https://themespace.app"
 keywords = ["egui", "theme", "dark-mode", "gui"]
 

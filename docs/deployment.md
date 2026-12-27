@@ -9,7 +9,7 @@ host port. Cloudflare holds a DNS-only apex A record pointing to Contabo.
 ## Release
 
 GitHub Actions **Web deploy (production)** builds and publishes
-`ghcr.io/hashimkarim/themespace:sha-COMMIT` when `main` changes. To deploy, manually
+`ghcr.io/themespace-app/website:sha-COMMIT` when `main` changes. To deploy, manually
 run that workflow on `main` and enable **Deploy the built image to production**:
 
 ```sh

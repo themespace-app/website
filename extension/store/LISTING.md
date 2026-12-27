@@ -33,7 +33,7 @@ Visual assets in `extension/store/assets/` (regenerate anytime with `npm run sto
   `See websites in your ThemeSpace themes, pick up a site's colors as a theme, and sync with themespace.app.`
 - **Category:** Appearance / Productivity / Developer Tools (`Accessibility` or `Lifestyle` / `Appearance` on AMO)
 - **Homepage URL:** `https://themespace.app`
-- **Support / Issues URL:** `https://github.com/hashimkarim/themespace/issues`
+- **Support / Issues URL:** `https://github.com/themespace-app/website/issues`
 - **Privacy Policy URL:** `https://themespace.app/privacy`
 
 ### Detailed Description

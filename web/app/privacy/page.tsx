@@ -140,7 +140,7 @@ export default function PrivacyPage() {
               </a>
               . Questions or data deletion requests can be sent via{" "}
               <a
-                href="https://github.com/hashimkarim/themespace/issues"
+                href="https://github.com/themespace-app/website/issues"
                 target="_blank"
                 rel="noopener noreferrer"
               >

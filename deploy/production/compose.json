@@ -1,7 +1,7 @@
 {
   "services": {
     "app": {
-      "image": "ghcr.io/hashimkarim/themespace:unconfigured",
+      "image": "ghcr.io/themespace-app/website:unconfigured",
       "restart": "unless-stopped",
       "healthcheck": {
         "test": [

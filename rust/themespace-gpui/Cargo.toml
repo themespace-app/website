@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "ThemeSpace themes and a ready-made appearance panel for GPUI apps built with gpui-kit."
-repository = "https://github.com/hashimkarim/themespace"
+repository = "https://github.com/themespace-app/website"
 homepage = "https://themespace.app"
 keywords = ["gpui", "gpui-kit", "theme", "dark-mode"]
 
