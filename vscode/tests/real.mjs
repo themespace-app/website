@@ -27,8 +27,8 @@ await until(async () => {
   page = browser.contexts()[0].pages().find((page) => page.url().includes("workbench"));
   return page && (await page.locator(".monaco-workbench .activitybar").count());
 }, "the window");
-const background = () =>
-  page.evaluate(() =>
+const background = (of = page) =>
+  of.evaluate(() =>
     getComputedStyle(document.querySelector(".monaco-workbench")).getPropertyValue("--vscode-editor-background").trim(),
   );
 const colors = JSON.parse(readFileSync(new URL("../../rust/themespace/data/themes.json", import.meta.url)));
@@ -73,8 +73,17 @@ await pick("Orchid");
 await shows("orchid", "dark", "a theme picked in the panel");
 await until(async () => (await panelBackground()) === rgb(of("orchid", "dark")), "the panel wearing it too");
 await picture("dark");
+await page.keyboard.press("Control+Shift+N");
+let second;
+await until(async () => {
+  second = browser.contexts()[0].pages().find((one) => one !== page && one.url().includes("workbench"));
+  return second && (await second.locator(".monaco-workbench .activitybar").count());
+}, "a second window", 20000);
+await until(async () => (await background(second)) === of("orchid", "dark"), "the second window opening in it");
 await pick("Matcha");
 await shows("matcha", "dark", "another");
+const took = await until(async () => (await background(second)) === of("matcha", "dark"), "the other window changing");
+console.log(`ok the other window too (${took}s)`);
 await tile("Light");
 await shows("matcha", "light", "Light");
 await until(async () => (await panelBackground()) === rgb(of("matcha", "light")), "the panel turning light too");

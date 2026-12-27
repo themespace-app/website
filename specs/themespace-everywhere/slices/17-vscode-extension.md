@@ -17,7 +17,8 @@ changed, since that breaks with every update and makes VS Code say it's corrupt.
 - **Light and dark each show their newest colors.** VS Code remembers a theme it isn't showing, so
   the extension writes it again when VS Code turns to it. It does that for the hub's themes too,
   which nothing outside VS Code can do.
-- It works in Cursor and VSCodium, which take the same extensions.
+- It works in VSCodium too. Cursor takes the same extensions, but asks to log in first, so it
+  hasn't been tried there.
 
 ## Rules
 

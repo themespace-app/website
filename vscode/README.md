@@ -1,7 +1,7 @@
 # ThemeSpace for VS Code
 
 Pick, make and change your theme in VS Code's side bar, for light and for dark. It also works in
-Cursor and VSCodium.
+VSCodium, and should in Cursor, where it hasn't been tried.
 
 - **Click the palette** in the side bar, then a theme. Every open window changes at once.
 - **System, Light and Dark** choose which half you see. System follows the computer.
