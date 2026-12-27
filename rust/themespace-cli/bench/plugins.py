@@ -68,11 +68,11 @@ class Pane:
 def files(home):
     """Every settings file, but for what the hub and the app keep for themselves."""
     found = {}
-    for folder in (".config", ".vim", ".claude", "notes/.obsidian", ".local/share/gedit"):
+    for folder in (".config", ".vim", ".claude", "notes/.obsidian"):
         for at, _, names in os.walk(f"{home.path}/{folder}"):
             for name in names:
                 path = os.path.join(at, name)
-                if "/.config/themespace" not in path:
+                if "/.config/themespace" not in path and "/plugin-scripts/" not in path and os.path.isfile(path):
                     found[os.path.relpath(path, home.path)] = open(path, "rb").read()
     for name in (".vimrc",):
         if os.path.exists(f"{home.path}/{name}"):
@@ -126,10 +126,129 @@ class Tried:
         mine = lambda all: {n: t for n, t in all.items() if "alacritty" not in n and n in self.before}
         changed = [n for n, t in mine(self.before).items() if mine(now).get(n) != t]
         if changed:
-            raise RuntimeError(f"not as it was: {changed}")
+            raise RuntimeError(f"not as it was: { {n: (mine(self.before)[n], mine(now).get(n)) for n in changed} }")
+
+
+class Keys:
+    """Types into the window that's open. There's no window manager, so it gets the
+    keyboard first."""
+
+    def __init__(self, home):
+        from Xlib import XK, X, display
+        from Xlib.ext import xtest
+
+        self.home, self.x, self.xk, self.xtest = home, X, XK, xtest
+        self.screen = display.Display(home.env["DISPLAY"])
+
+    def focus(self):
+        """The top window that's shown and takes the keyboard."""
+        for window in reversed(self.screen.screen().root.query_tree().children):
+            about, size = window.get_attributes(), window.get_geometry()
+            if size.width > 100 and size.height > 60 and about.map_state == self.x.IsViewable and not about.override_redirect:
+                window.set_input_focus(self.x.RevertToParent, self.x.CurrentTime)
+                return self.screen.sync()
+
+    def press(self, *keys):
+        """`ctrl+shift+p`, `Return`, or `text:` and what to type."""
+        for key in keys:
+            if key.startswith("click:"):
+                click(self.home.env["DISPLAY"], *map(int, key[6:].split(",")))
+                continue
+            if key.startswith("text:"):
+                all = [[{" ": "space"}.get(c, c)] for c in key[5:]]
+            else:
+                all = [key.split("+")]
+            for names in all:
+                names = [{"ctrl": "Control_L", "shift": "Shift_L"}.get(n, n) for n in names]
+                if len(names[-1]) == 1 and names[-1].isupper():
+                    names = ["Shift_L", *names]
+                codes = [self.screen.keysym_to_keycode(self.xk.string_to_keysym(n)) for n in names]
+                for code in codes:
+                    self.xtest.fake_input(self.screen, self.x.KeyPress, code)
+                for code in codes[::-1]:
+                    self.xtest.fake_input(self.screen, self.x.KeyRelease, code)
+                self.screen.sync()
+                time.sleep(0.06)
+            time.sleep(0.3)
+
+
+def shot(app, home, name):
+    if out := os.environ.get("OUT"):
+        sp.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "x11grab", "-video_size", "%dx%d" % SIZE, "-i", home.env["DISPLAY"], "-frames:v", "1", f"{out}/{app}-{name}.png"], env=home.env)
+
+
+# In a window: how it's started, how ThemeSpace is opened, how a theme is found.
+WINDOWS = {
+    "kitty": (["kitty"], ["ctrl+shift+p", "t"], ["text:dracula"], 3),
+    "wezterm": (["wezterm", "start", "--always-new-process"], ["ctrl+shift+p", "text:ThemeSpace Themes", "Return"], ["text:dracula"], 4),
+    "sublime": (["subl", "--wait", "$HOME/a.rs"], ["ctrl+shift+p", "text:ThemeSpace Themes", "Return"], ["text:dracula"], 6),
+    "obsidian": (["obsidian", *ELECTRON, "--no-sandbox", "obsidian://open?vault=notes"], ["ctrl+p", "text:ThemeSpace", "Return"], ["text:dracula"], 8),
+    "rofi": (["rofi", "-show", "themespace"], [], ["text:dracula"], 2),
+}
+
+
+def window(app, tools):
+    if until(can_watch, bool, 45) is None:
+        raise RuntimeError("no watchers left: see fs.inotify.max_user_instances")
+    tried = Tried(app, tools)
+    home = tried.home
+    try:
+        args, start, find, warm = WINDOWS[app]
+        args = [tried.fill(a) for a in args]
+        one = Screen(home, args, warm)
+        one.start()
+        keys = Keys(home)
+
+        # It asks before it runs a plugin, and shows its settings after.
+        if app == "obsidian":
+            keys.focus()
+            keys.press("click:703,490")
+            time.sleep(2)
+            keys.focus()
+            keys.press("Escape")
+            time.sleep(1)
+
+        def open_it(name):
+            keys.focus()
+            keys.press(*start)
+            time.sleep(1.5)
+            keys.focus()
+            shot(app, home, name)
+
+        open_it("open")
+        # Obsidian's stays, beside the notes.
+        keys.press("Escape")
+        time.sleep(0.5)
+        if tried.worn() != "nord":
+            raise RuntimeError("leaving changed it")
+        if not start:
+            home.stop()
+            one.start()
+        open_it("open")
+        keys.press(*find)
+        time.sleep(0.8)
+        shot(app, home, "found")
+        keys.press("Return")
+        tried.spread()
+        time.sleep(1)
+        if app == "rofi":
+            one.start()
+        if until(one.seen, lambda seen: near({color("dracula", WHAT.get(app, "background"))}, seen), 6) is None:
+            raise RuntimeError(f"it doesn't show it: {one.seen()}")
+        shot(app, home, "after")
+        home.stop()
+        tried.take_off()
+        return "ok"
+    except Exception:
+        shot(app, home, "failed")
+        raise
+    finally:
+        home.end()
 
 
 def inside(app, tools):
+    if app in WINDOWS:
+        return window(app, tools)
     tried = Tried(app, tools)
     try:
         args = [tried.fill(a) for a in APPS[app][1]]
@@ -233,6 +352,10 @@ def opencode(tried, pane):
 
 
 def claude(tried, pane):
+    # It finds what's in the real home above this one, and asks.
+    if "external" in pane.text():
+        pane.keys("Escape")
+        time.sleep(2)
     for find in (False, True):
         pane.keys("/themespace")
         time.sleep(1)
@@ -273,6 +396,8 @@ def lazygit(tried, pane):
     for find in (False, True):
         pane.keys("M-t")
         pane.wait("for the whole group")
+        pane.wait("Nord")
+        assert "no value" not in pane.text(), "a row that's no theme"
         if not find:
             picture("lazygit", pane)
             pane.keys("Escape")
@@ -318,7 +443,7 @@ TRY = {
 
 
 def main():
-    asked = sys.argv[1:] or list(TRY)
+    asked = sys.argv[1:] or [*TRY, *WINDOWS]
     built = tools() if "PROGRAM" not in os.environ else {"program": os.environ["PROGRAM"], "test": os.environ["TEST"]}
     failed, wait = [], threading.Semaphore(int(os.environ.get("BENCH_JOBS", 4)))
 

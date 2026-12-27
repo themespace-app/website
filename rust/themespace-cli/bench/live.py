@@ -278,7 +278,7 @@ SETTINGS = {
     "gitui": {".config/gitui/theme.ron": '(\n    selected_tab: Some("#010203"),\n    block_title_focused: Some("#010203"),\n)\n'},
     "eza": {".config/eza/theme.yml": 'filekinds:\n  directory: { foreground: "#010203" }\n'},
     "cava": {".config/cava/config": "[input]\nmethod = fifo\nsource = $HOME/sound\n\n[color]\nbackground = '#010203'\nforeground = '#ab12cd'\n"},
-    "obsidian": {"notes/a.md": "# One\ntext\n", "notes/.obsidian/appearance.json": '{\n  "theme": "obsidian"\n}', ".config/obsidian/obsidian.json": '{"vaults":{"0123456789abcdef":{"path":"$HOME/notes","ts":1,"open":true}}}'},
+    "obsidian": {"notes/a.md": "# One\ntext\n", "notes/.obsidian/appearance.json": '{\n  "theme": "obsidian",\n  "showRibbon": true\n}', ".config/obsidian/obsidian.json": '{"vaults":{"0123456789abcdef":{"path":"$HOME/notes","ts":1,"open":true}}}'},
 }
 APPS = {
     "ghostty": (Terminal, ["ghostty", "-e"]),
@@ -320,7 +320,7 @@ APPS = {
     "gedit": (Screen, ["gedit", "$HOME/a.rs"], 3),
 }
 # So it never asks anyone to sign in, nor reaches its server.
-OFFLINE = {"claude": {"ANTHROPIC_API_KEY": "bench-no-key", "ANTHROPIC_BASE_URL": "http://127.0.0.1:9", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"}}
+OFFLINE = {"claude": {"CLAUDE_CODE_TMUX_TRUECOLOR": "1", "ANTHROPIC_API_KEY": "bench-no-key", "ANTHROPIC_BASE_URL": "http://127.0.0.1:9", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"}}
 WHAT = {"claude": "muted", "lazydocker": "accent", "zellij": "accent", "lazygit": "accent", "gitui": "accent", "eza": "accent", "bat": "syntaxString", "starship": "error", "tmux": "surface", "smartgit": "surface"}
 # One of these at a time: opening another only asks the one that's open.
 # All of an Obsidian window that never opened its notes, as when no file watcher is left.

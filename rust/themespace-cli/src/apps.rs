@@ -574,7 +574,7 @@ pub static APPS: [App; 38] = [
         icons: &["micro"],
         file: |s| s.config.join("micro/settings.json"),
         also: DARK_ONLY,
-        live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        live: Live::new(How::Watches, Fresh, AtOnce, AtOnce),
         picks: false,
         plan: open::micro,
     },

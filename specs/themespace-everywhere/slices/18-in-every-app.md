@@ -12,11 +12,10 @@ the way that app's plugins are, and looks like the app: never a second program's
 | App | What it is there | How it opens |
 | --- | --- | --- |
 | VS Code, VSCodium, Cursor | Extension with the panel | Side bar ([17](17-vscode-extension.md)) |
-| Obsidian | Plugin with the same panel | Side bar, or the command palette |
+| Obsidian | Plugin, a list in the side bar | Its icon, or "ThemeSpace: Themes" in the command palette |
 | Neovim | Lua plugin, a floating window | `:ThemeSpace` |
 | Vim | Script, a popup | `:ThemeSpace` |
 | Sublime Text | Plugin, its own quick panel | "ThemeSpace: Themes" in the command palette |
-| gedit | Plugin, the side panel | ThemeSpace in the side panel's list |
 | micro | Lua plugin, a pane | `themespace` on its command line |
 | Yazi | Lua plugin, a list over the files | A key |
 | Claude Code | Plugin, a pane | `/themespace` |
@@ -30,13 +29,16 @@ the way that app's plugins are, and looks like the app: never a second program's
 
 The rest take nothing like it, and keep the theme file: Ghostty, Alacritty, foot, Konsole, GNOME
 Terminal, Warp, Zed (its extensions can't show anything), Vesktop (its plugins are built into it),
-Helix, SmartGit, GitComet, GNOME Text Editor, bat, btop, cava, Starship, eza, GitUI, lazydocker and
+Helix, SmartGit, GitComet, GNOME Text Editor, gedit (since version 50 it runs only
+compiled plugins, and one made for another version could take it down), bat, btop, cava, Starship, eza, GitUI, lazydocker and
 k9s (its plugins only run a program).
 
 ## What each does
 
-- It lists every theme with its colors, those worn now first, and finds one by typing where the app
-  can. It says which other apps change too.
+- It lists every theme, those worn now first, and finds one by typing where the app can. Each has its
+  colors beside it, except where the app's own list can't show any: micro, Lazygit and OpenCode. Sublime
+  Text shows those of the chosen one.
+- It says which other apps change too. Lazygit's title can only say it's for the whole group.
 - **A pick is for the whole group, at once, and nobody is asked**, as in VS Code. The hub says so,
   with **Undo**, if it's open.
 - **It works while the hub is closed.** The apps in the group still change, and the hub knows when it
@@ -52,6 +54,8 @@ k9s (its plugins only run a program).
   It says so before **Add**.
 - It never takes a key someone already uses. Where an app has a command line or palette, there's no
   key at all.
+- Obsidian runs no plugin until someone allows it, once for each vault. The hub says so before
+  **Add**, and never allows it for them. Until then the theme file does the work.
 - It contacts nobody, and watches no files.
 - `themespace apply` alone still only writes themes.
 - A plugin that can't start never keeps the app from starting.

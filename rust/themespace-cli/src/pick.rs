@@ -135,12 +135,15 @@ fn with(pair: Option<&Pair>, theme: &Theme, mode: Option<Appearance>) -> Pair {
 }
 
 pub fn pick(s: &System, args: &Args) -> Result<(), Error> {
+    let folder =
+        Hub::folder().ok_or_else(|| Error("The hub only works on Linux for now.".to_owned()))?;
+    pick_in(s, &Hub::new(&folder, "Hub"), args)
+}
+
+pub fn pick_in(s: &System, hub: &Hub, args: &Args) -> Result<(), Error> {
     let Some([id]) = args.app.as_deref() else {
         return problem("Say which app: themespace pick nord --app neovim");
     };
-    let folder =
-        Hub::folder().ok_or_else(|| Error("The hub only works on Linux for now.".to_owned()))?;
-    let hub = Hub::new(&folder, "Hub");
     let board = hub.board()?;
     let here = here(&board, id)?;
     let themes = themes(s, here.app.wears.as_ref());
@@ -161,7 +164,7 @@ pub fn pick(s: &System, args: &Args) -> Result<(), Error> {
         return problem(format!("{} has no {} mode.", theme.name, mode_name(mode)));
     }
     let pair = with(here.app.wears.as_ref(), theme, mode);
-    put_on(s, &hub, &here, &pair)?;
+    put_on(s, hub, &here, &pair)?;
     let names: Vec<_> = here.members.iter().map(|app| &*app.name).collect();
     match args.json {
         true => print(&json!({ "theme": pair.name(), "apps": names })),
@@ -228,12 +231,15 @@ fn list(here: &Here, themes: &[Theme], args: &Args) {
     if args.lines {
         let names: Vec<_> = others(here).collect();
         let none = String::new;
-        say(format!(
-            "{}\t{}\t{}",
-            light.unwrap_or_default(),
-            dark.unwrap_or_default(),
-            names.join(", ")
-        ));
+        // Lazygit would list what's worn as a theme too.
+        if here.app.program != "lazygit" {
+            say(format!(
+                "{}\t{}\t{}",
+                light.unwrap_or_default(),
+                dark.unwrap_or_default(),
+                names.join(", ")
+            ));
+        }
         for theme in themes {
             let colors = theme.colors(theme.default_appearance());
             let [back, front, accent] = colors.map_or([none(), none(), none()], |c| {

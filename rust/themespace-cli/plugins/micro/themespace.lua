@@ -10,7 +10,7 @@ local os = import("os")
 local time = import("time")
 
 local program = "@PROGRAM@"
-local file = "@COLORS@"
+local settings = config.ConfigDir .. "/settings.json"
 local themes, list, last = {}, nil, nil
 
 local function call(args)
@@ -43,17 +43,24 @@ local function read()
   return worn
 end
 
--- An open one wears a new theme by itself.
+local function stamp(path)
+  local about, failed = os.Stat(path)
+  return failed == nil and about:ModTime():UnixNano() or 0
+end
+
+-- An open one wears a new theme by itself: another one in its settings, or the same one
+-- in other colors.
 local function changed()
-  local about, failed = os.Stat(file)
-  if failed ~= nil then
+  local asked = io.open(settings)
+  if not asked then
     return
   end
-  local now = about:ModTime():UnixNano()
-  if last ~= nil and now ~= last and config.GetGlobalOption("colorscheme") == "themespace" then
+  local scheme = asked:read("*a"):match('"colorscheme"%s*:%s*"([^"]+)"') or "default"
+  asked:close()
+  local now = scheme .. stamp(config.ConfigDir .. "/colorschemes/" .. scheme .. ".micro")
+  if last ~= nil and now ~= last then
     config.SetGlobalOption("colorscheme", "default")
-    config.SetGlobalOption("colorscheme", "themespace")
-    micro.TermMessage = micro.TermMessage
+    config.SetGlobalOption("colorscheme", scheme)
   end
   last = now
 end

@@ -8,6 +8,7 @@ use egui_kittest::{
 use themespace::Theme;
 
 use super::*;
+use crate::Args;
 
 mod account;
 mod everything;
@@ -75,6 +76,16 @@ impl Desk {
     fn ghostty(&self) -> String {
         let file = self.computer(&[]).config.join("ghostty/config");
         fs::read_to_string(file).unwrap()
+    }
+
+    fn ghostty_colors(&self) -> Vec<String> {
+        let themes = self.computer(&[]).config.join("ghostty/themes");
+        let files = fs::read_dir(themes).unwrap();
+        let mut all: Vec<_> = files
+            .map(|file| fs::read_to_string(file.unwrap().path()).unwrap())
+            .collect();
+        all.sort();
+        all
     }
 
     fn with_ghostty(self) -> Self {
@@ -1054,6 +1065,71 @@ fn a_theme_picked_in_the_panel_is_for_the_whole_group_and_nobody_is_asked() {
     assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "nord"]);
     assert_eq!(in_panel(&settings).1["dark"]["id"], "nord");
     assert_eq!(h.state().changes.pairs.len(), 1);
+}
+
+/// What an app's own ThemeSpace plugin runs, while the hub's window is open or not.
+fn pick_in_plugin(desk: &Desk, app: &str, theme: &str, mode: Option<&str>) -> Result<(), Error> {
+    let args = Args {
+        rest: vec![theme.to_owned()],
+        app: Some(vec![app.to_owned()]),
+        mode: mode.map(str::to_owned),
+        ..Args::default()
+    };
+    let system = desk.computer(&["ghostty", "nvim"]);
+    pick::pick_in(&system, &Desk::hub(&desk.folder, "Plugin"), &args)
+}
+
+#[test]
+fn a_theme_picked_in_an_apps_plugin_is_for_the_whole_group_and_can_be_undone() {
+    let desk = Desk::new(&[("Notes", "nord")]).with_ghostty();
+    let mut window = desk.window();
+    window.system = desk.computer(&["ghostty", "nvim"]);
+    let mut h = Desk::show(window, vec2(1100.0, 750.0));
+    let ctx = h.ctx.clone();
+    let apps = &h.state().board.apps;
+    let notes = apps.iter().find(|app| app.name == "Notes").unwrap();
+    let notes = notes.program.clone();
+    for id in ["neovim", "ghostty"] {
+        h.state_mut().act(&ctx, Act::Add(id));
+        let (app, with) = (id.to_owned(), notes.clone());
+        h.state_mut().act(&ctx, Act::Group { app, with });
+        h.state_mut().naming = None;
+    }
+    settled(&mut h);
+    assert!(desk.ghostty().contains("themespace-hub"));
+    let nord = desk.ghostty_colors();
+    // Something waits for them.
+    let id = h.state().board.groups[0].id.clone();
+    let gruvbox = Theme::all().iter().find(|t| t.id == "gruvbox").unwrap();
+    let theme = Box::new(gruvbox.clone());
+    let mode = None;
+    h.state_mut().act(&ctx, Act::PutOn { id, theme, mode });
+
+    pick_in_plugin(&desk, "neovim", "dracula", Some("dark")).unwrap();
+    // It's on the other app before the hub hears of it.
+    assert_ne!(desk.ghostty_colors(), nord);
+    looks(&mut h);
+    for app in ["Notes", "Neovim", "Ghostty"] {
+        assert_eq!(wears(&h, app).unwrap(), ["nord", "dracula"], "{app}");
+    }
+    assert!(says(&h, "picked in Neovim. What waited for it is gone."));
+    undo(&mut h);
+    settled(&mut h);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "nord"]);
+    assert_eq!(desk.ghostty_colors(), nord);
+    assert_eq!(h.state().changes.pairs.len(), 1);
+
+    // What can't be done changes nothing.
+    for (app, theme) in [("neovim", "no-such-theme"), ("kitty", "dracula")] {
+        assert!(pick_in_plugin(&desk, app, theme, None).is_err(), "{app}");
+    }
+    assert_eq!(desk.ghostty_colors(), nord);
+    // One picked while the window was closed isn't told of later.
+    drop(h);
+    pick_in_plugin(&desk, "neovim", "dracula", None).unwrap();
+    let h = desk.open(1100.0);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["dracula", "dracula"]);
+    assert!(!says(&h, "picked in"));
 }
 
 /// The hub hears of the first when the panel has the second on already.

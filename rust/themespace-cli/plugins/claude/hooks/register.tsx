@@ -62,7 +62,7 @@ export const register: Register = on => {
         {others.length > 0 && <Text dimColor>Also changes {others.join(', ')}</Text>}
         <Input
           key="find"
-          label="Find: "
+          label="Find"
           placeholder="type a name"
           submitLabel="put on the first"
           value={find}
@@ -85,7 +85,7 @@ export const register: Register = on => {
                 ))}
               </Text>
               <Button key={theme.id} plain label={theme.name} onPress={() => pick(theme)} />
-              {isOn && <Text dimColor>on</Text>}
+              {isOn && <Text>●</Text>}
             </Box>
           )
         })}

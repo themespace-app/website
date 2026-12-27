@@ -130,7 +130,11 @@ pub fn apply(system: &System, args: &Args) -> Result<ExitCode, Error> {
     for (app, plan) in &plans {
         let done = plan.as_ref().map_err(Error::clone).and_then(|plan| {
             history::apply(system, app, &theme, mode, plan)?;
-            Ok(app.live.says())
+            // What sees a change there is the hub's plugin.
+            Ok(match app.id {
+                "micro" => Some("Shows the next time it runs."),
+                _ => app.live.says(),
+            })
         });
         if !args.json {
             match &done {

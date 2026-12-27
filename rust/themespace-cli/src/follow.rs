@@ -588,7 +588,10 @@ pub mod tests {
                 .to_string()
                 .contains(".local/state/themespace")
             {
-                found.push((path.clone(), fs::read_to_string(&path).unwrap()));
+                found.push((
+                    path.clone(),
+                    String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned(),
+                ));
             }
         }
         found.sort();
@@ -917,8 +920,9 @@ pub mod tests {
             let had = opened(&s);
             follow(&s, app, Some(&pair("nord", "dracula"))).unwrap();
             assert!(all(&s.home) != had, "{}", app.id);
-            // Every place in a file was filled.
+            // Every place in a file was filled. Lazygit fills its own, with a dot.
             for (path, text) in all(&s.home) {
+                let text = text.replace("{{.", "").replace("{{ .", "");
                 assert!(!text.contains("{{"), "{}", path.display());
             }
             follow(&s, app, None).unwrap();
@@ -1275,7 +1279,13 @@ pub mod tests {
             let says = [app.live.first, app.live.change, app.live.own];
             assert_eq!(["first", "change", "own"].map(shown), says, "{}", app.id);
             // One with another name, as `themespace apply` gives, is no worse.
-            assert_eq!(shown("named"), app.live.change, "{}", app.id);
+            // micro has a gruvbox of its own, and that name is only the new one's later.
+            let named = if app.id == "micro" {
+                Shows::Fresh
+            } else {
+                app.live.change
+            };
+            assert_eq!(shown("named"), named, "{}", app.id);
             let needs = app.live.change == Shows::Restart && app.can_restart();
             assert_eq!(row["restarted"] == true, needs, "{}", app.id);
         }
@@ -1435,8 +1445,9 @@ pub mod tests {
         let ran = fs::read_to_string(folder.path().join("ran")).unwrap();
         let last = ran.lines().last().unwrap();
         for line in theme.lines().filter(|line| line.starts_with("set")) {
-            let name = line.split(' ').nth(2).unwrap();
-            assert!(last.contains(&format!("set -gu {name} ;")), "{name}");
+            let mut words = line.split(' ').skip(1);
+            let (kind, name) = (words.next().unwrap(), words.next().unwrap());
+            assert!(last.contains(&format!("set {kind}u {name} ;")), "{name}");
         }
         assert!(last.ends_with(&format!("; source-file {}", own.display())));
     }

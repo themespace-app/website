@@ -16,15 +16,19 @@ page=$((rows - 9))
 [ "$page" -gt 18 ] && page=18
 [ "$page" -lt 3 ] && page=3
 # As commands of its own, since a name can hold anything.
-menu=$(printf '%s\n' "$all" | FIND="$find" FROM="$from" PAGE="$page" PROGRAM="$program" SELF="$self" CLIENT="$client" awk -F '\t' '
+menu=$(printf '%s\n' "$all" | VERSION="$(tmux display-message -p '#{version}')" FIND="$find" FROM="$from" PAGE="$page" PROGRAM="$program" SELF="$self" CLIENT="$client" awk -F '\t' '
   function quoted(text) { gsub(/["\\$]/, "\\\\&", text); return "\"" text "\"" }
   function plain(text) { gsub(/#/, "##", text); return text }
   BEGIN { find = tolower(ENVIRON["FIND"]); from = ENVIRON["FROM"] + 0; page = ENVIRON["PAGE"] + 0 }
   NR == 1 { light = $1; dark = $2; others = $3; next }
+  # In the colors worn now, which come first. An older tmux has only its own.
+  NR == 2 && ENVIRON["VERSION"] + 0 >= 3.4 {
+    looks = " -s \"bg=" $4 ",fg=" $5 "\" -S \"bg=" $4 ",fg=" $6 "\" -H \"bg=" $6 ",fg=" $4 "\""
+  }
   find == "" || index(tolower($2), find) { count++; if (count > from && count <= from + page) row[count] = $0 }
   END {
     title = others == "" ? "ThemeSpace" : "ThemeSpace, also changes " others
-    printf "display-menu -c %s -x C -y C -T %s", quoted(ENVIRON["CLIENT"]), quoted("#[align=centre] " plain(title) " ")
+    printf "display-menu -c %s -x C -y C%s -T %s", quoted(ENVIRON["CLIENT"]), looks, quoted("#[align=centre] " plain(title) " ")
     again = "run-shell -b '\''\"" ENVIRON["SELF"] "\" \"" ENVIRON["CLIENT"] "\" "
     if (count == 0) printf " %s \"\" \"\"", quoted("-No theme by that name")
     for (i = from + 1; i <= from + page && i <= count; i++) {

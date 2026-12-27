@@ -1,6 +1,5 @@
 """ThemeSpace in Sublime Text. "ThemeSpace: Themes" lists the themes, and picking one
 changes every app in the group. The ThemeSpace hub writes this file."""
-import html
 import json
 import subprocess
 import threading
@@ -13,43 +12,56 @@ APP = "sublime"
 SWATCHES = ("background", "surface", "muted", "accent", "syntaxString", "syntaxKeyword", "syntaxNumber")
 
 
-def ask(args, done=None):
-    """Off to the side, so Sublime never waits."""
-
-    def work():
-        try:
-            out = subprocess.run([PROGRAM, "pick", "--app", APP] + args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        except OSError:
-            sublime.set_timeout(lambda: sublime.error_message("ThemeSpace: the hub's program isn't at %s any more." % PROGRAM))
-            return
-        if out.returncode:
-            text = out.stderr.decode("utf-8", "replace").strip()
-            sublime.set_timeout(lambda: sublime.error_message("ThemeSpace: " + text))
-        elif done:
-            sublime.set_timeout(lambda: done(out.stdout.decode("utf-8")))
-
-    threading.Thread(target=work).start()
-
-
-def look(theme):
-    colors = theme["dark"] or theme["light"]
-    return "".join('<span style="color:%s">██</span>' % colors[name] for name in SWATCHES)
+def ask(*args):
+    """What the hub's program says, or nothing once it said what's wrong."""
+    try:
+        out = subprocess.run([PROGRAM, "pick", "--app", APP] + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+        if not out.returncode:
+            return out.stdout.decode("utf-8")
+        wrong = out.stderr.decode("utf-8", "replace").strip()
+    except OSError:
+        wrong = "the hub's program isn't at %s any more." % PROGRAM
+    except subprocess.TimeoutExpired:
+        wrong = "the hub's program didn't answer."
+    sublime.set_timeout(lambda: sublime.error_message("ThemeSpace: " + wrong))
 
 
 class ThemespaceCommand(sublime_plugin.WindowCommand):
-    def run(self, mode="both"):
-        ask(["--json"], lambda text: self.show(json.loads(text), mode))
+    def run(self, theme, mode="both"):
+        # Off to the side, as it waits for every app.
+        threading.Thread(target=ask, args=(theme, "--mode", mode)).start()
 
-    def show(self, every, mode):
-        themes = [theme for theme in every["themes"] if mode == "both" or theme[mode]]
+    def input(self, args):
+        every = ask("--json")
+        return Themes(json.loads(every), args.get("mode", "both")) if every else None
+
+
+class Themes(sublime_plugin.ListInputHandler):
+    def __init__(self, every, mode):
+        self.every, self.mode = every, mode
+        self.themes = {theme["id"]: theme for theme in every["themes"] if mode == "both" or theme[mode]}
+
+    def name(self):
+        return "theme"
+
+    def placeholder(self):
+        others = self.every["others"]
+        hint = "Pick a theme" if self.mode == "both" else "Pick a theme for %s mode" % self.mode
+        return hint + (". It also changes " + ", ".join(others) if others else "")
+
+    def list_items(self):
         items = []
-        for theme in themes:
-            worn = [name for name in ("light", "dark") if every[name] == theme["id"]]
+        for theme in self.themes.values():
+            worn = [name for name in ("light", "dark") if self.every[name] == theme["id"]]
             only = "" if theme["light"] and theme["dark"] else "Only light" if theme["light"] else "Only dark"
             note = "On" if len(worn) == 2 else "On in %s mode" % worn[0] if worn else only
-            items.append(sublime.QuickPanelItem(theme["name"], look(theme), note, (sublime.KIND_ID_COLOR_ACCENT, "●", "On") if worn else sublime.KIND_AMBIGUOUS))
-        others = every["others"]
-        hint = "Pick a theme" if mode == "both" else "Pick a theme for %s mode" % mode
-        if others:
-            hint += ". It also changes " + ", ".join(others)
-        self.window.show_quick_panel(items, lambda i: i >= 0 and ask([themes[i]["id"], "--mode", mode]), placeholder=hint)
+            items.append(sublime.ListInputItem(theme["name"], theme["id"], annotation=note))
+        return items
+
+    def preview(self, id):
+        """The colors of the one that's chosen, as the list itself can't show any."""
+        theme = self.themes.get(id)
+        if not theme:
+            return ""
+        colors = theme.get(self.mode) or theme["dark"] or theme["light"]
+        return sublime.Html("".join('<span style="color:%s">████</span>' % colors[name] for name in SWATCHES))

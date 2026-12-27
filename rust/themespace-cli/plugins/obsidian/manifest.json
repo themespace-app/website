@@ -1,0 +1,9 @@
+{
+  "id": "themespace",
+  "name": "ThemeSpace",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Themes for Obsidian and every app in its group, in the side bar.",
+  "author": "ThemeSpace",
+  "isDesktopOnly": true
+}

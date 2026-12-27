@@ -8,8 +8,7 @@ use std::{
 use toml_edit::{ArrayOfTables, DocumentMut, InlineTable, Item, Table, Value, value};
 
 use crate::{
-    apps::{App, Change, Plan, ended},
-    dconf,
+    apps::{App, Change, Plan, desktop::vaults, ended},
     system::{System, read},
 };
 
@@ -56,7 +55,9 @@ pub fn opens(app: &App) -> Option<&'static str> {
         "yazi" => "Adds ThemeSpace on T if that's free, which changes the whole group.",
         "kitty" => "Adds ThemeSpace on Ctrl Shift P then T, which changes the whole group.",
         "zellij" => "Adds ThemeSpace on Alt T if that's free, which changes the whole group.",
-        "gedit" => "Adds ThemeSpace to its side panel, which changes the whole group.",
+        "obsidian" => {
+            "Adds ThemeSpace to its side bar, which changes the whole group, once you turn on community plugins there."
+        }
         "opencode" | "claude" => "Adds /themespace, which changes the whole group.",
         "tmux" => "Adds the command themespace, which changes the whole group.",
         "rofi" => "Adds rofi -show themespace, which changes the whole group.",
@@ -115,17 +116,10 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
                 ),
             ]
         }
-        "micro" => {
-            let colors = plan.first().and_then(|path| path.to_str());
-            let Some(colors) = colors.filter(|path| plain(path)) else {
-                return;
-            };
-            let text = fill(include_str!("../plugins/micro/themespace.lua"));
-            vec![(
-                config("micro/plug/themespace/themespace.lua"),
-                text.replace("@COLORS@", colors),
-            )]
-        }
+        "micro" => vec![(
+            config("micro/plug/themespace/themespace.lua"),
+            fill(include_str!("../plugins/micro/themespace.lua")),
+        )],
         "opencode" => vec![
             (
                 config("opencode/plugins/themespace/package.json"),
@@ -238,29 +232,27 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
                 ),
             ]
         }
-        "gedit" => {
-            let styles = plan.first().and_then(|path| path.parent()?.to_str());
-            let Some(styles) = styles.filter(|path| plain(path)) else {
-                return;
-            };
-            let folder = s.data[0].join("gedit/plugins");
-            let text = fill(include_str!("../plugins/gedit/themespace.py"));
-            let mut files = vec![
-                (
-                    folder.join("themespace.plugin"),
-                    include_str!("../plugins/gedit/themespace.plugin").to_owned(),
-                ),
-                (
-                    folder.join("themespace.py"),
-                    text.replace("@STYLES@", styles),
-                ),
-            ];
-            let on = dconf::setting(s, "org/gnome/gedit/plugins/active-plugins");
-            if let Ok(list) = read(&on) {
-                files.push((on, gedit_on(list.as_deref())));
-            }
-            files
-        }
+        "obsidian" => vaults(s)
+            .into_iter()
+            .flat_map(|vault| {
+                let folder = vault.join("plugins/themespace");
+                let mut files = vec![
+                    (
+                        folder.join("manifest.json"),
+                        include_str!("../plugins/obsidian/manifest.json").to_owned(),
+                    ),
+                    (
+                        folder.join("main.js"),
+                        fill(include_str!("../plugins/obsidian/main.js")),
+                    ),
+                ];
+                let on = vault.join("community-plugins.json");
+                if let Some(list) = read(&on).ok().and_then(|list| obsidian_on(list.as_deref())) {
+                    files.push((on, list));
+                }
+                files
+            })
+            .collect(),
         _ => Vec::new(),
     };
     let last = plan.changes.pop();
@@ -412,17 +404,13 @@ fn yazi_key(path: &Path) -> Option<String> {
     Some(keys.to_string())
 }
 
-/// The plugins gedit has on, with ours. Nothing set means those it comes with.
-fn gedit_on(list: Option<&str>) -> String {
-    let list = list.unwrap_or("['filebrowser', 'sort', 'spell', 'textsize']");
-    if list.contains("'themespace'") {
-        return list.to_owned();
+/// The plugins a vault has on, with ours, written as Obsidian does.
+fn obsidian_on(list: Option<&str>) -> Option<String> {
+    let mut on: Vec<String> = serde_json::from_str(list.unwrap_or("[]")).ok()?;
+    if !on.iter().any(|id| id == "themespace") {
+        on.push("themespace".to_owned());
     }
-    let rest = list.trim_end().trim_end_matches(']');
-    match rest.contains('\'') {
-        true => format!("{rest}, 'themespace']"),
-        false => "['themespace']".to_owned(),
-    }
+    serde_json::to_string_pretty(&on).ok()
 }
 
 #[cfg(test)]
@@ -482,11 +470,12 @@ mod tests {
     }
 
     #[test]
-    fn gedit_keeps_the_plugins_it_has_on() {
-        assert_eq!(gedit_on(Some("['a', 'b']")), "['a', 'b', 'themespace']");
-        assert_eq!(gedit_on(Some("@as []")), "['themespace']");
-        assert!(gedit_on(None).starts_with("['filebrowser'"));
-        let once = gedit_on(None);
-        assert_eq!(gedit_on(Some(&once)), once);
+    fn a_vault_keeps_the_plugins_it_has_on() {
+        let ours = "[\n  \"themespace\"\n]";
+        assert_eq!(obsidian_on(None).as_deref(), Some(ours));
+        assert_eq!(obsidian_on(Some(ours)).as_deref(), Some(ours));
+        let with = obsidian_on(Some("[\n  \"dataview\"\n]"));
+        assert_eq!(with.unwrap(), "[\n  \"dataview\",\n  \"themespace\"\n]");
+        assert!(obsidian_on(Some("{}")).is_none());
     }
 }

@@ -19,7 +19,7 @@
   "konsole": {"version": "26.12.0", "on": "2026-12-27", "first": 0.9, "change": 0.8, "named": 0.7, "own": "fresh"},
   "lazydocker": {"version": "0.25.2", "on": "2026-12-27", "first": "fresh", "change": "fresh", "named": "fresh", "own": "fresh"},
   "lazygit": {"version": "0.67.0", "on": "2026-12-27", "first": "return", "change": "return", "named": "return", "own": "return"},
-  "micro": {"version": "2.0.15", "on": "2026-12-27", "first": "fresh", "change": "fresh", "named": "fresh", "own": "fresh"},
+  "micro": {"version": "2.0.15", "on": "2026-12-27", "first": "fresh", "change": 1.2, "named": "fresh", "own": 1.2},
   "neovim": {"version": "0.13.0", "on": "2026-12-27", "first": 0.4, "change": 0.4, "named": 0.4, "own": 0.5},
   "obsidian": {"version": "1.16.2", "on": "2026-12-27", "first": 3.8, "change": 1.5, "named": 1.5, "own": 0.7},
   "opencode": {"version": "2.6.7", "on": "2026-12-27", "first": 1.5, "change": 1.4, "named": 0.5, "own": 0.5},

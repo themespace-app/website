@@ -84,7 +84,7 @@ fn obsidian_list(s: &System) -> PathBuf {
 }
 
 /// Where each vault keeps its settings.
-fn vaults(s: &System) -> Vec<PathBuf> {
+pub fn vaults(s: &System) -> Vec<PathBuf> {
     let list = read(&obsidian_list(s)).ok().flatten().unwrap_or_default();
     let list: serde_json::Value = serde_json::from_str(&list).unwrap_or_default();
     let vaults = list["vaults"].as_object().into_iter().flatten();
