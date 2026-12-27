@@ -1,0 +1,33 @@
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--ts-background);
+  color: var(--ts-foreground);
+}
+
+/* The panel puts its colors on the page itself, so these have to say so. */
+.own {
+  --ts-background: var(--vscode-sideBar-background) !important;
+  --ts-surface: var(--vscode-sideBar-background) !important;
+  --ts-foreground: var(--vscode-foreground) !important;
+  --ts-muted: var(--vscode-descriptionForeground) !important;
+  --ts-elevated: color-mix(in srgb, var(--vscode-foreground) 6%, var(--vscode-sideBar-background)) !important;
+  --ts-hover: color-mix(in srgb, var(--vscode-foreground) 12%, var(--vscode-sideBar-background)) !important;
+  --ts-input: var(--vscode-input-background) !important;
+  --ts-border: color-mix(in srgb, var(--vscode-foreground) 18%, var(--vscode-sideBar-background)) !important;
+  --ts-focus: var(--vscode-focusBorder) !important;
+  --ts-accent: var(--vscode-textLink-foreground) !important;
+  --ts-accent-fill: var(--vscode-button-background) !important;
+  --ts-accent-foreground: var(--vscode-button-foreground) !important;
+  --ts-selection: color-mix(in srgb, var(--vscode-focusBorder) 30%, var(--vscode-sideBar-background)) !important;
+  --ts-selection-foreground: var(--vscode-foreground) !important;
+  --ts-error: var(--vscode-errorForeground) !important;
+  --ts-font-sans: var(--vscode-font-family) !important;
+}
+/* None of them is on. */
+.own .tsp-circle[aria-pressed="true"]:not(:hover) {
+  box-shadow: none;
+}
+.own .tsp-circle i {
+  display: none;
+}

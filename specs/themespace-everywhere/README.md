@@ -39,6 +39,7 @@ leaves something runnable and its tests green before the next starts.
 - [ ] 14 The hub — `slices/14-hub.md`. Step 1 of 6 is done: shared themes and groups of apps
   between egui and GPUI apps on Linux. Step 2 is the Companion.
 - [x] 16 The CLI in Rust, one program with the hub to come — `slices/16-rust-cli.md`
+- [ ] 17 ThemeSpace inside VS Code — `slices/17-vscode-extension.md`
 
 Update this section (status, pickup point, ticks) before you end a pass.
 
