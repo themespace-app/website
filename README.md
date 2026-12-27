@@ -44,8 +44,10 @@ cd .. && ./dev.sh
 | [web](web/) | The site |
 | [extension](extension/) | The browser extension, for Chrome and Firefox |
 | [js](js/) | A theme panel for React apps |
-| [rust](rust/) | The same for egui and GPUI |
-| [cli](cli/) | The command line |
+| [rust](rust/) | The same for egui and GPUI, plus [the hub](rust/themespace-cli/): one theme for all your apps |
+| [vscode](vscode/) | The VS Code extension |
+| [zellij](zellij/) | The Zellij plugin |
+| [cli](cli/) | How the command line works, and its tests |
 
 [How it works](docs/guide.md) · [Theme format](docs/theme-format.md) · [Accounts](docs/accounts.md) · [Deploying](docs/deployment.md)
 

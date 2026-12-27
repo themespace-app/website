@@ -12,6 +12,8 @@ COPY web/ ./web/
 COPY extension/ ./extension/
 # The website's tests compare these with what it would generate.
 COPY rust/themespace/ ./rust/themespace/
+COPY rust/themespace-cli/data/templates.json ./rust/themespace-cli/data/
+COPY rust/themespace-cli/tests/fixtures/ ./rust/themespace-cli/tests/fixtures/
 COPY js/ ./js/
 # The React panel is made from the website's theme rules.
 RUN cd /repo/js && npm run check

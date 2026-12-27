@@ -197,7 +197,7 @@ function template(target: string, modes: Appearance[]) {
     // Mixes that are written without a `#`.
     const bare = /(?<=value=")[0-9a-f]{6}(?=")/g;
     const those = files(second)[i].content.match(bare) ?? [];
-    const all = file.content.match(bare) ?? [];
+    const all: string[] = file.content.match(bare) ?? [];
     text = text.replace(bare, (color) => {
       const pair: [string, string] = [color, those[all.indexOf(color)]].map(
         (color) => `#${color}`,
