@@ -1,6 +1,7 @@
 //! Settings files people edit by hand: JSON with comments and trailing commas.
 //! One top-level value is replaced in place, so everything else, down to the
 //! spacing, stays as it was.
+use serde_json::{Map, Value};
 use themespace::Error;
 
 use crate::files::Json;
@@ -70,11 +71,11 @@ impl Reader<'_> {
         serde_json::from_str(&self.text[start..self.at]).or_else(|_| fail())
     }
 
-    /// Moves past a value, checking it.
-    fn value(&mut self) -> Result<()> {
+    /// Moves past a value.
+    fn value(&mut self) -> Result<Value> {
         self.space()?;
         let close = match self.byte() {
-            Some(b'"') => return self.string().map(drop),
+            Some(b'"') => return self.string().map(Value::String),
             Some(b'{') => "}",
             Some(b'[') => "]",
             _ => {
@@ -82,24 +83,27 @@ impl Reader<'_> {
                 let word = |c: char| c.is_ascii_alphanumeric() || "+-.".contains(c);
                 let end = rest.find(|c| !word(c)).unwrap_or(rest.len());
                 self.at += end;
-                return match serde_json::from_str::<serde_json::Value>(&rest[..end]) {
-                    Ok(_) => Ok(()),
-                    Err(_) => fail(),
-                };
+                return serde_json::from_str(&rest[..end]).or_else(|_| fail());
             }
         };
         self.at += 1;
+        let (mut named, mut listed) = (Map::new(), Vec::new());
         loop {
             self.space()?;
             if self.take(close) {
-                return Ok(());
+                return Ok(match close {
+                    "}" => Value::Object(named),
+                    _ => Value::Array(listed),
+                });
             }
             if close == "}" {
-                self.string()?;
+                let key = self.string()?;
                 self.space()?;
                 self.expect(":")?;
+                named.insert(key, self.value()?);
+            } else {
+                listed.push(self.value()?);
             }
-            self.value()?;
             self.space()?;
             if !self.take(",") && !self.text[self.at..].starts_with(close) {
                 return fail();
@@ -165,6 +169,14 @@ fn indent(text: &str) -> &str {
             (rest.starts_with('"') && !indent.is_empty()).then_some(indent)
         })
         .unwrap_or("  ")
+}
+
+/// Everything in it.
+pub fn read(text: &str) -> Result<Value> {
+    let mut r = Reader { text, at: 0 };
+    let all = r.value()?;
+    r.space()?;
+    if r.at == text.len() { Ok(all) } else { fail() }
 }
 
 pub fn set(text: &str, values: &[(&str, Json)]) -> Result<String> {

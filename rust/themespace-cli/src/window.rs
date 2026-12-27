@@ -173,6 +173,8 @@ enum Act {
     Remove(String),
     /// Gives one the hub themes its own theme again.
     Own(String),
+    /// Lets an app keep what someone picked in it, and says so.
+    LetGo(String, String),
     /// Tries to change one that failed again.
     Again(String),
     /// Closes an app and opens it again.
@@ -453,8 +455,15 @@ impl Window {
                 self.put_on(&id, &theme, mode);
                 return;
             }
-            Act::Reject(ids, mode) => {
-                self.reject(&ids, mode);
+            Act::Reject(mut ids, mode) => {
+                let picks = self.only_there(&ids);
+                ids.retain(|id| !self.changes.picks.contains_key(id));
+                if !ids.is_empty() {
+                    self.reject(&ids, mode);
+                }
+                for pick in picks {
+                    self.act(ctx, pick);
+                }
                 return;
             }
             Act::Preview(theme) => {
@@ -612,6 +621,16 @@ impl Window {
                     return;
                 }
                 self.changes.pairs.remove(&app);
+            }
+            Act::LetGo(app, text) => {
+                let item = self.item_of(&app);
+                if !self.change(&Change::Own(app)) {
+                    return;
+                }
+                if self.changes.picks.remove(&item).is_some() {
+                    self.changes.pairs.remove(&item);
+                }
+                said = Some(text);
             }
             Act::Move(item, at) => {
                 self.now.places.insert(item.clone(), at);
@@ -1016,6 +1035,9 @@ impl Window {
         }
         if self.keeper.look() {
             ctx.request_repaint_after(Duration::from_secs(2));
+        }
+        if let Some(act) = self.hear_picks() {
+            self.act(&ctx, act);
         }
         if self.keeper.is_busy() {
             ctx.request_repaint_after(Duration::from_millis(100));

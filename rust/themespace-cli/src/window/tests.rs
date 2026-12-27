@@ -815,6 +815,177 @@ fn one_that_cannot_be_changed_says_why_and_can_be_tried_again() {
     assert!(h.state().keeper.problems.is_empty());
 }
 
+/// VS Code in a group with Notes, both in Nord, and its settings.
+fn with_code(desk: &Desk, width: f32, grouped: bool) -> (Harness<'static, Window>, PathBuf) {
+    let system = desk.computer(&["code"]);
+    crate::picks::tests::installed(&system);
+    let settings = system.config.join("Code/User/settings.json");
+    let mut h = desk.open(width);
+    let ctx = h.ctx.clone();
+    let app = || "vscode".to_owned();
+    h.state_mut().act(&ctx, Act::Add("vscode"));
+    if grouped {
+        let notes = h.state().board.apps.iter().find(|app| app.name == "Notes");
+        let with = notes.unwrap().program.clone();
+        h.state_mut().act(&ctx, Act::Group { app: app(), with });
+        h.state_mut().naming = None;
+    } else {
+        let nord = Theme::all().iter().find(|t| t.id == "nord").unwrap();
+        let theme = Box::new(nord.clone());
+        let put_on = Act::PutOn {
+            id: app(),
+            theme,
+            mode: None,
+        };
+        h.state_mut().act(&ctx, put_on);
+        h.state_mut().act(&ctx, Act::Accept(vec![app()], None));
+    }
+    settled(&mut h);
+    assert!(
+        fs::read_to_string(&settings)
+            .unwrap()
+            .contains("ThemeSpace hub dark")
+    );
+    (h, settings)
+}
+
+/// Someone picks a theme for dark mode in VS Code.
+fn pick(h: &mut Harness<'_, Window>, settings: &Path, name: &str) {
+    let mut now: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(settings).unwrap()).unwrap();
+    now["workbench.preferredDarkColorTheme"] = name.into();
+    fs::write(settings, now.to_string()).unwrap();
+    h.state_mut().keeper.look_now();
+    h.run();
+    settled(h);
+}
+
+fn wears(h: &Harness<'_, Window>, app: &str) -> Option<[String; 2]> {
+    let board = &h.state().board;
+    let app = board.apps.iter().find(|each| each.name == app).unwrap();
+    let pair = app.wears.as_ref()?;
+    Some([pair.light.id.clone(), pair.dark.id.clone()])
+}
+
+/// With `SHOTS`, also pictures.
+#[test]
+fn a_theme_picked_inside_an_app_can_be_for_its_whole_group() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let (mut h, settings) = with_code(&desk, 1100.0, true);
+    pick(&mut h, &settings, "Dracula Theme");
+    assert!(says(&h, "VS Code picked Dracula Theme") && says(&h, "Use it for the whole group?"));
+    if let Some(out) = std::env::var_os("SHOTS") {
+        let picture = h.render().unwrap();
+        picture.save(PathBuf::from(out).join("picked.png")).unwrap();
+    }
+    assert!(h.state().toast.is_none());
+    // Nothing is written until then.
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "nord"]);
+    let text = fs::read_to_string(&settings).unwrap();
+    assert!(text.contains("Dracula Theme"));
+    click(&mut h, "Use for all");
+    settled(&mut h);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "dracula"]);
+    assert_eq!(wears(&h, "VS Code"), wears(&h, "Notes"));
+    let text = fs::read_to_string(&settings).unwrap();
+    assert!(text.contains("ThemeSpace hub dark"));
+    h.state_mut().keeper.look_now();
+    h.run();
+    assert!(!says(&h, "picked") && h.state().changes.pairs.is_empty());
+}
+
+#[test]
+fn an_app_can_keep_the_theme_picked_in_it_to_itself() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let (mut h, settings) = with_code(&desk, 1100.0, true);
+    pick(&mut h, &settings, "Deep");
+    click(&mut h, "Only VS Code");
+    settled(&mut h);
+    assert!(says(&h, "VS Code keeps Deep, on its own."));
+    assert_eq!(wears(&h, "VS Code"), None);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "nord"]);
+    assert!(h.state().board.groups.is_empty());
+    let left = "{\n  \"workbench.colorTheme\": \"Deep\"\n}\n";
+    let now: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&settings).unwrap()).unwrap();
+    assert_eq!(
+        now,
+        serde_json::from_str::<serde_json::Value>(left).unwrap()
+    );
+
+    undo(&mut h);
+    settled(&mut h);
+    assert_eq!(wears(&h, "VS Code").unwrap(), ["nord", "nord"]);
+    let text = fs::read_to_string(&settings).unwrap();
+    assert!(text.contains("ThemeSpace hub dark"));
+}
+
+#[test]
+fn nobody_is_asked_about_a_pick_that_s_for_no_one_else() {
+    for (grouped, name, why) in [
+        (false, "Deep", "The hub leaves it alone now."),
+        (
+            true,
+            "Gone",
+            "The hub can't read its colors, so it left its group.",
+        ),
+        (true, "Day", "It's a light theme, picked for dark mode"),
+        (true, "", "VS Code picked its default theme."),
+    ] {
+        let desk = Desk::new(&[("Notes", "nord")]);
+        let (mut h, settings) = with_code(&desk, 1100.0, grouped);
+        pick(&mut h, &settings, name);
+        assert!(says(&h, why), "{name}");
+        assert!(h.state().changes.pairs.is_empty());
+        assert_eq!(wears(&h, "VS Code"), None);
+        assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "nord"]);
+        let text = fs::read_to_string(&settings).unwrap_or_default();
+        assert!(!text.contains("ThemeSpace") && text.contains(name));
+    }
+}
+
+#[test]
+fn a_pick_waits_for_a_change_that_waits_already_and_goes_when_it_s_taken_back() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let (mut h, settings) = with_code(&desk, 1100.0, true);
+    let id = h.state().board.groups[0].id.clone();
+    let gruvbox = Theme::all().iter().find(|t| t.id == "gruvbox").unwrap();
+    let put_on = Act::PutOn {
+        id: id.clone(),
+        theme: Box::new(gruvbox.clone()),
+        mode: None,
+    };
+    let ctx = h.ctx.clone();
+    h.state_mut().act(&ctx, put_on);
+    pick(&mut h, &settings, "Deep");
+    assert!(!says(&h, "picked"));
+    h.state_mut().act(&ctx, Act::Reject(vec![id], None));
+    h.run();
+    assert!(says(&h, "VS Code picked Deep"));
+    // Another one, the group's own by its real name, and the hub's again.
+    pick(&mut h, &settings, "Dracula Theme");
+    assert!(says(&h, "VS Code picked Dracula Theme") && !says(&h, "picked Deep"));
+    pick(&mut h, &settings, "ThemeSpace hub dark");
+    assert!(!says(&h, "picked") && h.state().changes.pairs.is_empty());
+    assert_eq!(wears(&h, "VS Code").unwrap(), ["nord", "nord"]);
+}
+
+#[test]
+fn a_pick_can_be_answered_in_a_narrow_window() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let (mut h, settings) = with_code(&desk, 380.0, true);
+    pick(&mut h, &settings, "Deep");
+    if let Some(out) = std::env::var_os("SHOTS") {
+        let picture = h.render().unwrap();
+        picture
+            .save(PathBuf::from(out).join("picked-narrow.png"))
+            .unwrap();
+    }
+    click(&mut h, "Yes: VS Code's theme");
+    settled(&mut h);
+    assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "deep"]);
+}
+
 /// With `SHOTS`, also pictures.
 #[test]
 fn one_that_shows_nothing_until_a_restart_says_so_and_can_be_restarted() {

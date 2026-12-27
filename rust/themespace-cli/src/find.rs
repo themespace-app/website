@@ -26,7 +26,7 @@ pub fn all(catalog: &Catalog) -> Vec<Found> {
     catalog.themes().iter().map(found).collect()
 }
 
-fn shipped(id: &str) -> Option<Found> {
+pub fn shipped(id: &str) -> Option<Found> {
     let named = |found: &Found| named(&found.theme, id);
     let code = read_code(id);
     let mut own = all(&Catalog::themespace());

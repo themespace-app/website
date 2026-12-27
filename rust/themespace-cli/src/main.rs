@@ -10,6 +10,7 @@ mod follow;
 mod history;
 mod jsonc;
 mod logos;
+mod picks;
 mod running;
 mod system;
 mod templates;

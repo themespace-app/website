@@ -20,6 +20,7 @@ use crate::{
     },
     history::{run, run_within},
     jsonc,
+    picks::{self, Pick},
     running::{self, PATIENCE},
     system::{System, read, remove, write},
 };
@@ -211,6 +212,29 @@ pub fn is_kept(s: &System, app: &App) -> bool {
     file(s, app).exists()
 }
 
+/// What someone picked in its settings, in place of the hub's theme.
+fn pick_in(s: &System, app: &App, held: &Held, now: Option<&str>) -> Option<Pick> {
+    let is_it = app.picks && held.path == (app.file)(s);
+    picks::picked(now.filter(|_| is_it)?).ok()?
+}
+
+/// A file as it would be without that.
+fn unpicked(s: &System, app: &App, held: &Held, now: Option<&str>) -> Option<String> {
+    let hidden = pick_in(s, app, held, now).and(now);
+    let hidden = hidden.and_then(|now| picks::without(now, &held.after).ok());
+    hidden.or(now.map(str::to_owned))
+}
+
+/// What someone picked inside an app the hub gave a theme. It fails while its settings
+/// can't be read, as when they're being written.
+pub fn picked(s: &System, app: &App) -> Result<Option<Pick>, Error> {
+    if !app.picks || !is_kept(s, app) {
+        return Ok(None);
+    }
+    let settings = read(&(app.file)(s))?;
+    settings.map_or(Ok(None), |settings| picks::picked(&settings))
+}
+
 /// Makes an app wear a pair, or what it had before the hub. It does nothing when
 /// that's so already.
 pub fn follow(s: &System, app: &App, pair: Option<&Pair>) -> Result<(), Error> {
@@ -241,7 +265,7 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
         files.push(Held {
             path: change.path.clone(),
             before: match held {
-                Some(held) => held.without(now.as_deref()),
+                Some(held) => held.without(unpicked(s, app, held, now.as_deref()).as_deref()),
                 None => now.clone(),
             },
             was: now,
@@ -299,7 +323,12 @@ fn give_back(s: &System, app: &App, kept: &Kept) -> Result<(), Error> {
         let Ok(now) = read(&held.path) else {
             continue;
         };
-        let back = held.without(now.as_deref());
+        let pick = pick_in(s, app, held, now.as_deref());
+        let mut back = held.without(unpicked(s, app, held, now.as_deref()).as_deref());
+        if let Some(pick) = pick {
+            let own = back.as_deref().unwrap_or_default();
+            back = picks::keep(own, &pick).ok().or(back);
+        }
         if back != now {
             put(&held.path, back.as_deref())?;
         }
@@ -580,14 +609,24 @@ pub mod tests {
     ];
 
     /// To see one in the real app: `WEAR="kitty nord dracula"`, light then dark, or
-    /// only `kitty` to give it back. `restart` after a pair opens it again. It changes the settings under `HOME`.
+    /// only `kitty` to give it back. `restart` after a pair opens it again, and `vscode
+    /// picked` says what someone picked in it. It changes the settings under `HOME`.
     #[test]
     #[ignore = "changes the settings of real apps"]
     fn wear() {
         let asked = std::env::var("WEAR").expect("WEAR says which app");
         let asked: Vec<_> = asked.split_whitespace().collect();
-        let pair = asked.get(1).map(|light| pair(light, asked[2]));
         let (s, app) = (System::here().unwrap(), app(asked[0]));
+        if asked.get(1) == Some(&"picked") {
+            let pick = picked(&s, app).unwrap();
+            let themes = pick.as_ref().map(|pick| picks::themes(&s, app.id, pick));
+            let themes = themes.map(|themes| {
+                themes.map(|all| all.iter().map(|(_, t)| t.to_json()).collect::<Vec<_>>())
+            });
+            println!("PICKED {:?} {themes:?}", pick.map(|pick| pick.name()));
+            return;
+        }
+        let pair = asked.get(1).map(|light| pair(light, asked[2]));
         follow(&s, app, pair.as_ref()).unwrap();
         println!("BEHIND {}", is_behind(&s, app));
         if asked.last() == Some(&"restart") {
@@ -824,6 +863,42 @@ pub mod tests {
         assert!(!s.config.join("vesktop").exists());
         follow(&s, app("vesktop"), None).unwrap();
         assert_eq!(all(&s.home), had);
+    }
+
+    #[test]
+    fn what_someone_picked_in_vs_code_stays_once_the_hub_lets_go() {
+        for own in [
+            "",
+            "{\n  // mine\n  \"workbench.colorTheme\": \"Comfy\",\n}\n",
+        ] {
+            let folder = tempfile::tempdir().unwrap();
+            let s = computer(folder.path(), &["code"]);
+            let app = app("vscode");
+            let path = (app.file)(&s);
+            if !own.is_empty() {
+                write(&path, own).unwrap();
+            }
+            let pick = || {
+                let text = read(&path).unwrap().unwrap();
+                write(&path, &text.replace("ThemeSpace hub dark", "Deep")).unwrap();
+            };
+            follow(&s, app, Some(&pair("github", "nord"))).unwrap();
+            assert_eq!(picked(&s, app).unwrap(), None);
+            pick();
+            assert_eq!(picked(&s, app).unwrap().unwrap().name(), "Deep");
+
+            // One the hub replaces is gone for good.
+            follow(&s, app, Some(&pair("github", "dracula"))).unwrap();
+            assert_eq!(picked(&s, app).unwrap(), None);
+            pick();
+            follow(&s, app, None).unwrap();
+            let left = read(&path).unwrap().unwrap();
+            match own {
+                "" => assert_eq!(left, "{\n  \"workbench.colorTheme\": \"Deep\"\n}\n"),
+                own => assert_eq!(left, own.replace("Comfy", "Deep")),
+            }
+            assert_eq!(picked(&s, app).unwrap(), None);
+        }
     }
 
     #[test]

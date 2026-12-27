@@ -17,6 +17,7 @@ use themespace::{
 use crate::{
     apps::{APPS, App},
     follow::{self, follow, is_behind, is_kept},
+    picks::Pick,
     system::System,
 };
 
@@ -52,6 +53,8 @@ pub struct Keeper {
     /// looked at.
     behind: BTreeSet<&'static str>,
     looked: Option<Instant>,
+    /// What someone picked inside one that wears a theme of the hub's.
+    pub picks: BTreeMap<&'static str, Pick>,
 }
 
 pub fn known(program: &str) -> Option<&'static App> {
@@ -71,6 +74,7 @@ impl Keeper {
             problems: BTreeMap::new(),
             behind: BTreeSet::new(),
             looked: None,
+            picks: BTreeMap::new(),
         }
     }
 
@@ -127,25 +131,43 @@ impl Keeper {
         self.behind.contains(program)
     }
 
-    /// Looks for those again, now and then. Whether there are any that could be.
+    /// Looks for those again, and for picks, now and then. Whether there could be any.
     pub fn look(&mut self) -> bool {
         let could = |id: &&&'static str| {
             let wears = self.asked.get(*id).is_some_and(Option::is_some);
-            wears && known(id).is_some_and(|app| app.live.needs_restart())
+            wears && known(id).is_some_and(|app| app.live.needs_restart() || app.picks)
         };
         let all: Vec<_> = self.asked.keys().filter(could).copied().collect();
         let is_soon = |at: Instant| at.elapsed() < Duration::from_secs(2);
         if !self.looked.is_some_and(is_soon) {
             let is_behind = |id: &&str| known(id).is_some_and(|app| is_behind(&self.system, app));
             self.behind = all.iter().copied().filter(is_behind).collect();
+            for id in &all {
+                // While it's being changed, its settings are the hub's own doing.
+                if self.busy.contains(id) {
+                    continue;
+                }
+                match known(id).map(|app| follow::picked(&self.system, app)) {
+                    Some(Ok(Some(pick))) => drop(self.picks.insert(id, pick)),
+                    Some(Ok(None)) => drop(self.picks.remove(id)),
+                    // Someone may be halfway through a change.
+                    Some(Err(_)) | None => {}
+                }
+            }
             self.looked = Some(Instant::now());
         }
         !all.is_empty()
     }
 
+    #[cfg(test)]
+    pub fn look_now(&mut self) {
+        self.looked = None;
+    }
+
     fn ask(&mut self, app: &'static App, want: Want, restart: Option<Start>) {
         self.asked.insert(app.id, want.clone());
         self.busy.insert(app.id);
+        self.picks.remove(app.id);
         let worker = self.workers.entry(app.id).or_insert_with(|| {
             let (jobs, todo) = channel::<Job>();
             let (system, say) = (self.system.clone(), self.say.clone());

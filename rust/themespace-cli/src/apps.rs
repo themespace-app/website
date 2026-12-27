@@ -87,6 +87,8 @@ pub struct App {
     /// What else the hub should say it does there.
     pub also: &'static str,
     pub live: Live,
+    /// Whether the hub can tell that someone picked a theme in it. See `picks`.
+    pub picks: bool,
     /// The folder is a temporary one, for the package.
     pub plan: fn(&System, &Theme, Mode, &Path) -> Result<Plan, Error>,
 }
@@ -188,6 +190,7 @@ pub static APPS: [App; 25] = [
         file: ghostty_file,
         also: "",
         live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: ghostty,
     },
     App {
@@ -199,6 +202,7 @@ pub static APPS: [App; 25] = [
         file: |s| VS_CODE.file(s),
         also: EXTENSION,
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: true,
         plan: |s, theme, mode, temporary| VS_CODE.plan(s, theme, mode, temporary),
     },
     App {
@@ -214,6 +218,7 @@ pub static APPS: [App; 25] = [
         file: |s| s.config.join("zed/settings.json"),
         also: "",
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: zed,
     },
     App {
@@ -225,6 +230,7 @@ pub static APPS: [App; 25] = [
         file: |s| bat_files(s).1,
         also: "",
         live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        picks: false,
         plan: bat,
     },
     App {
@@ -236,6 +242,7 @@ pub static APPS: [App; 25] = [
         file: tmux_file,
         also: DARK_ONLY,
         live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: tmux,
     },
     App {
@@ -251,6 +258,7 @@ pub static APPS: [App; 25] = [
         file: |s| CURSOR.file(s),
         also: EXTENSION,
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: true,
         plan: |s, theme, mode, temporary| CURSOR.plan(s, theme, mode, temporary),
     },
     App {
@@ -262,6 +270,7 @@ pub static APPS: [App; 25] = [
         file: |s| VSCODIUM.file(s),
         also: EXTENSION,
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: true,
         plan: |s, theme, mode, temporary| VSCODIUM.plan(s, theme, mode, temporary),
     },
     App {
@@ -273,6 +282,7 @@ pub static APPS: [App; 25] = [
         file: |s| s.config.join("kitty/dark-theme.auto.conf"),
         also: "",
         live: Live::new(How::Painted, AtOnce, AtOnce, Fresh),
+        picks: false,
         plan: terminals::kitty,
     },
     App {
@@ -284,6 +294,7 @@ pub static APPS: [App; 25] = [
         file: terminals::alacritty_file,
         also: DARK_ONLY,
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: terminals::alacritty,
     },
     App {
@@ -295,6 +306,7 @@ pub static APPS: [App; 25] = [
         file: |s| s.config.join("foot/foot.ini"),
         also: "It doesn't follow the computer's light and dark by itself.",
         live: Live::new(How::Painted, AtOnce, AtOnce, Fresh),
+        picks: false,
         plan: terminals::foot,
     },
     App {
@@ -306,6 +318,7 @@ pub static APPS: [App; 25] = [
         file: terminals::wezterm_file,
         also: "",
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: terminals::wezterm,
     },
     App {
@@ -317,6 +330,7 @@ pub static APPS: [App; 25] = [
         file: |s| s.config.join("zellij/config.kdl"),
         also: "",
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: terminals::zellij,
     },
     App {
@@ -328,6 +342,7 @@ pub static APPS: [App; 25] = [
         file: tools::starship_file,
         also: DARK_ONLY,
         live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        picks: false,
         plan: tools::starship,
     },
     App {
@@ -339,6 +354,7 @@ pub static APPS: [App; 25] = [
         file: tools::neovim_file,
         also: "",
         live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: tools::neovim,
     },
     App {
@@ -350,6 +366,7 @@ pub static APPS: [App; 25] = [
         file: |s| s.config.join("helix/config.toml"),
         also: DARK_ONLY,
         live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: tools::helix,
     },
     App {
@@ -361,6 +378,7 @@ pub static APPS: [App; 25] = [
         file: |s| s.config.join("btop/btop.conf"),
         also: DARK_ONLY,
         live: Live::new(How::Told, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: tools::btop,
     },
     App {
@@ -372,6 +390,7 @@ pub static APPS: [App; 25] = [
         file: |s| s.config.join("lazygit/config.yml"),
         also: "",
         live: Live::new(How::Watches, OnReturn, OnReturn, OnReturn),
+        picks: false,
         plan: tools::lazygit,
     },
     App {
@@ -383,6 +402,7 @@ pub static APPS: [App; 25] = [
         file: |s| s.config.join("rofi/config.rasi"),
         also: DARK_ONLY,
         live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
+        picks: false,
         plan: tools::rofi,
     },
     App {
@@ -394,6 +414,7 @@ pub static APPS: [App; 25] = [
         file: desktop::warp_file,
         also: "",
         live: Live::new(How::Slowly, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: desktop::warp,
     },
     App {
@@ -405,6 +426,7 @@ pub static APPS: [App; 25] = [
         file: desktop::konsole_file,
         also: DARK_ONLY,
         live: Live::new(How::Painted, AtOnce, AtOnce, Fresh),
+        picks: false,
         plan: desktop::konsole,
     },
     App {
@@ -416,6 +438,7 @@ pub static APPS: [App; 25] = [
         file: desktop::sublime_file,
         also: "",
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: desktop::sublime,
     },
     App {
@@ -427,6 +450,7 @@ pub static APPS: [App; 25] = [
         file: desktop::obsidian_file,
         also: "In every vault.",
         live: Live::new(How::Slowly, AtOnce, AtOnce, AtOnce),
+        picks: false,
         plan: desktop::obsidian,
     },
     App {
@@ -438,6 +462,7 @@ pub static APPS: [App; 25] = [
         file: desktop::vesktop_file,
         also: "",
         live: Live::new(How::Watches, Restart, AtOnce, AtOnce),
+        picks: false,
         plan: desktop::vesktop,
     },
     App {
@@ -449,6 +474,7 @@ pub static APPS: [App; 25] = [
         file: desktop::smartgit_file,
         also: "",
         live: Live::new(How::Never, Restart, Restart, Restart),
+        picks: false,
         plan: desktop::smartgit,
     },
     App {
@@ -460,6 +486,7 @@ pub static APPS: [App; 25] = [
         file: desktop::gitcomet_file,
         also: DARK_ONLY,
         live: Live::new(How::Never, Restart, Restart, Restart),
+        picks: false,
         plan: desktop::gitcomet,
     },
 ];
@@ -650,6 +677,23 @@ pub fn lost_extension(s: &System, app: &App) -> bool {
     let code = [VS_CODE, CURSOR, VSCODIUM];
     let code = code.iter().find(|code| code.id == app.id);
     code.is_some_and(|code| code.hub_extension(s).is_none())
+}
+
+/// Where one made from VS Code has its themes: those someone installed, then its own.
+pub fn code_themes(s: &System, app: &str) -> Vec<PathBuf> {
+    let code = [VS_CODE, CURSOR, VSCODIUM].into_iter();
+    let Some(code) = code.into_iter().find(|code| code.id == app) else {
+        return Vec::new();
+    };
+    let program = code.command(s).and_then(|path| path.canonicalize().ok());
+    let above = program.iter().flat_map(|path| path.ancestors().skip(1));
+    let mut own =
+        above.flat_map(|at| ["resources/app/extensions", "extensions"].map(|f| at.join(f)));
+    let own = own.find(|folder| folder.join("theme-defaults").is_dir());
+    [s.home.join(code.extensions)]
+        .into_iter()
+        .chain(own)
+        .collect()
 }
 
 impl Code {

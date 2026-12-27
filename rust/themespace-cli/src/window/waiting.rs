@@ -7,6 +7,8 @@ use themespace::{
     hub::{Board, BoardApp, Change, Pair, Waiting},
 };
 
+use crate::picks::{self, Pick};
+
 use super::{
     Act, Look, Window,
     board::{item, menu},
@@ -16,10 +18,21 @@ use super::{
 /// By the group, or the app on its own.
 pub type Pairs = BTreeMap<String, Pair>;
 
+/// A theme someone picked inside an app, which its group could have too.
+#[derive(Clone, PartialEq)]
+pub struct Picked {
+    pub app: String,
+    pub pick: Pick,
+}
+
 /// What waits, and how to go back.
 #[derive(Default)]
 pub struct Changes {
     pub pairs: Pairs,
+    /// Those of them someone picked inside an app, by the group.
+    pub picks: BTreeMap<String, Picked>,
+    /// What the hub asked nothing about, as it's the theme it has on already.
+    same: Vec<Picked>,
     /// What waited before each step since something was last saved.
     pub steps: Vec<Pairs>,
     /// What the apps show, while there's something.
@@ -158,6 +171,8 @@ impl Window {
             worn(board, id).is_some_and(|w| w.as_ref() != Some(&*pair))
         };
         self.changes.pairs.retain(news);
+        let pairs = &self.changes.pairs;
+        self.changes.picks.retain(|id, _| pairs.contains_key(id));
         let pairs = self.changes.pairs.clone();
         let done = match (&mut self.changes.shown, pairs.is_empty()) {
             (shown, true) => {
@@ -199,6 +214,10 @@ impl Window {
         let Some(now) = self.changes.pairs.get(id) else {
             return Vec::new();
         };
+        // It's one question.
+        if self.changes.picks.contains_key(id) {
+            return vec![None];
+        }
         let Some(was) = worn(&self.board, id).flatten() else {
             return vec![None];
         };
@@ -279,10 +298,98 @@ impl Window {
         if self.wears(id).as_ref() == Some(&pair) {
             return self.has_on(id, &pair.name());
         }
-        self.changes.steps.push(self.changes.pairs.clone());
+        self.step();
+        self.changes.picks.remove(id);
         self.changes.pairs.insert(id.to_owned(), pair);
         self.toast = None;
         self.show_waiting();
+    }
+
+    /// Remembers what waits, but for picks: those are found again.
+    fn step(&mut self) {
+        let mut pairs = self.changes.pairs.clone();
+        pairs.retain(|id, _| !self.changes.picks.contains_key(id));
+        self.changes.steps.push(pairs);
+    }
+
+    /// Takes in what someone picked inside an app. In a group it's asked about, like any
+    /// change. Otherwise it's what to do about it.
+    pub(super) fn hear_picks(&mut self) -> Option<Act> {
+        let found = self.keeper.picks.clone();
+        let is_still = |id: &str, picked: &Picked| {
+            self.item_of(&picked.app) == id && found.get(&*picked.app) == Some(&picked.pick)
+        };
+        let picks = self.changes.picks.iter();
+        let gone: Vec<_> = picks
+            .filter(|(id, picked)| !is_still(id, picked))
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in &gone {
+            self.changes.picks.remove(id);
+            self.changes.pairs.remove(id);
+        }
+        let mut news = !gone.is_empty();
+        self.changes
+            .same
+            .retain(|was| found.get(&*was.app) == Some(&was.pick));
+        let mut act = None;
+        for (app, pick) in found {
+            let id = self.item_of(app);
+            let picked = Picked {
+                app: app.to_owned(),
+                pick,
+            };
+            let Some(Some(wears)) = worn(&self.board, &id) else {
+                continue;
+            };
+            if self.changes.pairs.contains_key(&id) || self.changes.same.contains(&picked) {
+                continue;
+            }
+            let title = format!("{} picked {}", self.title(app), picked.pick.name());
+            let let_go = |why: &str| Act::LetGo(app.to_owned(), format!("{title}. {why}"));
+            if id == app {
+                act = Some(let_go("The hub leaves it alone now."));
+                break;
+            }
+            let themes = match picks::themes(&self.system, app, &picked.pick) {
+                Ok(themes) => themes,
+                Err(why) => {
+                    act = Some(let_go(&format!("{why}, so it left its group.")));
+                    break;
+                }
+            };
+            let mut pair = wears.clone();
+            for (mode, theme) in themes {
+                match mode {
+                    Appearance::Light => pair.light = theme,
+                    Appearance::Dark => pair.dark = theme,
+                }
+            }
+            if pair == wears {
+                self.changes.same.push(picked);
+                continue;
+            }
+            self.changes.pairs.insert(id.clone(), pair);
+            self.changes.picks.insert(id, picked);
+            // An older note may say it wears something else.
+            self.toast = None;
+            news = true;
+        }
+        if news {
+            self.show_waiting();
+        }
+        act
+    }
+
+    /// What to do about the picks among these that someone doesn't want for the group.
+    pub(super) fn only_there(&self, ids: &[String]) -> Vec<Act> {
+        let picks = ids.iter().filter_map(|id| self.changes.picks.get(id));
+        let let_go = |picked: &Picked| {
+            let (app, name) = (self.title(&picked.app), picked.pick.name());
+            let text = format!("{app} keeps {name}, on its own.");
+            Act::LetGo(picked.app.clone(), text)
+        };
+        picks.map(let_go).collect()
     }
 
     /// Goes back one step among what waits, if there is one.
@@ -325,7 +432,7 @@ impl Window {
     }
 
     pub(super) fn reject(&mut self, ids: &[String], mode: Option<Appearance>) {
-        self.changes.steps.push(self.changes.pairs.clone());
+        self.step();
         for id in ids {
             let was = worn(&self.board, id).flatten();
             match (was, self.changes.pairs.get_mut(id)) {
@@ -534,8 +641,18 @@ impl Window {
                     Some(Appearance::Light) => " light",
                     Some(Appearance::Dark) => " dark",
                 };
-                let about = format!(" the{which} change to {title}");
-                let (right, did) = answers(ui, row, "Reject", "Accept", &about, look);
+                let picked = self.changes.picks.get(*id);
+                let app = picked.map(|picked| self.title(&picked.app));
+                let (no, yes, about) = match &app {
+                    None => (
+                        "Reject".to_owned(),
+                        "Accept",
+                        format!(" the{which} change to {title}"),
+                    ),
+                    Some(app) if narrow => ("No".to_owned(), "Yes", format!(": {app}'s theme")),
+                    Some(app) => (format!("Only {app}"), "Use for all", String::new()),
+                };
+                let (right, did) = answers(ui, row, &no, yes, &about, look);
                 act = act
                     .take()
                     .or(did.map(|yes| answer(yes, vec![(*id).clone()], *mode)));
@@ -565,6 +682,18 @@ impl Window {
                     let middle = eframe::egui::pos2(left + 7.0, row.center().y);
                     look::arrow(ui.painter(), middle, look.board);
                     left = tile(ui, left + 20.0, Some(now)) + 12.0;
+                }
+                if let (Some(picked), Some(app)) = (picked, app) {
+                    let name = picked.pick.name();
+                    let [what, ask] = match narrow {
+                        true => [name, format!("From {app}. For all?")],
+                        false => [
+                            format!("{app} picked {name}"),
+                            "Use it for the whole group?".to_owned(),
+                        ],
+                    };
+                    words(ui, left, right, row, &what, &ask, look);
+                    continue;
                 }
                 let name = |pair: &Pair| match mode {
                     Some(mode) => half(pair, *mode).name.clone(),

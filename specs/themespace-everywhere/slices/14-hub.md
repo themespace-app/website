@@ -387,6 +387,38 @@ theme, and its row says so. In its menu on the Board, **Restart** takes the plac
 asks the app to close, waits, puts in the settings again in case the app wrote over them, and
 opens it. If it doesn't close, it's left open and the hub says so.
 
+### When someone picks a theme inside an app
+
+VS Code, Cursor and VSCodium, so far. Every app says whether the hub can tell.
+
+- **How it's noticed.** While it's open, the hub reads the app's settings every two seconds, and
+  once when it opens. It never needs a file watcher. It only looks at the settings that choose the
+  theme, since these apps write others by themselves. One the hub hasn't given a theme is nobody's
+  business.
+- VS Code writes a pick only on Enter, never while someone looks through the list, and only for the
+  mode it's in. So only that mode changes.
+- **In a group it's asked**, in the bar where changes wait: "VS Code picked Monokai. Use it for the
+  whole group?" **Use for all** is the same as Accept. With **Only VS Code** it keeps its pick, and
+  leaves the group. In a narrow window they're **Yes** and **No**. Until then nothing is written, and the pick stays in the app.
+- **On its own there's nothing to ask.** It keeps its pick, the hub lets go of it, and a note says
+  so, with Undo.
+- **Which theme it is.** The one of that name that ThemeSpace has, if its background is the same.
+  Otherwise one made from the app's own theme file, the way the website imports it. If the file
+  can't be found or read, or a light theme was picked for dark mode or the other way around, nobody
+  is asked: the app keeps it, leaves its group, and a note says why.
+- Everyone in the group gets it from the hub, that app too, so small things may look different
+  there from the theme it came from.
+- **Letting go keeps the pick.** The hub's own settings go back to what they were, and the pick is
+  put where the app then looks: VS Code only reads its choice for dark mode while it follows the
+  computer.
+  - VS Code writes nothing when its own default is picked, so the hub can't read those colors and
+    never asks. The default for light mode can't be kept if the person didn't have it follow the
+    computer before: they get the theme they had.
+  - Tried in the real VS Code and VSCodium. Cursor asks to log in first, so there it's only known
+    that it takes the same settings.
+- A pick and another change for the same group never wait together. The other one stays, and the
+  pick is asked about once that's rejected. Accepting it replaces the pick.
+
 ### The website's other apps
 
 Not yet, though nothing rules them out:
