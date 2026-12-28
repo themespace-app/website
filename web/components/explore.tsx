@@ -183,7 +183,11 @@ export function Explore<T extends Item, O extends Own>({
       <button onClick={() => onOpen(item, mode)}>
         <Sample item={item} colors={c} mode={mode} />
         <strong>{item.theme.name}</strong>
-        <small>{item.theme.author}</small>
+        <small>
+          {item.theme.author === "Unknown"
+            ? "Unknown author"
+            : item.theme.author}
+        </small>
       </button>
       {versions > 1 && !filters.family && (
         <button
@@ -259,7 +263,7 @@ export function Explore<T extends Item, O extends Own>({
           </section>
           <section>
             <div className="explore-head">
-              <h2>By color</h2>
+              <h2>By background color</h2>
             </div>
             <div className="explore-colors">
               {colors.map((color) => (
@@ -406,6 +410,7 @@ export function Explore<T extends Item, O extends Own>({
             <span role="status">
               {loading ? "Loading themes" : `${count} themes`}
               {filters.family && ` in ${filters.family}`}
+              {near && `, closest to ${near} first`}
             </span>
             <button
               className="text-button"

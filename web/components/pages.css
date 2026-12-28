@@ -1279,6 +1279,10 @@
   .explore-top .search-field {
     flex: 1 0 100%;
   }
+  .explore-filters .app-select-trigger {
+    flex: 1 1 0;
+    min-width: 0;
+  }
   .theme-sample {
     height: 116px;
   }
