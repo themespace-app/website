@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
-import { presets, rgb } from "../lib/theme";
+import { presets, rgb } from "@core/theme";
 
 test("component frames keep tall galleries in a bounded themed viewport, validate readiness, and release replaced documents", async () => {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {

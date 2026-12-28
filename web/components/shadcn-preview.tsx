@@ -31,7 +31,7 @@ import {
   Underline,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
-import { type Appearance, type Theme } from "@/lib/theme";
+import { type Appearance, type Theme } from "@core/theme";
 import { useSitePreferences } from "./site-preferences";
 import { ShadcnThemeScope } from "./shadcn/preview-theme";
 import { Button } from "./ui/button";

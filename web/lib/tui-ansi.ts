@@ -1,5 +1,5 @@
 import { integrationTheme } from "./integration-theme";
-import { rgb, type Appearance, type Theme } from "./theme";
+import { rgb, type Appearance, type Theme } from "@core/theme";
 
 const RST = "\x1b[0m";
 const BOLD = "\x1b[1m";

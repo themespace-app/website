@@ -8,7 +8,7 @@ import {
   type FontFamilies,
   type FontPack,
   type FontRole,
-} from "../../../web/lib/fonts";
+} from "../../../core/lib/fonts";
 import {
   fontCatalog,
   isFamily,
@@ -17,8 +17,8 @@ import {
   slugify,
   type FontCategory,
   type Theme,
-} from "../../../web/lib/theme";
-import { checkFont, maxFontBytes } from "../../../web/lib/own-fonts";
+} from "../../../core/lib/theme";
+import { checkFont, maxFontBytes } from "../../../core/lib/own-fonts";
 import type { BackgroundMessage } from "../shared/messages";
 import { Faces, faceStack } from "./faces";
 

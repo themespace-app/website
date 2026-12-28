@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { presets } from "../../web/lib/theme";
+import { presets } from "../../core/lib/theme";
 import { cli } from "./program";
 
 /**

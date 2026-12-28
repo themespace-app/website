@@ -12,7 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { presets, baseRoles, resolve, type Theme } from "@/lib/theme";
+import { presets, baseRoles, resolve, type Theme } from "@core/theme";
 import { parsePreferences, appliedSiteTheme } from "@/lib/preferences";
 import { downloadBlob } from "@/lib/bundle";
 import { useSitePreferences } from "./site-preferences";
@@ -23,7 +23,7 @@ import {
   fontRoles,
   starterPacks,
   type FontChoice,
-} from "@/lib/fonts";
+} from "@core/fonts";
 const siteFont = { value: "none", label: "Site default" };
 export function SettingsPage({
   draft,

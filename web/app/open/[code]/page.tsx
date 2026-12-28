@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HandOver } from "@/components/hand-over";
 import { getAccountUser } from "@/lib/auth";
-import { readCode } from "@/lib/codes";
+import { readCode } from "@core/codes";
 import { ApiError } from "@/lib/store";
 import { themeByCode } from "@/lib/theme-codes";
 

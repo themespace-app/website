@@ -21,7 +21,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@core/theme";
 
 // Adapted from the upstream Chip component: preserve its Encore chip contract,
 // replace Redux actions with local state, and expose the current pressed state.

@@ -20,9 +20,9 @@ import {
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "./ui/button";
-import { cssVariables, semanticVariables } from "@/lib/exporters";
+import { cssVariables, semanticVariables } from "@core/exporters";
 import { fontVariable } from "@/lib/preferences";
-import { resolve, type Theme, type Appearance } from "@/lib/theme";
+import { resolve, type Theme, type Appearance } from "@core/theme";
 
 export const scenes = [
   { id: "overview", name: "Overview", icon: LayoutDashboard },

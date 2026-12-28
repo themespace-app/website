@@ -12,8 +12,8 @@ import {
 import type {
   GeneratedPalettes,
   PaletteTarget,
-} from "@/lib/palette-tools";
-import { resolve, type Appearance, type Theme } from "@/lib/theme";
+} from "@core/palette-tools";
+import { resolve, type Appearance, type Theme } from "@core/theme";
 import { ImagePalettePicker } from "./image-palette-picker";
 import { agentClient, connect, disconnect, explain, useAgent } from "./use-agent";
 

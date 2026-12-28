@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import "./typefaces.css";
+import "../../core/typefaces.css";
 import "./globals.css";
 import { SitePreferences } from "@/components/site-preferences";
 import { appearanceBootstrap } from "@/lib/preferences";

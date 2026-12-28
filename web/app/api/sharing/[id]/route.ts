@@ -1,4 +1,4 @@
-import { accesses, type Access } from "@/lib/codes";
+import { accesses, type Access } from "@core/codes";
 import { ApiError, apiFailure, readJson, requireOwner } from "@/lib/store";
 import { share } from "@/lib/theme-codes";
 export const dynamic = "force-dynamic";

@@ -6,7 +6,7 @@ import {
   requireLibraryReader,
 } from "@/lib/store";
 import { sharingOf } from "@/lib/theme-codes";
-import { parseLibraryItem, type LibraryKind } from "@/lib/library";
+import { parseLibraryItem, type LibraryKind } from "@core/library";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   // With a token it's an app asking, whose page may be anywhere. A cookie is this site's.

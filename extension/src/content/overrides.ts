@@ -1,4 +1,4 @@
-import type { Appearance, Theme } from "../../../web/lib/theme";
+import type { Appearance, Theme } from "../../../core/lib/theme";
 import {
   overrideCss,
   ownedProps,

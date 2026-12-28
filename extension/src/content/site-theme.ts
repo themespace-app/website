@@ -1,4 +1,4 @@
-import type { Appearance } from "../../../web/lib/theme";
+import type { Appearance } from "../../../core/lib/theme";
 import type { SiteThemeMechanism } from "../core/dual-mode";
 
 export type SavedSiteTheme =

@@ -1,5 +1,5 @@
 import { type IntegrationTheme } from "./integration-theme";
-import { type Appearance, type Theme } from "./theme";
+import { type Appearance, type Theme } from "@core/theme";
 
 export function exampleCode(theme: Theme, file: string) {
   if (file.endsWith(".md"))

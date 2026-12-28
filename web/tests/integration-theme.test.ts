@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { generateTarget } from "../lib/exporters";
+import { generateTarget } from "@core/exporters";
 import {
   ansiKeys,
   integrationTheme,
@@ -9,8 +9,8 @@ import {
 import { previewProfiles } from "../lib/preview-targets";
 import { previewFidelity } from "../lib/preview-fidelity";
 import { tuiAnsi } from "../lib/tui-ansi";
-import { exportTargets } from "../lib/targets";
-import { presets, resolve } from "../lib/theme";
+import { exportTargets } from "@core/targets";
+import { presets, resolve } from "@core/theme";
 import { monacoTheme } from "../lib/editor-preview";
 
 const theme = structuredClone(presets[0]);

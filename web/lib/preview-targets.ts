@@ -1,7 +1,7 @@
 import { integrationTheme } from "./integration-theme";
-import { cssVariables, semanticVariables } from "./exporters";
+import { cssVariables, semanticVariables } from "@core/exporters";
 import { fontVariable } from "./preferences";
-import { type Theme, type Appearance } from "./theme";
+import { type Theme, type Appearance } from "@core/theme";
 export type PreviewKind =
   | "framework"
   | "tokens"

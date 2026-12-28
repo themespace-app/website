@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
-import { presets } from "../lib/theme";
-import { generateTarget, semanticVariables } from "../lib/exporters";
+import { presets } from "@core/theme";
+import { generateTarget, semanticVariables } from "@core/exporters";
 
 test("shadcn previews run real controls and keep exported tokens across portals and draft updates", async () => {
   const dom = new JSDOM(

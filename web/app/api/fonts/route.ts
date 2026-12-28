@@ -5,7 +5,7 @@ import {
   requireOwner,
   valid,
 } from "@/lib/store";
-import { parseFontPack, type PublishedFontPack } from "@/lib/fonts";
+import { parseFontPack, type PublishedFontPack } from "@core/fonts";
 export const dynamic = "force-dynamic";
 type Row = { id: string; body: string; version: number; published_at: string };
 const toPublished = (row: Row): PublishedFontPack => ({

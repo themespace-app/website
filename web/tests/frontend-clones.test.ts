@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
-import { presets, resolve } from "../lib/theme";
+import { presets, resolve } from "@core/theme";
 
 test("Spotify and Discord frontend adaptations work locally and retain state across theme edits", async () => {
   const dom = new JSDOM(

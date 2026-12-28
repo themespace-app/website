@@ -8,8 +8,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/auth-ui/card";
-import { showCode } from "@/lib/codes";
-import type { Theme } from "@/lib/theme";
+import { showCode } from "@core/codes";
+import type { Theme } from "@core/theme";
 
 /** Asks whether the app that opened this window may have one theme. */
 export function HandOver({

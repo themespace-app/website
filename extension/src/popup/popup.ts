@@ -1,5 +1,5 @@
-import { resolve, slugify, type Theme } from "../../../web/lib/theme";
-import { parseFontChoice } from "../../../web/lib/fonts";
+import { resolve, slugify, type Theme } from "../../../core/lib/theme";
+import { parseFontChoice } from "../../../core/lib/fonts";
 import { settle } from "../core/looks";
 import { appJson } from "../core/scan";
 import { Faces } from "../ui/faces";

@@ -8,9 +8,9 @@ import {
   requireLibrarySaver,
   valid,
 } from "@/lib/store";
-import { parseLibraryItem, type LibraryKind } from "@/lib/library";
+import { parseLibraryItem, type LibraryKind } from "@core/library";
 import { unshare } from "@/lib/theme-codes";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@core/theme";
 export const dynamic = "force-dynamic";
 const LIMIT = 200;
 type Context = { params: Promise<{ kind: string; id: string }> };

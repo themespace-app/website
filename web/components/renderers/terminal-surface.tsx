@@ -12,7 +12,7 @@ import {
   terminalScenes,
   type TerminalScene,
 } from "@/lib/terminal-session";
-import { type Appearance, type Theme } from "@/lib/theme";
+import { type Appearance, type Theme } from "@core/theme";
 import type { Ghostty } from "ghostty-web";
 
 type TerminalHandle = {

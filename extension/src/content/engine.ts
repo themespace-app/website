@@ -14,14 +14,14 @@ import {
   type ScanResult,
   type ScanSample,
 } from "../core/scan";
-import { resolve } from "../../../web/lib/theme";
+import { resolve } from "../../../core/lib/theme";
 import { planRemap, type Remap } from "../core/remap";
 import { buildDualModeCss, type SiteThemeMechanism } from "../core/dual-mode";
-import { parseFontChoice, resolveFonts } from "../../../web/lib/fonts";
+import { parseFontChoice, resolveFonts } from "../../../core/lib/fonts";
 import { FontLayer } from "./fonts";
 import { OverrideLayer } from "./overrides";
 import { themeColors } from "../core/overrides";
-import type { Appearance, Theme } from "../../../web/lib/theme";
+import type { Appearance, Theme } from "../../../core/lib/theme";
 import type {
   AppearanceChoice,
   EngineMessage,

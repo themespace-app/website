@@ -6,17 +6,12 @@ COPY web/package.json web/package-lock.json ./web/
 RUN --mount=type=cache,target=/root/.npm cd /repo/web && npm ci
 COPY extension/package.json extension/package-lock.json ./extension/
 RUN --mount=type=cache,target=/root/.npm cd /repo/extension && npm ci
-COPY js/package.json js/package-lock.json ./js/
-RUN --mount=type=cache,target=/root/.npm cd /repo/js && npm ci
+COPY core/ ./core/
 COPY web/ ./web/
 COPY extension/ ./extension/
-# The website's tests compare these with what it would generate.
-COPY rust/themespace/ ./rust/themespace/
+# The website's tests compare these with what core generates.
 COPY rust/themespace-cli/data/templates.json ./rust/themespace-cli/data/
 COPY rust/themespace-cli/tests/fixtures/ ./rust/themespace-cli/tests/fixtures/
-COPY js/ ./js/
-# The React panel is made from the website's theme rules.
-RUN cd /repo/js && npm run check
 # Build and verify the companion extension and publish its release zips into web/public/downloads.
 RUN cd /repo/extension && npm run typecheck && npm test \
     && node scripts/build.mjs --pack ../web/public/downloads

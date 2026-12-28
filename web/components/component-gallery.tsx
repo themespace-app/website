@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { type Appearance, type Theme } from "@/lib/theme";
+import { type Appearance, type Theme } from "@core/theme";
 import { ComponentLibrary } from "./component-library";
 import { ShadcnPreviewLoader } from "./shadcn-preview-loader";
 

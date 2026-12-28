@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Sun, Moon, ArrowUpRight } from "lucide-react";
-import { componentFixtures, componentDocument } from "@/lib/component-fixtures";
-import { cssOutput } from "@/lib/exporters";
-import { resolve, type Theme, type Appearance } from "@/lib/theme";
+import { componentFixtures, componentDocument } from "@core/component-fixtures";
+import { cssOutput } from "@core/exporters";
+import { resolve, type Theme, type Appearance } from "@core/theme";
 import { useSitePreferences } from "./site-preferences";
 import { fontVariable } from "@/lib/preferences";
 // Data URLs let the sandboxed component document use the app's loaded fonts

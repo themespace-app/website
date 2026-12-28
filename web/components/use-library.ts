@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { Access } from "@/lib/codes";
-import type { LibraryItem, LibraryKind } from "@/lib/library";
-import { parseLibraryItem } from "@/lib/library";
-import type { FontPack } from "@/lib/fonts";
-import type { Theme } from "@/lib/theme";
+import type { Access } from "@core/codes";
+import type { LibraryItem, LibraryKind } from "@core/library";
+import { parseLibraryItem } from "@core/library";
+import type { FontPack } from "@core/fonts";
+import type { Theme } from "@core/theme";
 
 const GUEST_KEY = "themespace:guest-library";
 type Stored = { kind: LibraryKind; item: unknown };

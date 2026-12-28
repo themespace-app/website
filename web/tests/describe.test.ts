@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { auditColorBlind, auditContrast } from "../lib/accessibility";
+import { auditColorBlind, auditContrast } from "@core/accessibility";
 import { imageFile, imageRequest, textModels, textRequest, themeFromAnswer } from "../lib/describe";
-import { parseTheme, presets } from "../lib/theme";
+import { parseTheme, presets } from "@core/theme";
 
 const palette = {
   background: "#101820", surface: "#18232E", foreground: "#E8F0F2", muted: "#9DB0B8", accent: "#5FD1C1",

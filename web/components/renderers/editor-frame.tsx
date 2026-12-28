@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { parseTheme } from "@/lib/theme";
+import { parseTheme } from "@core/theme";
 import { fontVariable } from "@/lib/preferences";
 import {
   EDITOR_MESSAGE,

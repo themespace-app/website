@@ -1,4 +1,4 @@
-import type { Appearance } from "../../../web/lib/theme";
+import type { Appearance } from "../../../core/lib/theme";
 import { bareHsl, mixHex } from "./color";
 import type { Remap } from "./remap";
 

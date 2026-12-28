@@ -1,7 +1,7 @@
 import { getStorage } from "@/db";
 import { bearerToken, getAccountUser, getTokenUser } from "./auth";
-import { parseTheme, type Theme } from "./theme";
-import { targets } from "./targets";
+import { parseTheme, type Theme } from "@core/theme";
+import { targets } from "@core/targets";
 
 export type PublishedTheme = {
   id: string;

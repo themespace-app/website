@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
-import { presets } from "../lib/theme";
+import { presets } from "@core/theme";
 import { EDITOR_READY, type EditorFrameConfig } from "../lib/editor-preview";
 
 test("editor frames keep themes independent and reject messages from other origins or windows", async () => {

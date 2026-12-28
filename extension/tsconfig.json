@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "tests", "../web/lib/theme.ts", "../web/lib/palette-tools.ts"]
+  "include": ["src", "tests", "../core/lib/theme.ts", "../core/lib/palette-tools.ts"]
 }

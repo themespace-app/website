@@ -131,7 +131,7 @@ async function copyStatic(outdir) {
   await cp(join(root, "static"), outdir, { recursive: true });
   // Typefaces ship with the extension, each with its license, so showing one
   // never contacts a font host.
-  await cp(join(root, "../web/public/typefaces"), join(outdir, "fonts"), {
+  await cp(join(root, "../core/typefaces"), join(outdir, "fonts"), {
     recursive: true,
   });
   await cp(join(root, "src/popup/popup.html"), join(outdir, "popup.html"));
@@ -245,8 +245,9 @@ async function writeSourceZip(destFile) {
   await addDir("extension/scripts");
   await addDir("extension/src");
   await addDir("extension/static");
-  await addDir("web/lib");
-  await addDir("web/public/typefaces");
+  await addDir("core/lib");
+  await addFile("core/LICENSE");
+  await addDir("core/typefaces");
   entries.push({
     name: "BUILD.md",
     raw: Buffer.from(
@@ -260,7 +261,7 @@ async function writeSourceZip(destFile) {
         `Outputs:\n` +
         `- Firefox: \`extension/dist/firefox/\`\n` +
         `- Chromium: \`extension/dist/chrome/\`\n\n` +
-        `The shared theme schema and palette helpers are imported directly from \`web/lib/\`.\n`,
+        `The shared theme schema and palette helpers are imported directly from \`core/lib/\`.\n`,
       "utf8",
     ),
   });

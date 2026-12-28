@@ -56,8 +56,8 @@ import {
   type Appearance,
   type BaseRole,
   type Theme,
-} from "@/lib/theme";
-import { categories, exportTargets, targets, type Target } from "@/lib/targets";
+} from "@core/theme";
+import { categories, exportTargets, targets, type Target } from "@core/targets";
 import { downloadBlob } from "@/lib/bundle";
 import { ThemePreview } from "./preview";
 import { PreviewWorkspace } from "./preview-workspace";
@@ -85,18 +85,18 @@ import {
   randomPalettes,
   type GeneratedPalettes,
   type PaletteTarget,
-} from "@/lib/palette-tools";
+} from "@core/palette-tools";
 import {
   decodeThemeShare,
   deriveCounterpartMode,
   encodeThemeShare,
   transformPalette,
   type PaletteTransform,
-} from "@/lib/color-tools";
-import { importNativeTheme } from "@/lib/importers";
+} from "@core/color-tools";
+import { importNativeTheme } from "@core/importers";
 import type { PublishedTheme } from "@/lib/store";
-import { canonical, readCode, showCode, type Access } from "@/lib/codes";
-import { shippedCode } from "@/lib/shipped-code";
+import { canonical, readCode, showCode, type Access } from "@core/codes";
+import { shippedCode } from "@core/shipped-code";
 import {
   attachFonts,
   fontRoleLabels,
@@ -105,7 +105,7 @@ import {
   type FontPack,
   type FontRole,
   type PublishedFontPack,
-} from "@/lib/fonts";
+} from "@core/fonts";
 import { FontPacksPage, newPackId } from "./font-packs";
 import { FontPicker } from "./font-picker";
 import { AccessibilityReport } from "./accessibility-report";
@@ -181,7 +181,7 @@ const shippedEntry = (theme: Theme): Entry => ({
 const presetEntries = presets.map(shippedEntry);
 /** The catalogue, fetched only when someone looks for themes. */
 const catalogEntries = async () =>
-  ((await import("@/data/catalog.json")).default as unknown as Theme[]).map(
+  ((await import("../../core/data/catalog.json")).default as unknown as Theme[]).map(
     shippedEntry,
   );
 /** A theme that names no tools gets the starters' ones. */

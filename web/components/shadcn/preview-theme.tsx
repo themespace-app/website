@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { previewStyle } from "@/lib/preview-targets";
-import { type Appearance, type Theme } from "@/lib/theme";
+import { type Appearance, type Theme } from "@core/theme";
 import { useSitePreferences } from "../site-preferences";
 
 type PreviewTheme = {

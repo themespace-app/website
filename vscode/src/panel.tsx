@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { everything } from "../../js/src/core/catalog";
-import { systemDark } from "../../js/src/core/css";
-import { defaultSettings, readSettings } from "../../js/src/core/settings";
-import { AppearancePanel } from "../../js/src/react/panel";
-import { ThemeSpaceProvider, useThemeSpace } from "../../js/src/react/provider";
-import styles from "../../js/src/styles.css";
+import { everything } from "../../core/js/src/core/catalog";
+import { systemDark } from "../../core/js/src/core/css";
+import { defaultSettings, readSettings } from "../../core/js/src/core/settings";
+import { AppearancePanel } from "../../core/js/src/react/panel";
+import { ThemeSpaceProvider, useThemeSpace } from "../../core/js/src/react/provider";
+import styles from "../../core/js/src/styles.css";
 import type { ToPanel, ToVSCode } from "./messages";
 import own from "./panel.css";
 

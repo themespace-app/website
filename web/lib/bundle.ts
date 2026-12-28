@@ -1,12 +1,12 @@
-import { bundleFiles as generatePackage } from "./package";
-import { type Theme } from "./theme";
+import { bundleFiles as generatePackage } from "@core/package";
+import { type Theme } from "@core/theme";
 export { zipFiles } from "./archive";
-import themeSource from "./theme.ts?raw";
-import catalogSource from "./font-catalog.ts?raw";
-import targetSource from "./targets.ts?raw";
-import exporterSource from "./exporters.ts?raw";
-import fixtureSource from "./component-fixtures.ts?raw";
-import packageSource from "./package.ts?raw";
+import themeSource from "@core/theme.ts?raw";
+import catalogSource from "@core/font-catalog.ts?raw";
+import targetSource from "@core/targets.ts?raw";
+import exporterSource from "@core/exporters.ts?raw";
+import fixtureSource from "@core/component-fixtures.ts?raw";
+import packageSource from "@core/package.ts?raw";
 
 export function bundleFiles(
   source: Theme,

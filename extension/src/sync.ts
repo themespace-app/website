@@ -1,12 +1,12 @@
-import { parseFontPack, type FontPack } from "../../web/lib/fonts";
+import { parseFontPack, type FontPack } from "../../core/lib/fonts";
 import {
   parseLibraryItem,
   planSync,
   type LibraryItem,
   type LibraryKind,
   type SyncState,
-} from "../../web/lib/library";
-import { parseTheme, type Theme } from "../../web/lib/theme";
+} from "../../core/lib/library";
+import { parseTheme, type Theme } from "../../core/lib/theme";
 
 /**
  * Two-way sync of a person's presets with their ThemeSpace account. Only

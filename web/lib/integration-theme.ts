@@ -1,7 +1,7 @@
 import { parse as parseToml } from "smol-toml";
 import { parse as parseYaml } from "yaml";
-import { generateTarget, type ThemeFile } from "./exporters";
-import { type Appearance, type Theme, resolve } from "./theme";
+import { generateTarget, type ThemeFile } from "@core/exporters";
+import { type Appearance, type Theme, resolve } from "@core/theme";
 
 export const ansiKeys = [
   "black",

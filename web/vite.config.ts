@@ -91,6 +91,8 @@ export default defineConfig(async ({ command }) => {
     },
     css: { postcss: { plugins: [tailwindcss()] } },
     server: {
+      // The theme format and the typefaces are in ../core.
+      fs: { allow: [".."] },
       ...(isCodexSeatbeltSandbox
         ? { watch: { useFsEvents: false, usePolling: true } }
         : {}),

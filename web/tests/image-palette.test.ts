@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 import {
   extractImagePalette,
   IMAGE_PALETTE_MAX_BYTES,
-} from "../lib/image-palette";
+} from "@core/image-palette";
 import {
   extractColors,
   imageAppearance,
@@ -13,8 +13,8 @@ import {
   suggestImageRoles,
   type GeneratedPalettes,
   type PaletteTarget,
-} from "../lib/palette-tools";
-import { rgb } from "../lib/theme";
+} from "@core/palette-tools";
+import { rgb } from "@core/theme";
 
 test("image imports reject unsupported or oversized files before decoding", async () => {
   await assert.rejects(

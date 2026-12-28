@@ -109,7 +109,7 @@ Output directory to compare:
   extension/dist/firefox/
 
 Notes:
-- Shared pure-TypeScript theme schema and palette utilities are imported from web/lib/ (included in the source archive).
+- Shared pure-TypeScript theme schema and palette utilities are imported from core/lib/ (included in the source archive).
 - Release builds only communicate with https://themespace.app (no localhost permissions or test hooks).
 - Data collection: required none; optional websiteContent and browsingActivity, requested only when the user turns on preset sync (an edited scan can hold a site's colors and name). Sent only to themespace.app, to the user's own account.
 - Typefaces in fonts/ are unmodified open-licensed WOFF2 files copied from web/public/typefaces/ (in the source archive).

@@ -4,6 +4,11 @@ set -euo pipefail
 themespace_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd -- "$themespace_root/web"
 
+if [[ ! -f ../core/lib/theme.ts ]]; then
+  printf 'Get the theme format first: git -C "%s" submodule update --init\n' "$themespace_root" >&2
+  exit 1
+fi
+
 if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
   printf 'Node.js and npm are required to start ThemeSpace.\n' >&2
   exit 1
