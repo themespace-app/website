@@ -33,7 +33,7 @@ Exports are in beta: the files are checked, but not each one has been tried in i
 You need Node 22.13 or newer.
 
 ```sh
-git submodule update --init
+git submodule update --init --recursive
 cd web && npm ci && npm run auth:setup
 cd .. && ./dev.sh
 ```
@@ -43,12 +43,11 @@ cd .. && ./dev.sh
 | Folder | What it is |
 | --- | --- |
 | [web](web/) | The site |
-| [extension](extension/) | The browser extension, for Chrome and Firefox |
-| [core](https://github.com/themespace-app/core) | The theme format, the themes, and theme panels for React, egui and GPUI. Its own repository |
-| [rust](rust/themespace-cli/) | The hub: one theme for all your apps |
-| [vscode](vscode/) | The VS Code extension |
-| [zellij](zellij/) | The Zellij plugin |
-| [cli](cli/) | How the command line works, and its tests |
+| [extension](https://github.com/themespace-app/browser-extension) | The browser extension, which the site offers as a download |
+| [core](https://github.com/themespace-app/core) | The theme format, the themes, and theme panels for React, egui and GPUI |
+
+The last two are submodules: they have repositories of their own. So have [the hub](https://github.com/themespace-app/hub), one theme for all your apps, and
+[the VS Code extension](https://github.com/themespace-app/vscode).
 
 [How it works](docs/guide.md) · [Theme format](https://github.com/themespace-app/core/blob/main/docs/theme-format.md) · [Accounts](docs/accounts.md) · [Deploying](docs/deployment.md)
 

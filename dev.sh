@@ -5,7 +5,7 @@ themespace_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd -- "$themespace_root/web"
 
 if [[ ! -f ../core/lib/theme.ts ]]; then
-  printf 'Get the theme format first: git -C "%s" submodule update --init\n' "$themespace_root" >&2
+  printf 'Get the theme format first: git -C "%s" submodule update --init --recursive\n' "$themespace_root" >&2
   exit 1
 fi
 

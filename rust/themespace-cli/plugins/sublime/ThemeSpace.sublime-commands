@@ -1,5 +1,0 @@
-[
-	{ "caption": "ThemeSpace: Themes", "command": "themespace" },
-	{ "caption": "ThemeSpace: Theme for Light Mode", "command": "themespace", "args": { "mode": "light" } },
-	{ "caption": "ThemeSpace: Theme for Dark Mode", "command": "themespace", "args": { "mode": "dark" } }
-]

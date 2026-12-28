@@ -24,7 +24,7 @@ a **Universal theme importer** supporting ThemeSpace JSON, VS Code, T3 Code,
 Windows Terminal, Ghostty, kitty, Alacritty, WezTerm, Konsole, Xresources, and
 CSS custom properties.
 
-The [ThemeSpace Companion](../extension/) browser extension (Chromium and
+The [ThemeSpace Companion](https://github.com/themespace-app/browser-extension) browser extension (Chromium and
 Firefox) shows other websites in your themes, displays an accent-colored toolbar
 badge on themed tabs, previews your studio draft live while you edit, offers
 hold-to-**Peek** before/after comparison, manages per-site pinned themes,

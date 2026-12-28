@@ -9,9 +9,6 @@ RUN --mount=type=cache,target=/root/.npm cd /repo/extension && npm ci
 COPY core/ ./core/
 COPY web/ ./web/
 COPY extension/ ./extension/
-# The website's tests compare these with what core generates.
-COPY rust/themespace-cli/data/templates.json ./rust/themespace-cli/data/
-COPY rust/themespace-cli/tests/fixtures/ ./rust/themespace-cli/tests/fixtures/
 # Build and verify the companion extension and publish its release zips into web/public/downloads.
 RUN cd /repo/extension && npm run typecheck && npm test \
     && node scripts/build.mjs --pack ../web/public/downloads
