@@ -63,8 +63,9 @@ saved, in your account or in this browser. Classics is a list we keep of widely
 known themes. It isn't a count: nothing records which themes people open or
 download.
 
-One line of filters works on every tab and stays on when the tab changes. The
-filters are worked out from a theme's own colors, never stored in it:
+The Filters button works on every tab, and its filters stay on when the tab
+changes. It shows how many are on, with a cross beside it that clears them. They
+are worked out from a theme's own colors, never stored in it:
 
 - **Color** goes by the background, which is what people see first. The accent
   is the other choice; most of the collection's accents are blue. Any color
@@ -77,6 +78,11 @@ filters are worked out from a theme's own colors, never stored in it:
 Versions of one theme, such as the Gruvbox ones, share a card until someone
 searches or opens the versions. The address keeps the tab and filters, so a
 filtered view can be shared.
+
+Under each card, one button copies the theme's code and one opens a copy in
+Studio. A theme's own page shows both its sides beside each other too, on a few
+kinds of app; **In real apps** has the closer previews. Pressing a color copies
+it, and other versions of the theme are at the bottom.
 
 Guest drafts persist in browser
 local storage by default; a setting limits them to the current tab. Signing in

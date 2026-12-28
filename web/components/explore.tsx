@@ -1,7 +1,16 @@
 "use client";
 import { readCode, showCode } from "@core/codes";
 import type { Appearance } from "@core/theme";
-import { Pipette, Search, Share2, Trash2 } from "lucide-react";
+import {
+  Copy,
+  GitFork,
+  SlidersHorizontal,
+  X,
+  Pipette,
+  Search,
+  Share2,
+  Trash2,
+} from "lucide-react";
 import {
   useLayoutEffect,
   useMemo,
@@ -19,6 +28,7 @@ import {
   type Filters,
   type Item,
 } from "@/lib/explore";
+import * as Popover from "@radix-ui/react-popover";
 import { ThemedSelect } from "./ui/select";
 import { ThemeSample } from "./theme-sample";
 
@@ -37,6 +47,8 @@ type Props<T extends Item, O extends Own> = {
   onEdit: (item: O) => void;
   onShare: (item: O) => void;
   onDelete: (item: O) => void;
+  onCopyCode: (item: T | O) => void;
+  onRemix: (item: T) => void;
   /** Something to say above the themes, such as what a typed code opens. */
   children?: ReactNode;
 };
@@ -53,6 +65,8 @@ export function Explore<T extends Item, O extends Own>({
   onEdit,
   onShare,
   onDelete,
+  onCopyCode,
+  onRemix,
   children,
 }: Props<T, O>) {
   const set = (change: Partial<Filters>) =>
@@ -81,6 +95,16 @@ export function Explore<T extends Item, O extends Own>({
   const typed = filters.q.trim(),
     near = /^#[0-9a-f]{6}$/i.test(typed) ? typed : filters.near;
   const cleared = { ...noFilters, tab };
+  const on = [
+    filters.color || filters.near,
+    filters.by !== noFilters.by,
+    filters.mode,
+    filters.sort !== noFilters.sort,
+    filters.family,
+  ].filter(Boolean).length;
+  const said = waiting
+    ? "Loading themes"
+    : `${count} ${count === 1 ? "theme" : "themes"}${filters.family && ` in ${filters.family}`}${isMine ? (signedIn ? ", saved in your account" : ", saved in this browser") : ""}`;
   const filtered = shown !== JSON.stringify(cleared);
 
   return (
@@ -92,6 +116,9 @@ export function Explore<T extends Item, O extends Own>({
       }}
     >
       <h1 className="sr-only">Explore</h1>
+      <p className="sr-only explore-count" role="status">
+        {said}
+      </p>
       <div className="explore-head">
         <div className="explore-tabs" role="group" aria-label="Themes to show">
           {tabs.map(({ id, label }) => (
@@ -107,7 +134,7 @@ export function Explore<T extends Item, O extends Own>({
             </button>
           ))}
         </div>
-        <div className="explore-filters" role="group" aria-label="Filters">
+        <div className="explore-find">
           <label className="explore-search">
             <Search size={14} aria-hidden="true" />
             <input
@@ -119,100 +146,119 @@ export function Explore<T extends Item, O extends Own>({
               }
             />
           </label>
-          <div className="explore-swatches" role="group" aria-label="Color">
-            {colors.map((color) => (
-              <button
-                key={color.id}
-                title={`${color.label} (${counts.get(color.id) ?? 0})`}
-                aria-label={color.label}
-                aria-pressed={filters.color === color.id}
-                onClick={() =>
-                  set({
-                    color: filters.color === color.id ? "" : color.id,
-                    near: "",
-                  })
-                }
-              >
-                <i style={{ background: color.swatch }} />
-              </button>
-            ))}
-            <label
-              title="Pick any color"
-              data-picked={!!near || undefined}
-              style={near ? { background: near } : undefined}
+          {on > 0 && (
+            <button
+              className="explore-clear"
+              aria-label="Clear filters"
+              title="Clear filters"
+              onClick={() => onFilters({ ...cleared, q: filters.q })}
             >
-              <Pipette size={13} aria-hidden="true" />
-              <input
-                type="color"
-                aria-label="Pick any color"
-                value={near || "#7c6cf0"}
-                onChange={(e) =>
-                  set({ near: e.target.value, color: "", q: "" })
-                }
-              />
-            </label>
-          </div>
-          <ThemedSelect
-            label="Color to match"
-            value={filters.by}
-            onValueChange={(by) => set({ by: by as Filters["by"] })}
-            options={[
-              { value: "background", label: "Match background" },
-              { value: "accent", label: "Match accent" },
-            ]}
-          />
-          <ThemedSelect
-            label="Light or dark"
-            value={filters.mode || "any"}
-            onValueChange={(mode) =>
-              set({ mode: mode === "any" ? "" : (mode as Appearance) })
-            }
-            options={[
-              { value: "any", label: "Light & dark" },
-              { value: "light", label: "Light" },
-              { value: "dark", label: "Dark" },
-            ]}
-          />
-          <ThemedSelect
-            label="Order"
-            value={near ? "near" : filters.sort}
-            disabled={!!near}
-            onValueChange={(sort) => set({ sort: sort as Filters["sort"] })}
-            options={
-              near
-                ? [{ value: "near", label: "Closest first" }]
-                : sorts.map((sort) =>
-                    sort.value === "name" &&
-                    (tab === "classics" || tab === "people")
-                      ? {
-                          value: sort.value,
-                          label:
-                            tab === "people" ? "Newest first" : "Best known",
-                        }
-                      : { ...sort },
-                  )
-            }
-          />
-          <button
-            className="explore-clear"
-            disabled={!filtered}
-            onClick={() => onFilters(cleared)}
-          >
-            Clear
-          </button>
-          <span className="explore-count" role="status">
-            {waiting
-              ? "Loading themes"
-              : `${count} ${count === 1 ? "theme" : "themes"}`}
-            {filters.family && ` in ${filters.family}`}
-            {isMine &&
-              (signedIn
-                ? ", saved in your account"
-                : ", saved in this browser")}
-          </span>
-          {children}
+              <X size={14} />
+            </button>
+          )}
+          <Popover.Root>
+            <Popover.Trigger className="explore-filter-button">
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              Filters
+              {on > 0 && <b>{on}</b>}
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                className="explore-filters"
+                aria-label="Filters"
+                align="end"
+                sideOffset={6}
+                collisionPadding={12}
+              >
+                <div
+                  className="explore-swatches"
+                  role="group"
+                  aria-label="Color"
+                >
+                  {colors.map((color) => (
+                    <button
+                      key={color.id}
+                      title={`${color.label} (${counts.get(color.id) ?? 0})`}
+                      aria-label={color.label}
+                      aria-pressed={filters.color === color.id}
+                      onClick={() =>
+                        set({
+                          color: filters.color === color.id ? "" : color.id,
+                          near: "",
+                        })
+                      }
+                    >
+                      <i style={{ background: color.swatch }} />
+                    </button>
+                  ))}
+                  <label
+                    title="Pick any color"
+                    data-picked={!!near || undefined}
+                    style={near ? { background: near } : undefined}
+                  >
+                    <Pipette size={13} aria-hidden="true" />
+                    <input
+                      type="color"
+                      aria-label="Pick any color"
+                      value={near || "#7c6cf0"}
+                      onChange={(e) =>
+                        set({ near: e.target.value, color: "", q: "" })
+                      }
+                    />
+                  </label>
+                </div>
+                <ThemedSelect
+                  label="Color to match"
+                  value={filters.by}
+                  onValueChange={(by) => set({ by: by as Filters["by"] })}
+                  options={[
+                    { value: "background", label: "Match background" },
+                    { value: "accent", label: "Match accent" },
+                  ]}
+                />
+                <ThemedSelect
+                  label="Light or dark"
+                  value={filters.mode || "any"}
+                  onValueChange={(mode) =>
+                    set({ mode: mode === "any" ? "" : (mode as Appearance) })
+                  }
+                  options={[
+                    { value: "any", label: "Light & dark" },
+                    { value: "light", label: "Light" },
+                    { value: "dark", label: "Dark" },
+                  ]}
+                />
+                <ThemedSelect
+                  label="Order"
+                  value={near ? "near" : filters.sort}
+                  disabled={!!near}
+                  onValueChange={(sort) =>
+                    set({ sort: sort as Filters["sort"] })
+                  }
+                  options={
+                    near
+                      ? [{ value: "near", label: "Closest first" }]
+                      : sorts.map((sort) =>
+                          sort.value === "name" &&
+                          (tab === "classics" || tab === "people")
+                            ? {
+                                value: sort.value,
+                                label:
+                                  tab === "people"
+                                    ? "Newest first"
+                                    : "Best known",
+                              }
+                            : { ...sort },
+                        )
+                  }
+                />
+                <p>{said}</p>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
         </div>
       </div>
+      {children}
       {waiting || cards.length > 0 ? (
         <div className="explore-grid">
           {waiting &&
@@ -232,18 +278,34 @@ export function Explore<T extends Item, O extends Own>({
                   <ThemeSample theme={item.theme} />
                   <strong>{item.theme.name}</strong>
                 </button>
-                {versions > 1 && !filters.family && (
+                <span className="explore-actions">
+                  {versions > 1 && !filters.family && (
+                    <button
+                      className="explore-versions"
+                      title={`Show all ${versions} versions of ${family}`}
+                      aria-label={`Show all ${versions} versions of ${family}`}
+                      onClick={() =>
+                        onFilters({ ...noFilters, tab: "all", family })
+                      }
+                    >
+                      +{versions - 1}
+                    </button>
+                  )}
                   <button
-                    className="explore-versions"
-                    title={`Show all ${versions} versions of ${family}`}
-                    aria-label={`Show all ${versions} versions of ${family}`}
-                    onClick={() =>
-                      onFilters({ ...noFilters, tab: "all", family })
-                    }
+                    title="Copy code"
+                    aria-label={`Copy the code of ${item.theme.name}`}
+                    onClick={() => onCopyCode(item)}
                   >
-                    +{versions - 1}
+                    <Copy size={14} />
                   </button>
-                )}
+                  <button
+                    title="Edit a copy in Studio"
+                    aria-label={`Edit a copy of ${item.theme.name} in Studio`}
+                    onClick={() => onRemix(item)}
+                  >
+                    <GitFork size={14} />
+                  </button>
+                </span>
               </article>
             ))}
           {own &&
@@ -258,6 +320,15 @@ export function Explore<T extends Item, O extends Own>({
                   <strong>{item.theme.name}</strong>
                 </button>
                 <span className="explore-actions">
+                  {item.code && (
+                    <button
+                      title="Copy code"
+                      aria-label={`Copy the code of ${item.theme.name}`}
+                      onClick={() => onCopyCode(item)}
+                    >
+                      <Copy size={14} />
+                    </button>
+                  )}
                   <button
                     title="Share"
                     aria-label={`Share ${item.theme.name}`}

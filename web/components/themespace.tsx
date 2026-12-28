@@ -17,7 +17,6 @@ import {
   Copy,
   FileCode2,
   FileJson2,
-  GitFork,
   Globe2,
   ImagePlus,
   Layers3,
@@ -115,7 +114,9 @@ import { DescribeTheme } from "./describe-theme";
 import { ShareTheme, accessNames } from "./share-theme";
 import { useLibrary } from "./use-library";
 import { Explore } from "./explore";
+import { ThemePage } from "./theme-page";
 import {
+  familyOf,
   noFilters,
   readFilters,
   writeFilters,
@@ -750,7 +751,7 @@ export function ThemeSpace({
   useEffect(() => {
     // This fetch synchronizes external collection data; state updates follow the request.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (view === "explore") void refreshCatalog();
+    if (view === "explore" || view === "theme") void refreshCatalog();
   }, [view, refreshCatalog]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -940,7 +941,7 @@ export function ThemeSpace({
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      notify("Copied to clipboard.");
+      notify(text.length < 30 ? `Copied ${text}` : "Copied to clipboard.");
     } catch {
       notify("Clipboard unavailable. Download the file instead.");
     }
@@ -1030,7 +1031,7 @@ export function ThemeSpace({
       onSessionTransition={setAuthTransition}
     >
       <div
-        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" || view === "apps" || view === "explore" ? "fit-shell" : ""}`}
+        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" || view === "apps" || view === "explore" || view === "theme" ? "fit-shell" : ""}`}
       >
         <header className="site-header">
           <Link
@@ -1138,7 +1139,7 @@ export function ThemeSpace({
           </div>
         )}
         <main
-          className={`main-shell${view === "fonts" || view === "apps" || view === "explore" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
+          className={`main-shell${view === "fonts" || view === "apps" || view === "explore" || view === "theme" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
         >
           {draftChoice && (
             <section
@@ -2001,6 +2002,10 @@ export function ThemeSpace({
               }}
               onShare={({ theme: own }) => setShareTarget(own)}
               onDelete={deleteTheme}
+              onRemix={startRemix}
+              onCopyCode={async ({ theme: picked, code }) =>
+                copy(showCode(code ?? (await shippedCode(picked))))
+              }
             >
               {catalogError && (
                 <div className="notice warning" role="alert">
@@ -2049,153 +2054,61 @@ export function ThemeSpace({
             />
           )}
           {view === "theme" && detail && (
-            <>
-              <button
-                className="back-link"
-                onClick={() => go("explore", undefined, true)}
-              >
-                ← Back to Explore
-              </button>
-              <div className="studio-heading">
-                <div>
-                  {!detail.preset && (
-                    <p className="small muted">
-                      {detail.access
-                        ? {
-                            private: "Private: only you can open it",
-                            code: "Shared with a code",
-                            public: "Public",
-                          }[detail.access]
-                        : `Published, version ${detail.version}`}
-                    </p>
-                  )}
-                  <h1>{detail.theme.name}</h1>
-                  <p className="subheading">
-                    By {detail.theme.author} · {detail.theme.license}
-                  </p>
-                </div>
-                <div className="detail-actions">
-                  {(detail.mine || ownDetail) && (
-                    <button
-                      className="secondary-button"
-                      onClick={() =>
-                        setShareTarget(ownDetail?.item ?? detail.theme)
-                      }
-                    >
-                      <Link2 size={14} />
-                      Share
-                    </button>
-                  )}
-                  <CodeButton
-                    entry={detail}
-                    onCopy={(code) => void copy(code)}
-                  />
-                  <button
-                    className="secondary-button"
-                    onClick={() => copy(window.location.href)}
-                  >
-                    <Copy size={14} />
-                    Copy link
-                  </button>
-                  <button
-                    className="primary-button"
-                    onClick={() => startRemix(detail)}
-                  >
-                    <GitFork size={14} />
-                    Remix in Studio
-                  </button>
-                </div>
-              </div>
-              <div className="detail-grid">
-                <div>
-                  <div className="preview-toolbar">
-                    <div className="appearance-toggle">
-                      {(["light", "dark"] as const).map((mode) => (
-                        <button
-                          key={mode}
-                          disabled={!detail.theme.modes[mode]}
-                          aria-pressed={displayMode === mode}
-                          onClick={() => setDetailMode(mode)}
-                        >
-                          {mode === "dark" ? (
-                            <Moon size={12} />
-                          ) : (
-                            <Sun size={12} />
-                          )}{" "}
-                          {mode}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <PreviewWorkspace theme={detail.theme} mode={displayMode} />
-                </div>
-                <aside className="panel detail-aside">
-                  <h2>About this theme</h2>
-                  <p>{detail.theme.description}</p>
-                  <button
-                    className="secondary-button full-width"
-                    onClick={() => {
-                      applyTheme(detail.theme);
-                      notify(`${detail.theme.name} applied to ThemeSpace.`);
-                    }}
-                  >
-                    <Paintbrush size={14} />
-                    Put it on this site
-                  </button>
-                  {companionConnected && (
-                    <button
-                      className="secondary-button full-width"
-                      onClick={() => sendToCompanion(detail.theme)}
-                    >
-                      <Globe2 size={14} />
-                      Save to Companion
-                    </button>
-                  )}
-                  {detail.theme.parent && (
-                    <p className="small muted">
-                      Remixed from {detail.theme.parent.name} by{" "}
-                      {detail.theme.parent.author}.
-                    </p>
-                  )}
-                  <h2>Ready for your tools</h2>
-                  <div className="detail-targets">
-                    {withTools(detail.theme).targets.map((id) => {
-                      const target = targets.find((t) => t.id === id);
-                      return target ? (
-                        <span key={id}>
-                          <AppLogo id={target.id} name={target.name} />
-                          {target.name}
-                        </span>
-                      ) : null;
-                    })}
-                  </div>
-                  <button
-                    className="primary-button"
-                    onClick={() => openExport(withTools(detail.theme))}
-                  >
-                    <Download size={14} />
-                    Get it for your apps
-                  </button>
-                  <button
-                    className="secondary-button full-width"
-                    onClick={() =>
-                      downloadBlob(
-                        "theme.json",
-                        JSON.stringify(detail.theme, null, 2),
-                        "application/json",
-                      )
-                    }
-                  >
-                    <FileJson2 size={14} />
-                    Save as theme.json
-                  </button>
-                  <p className="small muted">
-                    Each download includes its own installation notes and a
-                    reusable design system.
-                  </p>
-                </aside>
-              </div>
-            </>
+            <ThemePage
+              key={detail.id}
+              theme={detail.theme}
+              note={
+                detail.preset
+                  ? undefined
+                  : detail.access
+                    ? {
+                        private: "Only you can open it",
+                        code: "Shared with a code",
+                        public: "Public",
+                      }[detail.access]
+                    : `Version ${detail.version}`
+              }
+              versions={
+                detail.preset
+                  ? entries.filter(
+                      (e) =>
+                        e.preset &&
+                        e.id !== detail.id &&
+                        familyOf(e) === familyOf(detail),
+                    )
+                  : []
+              }
+              onVersion={(entry) => navigate("theme", entry)}
+              onBack={() => go("explore", undefined, true)}
+              codeButton={
+                <CodeButton entry={detail} onCopy={(code) => void copy(code)} />
+              }
+              onCopy={(text) => void copy(text)}
+              onGet={() => openExport(withTools(detail.theme))}
+              onRemix={() => startRemix(detail)}
+              onWear={() => {
+                applyTheme(detail.theme);
+                notify(`${detail.theme.name} applied to ThemeSpace.`);
+              }}
+              onSave={() =>
+                downloadBlob(
+                  "theme.json",
+                  JSON.stringify(detail.theme, null, 2),
+                  "application/json",
+                )
+              }
+              onAllPreviews={() => setIntegrationPreview("vscode")}
+              onShare={
+                detail.mine || ownDetail
+                  ? () => setShareTarget(ownDetail?.item ?? detail.theme)
+                  : undefined
+              }
+              onCompanion={
+                companionConnected
+                  ? () => sendToCompanion(detail.theme)
+                  : undefined
+              }
+            />
           )}
           <footer className="site-footer">
             <span>
@@ -2272,10 +2185,27 @@ export function ThemeSpace({
           description="Explore your theme in app layouts and interactive components. Each preview includes its coverage details."
           wide
         >
+          {integrationPreview &&
+            view === "theme" &&
+            activeTheme.modes.light &&
+            activeTheme.modes.dark && (
+              <div className="appearance-toggle">
+                {(["light", "dark"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    aria-pressed={displayMode === mode}
+                    onClick={() => setDetailMode(mode)}
+                  >
+                    {mode === "dark" ? <Moon size={12} /> : <Sun size={12} />}{" "}
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            )}
           {integrationPreview && (
             <PreviewWorkspace
-              theme={theme}
-              mode={appearance}
+              theme={activeTheme}
+              mode={view === "theme" ? displayMode : appearance}
               initialTarget={integrationPreview}
               initialTab="integrations"
             />
