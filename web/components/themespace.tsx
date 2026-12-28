@@ -377,7 +377,8 @@ export function ThemeSpace({
   const [entries, setEntries] = useState<Entry[]>(presetEntries),
     [catalogError, setCatalogError] = useState("");
   const [filters, setFilters] = useState(() => readFilters(initialSearch)),
-    exploreTop = useRef(0);
+    exploreTop = useRef(0),
+    [filtersOpen, setFiltersOpen] = useState(false);
   function filterThemes(next: Filters) {
     setFilters(next);
     exploreTop.current = 0;
@@ -1973,6 +1974,8 @@ export function ThemeSpace({
               filters={filters}
               onFilters={filterThemes}
               topRef={exploreTop}
+              open={filtersOpen}
+              onOpenFilters={setFiltersOpen}
               onOpen={(entry) => navigate("theme", entry)}
               mine={myThemes.map(({ item: own, sharing }) => ({
                 id: own.id,

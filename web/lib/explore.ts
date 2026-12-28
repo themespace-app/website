@@ -327,14 +327,14 @@ export function find<T extends Item>(
   }
   return { cards: [...cards.values()], count: matches.length };
 }
-/** How many themes each color would find. */
-export function colorCounts(items: Item[], by: Filters["by"]) {
-  const counts = new Map<ColorId, number>();
-  for (const { theme } of items)
-    for (const id of new Set(looks(theme).map((look) => nameOf(look, by))))
-      counts.set(id, (counts.get(id) ?? 0) + 1);
-  return counts;
-}
+/** How many themes each color would find, with the other filters as they are. */
+export const colorCounts = (items: Item[], filters: Filters) =>
+  new Map(
+    colors.map(({ id }) => [
+      id,
+      find(items, { ...filters, color: id, near: "" }).count,
+    ]),
+  );
 
 const allowed: { [K in keyof Filters]?: readonly string[] } = {
   tab: tabs.map((t) => t.id),

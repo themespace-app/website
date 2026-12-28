@@ -63,9 +63,11 @@ saved, in your account or in this browser. Classics is a list we keep of widely
 known themes. It isn't a count: nothing records which themes people open or
 download.
 
-Under the tabs are the search, the Filters button and **Sort by**. The Filters
-button works on every tab, and its filters stay on when the tab changes. It shows how many are on, with a cross beside it that clears them. They
-are worked out from a theme's own colors, never stored in it:
+Under the tabs are the Filters button, the search and **Sort by**. Filters opens
+one row right under them, and works on every tab; its filters stay on when the
+tab changes. The line above the themes says how many there are and names each
+filter that is on, with a cross that takes it off. Filters are worked out from a
+theme's own colors, never stored in it:
 
 - **Color** goes by the background, which is what people see first. The accent
   is the other choice; most of the collection's accents are blue. Any color

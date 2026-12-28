@@ -49,7 +49,7 @@ test("every theme is found once, and has a color", () => {
 
 test("each color and tab finds the number of themes it says", () => {
   for (const by of ["background", "accent"] as const) {
-    const counts = colorCounts(items, by);
+    const counts = colorCounts(items, { ...noFilters, tab: "all", by });
     for (const { id } of colors)
       assert.equal(
         find(items, { ...all, by, color: id }).count,

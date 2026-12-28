@@ -972,7 +972,7 @@
   flex-direction: column;
   width: 100%;
   min-height: 0;
-  padding-inline: max(24px, (100% - 1226px) / 2);
+  padding-inline: max(24px, (100% - 1720px) / 2);
   overflow: hidden auto;
   scroll-padding-top: 110px;
   scrollbar-color: var(--app-border) transparent;
@@ -991,7 +991,7 @@
   gap: 16px;
   /* Covers the lines around the cards that pass under it. */
   margin-inline: -4px;
-  padding: 16px 4px 20px;
+  padding: 16px 4px 16px;
   background: var(--app-bg);
 }
 .explore-find {
@@ -999,27 +999,19 @@
   align-items: center;
   gap: 8px;
 }
-.explore-find > button {
+.explore-filter-button {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: center;
   gap: 8px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 14px;
+  border: 1px solid var(--app-border);
   border-radius: 8px;
   color: var(--app-fg);
   font-size: 13px;
 }
-.explore-find > .explore-filter-button {
-  border: 1px solid var(--app-border);
-}
-.explore-find > .explore-clear {
-  width: 36px;
-  padding: 0;
-  color: var(--app-muted);
-}
-.explore-find > button:is(:hover, [data-state="open"]) {
+.explore-filter-button:is(:hover, [aria-expanded="true"]) {
   background: var(--app-soft);
 }
 .explore-filter-button b {
@@ -1031,11 +1023,46 @@
   font-weight: 600;
   line-height: 18px;
 }
-.explore-count {
-  margin: 0 8px 0 auto;
+.explore-results {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  padding-bottom: 24px;
 }
-.explore-count,
+/* How many there are, and why: right above them. */
+.explore-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.explore-count {
+  margin-right: 4px;
+  font-weight: 500;
+}
+.explore-said button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--app-soft);
+  color: var(--app-fg);
+  font-size: 12px;
+}
+.explore-said .explore-clear {
+  background: none;
+  color: var(--app-muted);
+}
+.explore-said button:hover {
+  box-shadow: 0 0 0 1px var(--app-border);
+}
 .explore-sort {
+  margin-left: auto;
   color: var(--app-muted);
   font-size: 13px;
   white-space: nowrap;
@@ -1076,23 +1103,89 @@
   border-color: var(--app-primary);
   color: var(--app-fg);
 }
+/* One row under the bar. It stays with it, and the themes keep their width. */
 .explore-filters {
-  z-index: 100;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  width: 326px;
-  padding: 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  background: var(--app-panel);
-  color: var(--app-fg);
-  box-shadow: 0 10px 35px rgb(0 0 0 / 0.2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
-.explore-filters > p {
-  margin: 4px 2px 0;
+.explore-choice {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--app-soft);
+}
+.explore-choice button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
   color: var(--app-muted);
-  font-size: 12px;
+  font-size: 13px;
+}
+.explore-choice button:hover {
+  color: var(--app-fg);
+}
+.explore-choice button[aria-pressed="true"] {
+  background: var(--app-bg);
+  color: var(--app-fg);
+}
+.explore-colors {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 2px;
+}
+.explore-colors > * {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--app-fg);
+  font-size: 13px;
+}
+.explore-colors > :hover {
+  background: var(--app-soft);
+}
+.explore-colors > :is([aria-pressed="true"], [data-picked]) {
+  background: var(--app-soft);
+  box-shadow: inset 0 0 0 1px var(--app-primary);
+}
+.explore-colors > [data-none] {
+  opacity: 0.45;
+}
+.explore-colors i,
+.explore-said i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--app-border);
+}
+.explore-said i {
+  width: 10px;
+  height: 10px;
+}
+.explore-colors label:focus-within {
+  outline: 2px solid var(--app-primary);
+}
+.explore-colors input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+@media (max-width: 1340px) {
+  .explore-colors span {
+    display: none;
+  }
 }
 .explore-search {
   display: flex;
@@ -1118,59 +1211,6 @@
   color: var(--app-fg);
   font-size: 13px;
 }
-.explore-swatches {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-.explore-swatches > * {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border-radius: 50%;
-}
-.explore-swatches i {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--app-border);
-}
-.explore-swatches > :hover {
-  background: var(--app-soft);
-}
-.explore-swatches > :is([aria-pressed="true"], [data-picked]) {
-  box-shadow: inset 0 0 0 2px var(--app-primary);
-}
-.explore-swatches label {
-  position: relative;
-  color: var(--app-muted);
-}
-.explore-swatches label:focus-within {
-  outline: 2px solid var(--app-primary);
-}
-.explore-swatches label[data-picked] svg {
-  visibility: hidden;
-}
-.explore-swatches input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.explore-filters .app-select-trigger {
-  width: 100%;
-  min-height: 34px;
-  padding: 0 8px;
-  border-color: transparent;
-  border-radius: 8px;
-  background: var(--app-soft);
-  font-size: 13px;
-}
 .explore .open-code {
   flex: none;
   align-self: start;
@@ -1183,7 +1223,7 @@
 .explore-grid {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
   grid-auto-rows: 240px;
   gap: 24px;
 }
@@ -1311,7 +1351,8 @@
   place-content: center;
   justify-items: center;
   gap: 8px;
-  height: 100%;
+  flex: 1;
+  min-height: 300px;
   color: var(--app-muted);
 }
 
@@ -2045,11 +2086,18 @@
   .explore-search input {
     font-size: 16px;
   }
-  .explore-count {
-    display: none;
+  .explore-search {
+    order: -1;
   }
-  .explore-sort {
-    margin-left: auto;
+  .explore-head:has(.explore-filters) {
+    position: static;
+  }
+  .explore-colors {
+    flex: 1 1 100%;
+    order: 1;
+  }
+  .explore-colors > * {
+    padding: 0 6px;
   }
   .explore-actions button {
     min-width: 34px;
