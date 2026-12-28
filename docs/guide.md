@@ -56,8 +56,8 @@ panel: [`core`](https://github.com/themespace-app/core) has them for React, egui
 
 Explore holds the starter palettes, what people publish, and 425 built-in
 themes from the [Tinted Theming](https://github.com/tinted-theming/schemes)
-collection. It fits the window: themes come in pages instead of a long scroll,
-and the arrow keys turn them. Its tabs are Classics, ThemeSpace, Vivid, Muted,
+collection. A tab is one list you scroll, with no pages, and the tabs and
+filters stay on top. Its tabs are Classics, ThemeSpace, Vivid, Muted,
 High contrast, Low contrast, People, All and Mine. Mine has the themes you
 saved, in your account or in this browser. Classics is a list we keep of widely
 known themes. It isn't a count: nothing records which themes people open or

@@ -376,10 +376,10 @@ export function ThemeSpace({
   const [entries, setEntries] = useState<Entry[]>(presetEntries),
     [catalogError, setCatalogError] = useState("");
   const [filters, setFilters] = useState(() => readFilters(initialSearch)),
-    [from, setFrom] = useState(0);
+    exploreTop = useRef(0);
   function filterThemes(next: Filters) {
     setFilters(next);
-    setFrom(0);
+    exploreTop.current = 0;
     // Each tab is a step for the Back button; each filter isn't.
     window.history[next.tab === filters.tab ? "replaceState" : "pushState"](
       {},
@@ -812,7 +812,7 @@ export function ThemeSpace({
     // Going back from a theme finds Explore as it was left.
     if (next === "explore" && !back) {
       setFilters(noFilters);
-      setFrom(0);
+      exploreTop.current = 0;
     }
     setApp(id);
     setView(next);
@@ -1979,8 +1979,7 @@ export function ThemeSpace({
               loading={!catalogError && entries.length <= presetEntries.length}
               filters={filters}
               onFilters={filterThemes}
-              from={from}
-              onFrom={setFrom}
+              topRef={exploreTop}
               onOpen={(entry, mode) => {
                 setDetailMode(mode);
                 navigate("theme", entry);
