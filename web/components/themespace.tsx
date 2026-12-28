@@ -2320,6 +2320,7 @@ export function ThemeSpace({
                 </div>
                 <aside className="panel detail-aside">
                   <h2>About this theme</h2>
+                  <p>{detail.theme.description}</p>
                   <button
                     className="secondary-button full-width"
                     onClick={() => {
@@ -2328,7 +2329,7 @@ export function ThemeSpace({
                     }}
                   >
                     <Paintbrush size={14} />
-                    Use on ThemeSpace
+                    Put it on this site
                   </button>
                   {companionConnected && (
                     <button
@@ -2339,7 +2340,6 @@ export function ThemeSpace({
                       Save to Companion
                     </button>
                   )}
-                  <p>{detail.theme.description}</p>
                   {detail.theme.parent && (
                     <p className="small muted">
                       Remixed from {detail.theme.parent.name} by{" "}
@@ -2363,7 +2363,7 @@ export function ThemeSpace({
                     onClick={() => openExport(withTools(detail.theme))}
                   >
                     <Download size={14} />
-                    Download theme
+                    Get it for your apps
                   </button>
                   <button
                     className="secondary-button full-width"
@@ -2376,7 +2376,7 @@ export function ThemeSpace({
                     }
                   >
                     <FileJson2 size={14} />
-                    Download source
+                    Save as theme.json
                   </button>
                   <p className="small muted">
                     Each download includes its own installation notes and a
@@ -2397,13 +2397,9 @@ export function ThemeSpace({
                 Hashim Karim
               </a>
             </span>
-            <span>
-              <span className="footer-dot" />
-              Built around open formats and a shared palette.{" "}
-              <Link href="/privacy" prefetch={false}>
-                Privacy
-              </Link>
-            </span>
+            <Link href="/privacy" prefetch={false}>
+              Privacy
+            </Link>
           </footer>
         </main>
         {imagePaletteOpen && (

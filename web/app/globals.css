@@ -631,9 +631,6 @@ input[type="color"]::-webkit-color-swatch {
   .export-options {
     grid-template-columns: repeat(2, 1fr);
   }
-  .site-footer span:last-child {
-    display: none;
-  }
 }
 
 @theme inline {

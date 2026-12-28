@@ -92,8 +92,8 @@ Choose **Draft** under **Theme this site** to follow Studio edits live, includin
 colors, fonts, and corner radius. The choice and last applied draft are remembered
 in local storage. The site's appearance setting selects the light or dark draft
 palette; a theme with one appearance falls back to that appearance. Starter
-palettes and fixed custom snapshots are also available. “Use Draft live on
-ThemeSpace” below the Studio preview enables the same setting.
+palettes and fixed custom snapshots are also available. “Put your draft on
+this site” below the Studio preview enables the same setting.
 
 `/components` provides 54 searchable, interactive examples: all 20 Comfy cards,
 its seven editor/terminal surfaces, and the common foundation, control, form,
