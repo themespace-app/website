@@ -88,8 +88,7 @@
   font-size: 13px;
 }
 .main-shell-home :is(.primary-button, .secondary-button),
-.page-column :is(.primary-button, .secondary-button),
-.apps :is(.primary-button, .secondary-button) {
+.page-column :is(.primary-button, .secondary-button) {
   width: auto;
   min-height: 40px;
   margin: 0;
@@ -149,6 +148,10 @@
 }
 .app-logo > img {
   border-radius: 5px;
+}
+.app-logo > img[data-dark] {
+  padding: 2px;
+  background: #fff;
 }
 .app-logo > b {
   display: grid;
@@ -598,8 +601,7 @@
   gap: 16px;
   margin-bottom: -24px;
 }
-.page-title h1,
-.apps-tools h1 {
+.page-title h1 {
   margin: 0;
   font-size: 32px;
   font-weight: 600;
@@ -689,180 +691,269 @@
   font-weight: 600;
 }
 
-/* Apps */
-.apps {
+/* Apps: the list is laid out like Explore, and an app like a theme's page */
+.apps-grid {
   display: grid;
-  flex: 1;
-  grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr);
-  min-height: 0;
+  flex: none;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 12px;
+  padding-bottom: 24px;
 }
-.apps-list {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-right: 1px solid var(--app-border);
-}
-.apps-tools {
+.app-card {
   display: grid;
-  gap: 14px;
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid var(--app-border);
-}
-.apps-tools h1 {
-  font-size: 24px;
-}
-.apps-tools .search-field {
-  width: 100%;
-  max-width: none;
-}
-.apps-tools .segments {
-  justify-self: start;
-  max-width: 100%;
-  overflow-x: auto;
-}
-.apps-scroll {
-  position: relative;
-  overflow-y: auto;
-  min-height: 0;
-  padding: 12px 16px 24px;
-  scrollbar-width: thin;
-}
-.apps-scroll h2 {
-  margin: 18px 8px 6px;
-  color: var(--app-muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-.app-row {
-  display: flex;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 44px;
-  padding: 0 10px 0 6px;
-  border-radius: 9px;
+  column-gap: 14px;
+  height: 88px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--app-panel);
   color: var(--app-fg);
   text-align: left;
 }
-.app-row:hover {
-  background: var(--app-panel);
+.app-card:hover {
+  box-shadow: 0 0 0 2px var(--app-primary);
 }
-.app-row[aria-current] {
-  background: var(--app-soft);
+.app-card .app-logo {
+  grid-row: span 2;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--app-bg);
 }
-.app-row > span:nth-child(2) {
-  flex: 1;
+.app-card .app-logo > *,
+.app-page .theme-head .app-logo > * {
+  width: 28px;
+  height: 28px;
+}
+.app-card strong {
+  align-self: end;
   overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.app-row > i {
-  display: grid;
-  place-items: center;
-  width: 22px;
+.app-card small {
+  align-self: start;
   color: var(--app-muted);
+  font-size: 12px;
+  line-height: 18px;
 }
-.app-row > small {
-  color: var(--app-muted);
-  font-size: 13px;
-}
-.apps-none {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-  padding: 16px 8px;
-}
-.apps-detail {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-  overflow-y: auto;
-  min-height: 0;
-  padding: 28px 32px 40px;
-}
-.apps-detail > * {
-  width: 100%;
-  max-width: 680px;
-}
-.apps-back {
-  display: none;
-}
-.app-title {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 4px;
-}
-.app-title h2 {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-.app-title .app-logo,
-.app-title .app-logo > * {
-  width: 40px;
-  height: 40px;
-}
-.app-title .app-logo > svg {
-  width: 32px;
-  height: 32px;
-}
-.app-title .app-logo > b {
-  font-size: 20px;
-}
-.app-way {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 20px;
-  border: 1px solid var(--app-border);
-  border-radius: 14px;
-  background: var(--app-panel);
-}
-.app-way > div,
-.app-way > details {
-  width: 100%;
-  min-width: 0;
-}
-.app-way h3 {
+.app-page .explore-sort {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
+}
+.app-page .explore-sort .app-select-trigger {
+  width: 210px;
+}
+.app-body {
+  display: flex;
+  flex: 1;
+  gap: 24px;
+  min-height: 0;
+}
+.app-setup {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  width: 340px;
+  overflow-y: auto;
+  scrollbar-color: var(--app-border) transparent;
+  scrollbar-width: thin;
+}
+.app-setup > .choice {
+  width: 100%;
+}
+.app-setup > .choice button {
+  flex: 1;
+}
+.app-setup h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 34px;
 }
-.app-way p {
+.app-setup :is(p, small) {
   margin: 0;
-  color: var(--app-muted);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 21px;
 }
-.app-way div > small {
-  display: block;
-  margin-bottom: 6px;
+.app-setup small {
   color: var(--app-muted);
   font-size: 13px;
 }
-.app-way details p {
-  margin-top: 10px;
+.app-setup > :is(.primary-button, .secondary-button) {
+  flex: none;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
 }
-.app-way details a {
+.app-setup > a.secondary-button {
+  margin-top: -8px;
+  color: var(--app-fg);
+}
+.app-setup > .text-button {
+  padding-inline: 0;
+}
+.app-setup ol {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+.app-setup li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px 10px;
+  counter-increment: step;
+}
+.app-setup li::before {
+  content: counter(step);
+  height: 22px;
+  border-radius: 50%;
+  background: var(--app-soft);
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
+}
+.app-setup li > .copy-code {
+  grid-column: 1 / -1;
+}
+.app-setup .copy-code pre {
+  font-size: 12px;
+}
+.app-setup details {
+  color: var(--app-muted);
+  font-size: 13px;
+}
+.app-setup summary {
+  cursor: pointer;
+}
+.app-setup details p {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.app-setup details a {
   color: var(--app-primary);
 }
-.app-way summary {
-  color: var(--app-muted);
-  cursor: pointer;
+.app-body .theme-stage {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The likenesses in app-scenes.tsx */
+.scene.app-scene {
+  display: flex;
+  flex-direction: column;
+  background: var(--ts-background);
+  font-family: var(--ts-font-mono);
+  font-size: 13px;
+}
+.app-scene > :is(header, footer) {
+  flex: none;
+  padding: 8px 14px;
+  background: var(--ts-surface);
+  white-space: pre;
+}
+.app-scene > header {
+  border-bottom: 1px solid var(--ts-border);
+  color: var(--ts-muted);
+  font-family: var(--ts-font-sans);
+}
+.app-scene > footer {
+  overflow: hidden;
+}
+.app-scene-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.app-scene-body > div {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.app-scene-body > div + div {
+  border-left: 1px solid var(--ts-border);
+}
+.app-scene-body > div > div {
+  flex: 1 1 auto;
+  padding: 12px 6px;
+}
+.app-scene-body > div > div + div {
+  flex: none;
+  margin: 0 12px 12px;
+  border: 1px solid var(--ts-border);
+  border-radius: 6px;
+}
+.app-scene-body > div > [data-on] {
+  border-color: var(--ts-accent);
+}
+.app-scene-body[data-boxed] {
+  gap: 8px;
+  padding: 10px;
+}
+.app-scene-body[data-boxed] > div {
+  gap: 8px;
+  border: 0;
+}
+.app-scene-body[data-boxed] > div > div {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--ts-border);
+  border-radius: 4px;
+}
+.app-scene-body[data-boxed] > div > [data-on] {
+  border-color: var(--ts-accent);
+}
+.app-scene-body[data-boxed] > div > [data-plain] {
+  flex: none;
+}
+.app-scene b {
+  display: block;
+  padding: 0 8px 4px;
+}
+.app-scene [data-on] > b {
+  color: var(--ts-accent);
+}
+.app-scene .app-scene-body p {
+  min-height: 21px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--ts-foreground);
+  font-size: 13px;
+  line-height: 21px;
+  white-space: pre;
+}
+.app-scene .app-scene-body p[data-on] {
+  background: var(--ts-selection);
+  color: var(--ts-selection-foreground);
+}
+.app-scene-bars {
+  display: flex;
+  flex: 1;
+  align-items: end;
+  gap: 6px;
+  padding: 24px 20px 0;
+}
+.app-scene-bars > i {
+  flex: 1;
+  background: linear-gradient(var(--ts-accent), var(--ts-accent-fill));
 }
 
 @media (max-width: 1000px) {
-  .apps-tools .segments small {
-    display: none;
-  }
-  .apps-tools .segments > * {
-    padding: 0 8px;
-  }
   .home-part,
   .page-split {
     grid-template-columns: minmax(0, 1fr);
@@ -934,33 +1025,6 @@
   }
   .hub-pin {
     width: 104px;
-  }
-  /* One at a time: the list, then the app that was picked. */
-  .apps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .apps-list {
-    border-right: 0;
-  }
-  .apps-tools {
-    padding: 16px;
-  }
-  .apps-scroll {
-    padding-inline: 8px;
-  }
-  .apps[data-open] .apps-list,
-  .apps:not([data-open]) .apps-detail {
-    display: none;
-  }
-  .apps-detail {
-    padding: 16px;
-  }
-  .apps-back {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 36px;
-    color: var(--app-muted);
   }
 }
 
@@ -1110,7 +1174,7 @@
   align-items: center;
   gap: 8px 16px;
 }
-.explore-choice {
+.choice {
   display: flex;
   flex: none;
   gap: 2px;
@@ -1118,17 +1182,17 @@
   border-radius: 8px;
   background: var(--app-soft);
 }
-.explore-choice button {
+.choice button {
   height: 28px;
   padding: 0 12px;
   border-radius: 6px;
   color: var(--app-muted);
   font-size: 13px;
 }
-.explore-choice button:hover {
+.choice button:hover {
   color: var(--app-fg);
 }
-.explore-choice button[aria-pressed="true"] {
+.choice button[aria-pressed="true"] {
   background: var(--app-bg);
   color: var(--app-fg);
 }
@@ -1601,6 +1665,12 @@
   width: 36px;
   height: 36px;
 }
+/* Code comes before the list of files when there isn't room for both. */
+@container (max-width: 580px) {
+  .theme-fit .native-filetree {
+    display: none;
+  }
+}
 /* Whole rows only: the songs and messages that fit, and none cut in half. */
 @container (max-height: 690px) {
   .theme-fit .spotify-song-table tbody tr:nth-child(n + 6) {
@@ -2064,6 +2134,18 @@
     flex: none;
     overflow: visible;
   }
+  .app-body {
+    flex: none;
+    flex-direction: column;
+  }
+  .app-setup {
+    width: 100%;
+    max-width: 560px;
+    overflow: visible;
+  }
+  .app-body .theme-stage {
+    flex: none;
+  }
 }
 @media (max-width: 760px) {
   .explore {
@@ -2088,6 +2170,17 @@
   }
   .explore-search {
     order: -1;
+  }
+  /* More tabs to the side */
+  .explore-tabs {
+    padding-right: 24px;
+    mask: linear-gradient(to left, transparent, #000 32px);
+  }
+  .app-page .explore-sort {
+    width: 100%;
+  }
+  .app-page .explore-sort .app-select-trigger {
+    flex: 1;
   }
   .explore-head:has(.explore-filters) {
     position: static;

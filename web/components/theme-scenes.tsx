@@ -20,7 +20,8 @@ import { fontVariable } from "@/lib/preferences";
 
 type Props = { theme: Theme; mode: Appearance; colors: Resolved };
 
-const styled = (theme: Theme, mode: Appearance) =>
+/** Puts a theme's colors, fonts and corners on a scene. */
+export const sceneStyle = (theme: Theme, mode: Appearance) =>
   ({
     ...cssVariables(theme, mode),
     ...semanticVariables(theme, mode),
@@ -44,7 +45,7 @@ export function OverviewScene({ theme, mode, colors: c }: Props) {
     ["23:30", "Water the plants", "The fern first", c.warning],
   ];
   return (
-    <div className="scene scene-planner" style={styled(theme, mode)}>
+    <div className="scene scene-planner" style={sceneStyle(theme, mode)}>
       <aside>
         <b>
           <i style={{ background: c.accentFill }} />
@@ -140,7 +141,7 @@ export function OverviewScene({ theme, mode, colors: c }: Props) {
 /** The usual parts of an interface, all in view at once. */
 export function ComponentsScene({ theme, mode, colors: c }: Props) {
   return (
-    <div className="scene scene-parts" style={styled(theme, mode)}>
+    <div className="scene scene-parts" style={sceneStyle(theme, mode)}>
       <div className="scene-card">
         <b>Buttons</b>
         <div className="scene-row">

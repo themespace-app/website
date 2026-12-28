@@ -1,5 +1,8 @@
-/** The logos in `public/logos`; its README says where each is from. A plain one has a single color. */
-export const logos: Record<string, { name: string; plain?: true }> = {
+/** The logos in `public/logos`; its README says where each is from. A plain one has a single color; a dark one needs a light back. */
+export const logos: Record<
+  string,
+  { name: string; plain?: true; dark?: true }
+> = {
   alacritty: { name: "alacritty.svg", plain: true },
   bat: { name: "bat.svg" },
   betterdiscord: { name: "betterdiscord.svg", plain: true },
@@ -21,7 +24,7 @@ export const logos: Record<string, { name: string; plain?: true }> = {
   hyprland: { name: "hyprland.svg", plain: true },
   iterm2: { name: "iterm2.svg", plain: true },
   jetbrains: { name: "jetbrains.svg", plain: true },
-  k9s: { name: "k9s.webp" },
+  k9s: { name: "k9s.webp", dark: true },
   kde: { name: "kde.svg", plain: true },
   kitty: { name: "kitty.svg", plain: true },
   konsole: { name: "konsole.webp" },

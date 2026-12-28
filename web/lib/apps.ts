@@ -29,6 +29,7 @@ export const stores = {
 };
 /** The browser extension's place in the list. */
 export const websites = "websites";
+export const browsers = "Browsers and websites";
 
 const clone = (repo: string, to: string) => `git clone ${github}${repo} ${to}`;
 
@@ -236,22 +237,19 @@ const names: Record<string, string> = {
 
 const groups: [name: string, ids: string][] = [
   [
-    "Editors",
-    "neovim vscode vscodium cursor vim zed helix sublime micro jetbrains t3-code gnome-text-editor gedit",
+    "Code",
+    "neovim vscode vscodium cursor vim zed helix sublime micro jetbrains t3-code gnome-text-editor gedit claude opencode smartgit gitcomet",
   ],
   [
-    "Terminals",
-    "ghostty kitty alacritty wezterm foot warp konsole gnome-terminal windows-terminal iterm2 termux xresources",
+    "Terminal",
+    "ghostty kitty alacritty wezterm foot warp konsole gnome-terminal windows-terminal iterm2 termux xresources tmux zellij starship yazi bat btop lazygit gitui lazydocker k9s cava eza",
   ],
+  [browsers, "firefox chromium vivaldi zen stylus"],
   [
-    "In the terminal",
-    "tmux zellij starship yazi bat btop lazygit gitui lazydocker k9s cava eza",
+    "Chat, music and notes",
+    "vesktop vencord betterdiscord spicetify slack obsidian",
   ],
-  ["Coding agents", "claude opencode"],
-  ["Notes and Git", "obsidian smartgit gitcomet"],
-  ["Chat and music", "vesktop vencord betterdiscord spicetify slack"],
-  ["Browsers", "firefox chromium vivaldi zen stylus"],
-  ["Linux desktop", "rofi gtk kde waybar hyprland"],
+  ["Desktop", "rofi gtk kde waybar hyprland"],
   ["Web projects", "css scss tailwind shadcn tokens"],
 ];
 

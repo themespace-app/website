@@ -51,7 +51,7 @@ import {
   type BaseRole,
   type Theme,
 } from "@core/theme";
-import { exportTargets, targets } from "@core/targets";
+import { exportTargets } from "@core/targets";
 import { downloadBlob } from "@/lib/bundle";
 import { PreviewWorkspace } from "./preview-workspace";
 import {
@@ -344,9 +344,6 @@ export function ThemeSpace({
 }) {
   const { settings, update, applyTheme, followDraft, syncDraft } =
     useSitePreferences();
-  const [integrationPreview, setIntegrationPreview] = useState<string | null>(
-    null,
-  );
   const [history, dispatch] = useReducer(reducer, {
     present: structuredClone(presets[0]),
     past: [],
@@ -824,11 +821,6 @@ export function ThemeSpace({
       viewPath(next, id) + (back ? writeFilters(filters) : ""),
     );
     window.scrollTo({ top: 0, behavior: "instant" });
-  }
-  /** Goes through the list without filling the Back button's history. */
-  function openApp(id?: string) {
-    setApp(id);
-    window.history.replaceState({}, "", viewPath("apps", id));
   }
   // Imports wait until the workspace has opened, so they never race the saved draft.
   useEffect(() => {
@@ -2028,17 +2020,16 @@ export function ThemeSpace({
           {view === "apps" && (
             <AppsPage
               selected={app}
-              onSelect={openApp}
+              onSelect={(id) => go("apps", id)}
               theme={theme}
               ready={loaded}
               companionConnected={companionConnected}
-              onPreview={setIntegrationPreview}
-              onDownload={(target) =>
+              onDownload={(target, picked) =>
                 openExport({
-                  ...theme,
+                  ...picked,
                   targets: [
                     target,
-                    ...theme.targets.filter((id) => id !== target),
+                    ...picked.targets.filter((id) => id !== target),
                   ],
                 })
               }
@@ -2172,24 +2163,6 @@ export function ThemeSpace({
             notify={notify}
           />
         )}
-        <Modal
-          open={!!integrationPreview}
-          onOpenChange={(open) => {
-            if (!open) setIntegrationPreview(null);
-          }}
-          title={`${targets.find((t) => t.id === integrationPreview)?.name || "App"} preview`}
-          description="Explore your theme in app layouts and interactive components. Each preview includes its coverage details."
-          wide
-        >
-          {integrationPreview && (
-            <PreviewWorkspace
-              theme={theme}
-              mode={appearance}
-              initialTarget={integrationPreview}
-              initialTab="integrations"
-            />
-          )}
-        </Modal>
         <Modal
           open={!!shareTheme}
           onOpenChange={(open) => !open && setShareTarget(undefined)}

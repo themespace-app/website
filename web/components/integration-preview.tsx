@@ -76,10 +76,12 @@ function Editor({
   theme,
   mode,
   target,
+  name,
 }: {
   theme: Theme;
   mode: Appearance;
   target: string;
+  name?: string;
 }) {
   const profile = previewProfiles[target],
     [file, setFile] = useState("theme.ts"),
@@ -178,7 +180,7 @@ function Editor({
                 ? `hx — ~/git/themespace/${file}`
                 : isZed
                   ? `Zed — themespace · main`
-                  : profile.label}
+                  : (name ?? profile.label)}
           </span>
           {target === "vscode" && (
             <label className="native-command-search">
@@ -2475,10 +2477,13 @@ export function IntegrationPreview({
   theme,
   mode,
   target,
+  name,
 }: {
   theme: Theme;
   mode: Appearance;
   target: string;
+  /** For an app built on the target's, such as VSCodium on VS Code. */
+  name?: string;
 }) {
   const profile = previewProfiles[target],
     targetInfo = getTarget(target);
@@ -2545,7 +2550,7 @@ export function IntegrationPreview({
         style={style}
       >
         {profile.kind === "editor" ? (
-          <Editor theme={theme} mode={mode} target={target} />
+          <Editor theme={theme} mode={mode} target={target} name={name} />
         ) : profile.kind === "terminal" ? (
           <TerminalWindow theme={theme} mode={mode} target={target} />
         ) : profile.kind === "music" ? (

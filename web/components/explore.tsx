@@ -1,6 +1,5 @@
 "use client";
 import { readCode, showCode } from "@core/codes";
-import type { Appearance } from "@core/theme";
 import {
   Copy,
   GitFork,
@@ -28,6 +27,7 @@ import {
   type Filters,
   type Item,
 } from "@/lib/explore";
+import { Choice } from "./ui/choice";
 import { ThemedSelect } from "./ui/select";
 import { ThemeSample } from "./theme-sample";
 
@@ -54,33 +54,6 @@ type Props<T extends Item, O extends Own> = {
   /** Something to say above the themes, such as what a typed code opens. */
   children?: ReactNode;
 };
-
-/** A few choices of which one is on, all in view. */
-function Choice<V extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: V;
-  options: [value: V, label: string][];
-  onChange: (value: V) => void;
-}) {
-  return (
-    <div className="explore-choice" role="group" aria-label={label}>
-      {options.map(([id, name]) => (
-        <button
-          key={id}
-          aria-pressed={value === id}
-          onClick={() => onChange(id)}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function Explore<T extends Item, O extends Own>({
   items,

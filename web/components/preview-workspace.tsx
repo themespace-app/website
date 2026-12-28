@@ -44,19 +44,15 @@ const visionFilters = Object.fromEntries(
 export function PreviewWorkspace({
   theme,
   mode,
-  initialTarget = "vscode",
-  initialTab = "overview",
   fit = false,
 }: {
   theme: Theme;
   mode: Appearance;
-  initialTarget?: string;
-  initialTab?: string;
   fit?: boolean;
 }) {
   const expandButton = useRef<HTMLButtonElement | null>(null);
-  const [tab, setTab] = useState(initialTab),
-    [target, setTarget] = useState(initialTarget),
+  const [tab, setTab] = useState("overview"),
+    [target, setTarget] = useState("vscode"),
     [expanded, setExpanded] = useState(false),
     [vision, setVision] = useState<VisionMode>("normal"),
     active = getTarget(target);

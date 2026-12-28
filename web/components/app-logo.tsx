@@ -21,7 +21,12 @@ export function AppLogo({ id, name }: { id: string; name: string }) {
         ) : (
           // Small local files: nothing for an image service to improve.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/logos/${file.name}`} alt="" loading="lazy" />
+          <img
+            src={`/logos/${file.name}`}
+            alt=""
+            loading="lazy"
+            data-dark={file.dark}
+          />
         )
       ) : Icon ? (
         <Icon size={18} strokeWidth={1.5} />
