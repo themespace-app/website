@@ -54,9 +54,29 @@ CSS copy, and JSON export so you can refine and publish them here.
 Apps can offer the same themes to their own users with a ready-made settings
 panel: [`core`](https://github.com/themespace-app/core) has them for React, egui and GPUI.
 
-Explore lists the starter palettes, what people publish, and 425 built-in
+Explore holds the starter palettes, what people publish, and 425 built-in
 themes from the [Tinted Theming](https://github.com/tinted-theming/schemes)
-collection. They can be searched, filtered, opened, and remixed. Guest drafts persist in browser
+collection. It has three tabs:
+
+- **Discover** shows a few themes of each kind, and every color to start from.
+- **All** has every theme, with filters. A search always looks here.
+- **Mine** has the themes you saved, in your account or in this browser.
+
+The filters are worked out from a theme's own colors, never stored in it:
+
+- **Color** goes by the background, which is what people see first. The accent
+  is the other choice; most of the collection's accents are blue. Any color
+  can also be picked, or typed as `#7aa2f7`, to put the closest themes first.
+- **Light** and **Dark** also decide which side of a theme its card shows.
+- **Kind** is Classics, By ThemeSpace, From people, Vivid, Muted, High contrast
+  or Low contrast. Classics is a list we keep of widely known themes. It isn't
+  a count: nothing records which themes people open or download.
+
+Versions of one theme, such as the Gruvbox ones, share a card until someone
+searches or opens the versions. The address keeps the tab and filters, so a
+filtered view can be shared.
+
+Guest drafts persist in browser
 local storage by default; a setting limits them to the current tab. Signing in
 enables a private saved draft, saved themes and sharing. A saved theme has an
 eight-letter code and is private until you open it to anyone with the code or

@@ -2,6 +2,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
@@ -25,7 +26,6 @@ import {
   LoaderCircle,
   Moon,
   Paintbrush,
-  Plus,
   Redo2,
   RotateCcw,
   Search,
@@ -47,7 +47,6 @@ import {
   parseTheme,
   presets,
   remixTheme,
-  resolve,
   resolveSource,
   slugify,
   type Appearance,
@@ -56,7 +55,6 @@ import {
 } from "@core/theme";
 import { exportTargets, targets } from "@core/targets";
 import { downloadBlob } from "@/lib/bundle";
-import { ThemePreview } from "./preview";
 import { PreviewWorkspace } from "./preview-workspace";
 import {
   ComponentGallery,
@@ -117,6 +115,13 @@ import { AccessibilityReport } from "./accessibility-report";
 import { DescribeTheme } from "./describe-theme";
 import { ShareTheme, accessNames } from "./share-theme";
 import { useLibrary } from "./use-library";
+import { Explore, pageSize } from "./explore";
+import {
+  noFilters,
+  readFilters,
+  writeFilters,
+  type Filters,
+} from "@/lib/explore";
 
 type Entry = {
   id: string;
@@ -183,8 +188,6 @@ const catalogEntries = async () =>
 /** A theme that names no tools gets the starters' ones. */
 const withTools = (theme: Theme): Theme =>
   theme.targets.length ? theme : { ...theme, targets: presets[0].targets };
-/** How many themes Explore adds at a time. */
-const pageSize = 24;
 const roleLabel = (s: string) =>
   s
     .replace(/([A-Z])/g, " $1")
@@ -326,11 +329,14 @@ function withFont(theme: Theme, role: FontRole, value?: string): Theme {
 }
 export function ThemeSpace({
   initialView = "studio",
+  initialSearch = "",
   initialApp,
   initialEntry,
   initialLibrary,
 }: {
   initialView?: View;
+  /** Explore's filters, as its address has them. */
+  initialSearch?: string;
   /** The app open on the Apps page. */
   initialApp?: string;
   initialEntry?: Entry;
@@ -369,12 +375,27 @@ export function ThemeSpace({
   } | null>(null);
   const [authTransition, setAuthTransition] = useState(false);
   const [entries, setEntries] = useState<Entry[]>(presetEntries),
-    [catalogError, setCatalogError] = useState(""),
-    [catalogLoading, setCatalogLoading] = useState(initialView === "explore");
-  const [query, setQuery] = useState(""),
-    [modeFilter, setModeFilter] = useState("All appearances"),
-    [targetFilter, setTargetFilter] = useState("All apps"),
-    [paged, setPaged] = useState({ filters: "", shown: pageSize });
+    [catalogError, setCatalogError] = useState("");
+  const [filters, setFilters] = useState(() => readFilters(initialSearch)),
+    [shown, setShown] = useState(pageSize);
+  /** Where Explore was scrolled to when a theme was opened from it. */
+  const exploreScroll = useRef(0),
+    returning = useRef(false);
+  useLayoutEffect(() => {
+    if (view === "explore" && returning.current)
+      window.scrollTo({ top: exploreScroll.current, behavior: "instant" });
+    returning.current = false;
+  }, [view]);
+  function filterThemes(next: Filters) {
+    setFilters(next);
+    setShown(pageSize);
+    // Each tab is a step for the Back button; each filter isn't.
+    window.history[next.tab === filters.tab ? "replaceState" : "pushState"](
+      {},
+      "",
+      viewPath("explore") + writeFilters(next),
+    );
+  }
   const [exportOpen, setExportOpen] = useState(false),
     // "draft" follows the Studio; a theme is one picked elsewhere.
     [shareTarget, setShareTarget] = useState<Theme | "draft">();
@@ -472,7 +493,6 @@ export function ThemeSpace({
       ...(published ?? old.filter((e) => !e.preset)),
       ...(catalog ?? []),
     ]);
-    setCatalogLoading(false);
   }, []);
   // ThemeSpace Companion (browser extension): share the live draft so it can
   // preview it on other sites, and accept themes picked up from websites.
@@ -785,6 +805,7 @@ export function ThemeSpace({
             .catch((error) => notify(error.message));
       } else {
         setApp(id);
+        if (next === "explore") setFilters(readFilters(window.location.search));
         setView(next);
       }
     };
@@ -796,15 +817,22 @@ export function ThemeSpace({
     go(next, next === "theme" ? (entry?.id ?? detail?.id) : undefined);
   }
   /** Opens a page, or one app's place on the Apps page. */
-  function go(next: View, id?: string) {
-    setQuery("");
-    setModeFilter("All appearances");
-    setTargetFilter("All apps");
+  function go(next: View, id?: string, back = false) {
+    if (view === "explore") exploreScroll.current = window.scrollY;
+    // Going back from a theme finds Explore as it was left.
+    if (next === "explore" && !back) {
+      setFilters(noFilters);
+      setShown(pageSize);
+    }
     setApp(id);
     setView(next);
-    if (next === "explore") setCatalogLoading(true);
-    window.history.pushState({}, "", viewPath(next, id));
-    window.scrollTo({ top: 0, behavior: "instant" });
+    window.history.pushState(
+      {},
+      "",
+      viewPath(next, id) + (back ? writeFilters(filters) : ""),
+    );
+    if (back) returning.current = true;
+    else window.scrollTo({ top: 0, behavior: "instant" });
   }
   /** Goes through the list without filling the Back button's history. */
   function openApp(id?: string) {
@@ -863,6 +891,21 @@ export function ThemeSpace({
       }
     });
   }, [loaded, draftChoice, notify]);
+  function deleteTheme({ id }: { id: string }) {
+    const { item: own, sharing } = myThemes.find((t) => t.item.id === id)!;
+    if (
+      !window.confirm(
+        sharing && sharing.access !== "private"
+          ? `Delete ${own.name}? Its code and pages will stop opening for everyone.`
+          : `Delete ${own.name}?`,
+      )
+    )
+      return;
+    void attempt(async () => {
+      await library.remove("theme", own.id);
+      await refreshCatalog();
+    }, `Deleted ${own.name}.`);
+  }
   function startRemix(entry: Entry) {
     if (!loaded) {
       notify("Your workspace is still opening. Please try again in a moment.");
@@ -990,20 +1033,7 @@ export function ThemeSpace({
   ]
     ? (detailMode ?? activeTheme.defaultAppearance)
     : activeTheme.defaultAppearance;
-  const filteredEntries = entries.filter(
-    (e) =>
-      (e.theme.name + " " + e.theme.author + " " + e.theme.description)
-        .toLowerCase()
-        .includes(query.toLowerCase()) &&
-      (modeFilter === "All appearances" ||
-        e.theme.modes[modeFilter.toLowerCase() as Appearance]) &&
-      (targetFilter === "All apps" ||
-        withTools(e.theme).targets.includes(targetFilter)),
-  );
-  // Filtering starts again from the first page.
-  const filters = JSON.stringify([query, modeFilter, targetFilter]),
-    shown = paged.filters === filters ? paged.shown : pageSize;
-  const queryCode = readCode(query);
+  const queryCode = readCode(filters.q);
   return (
     <AccountProvider
       beforeSignIn={prepareSignIn}
@@ -1955,57 +1985,42 @@ export function ThemeSpace({
             />
           )}
           {view === "explore" && (
-            <>
-              <div className="studio-heading">
-                <div>
-                  <h1>Explore</h1>
-                </div>
-                <button
-                  className="secondary-button"
-                  onClick={() => navigate("studio")}
-                >
-                  <Plus size={14} />
-                  Create a theme
-                </button>
-              </div>
-              <div className="catalog-toolbar">
-                <div className="search-field">
-                  <Search size={16} />
-                  <input
-                    aria-label="Search themes"
-                    placeholder="Search themes and creators, or enter a code"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </div>
-                <ThemedSelect
-                  label="Filter themes by appearance"
-                  value={modeFilter}
-                  onValueChange={setModeFilter}
-                  options={["All appearances", "Dark", "Light"]}
-                />
-                <ThemedSelect
-                  label="Filter themes by app"
-                  value={targetFilter}
-                  onValueChange={setTargetFilter}
-                  options={[
-                    "All apps",
-                    ...exportTargets.map((t) => ({
-                      value: t.id,
-                      label: t.name,
-                    })),
-                  ]}
-                />
-              </div>
+            <Explore
+              items={entries}
+              loading={!catalogError && entries.length <= presetEntries.length}
+              filters={filters}
+              onFilters={filterThemes}
+              shown={shown}
+              onShown={setShown}
+              onOpen={(entry, mode) => {
+                setDetailMode(mode);
+                navigate("theme", entry);
+              }}
+              mine={myThemes.map(({ item: own, sharing }) => ({
+                id: own.id,
+                theme: own,
+                code: sharing?.code,
+                note: sharing
+                  ? accessNames[sharing.access] +
+                    (sharing.changed ? ", changes not shared" : "")
+                  : "Not shared",
+              }))}
+              signedIn={!!user}
+              onEdit={({ theme: own }) => {
+                dispatch({ type: "edit", theme: own });
+                navigate("studio");
+                notify(`Opened ${own.name}. Undo to go back.`);
+              }}
+              onShare={({ theme: own }) => setShareTarget(own)}
+              onDelete={deleteTheme}
+              onCreate={() => navigate("studio")}
+            >
               {catalogError && (
-                <div className="notice warning">
-                  {catalogError}
+                <div className="notice warning" role="alert">
+                  <span>{catalogError}</span>
                   <button
                     className="text-button"
-                    onClick={() => {
-                      setCatalogLoading(true);
-                      void refreshCatalog();
-                    }}
+                    onClick={() => void refreshCatalog()}
                   >
                     Retry
                   </button>
@@ -2021,201 +2036,7 @@ export function ThemeSpace({
                   <ArrowRight size={14} />
                 </button>
               )}
-              {myThemes.length > 0 && (
-                <section className="your-presets" aria-label="Your presets">
-                  <div className="catalog-section-label">
-                    <span>
-                      Your presets
-                      {user
-                        ? " · synced with your account"
-                        : " · saved in this browser"}
-                    </span>
-                  </div>
-                  {myThemes.map(({ item: own, sharing }) => (
-                    <div key={own.id} className="panel preset-row">
-                      <span
-                        className="theme-color-dot"
-                        style={{
-                          background: own.modes[own.defaultAppearance]!.accent,
-                        }}
-                      />
-                      <strong>{own.name}</strong>
-                      <span className="small muted">
-                        {own.fontPack?.name ??
-                          (Object.keys(own.fonts).length
-                            ? "Own fonts"
-                            : "Colors only")}
-                      </span>
-                      {sharing && (
-                        <span className="small muted">
-                          {accessNames[sharing.access]}
-                          {sharing.changed && " · changes not shared"} ·{" "}
-                          <span className="theme-code">
-                            {showCode(sharing.code)}
-                          </span>
-                        </span>
-                      )}
-                      <button
-                        className="secondary-button"
-                        aria-label={`Share ${own.name}`}
-                        onClick={() => setShareTarget(own)}
-                      >
-                        Share
-                      </button>
-                      <button
-                        className="secondary-button"
-                        onClick={() => {
-                          dispatch({ type: "edit", theme: own });
-                          navigate("studio");
-                          notify(`Opened ${own.name}. Undo to go back.`);
-                        }}
-                      >
-                        Open in Studio
-                      </button>
-                      <button
-                        className="icon-button"
-                        aria-label={`Delete ${own.name}`}
-                        onClick={() => {
-                          if (
-                            sharing &&
-                            sharing.access !== "private" &&
-                            !window.confirm(
-                              `Delete ${own.name}? Its code and pages will stop opening for everyone.`,
-                            )
-                          )
-                            return;
-                          void attempt(async () => {
-                            await library.remove("theme", own.id);
-                            await refreshCatalog();
-                          }, `Deleted ${own.name}.`);
-                        }}
-                      >
-                        <X size={15} />
-                      </button>
-                    </div>
-                  ))}
-                </section>
-              )}
-              <div className="catalog-section-label">
-                {(filteredEntries.length > 0 || !queryCode) && (
-                  <span>{filteredEntries.length} themes to make your own</span>
-                )}
-                {catalogLoading && (
-                  <span>
-                    <LoaderCircle size={12} className="spin" />
-                    Refreshing collection
-                  </span>
-                )}
-              </div>
-              <div className="theme-grid">
-                {filteredEntries.slice(0, shown).map((entry) => (
-                  <article key={entry.id} className="theme-card">
-                    <button
-                      className="theme-card-preview"
-                      onClick={() => {
-                        setDetailMode(undefined);
-                        navigate("theme", entry);
-                      }}
-                      aria-label={`View ${entry.theme.name}`}
-                    >
-                      <ThemePreview
-                        theme={entry.theme}
-                        mode={entry.theme.defaultAppearance}
-                        compact
-                      />
-                    </button>
-                    <div className="theme-card-info">
-                      <div>
-                        <button
-                          className="theme-title-button"
-                          onClick={() => navigate("theme", entry)}
-                        >
-                          {entry.theme.name}
-                        </button>
-                        <span>
-                          {entry.preset
-                            ? entry.theme.author === "ThemeSpace"
-                              ? "Starter palette"
-                              : `By ${entry.theme.author}`
-                            : `By ${entry.theme.author} · v${entry.version}`}
-                        </span>
-                      </div>
-                      <div className="theme-card-actions">
-                        {companionConnected && (
-                          <button
-                            className="icon-button"
-                            title="Save to Companion"
-                            aria-label={`Save ${entry.theme.name} to Companion`}
-                            onClick={() => sendToCompanion(entry.theme)}
-                          >
-                            <Globe2 size={16} />
-                          </button>
-                        )}
-                        <button
-                          className="icon-button"
-                          title="Remix this theme"
-                          aria-label={`Remix ${entry.theme.name}`}
-                          onClick={() => startRemix(entry)}
-                        >
-                          <GitFork size={16} />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="theme-card-footer">
-                      <div>
-                        {baseRoles.slice(0, 5).map((key) => (
-                          <i
-                            key={key}
-                            style={{
-                              background: resolve(
-                                entry.theme,
-                                entry.theme.defaultAppearance,
-                              )[key],
-                            }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-              {filteredEntries.length > shown && (
-                <button
-                  className="secondary-button show-more"
-                  onClick={() => setPaged({ filters, shown: shown + pageSize })}
-                >
-                  Show more themes
-                </button>
-              )}
-              {!filteredEntries.length && !catalogLoading && !queryCode && (
-                <div className="empty-state">
-                  <Search />
-                  <h2>No themes found.</h2>
-                  <p>Try another color, name or app.</p>
-                  <button
-                    className="secondary-button"
-                    onClick={() => {
-                      setQuery("");
-                      setTargetFilter("All apps");
-                      setModeFilter("All appearances");
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                </div>
-              )}
-              <div className="collection-note">
-                Built-in themes include the{" "}
-                <a
-                  href="https://github.com/tinted-theming/schemes"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Tinted Theming
-                </a>{" "}
-                collection (MIT), each credited to its author.
-              </div>
-            </>
+            </Explore>
           )}
           {view === "home" && <HomePage count={themeCount} go={go} />}
           {view === "hub" && <HubPage go={go} />}
@@ -2242,7 +2063,10 @@ export function ThemeSpace({
           )}
           {view === "theme" && detail && (
             <>
-              <button className="back-link" onClick={() => navigate("explore")}>
+              <button
+                className="back-link"
+                onClick={() => go("explore", undefined, true)}
+              >
                 ← Back to Explore
               </button>
               <div className="studio-heading">
