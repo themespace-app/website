@@ -76,6 +76,16 @@ export function DevelopersPage({
         <div>
           <h1>A theme picker for your app</h1>
           <p>Put it in your settings page. The themes come with it.</p>
+          <p>
+            Inspired by{" "}
+            <a
+              href="https://github.com/pingdotgg/t3code"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              T3 Code
+            </a>
+          </p>
         </div>
         <div className="segments" role="group" aria-label="Made for">
           {kits.map((k) => (
