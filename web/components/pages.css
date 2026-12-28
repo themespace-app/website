@@ -1109,7 +1109,7 @@
   flex: 1;
   min-height: 0;
   /* Room for the line around each card. */
-  margin: -2px;
+  margin: 4px -2px -2px;
   padding: 2px;
   overflow-y: auto;
 }
@@ -1145,6 +1145,7 @@
   white-space: nowrap;
 }
 .theme-sample {
+  container-type: inline-size;
   display: flex;
   flex: 1;
   width: 100%;
@@ -1179,6 +1180,15 @@
   font-size: 12px;
   line-height: 17px;
 }
+/* A theme with one side has the whole card, so its piece is bigger. */
+@container (min-width: 380px) {
+  .theme-sample > span:only-child {
+    zoom: 1.25;
+  }
+  .theme-sample > span:only-child > * {
+    flex-basis: 128px;
+  }
+}
 .theme-sample b {
   font-size: 13px;
   font-weight: 600;
@@ -1211,6 +1221,7 @@
   height: 20px;
 }
 .explore-versions {
+  right: -4px;
   padding: 0 6px;
   border-radius: 6px;
   color: var(--app-primary);
