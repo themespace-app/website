@@ -10,9 +10,9 @@ import {
   ExternalLink,
   Eye,
 } from "lucide-react";
-import { type Theme, type Appearance } from "@/lib/theme";
-import { getTarget, exportTargets } from "@/lib/targets";
-import { visions, type Vision } from "@/lib/accessibility";
+import { type Theme, type Appearance } from "@core/theme";
+import { getTarget, exportTargets } from "@core/targets";
+import { visions, type Vision } from "@core/accessibility";
 import { ThemePreview } from "./preview";
 import { ComponentGallery } from "./component-gallery";
 import { IntegrationPreview, IntegrationPicker } from "./integration-preview";

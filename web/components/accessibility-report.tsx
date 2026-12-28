@@ -8,8 +8,8 @@ import {
   makeAccessible,
   visions,
   type Level,
-} from "@/lib/accessibility";
-import type { Appearance, Theme } from "@/lib/theme";
+} from "@core/accessibility";
+import type { Appearance, Theme } from "@core/theme";
 
 /** Who can read this theme, and one step to let everyone. */
 export function AccessibilityReport({

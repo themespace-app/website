@@ -1,5 +1,5 @@
-import type { FontFamilies } from "./theme";
-import { fontRoles } from "./theme";
+import type { FontFamilies } from "@core/theme";
+import { fontRoles } from "@core/theme";
 
 /** Words to try a font on, in the script it's being chosen for. */
 export type Sample = {

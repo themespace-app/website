@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import * as vscode from "vscode";
-import { modeOf, type Settings } from "../../js/src/core/settings";
-import type { Appearance } from "../../web/lib/theme";
+import { modeOf, type Settings } from "../../core/js/src/core/settings";
+import type { Appearance } from "../../core/lib/theme";
 import { othersFrom, settingsFrom, themeFile } from "./files";
 import type { ToPanel, ToVSCode } from "./messages";
 

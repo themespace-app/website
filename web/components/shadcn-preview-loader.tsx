@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense } from "react";
-import { type Appearance, type Theme } from "@/lib/theme";
+import { type Appearance, type Theme } from "@core/theme";
 
 // Keep charts, calendars, and the component gallery out of the initial Studio bundle.
 const Gallery = lazy(() =>

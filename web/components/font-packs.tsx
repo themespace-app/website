@@ -28,7 +28,7 @@ import {
   type FontPack,
   type FontRole,
   type PublishedFontPack,
-} from "@/lib/fonts";
+} from "@core/fonts";
 import { sameFonts, samples, shuffleFonts } from "@/lib/font-samples";
 import {
   fontCatalog,
@@ -38,7 +38,7 @@ import {
   slugify,
   type Appearance,
   type Theme,
-} from "@/lib/theme";
+} from "@core/theme";
 import { fontVariable } from "@/lib/preferences";
 import { FontBrowser, fontLabel } from "./font-picker";
 import { CodeSpecimen } from "./code-specimen";

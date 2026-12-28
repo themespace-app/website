@@ -26,7 +26,7 @@ import {
   Messages,
   OptionsContext,
 } from "@bf-go/discord-message-kit";
-import type { Appearance } from "@/lib/theme";
+import type { Appearance } from "@core/theme";
 
 const channels = ["general", "design-feedback", "showcase", "resources"];
 const options = {

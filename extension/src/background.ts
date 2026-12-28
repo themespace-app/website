@@ -6,13 +6,13 @@ import {
   scriptFile,
   type Appearance,
   type Theme,
-} from "../../web/lib/theme";
+} from "../../core/lib/theme";
 import {
   parseFontChoice,
   parseFontPack,
   type FontChoice,
   type FontPack,
-} from "../../web/lib/fonts";
+} from "../../core/lib/fonts";
 import {
   locked,
   removeItem,
@@ -28,7 +28,7 @@ import {
   facesOf,
   listFonts,
   removeFont,
-} from "../../web/lib/own-fonts";
+} from "../../core/lib/own-fonts";
 import { parseRules, type OverrideRule } from "./core/overrides";
 import {
   earlyPaint,

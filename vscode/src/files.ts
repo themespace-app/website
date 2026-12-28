@@ -1,9 +1,9 @@
 /** The theme files VS Code wears, from the panel's settings. */
-import { createCatalog, themespace } from "../../js/src/core/catalog";
-import { worn } from "../../js/src/core/controls";
-import { nearest, readSettings, startWith, type Settings } from "../../js/src/core/settings";
-import { generateTarget } from "../../web/lib/exporters";
-import type { Appearance } from "../../web/lib/theme";
+import { createCatalog, themespace } from "../../core/js/src/core/catalog";
+import { worn } from "../../core/js/src/core/controls";
+import { nearest, readSettings, startWith, type Settings } from "../../core/js/src/core/settings";
+import { generateTarget } from "../../core/lib/exporters";
+import type { Appearance } from "../../core/lib/theme";
 
 const catalog = createCatalog([themespace]);
 export const start = startWith(catalog);

@@ -1,6 +1,6 @@
 import { faceStack } from "../ui/faces";
-import { isFamily } from "../../../web/lib/theme";
-import { resolve, type Appearance, type Theme } from "../../../web/lib/theme";
+import { isFamily } from "../../../core/lib/theme";
+import { resolve, type Appearance, type Theme } from "../../../core/lib/theme";
 
 /** The theme values a person can edit, in the order the panel lists them. */
 export const themeColors: [role: string, label: string][] = [

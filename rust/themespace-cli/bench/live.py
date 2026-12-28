@@ -18,7 +18,7 @@ import subprocess as sp, sys, tempfile, termios, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 CRATE = os.path.dirname(HERE)
 RESULTS = os.path.join(CRATE, "data/behavior.json")
-THEMES = {t["id"]: t for t in json.load(open(f"{CRATE}/../themespace/data/themes.json"))}
+THEMES = {t["id"]: t for t in json.load(open(f"{CRATE}/../../core/rust/themespace/data/themes.json"))}
 PATH = os.pathsep.join(filter(None, [os.environ.get("BENCH_BIN"), "/usr/bin", "/bin", "/usr/sbin"]))
 SIZE = (1100, 750)
 KEEPING = threading.Lock()

@@ -1,9 +1,9 @@
 import { headers } from "next/headers";
 import { getRuntimeConfig } from "@/db";
-import { randomCode, readCode, type Access, type Sharing } from "./codes";
-import { shippedCodes } from "./shipped-codes";
+import { randomCode, readCode, type Access, type Sharing } from "@core/codes";
+import { shippedCodes } from "@core/shipped-codes";
 import { ApiError, database, type PublishedTheme } from "./store";
-import { parseTheme, type Theme } from "./theme";
+import { parseTheme, type Theme } from "@core/theme";
 
 /*
  * Who a code opens for. The rules are in

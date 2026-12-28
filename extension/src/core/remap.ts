@@ -1,4 +1,4 @@
-import { resolve, type Appearance, type Theme } from "../../../web/lib/theme";
+import { resolve, type Appearance, type Theme } from "../../../core/lib/theme";
 import {
   bareHsl,
   channels,

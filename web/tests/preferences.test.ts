@@ -10,7 +10,7 @@ import {
   draftSnapshot,
   appearanceBootstrap,
 } from "../lib/preferences";
-import { presets, resolve } from "../lib/theme";
+import { presets, resolve } from "@core/theme";
 import { runInNewContext } from "node:vm";
 function memoryStorage() {
   const data = new Map<string, string>();

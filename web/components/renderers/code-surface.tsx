@@ -6,7 +6,7 @@ import {
   exampleCode,
   type EditorFrameConfig,
 } from "@/lib/editor-preview";
-import { type Appearance, type Theme } from "@/lib/theme";
+import { type Appearance, type Theme } from "@core/theme";
 
 /** An isolated browsing context keeps Monaco themes independent across open previews. */
 export function CodeSurface({

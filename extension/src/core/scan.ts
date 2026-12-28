@@ -9,8 +9,8 @@ import {
   type Appearance,
   type Palette,
   type Theme,
-} from "../../../web/lib/theme";
-import { palettesFromColors } from "../../../web/lib/palette-tools";
+} from "../../../core/lib/theme";
+import { palettesFromColors } from "../../../core/lib/palette-tools";
 import { chroma, distance, lightness } from "./color";
 
 export type Swatch = { hex: string; weight: number };

@@ -1,4 +1,4 @@
-import type { Mode } from "../../js/src/core/settings";
+import type { Mode } from "../../core/js/src/core/settings";
 
 /** What the panel and VS Code tell each other. */
 export type ToPanel = {

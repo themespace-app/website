@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { createElement, act } from "react";
-import { presets } from "../lib/theme";
+import { presets } from "@core/theme";
 import { SETTINGS_KEY } from "../lib/preferences";
 
 test("live Draft updates the application root, follows appearance, and restores after remount", async () => {

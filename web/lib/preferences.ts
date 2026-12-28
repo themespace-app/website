@@ -4,14 +4,14 @@ import {
   resolve,
   type Appearance,
   type Theme,
-} from "./theme";
+} from "@core/theme";
 
 import {
   defaultFontChoice,
   parseFontChoice,
   resolveFonts,
   type FontChoice,
-} from "./fonts";
+} from "@core/fonts";
 
 export const SETTINGS_KEY = "themespace:settings:v1";
 export const GUEST_DRAFT_KEY = "themespace:guest-draft";
@@ -84,7 +84,7 @@ export function readPreferences(
     return { ...defaultPreferences };
   }
 }
-/** A family as CSS. Faces are declared in app/typefaces.css and load on first use. */
+/** A family as CSS. Faces are declared in core/typefaces.css and load on first use. */
 export const fontVariable = (name: string) =>
   name === "Geist"
     ? `var(--font-geist-sans),"Geist"`

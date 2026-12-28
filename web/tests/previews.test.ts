@@ -7,10 +7,10 @@ import {
   componentFixtures,
   componentDocument,
   fixtureScript,
-} from "../lib/component-fixtures";
-import { cssOutput, designSystemFiles, generateTarget } from "../lib/exporters";
-import { presets, resolve, slugify } from "../lib/theme";
-import { exportTargets } from "../lib/targets";
+} from "@core/component-fixtures";
+import { cssOutput, designSystemFiles, generateTarget } from "@core/exporters";
+import { presets, resolve, slugify } from "@core/theme";
+import { exportTargets } from "@core/targets";
 import { previewProfiles, nativePreviewColors } from "../lib/preview-targets";
 import { IntegrationPreview } from "../components/integration-preview";
 

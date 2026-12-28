@@ -1,6 +1,6 @@
 import { strToU8, zipSync, type Zippable } from "fflate";
-import { slugify } from "./theme";
-import type { ThemeFile } from "./exporters";
+import { slugify } from "@core/theme";
+import type { ThemeFile } from "@core/exporters";
 export function zipFiles(name: string, files: ThemeFile[]) {
   const input: Zippable = {};
   const prefix = slugify(name);

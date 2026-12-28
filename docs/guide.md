@@ -34,7 +34,7 @@ right-click context menu actions and keyboard shortcuts (`Alt+Shift+T` toggle,
 CSS copy, and JSON export so you can refine and publish them here.
 
 Apps can offer the same themes to their own users with a ready-made settings
-panel: [`js/`](../js/) for React, and [`rust/`](../rust/) for egui and GPUI.
+panel: [`core`](https://github.com/themespace-app/core) has them for React, egui and GPUI.
 
 Explore lists the starter palettes, what people publish, and 425 built-in
 themes from the [Tinted Theming](https://github.com/tinted-theming/schemes)
@@ -191,7 +191,7 @@ React and Vinext provide the app routes, Tailwind and Radix provide the componen
 foundation. Production uses SQLite on a persistent Contabo volume; local Worker
 previews continue using Cloudflare D1. Both store accounts, drafts, and published
 versions with the same schema. The pure
-TypeScript theme model and generators live in `web/lib/`; the same source ships
+TypeScript theme model and generators live in `core/lib/`; the same source ships
 inside repository downloads. Exporting happens in the browser.
 
 The Docker build creates a standalone Vinext server and runs lint, typecheck,

@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ThemeSpace } from "@/components/themespace";
-import { shipped } from "@/lib/shipped-codes";
+import { shipped } from "@core/shipped-codes";
 import { getAccountUser } from "@/lib/auth";
-import { readCode } from "@/lib/codes";
+import { readCode } from "@core/codes";
 import { ApiError, database } from "@/lib/store";
 import {
   publishedColumns,

@@ -1,4 +1,4 @@
-import { makeAccessible } from "./accessibility";
+import { makeAccessible } from "@core/accessibility";
 import {
   baseRoles,
   hexPattern,
@@ -7,7 +7,7 @@ import {
   type Appearance,
   type Palette,
   type Theme,
-} from "./theme";
+} from "@core/theme";
 
 /*
  * Words to a theme, by a model the person connects. What comes back is only a

@@ -1,6 +1,6 @@
 # Component and integration preview coverage
 
-The gallery contains 54 reusable examples. `web/lib/component-fixtures.ts` is
+The gallery contains 54 reusable examples. [`lib/component-fixtures.ts`](https://github.com/themespace-app/core/blob/main/lib/component-fixtures.ts) in `core` is
 the common source for the in-app gallery and exported `components.html`. The
 fixture uses generated tokens and runs demonstration interactions locally; it
 does not call application services or execute terminal commands.

@@ -5,13 +5,13 @@ import {
   slugify,
   type Appearance,
   type Theme,
-} from "../../../web/lib/theme";
-import { fontRoleLabels, type FontPack } from "../../../web/lib/fonts";
+} from "../../../core/lib/theme";
+import { fontRoleLabels, type FontPack } from "../../../core/lib/fonts";
 import {
   auditColorBlind,
   auditContrast,
   makeAccessible,
-} from "../../../web/lib/accessibility";
+} from "../../../core/lib/accessibility";
 import { Faces } from "../ui/faces";
 import { FontBrowser, fontField, fontUiCss, FontsView } from "../ui/fonts";
 import type {

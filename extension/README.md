@@ -120,7 +120,7 @@ npm run e2e:real     # apply, revert, and scan on public sites (test-only broad 
 To use a local ThemeSpace, make a development build, choose Change in the
 popup footer, and enter the dev server address. Release builds only talk to
 themespace.app. The shared theme model and palette code are bundled from
-`../web/lib`, not copied.
+`../core/lib`, not copied.
 
 ## Limits
 

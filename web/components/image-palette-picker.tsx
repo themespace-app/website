@@ -14,7 +14,7 @@ import {
   extractImagePalette,
   IMAGE_PALETTE_ACCEPT,
   type ImagePalette,
-} from "@/lib/image-palette";
+} from "@core/image-palette";
 import {
   imageAppearance,
   palettesFromImage,
@@ -23,8 +23,8 @@ import {
   type ImageColorRoles,
   type ImagePaletteRoles,
   type PaletteTarget,
-} from "@/lib/palette-tools";
-import { readableOn, type Appearance } from "@/lib/theme";
+} from "@core/palette-tools";
+import { readableOn, type Appearance } from "@core/theme";
 
 const colorRoles = [
   { id: "surface", label: "Surfaces" },

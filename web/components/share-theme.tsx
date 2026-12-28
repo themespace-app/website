@@ -1,8 +1,8 @@
 "use client";
 import { useState, type MouseEvent } from "react";
 import { Copy, Globe2, Link2, LoaderCircle, Lock } from "lucide-react";
-import { showCode, type Access, type Sharing } from "@/lib/codes";
-import type { Theme } from "@/lib/theme";
+import { showCode, type Access, type Sharing } from "@core/codes";
+import type { Theme } from "@core/theme";
 
 export const accessNames: Record<Access, string> = {
   private: "Private",

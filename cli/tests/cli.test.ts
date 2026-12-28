@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 import ts from "typescript";
-import { presets } from "../../web/lib/theme";
+import { presets } from "../../core/lib/theme";
 import { cli } from "./program";
 
 const exec = promisify(execFile);

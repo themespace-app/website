@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { presets } from "../../web/lib/theme";
+import { presets } from "../../core/lib/theme";
 import { isNight, nextTurn, parseDayNight, parseEverywhere, settle } from "../src/core/looks";
 
 const at = (h: number, m = 0) => new Date(2026, 5, 10, h, m);

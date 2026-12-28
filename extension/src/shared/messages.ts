@@ -1,8 +1,8 @@
-import type { FontChoice, FontPack } from "../../../web/lib/fonts";
-import type { Appearance, Theme } from "../../../web/lib/theme";
+import type { FontChoice, FontPack } from "../../../core/lib/fonts";
+import type { Appearance, Theme } from "../../../core/lib/theme";
 import type { ScanSample } from "../core/scan";
 
-import type { LibraryKind } from "../../../web/lib/library";
+import type { LibraryKind } from "../../../core/lib/library";
 import type { OverrideRule } from "../core/overrides";
 import type { Resolution } from "../sync";
 

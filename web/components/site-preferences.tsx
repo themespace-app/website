@@ -18,7 +18,7 @@ import {
   siteAppearance,
   type Preferences,
 } from "@/lib/preferences";
-import { parseTheme, type Theme } from "@/lib/theme";
+import { parseTheme, type Theme } from "@core/theme";
 import { useOwnFonts } from "./use-own-fonts";
 
 const CHANGE_EVENT = "themespace-preferences-change";

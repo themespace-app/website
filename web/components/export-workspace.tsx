@@ -17,14 +17,14 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { type Theme, type Appearance, slugify } from "@/lib/theme";
-import { exportTargets, categories, getTarget } from "@/lib/targets";
+import { type Theme, type Appearance, slugify } from "@core/theme";
+import { exportTargets, categories, getTarget } from "@core/targets";
 import { bundleFiles, downloadBlob, zipFiles } from "@/lib/bundle";
 import {
   designSystemFiles,
   generateTarget,
   type ThemeFile,
-} from "@/lib/exporters";
+} from "@core/exporters";
 import { useSitePreferences } from "./site-preferences";
 import { ThemedSelect } from "./ui/select";
 import { IntegrationPreview } from "./integration-preview";

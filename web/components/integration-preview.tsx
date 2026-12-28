@@ -59,8 +59,8 @@ import {
   Wifi,
   X,
 } from "lucide-react";
-import { type Theme, type Appearance } from "@/lib/theme";
-import { getTarget } from "@/lib/targets";
+import { type Theme, type Appearance } from "@core/theme";
+import { getTarget } from "@core/targets";
 import { previewProfiles, previewStyle } from "@/lib/preview-targets";
 import { ComponentLibrary } from "./component-library";
 import { ShadcnPreviewLoader } from "./shadcn-preview-loader";

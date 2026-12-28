@@ -1,13 +1,13 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { isFamily, isOwnFont } from "@/lib/theme";
+import { isFamily, isOwnFont } from "@core/theme";
 import {
   addFontFile,
   checkFont,
   facesOf,
   listFonts,
   removeFont,
-} from "@/lib/own-fonts";
+} from "@core/own-fonts";
 
 /** Fonts of the person's own, in this browser: files they added, and installed ones. */
 type OwnFonts = { added: string[]; installed: string[] };

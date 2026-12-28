@@ -1,4 +1,4 @@
-import { fontCatalog, isOwnFont, scriptFile } from "../../../web/lib/theme";
+import { fontCatalog, isOwnFont, scriptFile } from "../../../core/lib/theme";
 
 const catalog = new Map(fontCatalog.map((f) => [f.name, f]));
 const stacks: Record<string, string> = {

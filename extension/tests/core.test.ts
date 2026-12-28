@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { presets, resolve, parseTheme } from "../../web/lib/theme";
-import { semanticVariables } from "../../web/lib/exporters";
-import { readPasted } from "../../js/src/core/link";
+import { presets, resolve, parseTheme } from "../../core/lib/theme";
+import { semanticVariables } from "../../core/lib/exporters";
+import { readPasted } from "../../core/js/src/core/link";
 import { parseColor, formatColor } from "../src/core/color";
 import {
   appJson,

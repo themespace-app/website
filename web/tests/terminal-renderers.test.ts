@@ -16,7 +16,7 @@ import {
   integrationTheme,
   terminalEngine,
 } from "../lib/integration-theme";
-import { presets } from "../lib/theme";
+import { presets } from "@core/theme";
 
 const require = createRequire(import.meta.url);
 const theme = structuredClone(presets[0]);

@@ -8,7 +8,7 @@ import {
   isOwnFont,
   languages,
   type FontCategory,
-} from "@/lib/theme";
+} from "@core/theme";
 import { fontVariable } from "@/lib/preferences";
 import {
   addFonts,
