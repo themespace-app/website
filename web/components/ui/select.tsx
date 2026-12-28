@@ -8,6 +8,7 @@ export function ThemedSelect({
   onValueChange,
   options,
   label,
+  placeholder,
   id,
   disabled = false,
   className = "",
@@ -17,6 +18,8 @@ export function ThemedSelect({
   onValueChange: (value: string) => void;
   options: Option[];
   label: string;
+  /** Shown while nothing is chosen. */
+  placeholder?: string;
   id?: string;
   disabled?: boolean;
   className?: string;
@@ -33,7 +36,7 @@ export function ThemedSelect({
         aria-label={label}
         className={`app-select-trigger ${className}`}
       >
-        <Select.Value />
+        <Select.Value placeholder={placeholder} />
         <Select.Icon>
           <ChevronDown size={14} />
         </Select.Icon>

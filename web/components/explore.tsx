@@ -41,7 +41,7 @@ type Props<T extends Item, O extends Own> = {
   onFilters: (filters: Filters) => void;
   /** How far down the list is, kept for coming back from a theme. */
   topRef: RefObject<number>;
-  onOpen: (item: T, mode: Appearance) => void;
+  onOpen: (item: T) => void;
   mine: O[];
   signedIn: boolean;
   onEdit: (item: O) => void;
@@ -99,7 +99,6 @@ export function Explore<T extends Item, O extends Own>({
     filters.color || filters.near,
     filters.by !== noFilters.by,
     filters.mode,
-    filters.sort !== noFilters.sort,
     filters.family,
   ].filter(Boolean).length;
   const said = waiting
@@ -116,7 +115,7 @@ export function Explore<T extends Item, O extends Own>({
       }}
     >
       <h1 className="sr-only">Explore</h1>
-      <p className="sr-only explore-count" role="status">
+      <p className="sr-only explore-status" role="status">
         {said}
       </p>
       <div className="explore-head">
@@ -146,16 +145,6 @@ export function Explore<T extends Item, O extends Own>({
               }
             />
           </label>
-          {on > 0 && (
-            <button
-              className="explore-clear"
-              aria-label="Clear filters"
-              title="Clear filters"
-              onClick={() => onFilters({ ...cleared, q: filters.q })}
-            >
-              <X size={14} />
-            </button>
-          )}
           <Popover.Root>
             <Popover.Trigger className="explore-filter-button">
               <SlidersHorizontal size={14} aria-hidden="true" />
@@ -166,7 +155,7 @@ export function Explore<T extends Item, O extends Own>({
               <Popover.Content
                 className="explore-filters"
                 aria-label="Filters"
-                align="end"
+                align="start"
                 sideOffset={6}
                 collisionPadding={12}
               >
@@ -228,34 +217,47 @@ export function Explore<T extends Item, O extends Own>({
                     { value: "dark", label: "Dark" },
                   ]}
                 />
-                <ThemedSelect
-                  label="Order"
-                  value={near ? "near" : filters.sort}
-                  disabled={!!near}
-                  onValueChange={(sort) =>
-                    set({ sort: sort as Filters["sort"] })
-                  }
-                  options={
-                    near
-                      ? [{ value: "near", label: "Closest first" }]
-                      : sorts.map((sort) =>
-                          sort.value === "name" &&
-                          (tab === "classics" || tab === "people")
-                            ? {
-                                value: sort.value,
-                                label:
-                                  tab === "people"
-                                    ? "Newest first"
-                                    : "Best known",
-                              }
-                            : { ...sort },
-                        )
-                  }
-                />
-                <p>{said}</p>
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
+          {on > 0 && (
+            <button
+              className="explore-clear"
+              aria-label="Clear filters"
+              title="Clear filters"
+              onClick={() =>
+                onFilters({ ...cleared, q: filters.q, sort: filters.sort })
+              }
+            >
+              <X size={14} />
+            </button>
+          )}
+          <span className="explore-count" aria-hidden="true">
+            {said}
+          </span>
+          <span className="explore-sort">
+            Sort by
+            <ThemedSelect
+              label="Sort by"
+              value={near ? "near" : filters.sort}
+              disabled={!!near}
+              onValueChange={(sort) => set({ sort: sort as Filters["sort"] })}
+              options={
+                near
+                  ? [{ value: "near", label: "Closest first" }]
+                  : sorts.map((sort) =>
+                      sort.value === "name" &&
+                      (tab === "classics" || tab === "people")
+                        ? {
+                            value: sort.value,
+                            label:
+                              tab === "people" ? "Newest first" : "Best known",
+                          }
+                        : { ...sort },
+                    )
+              }
+            />
+          </span>
         </div>
       </div>
       {children}
@@ -269,11 +271,11 @@ export function Explore<T extends Item, O extends Own>({
             ))}
           {!waiting &&
             !own &&
-            theirs.cards.map(({ item, mode, family, versions }) => (
+            theirs.cards.map(({ item, family, versions }) => (
               <article key={item.id} className="explore-card">
                 <button
                   title={`${item.theme.name}, by ${item.theme.author}`}
-                  onClick={() => onOpen(item, mode)}
+                  onClick={() => onOpen(item)}
                 >
                   <ThemeSample theme={item.theme} />
                   <strong>{item.theme.name}</strong>
@@ -365,14 +367,6 @@ export function Explore<T extends Item, O extends Own>({
           )}
         </div>
       )}
-      <a
-        className="explore-credit"
-        href="https://github.com/tinted-theming/schemes"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        With Tinted Theming&rsquo;s collection (MIT)
-      </a>
     </div>
   );
 }

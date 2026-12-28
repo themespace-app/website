@@ -220,7 +220,7 @@ export function EditorFrame() {
                 ".cm-content": {
                   fontFamily:
                     next.target === "obsidian"
-                      ? `${fontVariable(contract.variables["--font-text-theme"].replaceAll('"', ""))}, system-ui, sans-serif`
+                      ? `${fontVariable((contract.variables["--font-text-theme"] ?? "Geist").replaceAll('"', ""))}, system-ui, sans-serif`
                       : '"JetBrains Mono", "SFMono-Regular", Consolas, monospace',
                   padding: "16px 0",
                   caretColor: c.cursor,

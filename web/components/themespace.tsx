@@ -996,7 +996,6 @@ export function ThemeSpace({
       const found = await request<Entry & { code: string }>(
         `/api/codes/${code}`,
       );
-      setDetailMode(undefined);
       navigate("theme", { ...found, id: found.code, version: 1 });
     } catch (error) {
       notify(
@@ -1015,14 +1014,7 @@ export function ThemeSpace({
   const ownDetail = myThemes.find(
     (i) => i.sharing && i.sharing.code === detail?.code,
   );
-  const selectedCount = theme.targets.length,
-    activeTheme = view === "theme" && detail ? detail.theme : theme;
-  const [detailMode, setDetailMode] = useState<Appearance | undefined>();
-  const displayMode = activeTheme.modes[
-    detailMode ?? activeTheme.defaultAppearance
-  ]
-    ? (detailMode ?? activeTheme.defaultAppearance)
-    : activeTheme.defaultAppearance;
+  const selectedCount = theme.targets.length;
   const queryCode = readCode(filters.q);
   return (
     <AccountProvider
@@ -1981,10 +1973,7 @@ export function ThemeSpace({
               filters={filters}
               onFilters={filterThemes}
               topRef={exploreTop}
-              onOpen={(entry, mode) => {
-                setDetailMode(mode);
-                navigate("theme", entry);
-              }}
+              onOpen={(entry) => navigate("theme", entry)}
               mine={myThemes.map(({ item: own, sharing }) => ({
                 id: own.id,
                 theme: own,
@@ -2097,7 +2086,6 @@ export function ThemeSpace({
                   "application/json",
                 )
               }
-              onAllPreviews={() => setIntegrationPreview("vscode")}
               onShare={
                 detail.mine || ownDetail
                   ? () => setShareTarget(ownDetail?.item ?? detail.theme)
@@ -2121,9 +2109,14 @@ export function ThemeSpace({
                 Hashim Karim
               </a>
             </span>
-            <Link href="/privacy" prefetch={false}>
-              Privacy
-            </Link>
+            <nav aria-label="About this site">
+              <Link href="/credits" prefetch={false}>
+                Credits
+              </Link>
+              <Link href="/privacy" prefetch={false}>
+                Privacy
+              </Link>
+            </nav>
           </footer>
         </main>
         {imagePaletteOpen && (
@@ -2185,27 +2178,10 @@ export function ThemeSpace({
           description="Explore your theme in app layouts and interactive components. Each preview includes its coverage details."
           wide
         >
-          {integrationPreview &&
-            view === "theme" &&
-            activeTheme.modes.light &&
-            activeTheme.modes.dark && (
-              <div className="appearance-toggle">
-                {(["light", "dark"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    aria-pressed={displayMode === mode}
-                    onClick={() => setDetailMode(mode)}
-                  >
-                    {mode === "dark" ? <Moon size={12} /> : <Sun size={12} />}{" "}
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            )}
           {integrationPreview && (
             <PreviewWorkspace
-              theme={activeTheme}
-              mode={view === "theme" ? displayMode : appearance}
+              theme={theme}
+              mode={appearance}
               initialTarget={integrationPreview}
               initialTab="integrations"
             />

@@ -86,7 +86,10 @@ export function terminalScene(
     heading +
     `${esc}32m✓${esc}0m Your palette is loaded. Try ${esc}36mhelp${esc}0m, ${esc}36mcolors${esc}0m, ${esc}36mls${esc}0m, or ${esc}36mdiff${esc}0m.\r\n\r\n` +
     `${swatchNormal}  ${esc}34mapps/${esc}0m  ${esc}32m+4${esc}0m ${esc}33m~2${esc}0m ${esc}31m-1${esc}0m\r\n` +
-    `${swatchBright}  ${esc}90mmain · 16 ANSI colors${esc}0m\r\n`
+    `${swatchBright}  ${esc}90mmain · 16 ANSI colors${esc}0m\r\n\r\n` +
+    `${esc}36m❯${esc}0m ls\r\n${esc}34mapps/${esc}0m  ${esc}34mthemes/${esc}0m  ${esc}32mbuild.sh${esc}0m  README.md  theme.json\r\n\r\n` +
+    `${esc}36m❯${esc}0m git status --short\r\n${esc}31m M${esc}0m theme.json\r\n${esc}32mA ${esc}0m themes/evening.json\r\n\r\n` +
+    `${esc}36m❯${esc}0m npm test\r\n${esc}32m✓${esc}0m colors ${esc}90m12ms${esc}0m\r\n${esc}32m✓${esc}0m contrast ${esc}90m8ms${esc}0m\r\n${esc}33m!${esc}0m fonts skipped\r\n${esc}1;32m2 passed${esc}0m\r\n`
   );
 }
 
