@@ -77,6 +77,10 @@
   margin-inline: 0;
 }
 
+.site-shell .detail-aside h2:not(:first-child) {
+  margin-top: 28px;
+}
+
 /* Shared parts */
 .primary-button,
 .secondary-button,
