@@ -11,7 +11,10 @@ export function HubPage({ go }: { go: (view: View, id?: string) => void }) {
       <div className="page-title">
         <div>
           <h1>One theme for all your apps</h1>
-          <p>Drop an app on another, then pick a theme for both.</p>
+          <p>
+            The hub is a free program for Linux. Try its board: drop an app on
+            another, then pick a theme for both.
+          </p>
         </div>
         <a
           className="secondary-button"

@@ -5457,7 +5457,8 @@ body {
     padding: 12px;
   }
   .preview-workspace-toolbar {
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .preview-workspace-toolbar .scene-tabs {
     gap: 2px;

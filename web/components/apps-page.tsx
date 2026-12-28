@@ -10,16 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import {
-  apps,
-  findApp,
-  github,
-  hubApps,
-  pluginApps,
-  stores,
-  websites,
-  type App,
-} from "@/lib/apps";
+import { apps, findApp, github, stores, websites, type App } from "@/lib/apps";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { CopyCode } from "./copy-code";
@@ -84,22 +75,17 @@ export function AppsPage(props: Props) {
             />
           </div>
           <div className="segments" role="group" aria-label="Show apps with">
-            {[
-              { id: "all", label: "All", count: apps.length + 1 },
-              { id: "plugin", label: "Plugin", count: pluginApps.length },
-              { id: "hub", label: "Hub", count: hubApps.length },
-              {
-                id: "file",
-                label: "Theme file",
-                count: apps.filter((a) => a.file).length,
-              },
-            ].map((f) => (
+            <button aria-pressed={way === "all"} onClick={() => setWay("all")}>
+              All <small>{apps.length + 1}</small>
+            </button>
+            {ways.map((f) => (
               <button
                 key={f.id}
                 aria-pressed={way === f.id}
                 onClick={() => setWay(f.id)}
               >
-                {f.label} <small>{f.count}</small>
+                <f.icon size={15} strokeWidth={1.5} aria-hidden /> {f.label}{" "}
+                <small>{apps.filter(f.has).length}</small>
               </button>
             ))}
           </div>
@@ -134,7 +120,7 @@ export function AppsPage(props: Props) {
                     <AppLogo id={app.id} name={app.name} />
                     <span>{app.name}</span>
                     {ways.map((w) => (
-                      <i key={w.id}>
+                      <i key={w.id} title={w.has(app) ? w.label : undefined}>
                         {w.has(app) && (
                           <>
                             <w.icon size={15} strokeWidth={1.5} aria-hidden />

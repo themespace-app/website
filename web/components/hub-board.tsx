@@ -120,9 +120,10 @@ export function HubBoard() {
                 style={
                   drag?.app === app
                     ? {
-                        transform: `translate(${drag.x}px, ${drag.y}px)`,
+                        transform: `translate(${drag.x}px, ${drag.y}px) scale(0.75)`,
                         pointerEvents: "none",
                         zIndex: 2,
+                        opacity: 0.8,
                       }
                     : undefined
                 }

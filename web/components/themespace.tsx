@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type CSSProperties,
 } from "react";
 import {
   ArrowDownToLine,
@@ -17,7 +16,6 @@ import {
   Download,
   Copy,
   FileCode2,
-  ExternalLink,
   FileJson2,
   GitFork,
   Globe2,
@@ -37,7 +35,6 @@ import {
   Sun,
   Undo2,
   Upload,
-  Wand2,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -57,7 +54,7 @@ import {
   type BaseRole,
   type Theme,
 } from "@core/theme";
-import { categories, exportTargets, targets, type Target } from "@core/targets";
+import { exportTargets, targets } from "@core/targets";
 import { downloadBlob } from "@/lib/bundle";
 import { ThemePreview } from "./preview";
 import { PreviewWorkspace } from "./preview-workspace";
@@ -376,7 +373,7 @@ export function ThemeSpace({
     [catalogLoading, setCatalogLoading] = useState(initialView === "explore");
   const [query, setQuery] = useState(""),
     [modeFilter, setModeFilter] = useState("All appearances"),
-    [targetFilter, setTargetFilter] = useState("All integrations"),
+    [targetFilter, setTargetFilter] = useState("All apps"),
     [paged, setPaged] = useState({ filters: "", shown: pageSize });
   const [exportOpen, setExportOpen] = useState(false),
     // "draft" follows the Studio; a theme is one picked elsewhere.
@@ -802,7 +799,7 @@ export function ThemeSpace({
   function go(next: View, id?: string) {
     setQuery("");
     setModeFilter("All appearances");
-    setTargetFilter("All integrations");
+    setTargetFilter("All apps");
     setApp(id);
     setView(next);
     if (next === "explore") setCatalogLoading(true);
@@ -1000,7 +997,7 @@ export function ThemeSpace({
         .includes(query.toLowerCase()) &&
       (modeFilter === "All appearances" ||
         e.theme.modes[modeFilter.toLowerCase() as Appearance]) &&
-      (targetFilter === "All integrations" ||
+      (targetFilter === "All apps" ||
         withTools(e.theme).targets.includes(targetFilter)),
   );
   // Filtering starts again from the first page.
@@ -1786,8 +1783,8 @@ export function ThemeSpace({
                     >
                       <Paintbrush size={13} />
                       {settings.themeId === "draft"
-                        ? "Draft is live on ThemeSpace"
-                        : "Use Draft live on ThemeSpace"}
+                        ? "This site wears your draft"
+                        : "Put your draft on this site"}
                     </button>
                     <button
                       type="button"
@@ -1797,8 +1794,8 @@ export function ThemeSpace({
                     >
                       <Globe2 size={13} />
                       {companionConnected
-                        ? "Companion synced · live draft"
-                        : "Preview on any site with Companion"}
+                        ? "Other websites follow your draft"
+                        : "Try it on other websites"}
                     </button>
                   </div>
                   <div className="studio-tip">
@@ -1988,11 +1985,11 @@ export function ThemeSpace({
                   options={["All appearances", "Dark", "Light"]}
                 />
                 <ThemedSelect
-                  label="Filter themes by integration"
+                  label="Filter themes by app"
                   value={targetFilter}
                   onValueChange={setTargetFilter}
                   options={[
-                    "All integrations",
+                    "All apps",
                     ...exportTargets.map((t) => ({
                       value: t.id,
                       label: t.name,
@@ -2178,9 +2175,6 @@ export function ThemeSpace({
                           />
                         ))}
                       </div>
-                      <span>
-                        {withTools(entry.theme).targets.length} integrations
-                      </span>
                     </div>
                   </article>
                 ))}
@@ -2197,12 +2191,12 @@ export function ThemeSpace({
                 <div className="empty-state">
                   <Search />
                   <h2>No themes found.</h2>
-                  <p>Try another color, name, or integration.</p>
+                  <p>Try another color, name or app.</p>
                   <button
                     className="secondary-button"
                     onClick={() => {
                       setQuery("");
-                      setTargetFilter("All integrations");
+                      setTargetFilter("All apps");
                       setModeFilter("All appearances");
                     }}
                   >

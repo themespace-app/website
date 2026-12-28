@@ -33,9 +33,10 @@ const visionFilters = Object.fromEntries(
     id,
     {
       label,
-      matrix: [...matrix.map((row) => `${row.join(" ")} 0 0`), "0 0 0 1 0"].join(
-        "  ",
-      ),
+      matrix: [
+        ...matrix.map((row) => `${row.join(" ")} 0 0`),
+        "0 0 0 1 0",
+      ].join("  "),
     },
   ]),
 ) as Record<Exclude<VisionMode, "normal">, { label: string; matrix: string }>;
@@ -82,7 +83,7 @@ export function PreviewWorkspace({
           {[
             { id: "overview", label: "Overview", Icon: LayoutDashboard },
             { id: "components", label: "Components", Icon: Component },
-            { id: "integrations", label: "Integrations", Icon: PanelsTopLeft },
+            { id: "integrations", label: "Apps", Icon: PanelsTopLeft },
           ].map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -97,7 +98,10 @@ export function PreviewWorkspace({
           ))}
         </div>
         <div className="preview-toolbar-right">
-          <label className="vision-select" title="Simulate color vision deficiency">
+          <label
+            className="vision-select"
+            title="Simulate color vision deficiency"
+          >
             <Eye size={13} aria-hidden="true" />
             <select
               aria-label="Color vision simulation"
