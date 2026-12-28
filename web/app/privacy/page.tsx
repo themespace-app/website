@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { navigation, viewPath } from "@/lib/views";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — ThemeSpace",
@@ -13,24 +14,18 @@ export default function PrivacyPage() {
       <header className="site-header">
         <Link className="brand" href="/">
           <span className="brand-mark" />
-          themespace<span className="beta">BETA</span>
+          themespace
         </Link>
         <nav aria-label="Main navigation">
-          <Link href="/">Studio</Link>
-          <Link href="/explore">Explore</Link>
-          <Link href="/integrations">Integrations</Link>
-          <Link href="/components">Components</Link>
-          <Link href="/settings">Settings</Link>
+          {navigation.map(({ view, label }) => (
+            <Link key={view} href={viewPath(view)}>
+              {label}
+            </Link>
+          ))}
         </nav>
-        <div className="header-right">
-          <Link className="secondary-button" href="/">
-            Open Studio
-          </Link>
-        </div>
       </header>
       <main className="main-shell privacy-page">
         <article className="panel privacy-card">
-          <p className="eyebrow">PRIVACY POLICY</p>
           <h1>ThemeSpace &amp; ThemeSpace Companion</h1>
           <p className="subheading">Last updated: November 2026</p>
 

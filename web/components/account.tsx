@@ -60,7 +60,6 @@ function AccountContent({ user, onUserChange }: AccountPageProps) {
     return (
       <div className="account-entry">
         <div className="account-intro">
-          <p className="eyebrow">YOUR COLORS, WITH YOU</p>
           <h1>A home for your themes.</h1>
           <p className="subheading">
             Save your draft across devices and share your favorite palettes with
@@ -77,7 +76,7 @@ function AccountContent({ user, onUserChange }: AccountPageProps) {
               <Check size={17} /> All the same open, portable exports
             </li>
           </ul>
-          <Link className="text-button" href="/">
+          <Link className="text-button" href="/studio">
             Keep creating as a guest <ArrowRight size={15} />
           </Link>
         </div>
@@ -98,7 +97,6 @@ function AccountContent({ user, onUserChange }: AccountPageProps) {
     <>
       <div className="studio-heading">
         <div>
-          <p className="eyebrow">YOUR WORKSPACE, YOUR ACCOUNT</p>
           <h1>Make yourself at home, {user.displayName}.</h1>
           <p className="subheading account-email">{user.email}</p>
         </div>

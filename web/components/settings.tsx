@@ -65,8 +65,7 @@ export function SettingsPage({
     <>
       <div className="studio-heading">
         <div>
-          <p className="eyebrow">MAKE THIS SPACE YOURS</p>
-          <h1>Settings, remembered here.</h1>
+          <h1>Settings</h1>
           <p className="subheading">
             Your preferences stay in this browser. No sign-in needed.
           </p>

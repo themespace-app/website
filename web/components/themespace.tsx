@@ -69,6 +69,14 @@ import { ExportWorkspace } from "./export-workspace";
 import { SettingsPage } from "./settings";
 import { AccountPage } from "./account";
 import { AccountProvider } from "./account-provider";
+import { navigation, readPath, viewPath, type View } from "@/lib/views";
+import { themeCount, websites } from "@/lib/apps";
+import { AppLogo } from "./app-logo";
+import { AppsPage } from "./apps-page";
+import { DevelopersPage } from "./developers-page";
+import { HomePage } from "./home";
+import { HubPage } from "./hub-page";
+import { ModeButton } from "./mode-button";
 import { AccountButton } from "./account-button";
 import { authClient } from "@/lib/auth-client";
 import type { AccountUser } from "@/lib/account";
@@ -113,15 +121,6 @@ import { DescribeTheme } from "./describe-theme";
 import { ShareTheme, accessNames } from "./share-theme";
 import { useLibrary } from "./use-library";
 
-type View =
-  | "studio"
-  | "explore"
-  | "integrations"
-  | "theme"
-  | "settings"
-  | "components"
-  | "fonts"
-  | "account";
 type Entry = {
   id: string;
   theme: Theme;
@@ -181,9 +180,9 @@ const shippedEntry = (theme: Theme): Entry => ({
 const presetEntries = presets.map(shippedEntry);
 /** The catalogue, fetched only when someone looks for themes. */
 const catalogEntries = async () =>
-  ((await import("../../core/data/catalog.json")).default as unknown as Theme[]).map(
-    shippedEntry,
-  );
+  (
+    (await import("../../core/data/catalog.json")).default as unknown as Theme[]
+  ).map(shippedEntry);
 /** A theme that names no tools gets the starters' ones. */
 const withTools = (theme: Theme): Theme =>
   theme.targets.length ? theme : { ...theme, targets: presets[0].targets };
@@ -236,25 +235,6 @@ function ColorField({
         }}
       />
     </label>
-  );
-}
-function TargetMark({ target }: { target: Target }) {
-  return (
-    <span
-      className="target-mark"
-      style={{ "--target-color": target.color } as CSSProperties}
-    >
-      {target.name === "shadcn/ui" ? (
-        <span className="shadcn-mark" />
-      ) : (
-        target.name
-          .split(/[ /]+/)
-          .filter(Boolean)
-          .map((w) => w[0])
-          .slice(0, 2)
-          .join("")
-      )}
-    </span>
   );
 }
 /** Copies the theme's code. A starter's is worked out here, the rest arrive with it. */
@@ -349,10 +329,13 @@ function withFont(theme: Theme, role: FontRole, value?: string): Theme {
 }
 export function ThemeSpace({
   initialView = "studio",
+  initialApp,
   initialEntry,
   initialLibrary,
 }: {
   initialView?: View;
+  /** The app open on the Apps page. */
+  initialApp?: string;
   initialEntry?: Entry;
   initialLibrary?: ComponentGalleryKind;
 }) {
@@ -369,6 +352,7 @@ export function ThemeSpace({
   const theme = history.present,
     appearance = theme.defaultAppearance;
   const [view, setView] = useState<View>(initialView),
+    [app, setApp] = useState(initialApp),
     [detail, setDetail] = useState<Entry | undefined>(initialEntry);
   const [studioSection, setStudioSection] = useState("preview");
   const [controlTab, setControlTab] = useState("palette"),
@@ -391,7 +375,6 @@ export function ThemeSpace({
     [catalogError, setCatalogError] = useState(""),
     [catalogLoading, setCatalogLoading] = useState(initialView === "explore");
   const [query, setQuery] = useState(""),
-    [category, setCategory] = useState("All"),
     [modeFilter, setModeFilter] = useState("All appearances"),
     [targetFilter, setTargetFilter] = useState("All integrations"),
     [paged, setPaged] = useState({ filters: "", shown: pageSize });
@@ -779,10 +762,9 @@ export function ThemeSpace({
   }, []);
   useEffect(() => {
     const onPop = () => {
-      const path = window.location.pathname;
-      if (path.startsWith("/themes/")) {
-        const id = path.split("/")[2],
-          preset = presetEntries.find((e) => e.id === id);
+      const { view: next, id } = readPath(window.location.pathname);
+      if (next === "theme" && id) {
+        const preset = presetEntries.find((e) => e.id === id);
         if (preset) {
           setDetail(preset);
           setView("theme");
@@ -804,44 +786,33 @@ export function ThemeSpace({
               setView("theme");
             })
             .catch((error) => notify(error.message));
-      } else
-        setView(
-          path === "/explore"
-            ? "explore"
-            : path === "/fonts"
-              ? "fonts"
-              : path === "/integrations"
-                ? "integrations"
-                : path === "/settings"
-                  ? "settings"
-                  : path === "/account" || path.startsWith("/account/")
-                    ? "account"
-                    : path === "/components"
-                      ? "components"
-                      : "studio",
-        );
+      } else {
+        setApp(id);
+        setView(next);
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [notify]);
   function navigate(next: View, entry?: Entry) {
+    if (entry) setDetail(entry);
+    go(next, next === "theme" ? (entry?.id ?? detail?.id) : undefined);
+  }
+  /** Opens a page, or one app's place on the Apps page. */
+  function go(next: View, id?: string) {
     setQuery("");
-    setCategory("All");
     setModeFilter("All appearances");
     setTargetFilter("All integrations");
-    if (entry) setDetail(entry);
+    setApp(id);
     setView(next);
     if (next === "explore") setCatalogLoading(true);
-    window.history.pushState(
-      {},
-      "",
-      next === "studio"
-        ? "/"
-        : next === "theme"
-          ? `/themes/${entry?.id ?? detail?.id}`
-          : `/${next}`,
-    );
+    window.history.pushState({}, "", viewPath(next, id));
     window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  /** Goes through the list without filling the Back button's history. */
+  function openApp(id?: string) {
+    setApp(id);
+    window.history.replaceState({}, "", viewPath("apps", id));
   }
   // Imports wait until the workspace has opened, so they never race the saved draft.
   useEffect(() => {
@@ -875,12 +846,9 @@ export function ThemeSpace({
     if (!hash.startsWith("#share=")) return;
     shareHandled.current = true;
     const payload = hash.slice("#share=".length);
-    window.history.replaceState(
-      window.history.state,
-      "",
-      window.location.pathname,
-    );
     queueMicrotask(() => {
+      window.history.replaceState({}, "", viewPath("studio"));
+      setView("studio");
       try {
         const shared = decodeThemeShare(payload);
         shared.id = `${slugify(shared.name).slice(0, 48)}-${crypto.randomUUID().slice(0, 8)}`;
@@ -1039,11 +1007,6 @@ export function ThemeSpace({
   const filters = JSON.stringify([query, modeFilter, targetFilter]),
     shown = paged.filters === filters ? paged.shown : pageSize;
   const queryCode = readCode(query);
-  const filteredTargets = targets.filter(
-    (t) =>
-      (t.name + " " + t.summary).toLowerCase().includes(query.toLowerCase()) &&
-      (category === "All" || t.category === category),
-  );
   return (
     <AccountProvider
       beforeSignIn={prepareSignIn}
@@ -1051,7 +1014,7 @@ export function ThemeSpace({
       onSessionTransition={setAuthTransition}
     >
       <div
-        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" ? "fit-shell" : ""}`}
+        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" || view === "apps" ? "fit-shell" : ""}`}
       >
         <header className="site-header">
           <Link
@@ -1059,29 +1022,26 @@ export function ThemeSpace({
             href="/"
             prefetch={false}
             onClick={(e) => {
+              if (e.metaKey || e.ctrlKey) return;
               e.preventDefault();
-              navigate("studio");
+              navigate("home");
             }}
           >
             <span className="brand-mark" />
-            themespace<span className="beta">BETA</span>
+            themespace
           </Link>
           <nav aria-label="Main navigation">
-            {(
-              [
-                "studio",
-                "explore",
-                "fonts",
-                "integrations",
-                "components",
-                "settings",
-              ] as const
-            ).map((item) => (
+            {navigation.map(({ view: item, label, also }) => (
               <a
                 key={item}
-                href={item === "studio" ? "/" : `/${item}`}
-                className={view === item ? "active" : ""}
-                aria-current={view === item ? "page" : undefined}
+                href={viewPath(item)}
+                aria-current={
+                  view === item
+                    ? "page"
+                    : also?.includes(view)
+                      ? "true"
+                      : undefined
+                }
                 onClick={(e) => {
                   if (!e.metaKey && !e.ctrlKey) {
                     e.preventDefault();
@@ -1089,17 +1049,80 @@ export function ThemeSpace({
                   }
                 }}
               >
-                {item[0].toUpperCase() + item.slice(1)}
+                {label}
               </a>
             ))}
           </nav>
           <div className="header-right">
-            <span className="header-note">A little more you, everywhere.</span>
+            <ModeButton />
             {loaded && <AccountButton />}
           </div>
         </header>
+        {(view === "studio" || view === "fonts") && (
+          <div className="studio-bar">
+            <h1 className="sr-only">
+              {view === "studio" ? "Studio" : "Fonts"}
+            </h1>
+            <nav className="segments" aria-label="Studio">
+              {(
+                [
+                  ["studio", "Colors"],
+                  ["fonts", "Fonts"],
+                ] as const
+              ).map(([item, label]) => (
+                <a
+                  key={item}
+                  href={viewPath(item)}
+                  aria-current={view === item ? "page" : undefined}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey) {
+                      e.preventDefault();
+                      navigate(item);
+                    }
+                  }}
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+            {view === "studio" && (
+              <div className="heading-actions">
+                <span
+                  className={`save-status ${saveState.startsWith("Not saved") ? "error-text" : ""}`}
+                >
+                  {saveState === "Saving…" ? (
+                    <LoaderCircle className="spin" size={13} />
+                  ) : (
+                    <span className="status-dot" />
+                  )}
+                  {saveState}
+                </span>
+                <button
+                  className="secondary-button"
+                  disabled={!loaded}
+                  onClick={() =>
+                    void attempt(
+                      () => library.save("theme", draftSnapshot(theme)),
+                      `Saved ${theme.name} to your presets.`,
+                    )
+                  }
+                >
+                  Save to presets
+                </button>
+                <button
+                  className="secondary-button"
+                  onClick={() => setShareTarget("draft")}
+                  disabled={!loaded}
+                >
+                  <Link2 size={14} />
+                  Share
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <main
-          className={`main-shell${view === "fonts" ? " main-shell-fit" : ""}`}
+          className={`main-shell${view === "fonts" || view === "apps" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
         >
           {draftChoice && (
             <section
@@ -1141,8 +1164,7 @@ export function ThemeSpace({
             <>
               <div className="studio-heading">
                 <div>
-                  <p className="eyebrow">THE PARTS OF YOUR DESIGN SYSTEM</p>
-                  <h1>A place for every detail.</h1>
+                  <h1>Components</h1>
                   <p className="subheading">
                     Explore foundations, controls, layouts, and app surfaces in{" "}
                     {theme.name}.
@@ -1164,47 +1186,6 @@ export function ThemeSpace({
           )}
           {view === "studio" && (
             <>
-              <div className="studio-heading">
-                <div>
-                  <p className="eyebrow">YOUR PERSONAL THEME STUDIO</p>
-                  <h1>One theme. Every corner of your world.</h1>
-                  <p className="subheading">
-                    Find your colors. Make yourself at home.
-                  </p>
-                </div>
-                <div className="heading-actions">
-                  <span
-                    className={`save-status ${saveState.startsWith("Not saved") ? "error-text" : ""}`}
-                  >
-                    {saveState === "Saving…" ? (
-                      <LoaderCircle className="spin" size={13} />
-                    ) : (
-                      <span className="status-dot" />
-                    )}
-                    {saveState}
-                  </span>
-                  <button
-                    className="secondary-button"
-                    disabled={!loaded}
-                    onClick={() =>
-                      void attempt(
-                        () => library.save("theme", draftSnapshot(theme)),
-                        `Saved ${theme.name} to your presets.`,
-                      )
-                    }
-                  >
-                    Save to presets
-                  </button>
-                  <button
-                    className="secondary-button"
-                    onClick={() => setShareTarget("draft")}
-                    disabled={!loaded}
-                  >
-                    <Link2 size={14} />
-                    Share
-                  </button>
-                </div>
-              </div>
               <div className="studio-meta" inert={!loaded}>
                 <div className="theme-identity">
                   <span
@@ -1762,7 +1743,6 @@ export function ThemeSpace({
                 </aside>
                 <section className="preview-column" id="theme-preview">
                   <div className="preview-toolbar">
-                    <span className="eyebrow">THE BIG PICTURE</span>
                     <div
                       className="appearance-toggle"
                       role="group"
@@ -1813,7 +1793,7 @@ export function ThemeSpace({
                       type="button"
                       className="text-button use-site-theme"
                       aria-pressed={companionConnected}
-                      onClick={() => navigate("integrations")}
+                      onClick={() => go("apps", websites)}
                     >
                       <Globe2 size={13} />
                       {companionConnected
@@ -1831,9 +1811,9 @@ export function ThemeSpace({
                       </span>
                     </div>
                     <button
-                      onClick={() => navigate("integrations")}
+                      onClick={() => go("apps")}
                       className="icon-button"
-                      aria-label="Browse integrations"
+                      aria-label="See all apps"
                     >
                       <ArrowRight size={16} />
                     </button>
@@ -1881,7 +1861,7 @@ export function ThemeSpace({
                           checked={theme.targets.includes(target.id)}
                           onChange={() => toggleTarget(target.id)}
                         />
-                        <TargetMark target={target} />
+                        <AppLogo id={target.id} name={target.name} />
                         <span>{target.name}</span>
                       </label>
                     ))}
@@ -1981,13 +1961,7 @@ export function ThemeSpace({
             <>
               <div className="studio-heading">
                 <div>
-                  <p className="eyebrow">
-                    A LITTLE INSPIRATION GOES A LONG WAY
-                  </p>
-                  <h1>Find your kind of color.</h1>
-                  <p className="subheading">
-                    A collection of personal worlds. Pick one and make it yours.
-                  </p>
+                  <h1>Explore</h1>
                 </div>
                 <button
                   className="secondary-button"
@@ -2249,214 +2223,28 @@ export function ThemeSpace({
               </div>
             </>
           )}
-          {view === "integrations" && (
-            <>
-              <div className="studio-heading">
-                <div>
-                  <p className="eyebrow">YOUR WORLD, CONNECTED BY COLOR</p>
-                  <h1>All the places your theme can go.</h1>
-                  <p className="subheading">
-                    From your first browser tab to your last terminal command.
-                  </p>
-                </div>
-                <div className="integration-count">
-                  <strong>{exportTargets.length}</strong>
-                  <span>
-                    export targets
-                    <br />
-                    {targets.length - exportTargets.length > 0
-                      ? `${targets.length - exportTargets.length} on the roadmap`
-                      : "all with live previews"}
-                  </span>
-                </div>
-              </div>
-              <section className="panel companion-banner" id="companion">
-                <div className="companion-banner-copy">
-                  <div className="companion-banner-head">
-                    <span className="eyebrow">
-                      BROWSER EXTENSION · CHROMIUM &amp; FIREFOX
-                    </span>
-                    <span
-                      className={`companion-status ${companionConnected ? "connected" : ""}`}
-                    >
-                      <span className="status-dot" />
-                      {companionConnected
-                        ? "Connected · syncing live draft"
-                        : "Ready to install"}
-                    </span>
-                  </div>
-                  <h2>ThemeSpace Companion</h2>
-                  <p className="subheading">
-                    Preview your Studio draft live on any website, pin themes
-                    per site, and pick up colors from websites to refine and
-                    publish in ThemeSpace.
-                  </p>
-                  <details className="companion-install">
-                    <summary>Manual install (ZIP downloads)</summary>
-                    <p className="small muted">
-                      <strong>Chromium (Chrome, Brave, Edge, Arc):</strong>{" "}
-                      <a
-                        href="/downloads/themespace-companion-chrome.zip"
-                        download="themespace-companion-chrome.zip"
-                      >
-                        Download Chromium ZIP
-                      </a>
-                      , unzip it, open <code>chrome://extensions</code>, enable
-                      Developer mode, and choose <strong>Load unpacked</strong>.
-                    </p>
-                    <p className="small muted">
-                      <strong>Firefox:</strong>{" "}
-                      <a
-                        href="/downloads/themespace-companion-firefox.zip"
-                        download="themespace-companion-firefox.zip"
-                      >
-                        Download Firefox ZIP
-                      </a>
-                      , unzip it, open{" "}
-                      <code>about:debugging#/runtime/this-firefox</code>, choose{" "}
-                      <strong>Load Temporary Add-on</strong> on{" "}
-                      <code>manifest.json</code>, then click{" "}
-                      <strong>Enable ThemeSpace sync</strong> in the popup.
-                    </p>
-                  </details>
-                </div>
-                <div className="companion-banner-actions">
-                  <a
-                    className="primary-button"
-                    href="https://chromewebstore.google.com/detail/bkhigolhjhhjfohjplegkgiaeplnigbk"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink size={14} />
-                    Chrome Web Store
-                  </a>
-                  <a
-                    className="secondary-button"
-                    href="https://addons.mozilla.org/en-US/firefox/addon/themespace-companion/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink size={14} />
-                    Firefox Add-ons
-                  </a>
-                </div>
-              </section>
-              <div className="catalog-toolbar">
-                <div className="search-field">
-                  <Search size={16} />
-                  <input
-                    aria-label="Search integrations"
-                    placeholder="Find an app, framework, or terminal…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </div>
-                <span className="small muted">
-                  Choose a target to add it to your theme.
-                </span>
-              </div>
-              <div className="category-tabs">
-                {["All", ...categories].map((cat) => (
-                  <button
-                    key={cat}
-                    className={category === cat ? "selected" : ""}
-                    onClick={() => setCategory(cat)}
-                  >
-                    {cat}
-                    {cat === "All" && <span>{targets.length}</span>}
-                  </button>
-                ))}
-              </div>
-              <div className="integration-grid">
-                {filteredTargets.map((target) => (
-                  <article
-                    className={`integration-card ${target.status === "planned" ? "planned" : ""}`}
-                    key={target.id}
-                  >
-                    <div className="integration-card-top">
-                      <TargetMark target={target} />
-                      <span
-                        className={`integration-badge ${target.status === "planned" ? "planned" : target.method === "Client mod" ? "mod" : ""}`}
-                      >
-                        {target.status === "planned"
-                          ? "Planned"
-                          : target.category === "Web frameworks"
-                            ? "Web export"
-                            : "Beta export"}
-                      </span>
-                    </div>
-                    <h2>{target.name}</h2>
-                    <p>{target.summary}</p>
-                    <div className="integration-tags">
-                      <span>{target.format}</span>
-                      <span>{target.method}</span>
-                    </div>
-                    {target.limitation && (
-                      <p className="integration-limitation">
-                        {target.limitation}
-                      </p>
-                    )}
-                    <div className="integration-card-actions">
-                      {target.status === "export" && (
-                        <button
-                          className="text-button"
-                          onClick={() => setIntegrationPreview(target.id)}
-                        >
-                          Preview
-                        </button>
-                      )}
-                      <a href={target.docs} target="_blank" rel="noreferrer">
-                        Theme guide
-                        <ExternalLink size={11} />
-                      </a>
-                      <button
-                        className={
-                          theme.targets.includes(target.id)
-                            ? "added-button"
-                            : "add-button"
-                        }
-                        disabled={target.status === "planned" || !loaded}
-                        onClick={() => {
-                          toggleTarget(target.id);
-                          notify(
-                            theme.targets.includes(target.id)
-                              ? `${target.name} removed from export.`
-                              : `${target.name} added to your theme.`,
-                          );
-                        }}
-                      >
-                        {target.status === "planned" ? (
-                          "On roadmap"
-                        ) : theme.targets.includes(target.id) ? (
-                          <>
-                            <Check size={12} />
-                            Added
-                          </>
-                        ) : (
-                          <>
-                            <Plus size={12} />
-                            Add
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-              {!filteredTargets.length && (
-                <div className="empty-state">
-                  <Search />
-                  <h2>No matching integrations.</h2>
-                  <p>Try a broader search or another category.</p>
-                </div>
-              )}
-              <div className="collection-note">
-                Native theme, client mod, extension, or config: each integration
-                includes its own installation guide. Browser themes affect
-                browser chrome; use ThemeSpace Companion above to recolor
-                websites themselves.
-              </div>
-            </>
+          {view === "home" && <HomePage count={themeCount} go={go} />}
+          {view === "hub" && <HubPage go={go} />}
+          {view === "developers" && <DevelopersPage go={go} />}
+          {view === "apps" && (
+            <AppsPage
+              selected={app}
+              onSelect={openApp}
+              theme={theme}
+              ready={loaded}
+              companionConnected={companionConnected}
+              onPreview={setIntegrationPreview}
+              onDownload={(target) =>
+                openExport({
+                  ...theme,
+                  targets: [
+                    target,
+                    ...theme.targets.filter((id) => id !== target),
+                  ],
+                })
+              }
+              go={go}
+            />
           )}
           {view === "theme" && detail && (
             <>
@@ -2465,17 +2253,17 @@ export function ThemeSpace({
               </button>
               <div className="studio-heading">
                 <div>
-                  <p className="eyebrow">
-                    {detail.preset
-                      ? "A STARTER FOR YOUR NEXT THEME"
-                      : detail.access
+                  {!detail.preset && (
+                    <p className="small muted">
+                      {detail.access
                         ? {
-                            private: "PRIVATE · ONLY YOU CAN OPEN IT",
-                            code: "SHARED WITH A CODE",
-                            public: "PUBLIC THEME",
+                            private: "Private: only you can open it",
+                            code: "Shared with a code",
+                            public: "Public",
                           }[detail.access]
-                        : `PUBLISHED THEME · VERSION ${detail.version}`}
-                  </p>
+                        : `Published, version ${detail.version}`}
+                    </p>
+                  )}
                   <h1>{detail.theme.name}</h1>
                   <p className="subheading">
                     By {detail.theme.author} · {detail.theme.license}
@@ -2516,7 +2304,6 @@ export function ThemeSpace({
               <div className="detail-grid">
                 <div>
                   <div className="preview-toolbar">
-                    <span className="eyebrow">A CLOSER LOOK</span>
                     <div className="appearance-toggle">
                       {(["light", "dark"] as const).map((mode) => (
                         <button
@@ -2571,7 +2358,7 @@ export function ThemeSpace({
                       const target = targets.find((t) => t.id === id);
                       return target ? (
                         <span key={id}>
-                          <TargetMark target={target} />
+                          <AppLogo id={target.id} name={target.name} />
                           {target.name}
                         </span>
                       ) : null;

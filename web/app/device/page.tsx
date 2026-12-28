@@ -23,7 +23,7 @@ export default async function Page({
       <header className="site-header">
         <Link className="brand" href="/">
           <span className="brand-mark" />
-          themespace<span className="beta">BETA</span>
+          themespace
         </Link>
       </header>
       <main className="main-shell device-page account-ui">

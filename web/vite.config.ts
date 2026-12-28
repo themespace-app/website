@@ -90,6 +90,13 @@ export default defineConfig(async ({ command }) => {
       },
     },
     css: { postcss: { plugins: [tailwindcss()] } },
+    // The panel in ../core/js has no packages of its own installed here.
+    resolve: {
+      dedupe: ["react", "react-dom"],
+      alias: {
+        "@core-js": fileURLToPath(new URL("../core/js/src", import.meta.url)),
+      },
+    },
     server: {
       // The theme format and the typefaces are in ../core.
       fs: { allow: [".."] },

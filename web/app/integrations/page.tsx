@@ -1,9 +1,5 @@
-import { ThemeSpace } from "@/components/themespace";
-export const metadata = {
-  title: "Integrations — ThemeSpace",
-  description:
-    "Explore native app themes, terminals, browsers, CSS, Sass, Tailwind CSS, and shadcn/ui exports.",
-};
+import { permanentRedirect } from "next/navigation";
+/** What Apps was called before. */
 export default function Integrations() {
-  return <ThemeSpace initialView="integrations" />;
+  permanentRedirect("/apps");
 }

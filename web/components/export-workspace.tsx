@@ -164,7 +164,6 @@ export function ExportWorkspace({
               <Package size={23} />
             </div>
             <div>
-              <p className="eyebrow">TAKE YOUR COLORS WITH YOU</p>
               <Dialog.Title>Make it yours, everywhere.</Dialog.Title>
               <Dialog.Description>
                 {theme.name} · {selected.length} integrations · source and
@@ -459,7 +458,6 @@ export function ExportWorkspace({
                   </>
                 ) : (
                   <div className="export-install">
-                    <span className="eyebrow">YOUR NEXT STEP</span>
                     <h2>
                       {activeTarget
                         ? `Install in ${activeTarget.name}`

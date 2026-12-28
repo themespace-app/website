@@ -2,6 +2,24 @@
 
 What the studio, settings, gallery and exports do, how to run and check them, and how the site is built.
 
+## The pages
+
+| Page | What it's for |
+| --- | --- |
+| `/` | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme this site** in Settings does |
+| `/explore`, `/themes/<id>` | Finding a theme, and one theme up close |
+| `/studio`, `/fonts` | Making a theme: its colors and style, and its fonts |
+| `/apps`, `/apps/<app>` | One list of every app, with each way to theme it: a plugin, the hub, or a theme file |
+| `/hub` | The hub, with a board to try |
+| `/developers` | The panels for React, egui and GPUI, the web exports and the component gallery |
+| `/settings`, `/account` | In the account menu |
+
+`web/lib/apps.ts` owns the list of apps. An app's theme file comes from `core/lib/targets.ts`; its plugin and
+hub support are written there, and must match the plugin's own README and the hub's `src/apps.rs`.
+
+The Companion and links people already have still open `/`: `/#share=…` and `/?companion=import` go on
+to the Studio. `/integrations` goes to `/apps`.
+
 ThemeSpace now has a working first version in [`web/`](../web/). The Studio edits
 light and dark palettes, typography, corners, spacing, shadows, semantic roles,
 syntax, charts, and all 16 ANSI colors. Every one of the 47 working integrations

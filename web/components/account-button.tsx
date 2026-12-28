@@ -1,6 +1,6 @@
 "use client";
 
-import { UserRound } from "lucide-react";
+import { Settings, UserRound } from "lucide-react";
 import { UserButton } from "./auth/user/user-button";
 import { useAccountActions } from "./account-provider";
 
@@ -21,6 +21,11 @@ export function AccountButton() {
             href: "/account",
             icon: <UserRound className="text-muted-foreground" />,
             visibility: "authenticated",
+          },
+          {
+            label: "Settings",
+            href: "/settings",
+            icon: <Settings className="text-muted-foreground" />,
           },
         ]}
       />

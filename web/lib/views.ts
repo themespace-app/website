@@ -1,0 +1,47 @@
+/** The site's pages, and the address of each. */
+export type View =
+  | "home"
+  | "studio"
+  | "explore"
+  | "apps"
+  | "hub"
+  | "developers"
+  | "theme"
+  | "settings"
+  | "components"
+  | "fonts"
+  | "account";
+
+export const navigation: { view: View; label: string; also?: View[] }[] = [
+  { view: "explore", label: "Explore", also: ["theme"] },
+  { view: "studio", label: "Studio", also: ["fonts"] },
+  { view: "apps", label: "Apps" },
+  { view: "hub", label: "Hub" },
+  { view: "developers", label: "Developers", also: ["components"] },
+];
+
+/** `id` names one theme or one app. */
+export const viewPath = (view: View, id?: string) =>
+  view === "home"
+    ? "/"
+    : view === "theme"
+      ? `/themes/${id}`
+      : `/${view}${view === "apps" && id ? `/${id}` : ""}`;
+
+const pages: View[] = [
+  "studio",
+  "explore",
+  "apps",
+  "hub",
+  "developers",
+  "settings",
+  "components",
+  "fonts",
+  "account",
+];
+export function readPath(path: string): { view: View; id?: string } {
+  const [first, id] = path.split("/").filter(Boolean);
+  if (first === "themes" && id) return { view: "theme", id };
+  const view = pages.find((page) => page === first);
+  return view ? { view, id } : { view: "home" };
+}

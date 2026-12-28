@@ -104,7 +104,7 @@ export function AccountProvider({
       <AuthProvider
         authClient={authClient}
         basePaths={{ auth: "/account" }}
-        redirectTo="/"
+        redirectTo="/studio"
         navigate={(options) => {
           if (
             ["/account/sign-in", "/account/sign-up"].includes(

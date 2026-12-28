@@ -1102,7 +1102,14 @@ try {
   }
   for (const path of [
     "/explore",
-    "/integrations",
+    "/studio",
+    "/fonts",
+    "/apps",
+    "/apps/neovim",
+    "/hub",
+    "/developers",
+    "/panel",
+    "/logos/neovim.svg",
     "/settings",
     "/components",
     "/privacy",
@@ -1113,7 +1120,14 @@ try {
     "/favicon.png",
   ])
     assert.equal((await fetch(origin + path)).status, 200, path);
-  assert.equal((await fetch(origin + "/account/forgot-password")).status, 404);
+  response = await fetch(origin + "/integrations", { redirect: "manual" });
+  assert.equal(response.status, 308);
+  assert.equal(
+    new URL(response.headers.get("location")!, origin).pathname,
+    "/apps",
+  );
+  for (const path of ["/apps/nothing", "/account/forgot-password"])
+    assert.equal((await fetch(origin + path)).status, 404, path);
   console.log(
     "API checks passed: Better Auth sign-up/sign-in, cookie sessions, profile/password changes, revocation, rate limits, account isolation, draft ownership, publication, and page metadata.",
   );

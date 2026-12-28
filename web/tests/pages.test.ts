@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync } from "node:fs";
+import test from "node:test";
+import catalog from "../../core/data/catalog.json";
+import { exportTargets } from "../../core/lib/targets";
+import { presets } from "../../core/lib/theme";
+import { apps, findApp, pluginApps, themeCount, websites } from "../lib/apps";
+import { logos } from "../lib/logos";
+import { navigation, readPath, viewPath } from "../lib/views";
+
+test("every app is listed once, with a name and a way to theme it", () => {
+  assert.equal(new Set(apps.map((app) => app.id)).size, apps.length);
+  for (const app of apps) {
+    assert.ok(app.name, app.id);
+    assert.ok(app.plugin || app.hub || app.file, app.id);
+  }
+  assert.equal(findApp(websites), undefined);
+});
+
+test("every theme file can be reached from its app", () => {
+  assert.deepEqual(
+    apps.flatMap((app) => app.file ?? []).sort(),
+    exportTargets.map((target) => target.id).sort(),
+  );
+});
+
+test("each plugin has steps that name its own repository", () => {
+  for (const { id, plugin } of pluginApps)
+    assert.ok(
+      plugin!.steps.some(({ code }) =>
+        // Yazi's own tool adds the ending to the name.
+        code.includes(plugin!.repo.replace(/\.yazi$/, "")),
+      ),
+      id,
+    );
+});
+
+test("the front page's number of themes is the real one", () => {
+  assert.equal(themeCount, presets.length + catalog.length);
+});
+
+test("every logo is a file, and every file a logo", () => {
+  const folder = new URL("../public/logos/", import.meta.url);
+  assert.deepEqual(
+    Object.values(logos)
+      .map((logo) => logo.name)
+      .sort(),
+    readdirSync(folder)
+      .filter((name) => name !== "README.md")
+      .sort(),
+  );
+});
+
+test("each page's address opens that page", () => {
+  for (const { view } of navigation) {
+    assert.deepEqual(readPath(viewPath(view)), { view, id: undefined });
+    assert.ok(existsSync(new URL(`../app/${view}/page.tsx`, import.meta.url)));
+  }
+  assert.deepEqual(readPath(viewPath("home")), { view: "home" });
+  assert.deepEqual(readPath(viewPath("apps", "neovim")), {
+    view: "apps",
+    id: "neovim",
+  });
+  assert.deepEqual(readPath(viewPath("theme", "abcd-efgh")), {
+    view: "theme",
+    id: "abcd-efgh",
+  });
+});
