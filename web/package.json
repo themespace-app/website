@@ -17,7 +17,6 @@
     "test": "tsx --test tests/*.test.ts",
     "test:api": "tsx scripts/test-api.ts",
     "test:production": "tsx scripts/test-api.ts --production",
-    "hub:fixtures": "tsx scripts/hub-fixtures.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

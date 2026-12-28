@@ -1,3 +1,6 @@
 [submodule "core"]
 	path = core
 	url = https://github.com/themespace-app/core.git
+[submodule "extension"]
+	path = extension
+	url = https://github.com/themespace-app/browser-extension.git
