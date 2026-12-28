@@ -9,9 +9,9 @@ import {
   colors,
   familyOf,
   find,
-  kinds,
   noFilters,
   readFilters,
+  tabs,
   writeFilters,
   type Item,
 } from "../lib/explore";
@@ -47,7 +47,7 @@ test("every theme is found once, and has a color", () => {
   assert.ok(found.size > 300);
 });
 
-test("each color and kind finds the number of themes it says", () => {
+test("each color and tab finds the number of themes it says", () => {
   for (const by of ["background", "accent"] as const) {
     const counts = colorCounts(items, by);
     for (const { id } of colors)
@@ -57,13 +57,13 @@ test("each color and kind finds the number of themes it says", () => {
         `${by} ${id}`,
       );
   }
-  for (const { id } of kinds)
+  for (const { id } of tabs)
     if (id !== "people")
-      assert.ok(find(items, { ...all, kind: id }).cards.length >= 4, id);
+      assert.ok(find(items, { ...all, tab: id }).cards.length >= 4, id);
 });
 
 test("a card counts its whole family, however little of it matches", () => {
-  const { cards } = find(items, { ...all, kind: "classics" });
+  const { cards } = find(items, { ...all, tab: "classics" });
   const gruvbox = cards.find((card) => card.family === "Gruvbox")!;
   assert.equal(
     gruvbox.versions,
@@ -73,7 +73,7 @@ test("a card counts its whole family, however little of it matches", () => {
 
 test("every classic is a theme we ship", () => {
   assert.deepEqual(
-    find(items, { ...all, kind: "classics" }).cards.map(
+    find(items, { ...all, tab: "classics" }).cards.map(
       ({ item }) => item.theme.name,
     ),
     classics,
@@ -126,7 +126,7 @@ test("an address keeps the filters, and ignores what it can't read", () => {
   assert.deepEqual(readFilters(writeFilters(filters)), filters);
   assert.equal(writeFilters(noFilters), "");
   assert.deepEqual(
-    readFilters("?tab=nope&color=beige&near=red&kind=__proto__&other=1"),
+    readFilters("?tab=nope&color=beige&near=red&family=__proto__&other=1"),
     noFilters,
   );
 });

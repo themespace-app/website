@@ -59,17 +59,19 @@ export function colorName(hex: string, faint = 0.04): ColorId {
     .find((c) => h < c.to)!.id;
 }
 
-export const kinds = [
+export const tabs = [
   { id: "classics", label: "Classics" },
-  { id: "themespace", label: "By ThemeSpace" },
-  { id: "people", label: "From people" },
+  { id: "themespace", label: "ThemeSpace" },
   { id: "vivid", label: "Vivid" },
   { id: "muted", label: "Muted" },
   { id: "high-contrast", label: "High contrast" },
   { id: "low-contrast", label: "Low contrast" },
+  { id: "people", label: "People" },
+  { id: "all", label: "All" },
+  { id: "mine", label: "Mine" },
 ] as const;
-export type KindId = (typeof kinds)[number]["id"];
-/** Widely known themes, in the order Discover shows them. A list we keep, not a count. */
+export type TabId = (typeof tabs)[number]["id"];
+/** Widely known themes, in the order their tab shows them. A list we keep, not a count. */
 export const classics = [
   "Catppuccin",
   "Tokyo Night",
@@ -104,7 +106,7 @@ export type Item = {
   publishedAt?: string;
 };
 export type Filters = {
-  tab: "discover" | "all" | "mine";
+  tab: TabId;
   q: string;
   mode: "" | Appearance;
   /** Which color of a theme `color` and `near` look at. */
@@ -112,18 +114,16 @@ export type Filters = {
   color: "" | ColorId;
   /** A picked color: the closest themes come first. */
   near: string;
-  kind: "" | KindId;
   family: string;
   sort: SortId;
 };
 export const noFilters: Filters = {
-  tab: "discover",
+  tab: "classics",
   q: "",
   mode: "",
   by: "background",
   color: "",
   near: "",
-  kind: "",
   family: "",
   sort: "name",
 };
@@ -225,8 +225,11 @@ const nameOf = (look: Look, by: Filters["by"]) =>
     ? colorName(look.colors.background, 0.012)
     : colorName(look.colors.accent);
 
-function isKind(item: Item, look: Look, kind: KindId) {
-  switch (kind) {
+function isOn(item: Item, look: Look, tab: TabId) {
+  switch (tab) {
+    case "all":
+    case "mine":
+      return true;
     case "classics":
       return !!item.preset && classics.includes(item.theme.name);
     case "themespace":
@@ -273,7 +276,7 @@ export function find<T extends Item>(
       (look) =>
         (!filters.mode || look.mode === filters.mode) &&
         (!filters.color || nameOf(look, filters.by) === filters.color) &&
-        (!filters.kind || isKind(item, look, filters.kind)) &&
+        isOn(item, look, filters.tab) &&
         // Naming a color finds its themes as well as anything called that.
         (!words || said.includes(words) || nameOf(look, filters.by) === words),
     );
@@ -301,12 +304,12 @@ export function find<T extends Item>(
       return x.look.background[0] - y.look.background[0] || byName(x, y);
     if (filters.sort === "light")
       return y.look.background[0] - x.look.background[0] || byName(x, y);
-    if (filters.kind === "classics")
+    if (filters.tab === "classics")
       return (
         classics.indexOf(x.item.theme.name) -
         classics.indexOf(y.item.theme.name)
       );
-    if (filters.kind === "people")
+    if (filters.tab === "people")
       return (y.item.publishedAt ?? "").localeCompare(x.item.publishedAt ?? "");
     return byName(x, y);
   });
@@ -334,11 +337,10 @@ export function colorCounts(items: Item[], by: Filters["by"]) {
 }
 
 const allowed: { [K in keyof Filters]?: readonly string[] } = {
-  tab: ["discover", "all", "mine"],
+  tab: tabs.map((t) => t.id),
   mode: ["light", "dark"],
   by: ["background", "accent"],
   color: colors.map((c) => c.id),
-  kind: kinds.map((k) => k.id),
   sort: sorts.map((s) => s.value),
   family: families.map(([name]) => name),
 };

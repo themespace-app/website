@@ -2,7 +2,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useReducer,
   useRef,
   useState,
@@ -115,7 +114,7 @@ import { AccessibilityReport } from "./accessibility-report";
 import { DescribeTheme } from "./describe-theme";
 import { ShareTheme, accessNames } from "./share-theme";
 import { useLibrary } from "./use-library";
-import { Explore, pageSize } from "./explore";
+import { Explore } from "./explore";
 import {
   noFilters,
   readFilters,
@@ -377,18 +376,10 @@ export function ThemeSpace({
   const [entries, setEntries] = useState<Entry[]>(presetEntries),
     [catalogError, setCatalogError] = useState("");
   const [filters, setFilters] = useState(() => readFilters(initialSearch)),
-    [shown, setShown] = useState(pageSize);
-  /** Where Explore was scrolled to when a theme was opened from it. */
-  const exploreScroll = useRef(0),
-    returning = useRef(false);
-  useLayoutEffect(() => {
-    if (view === "explore" && returning.current)
-      window.scrollTo({ top: exploreScroll.current, behavior: "instant" });
-    returning.current = false;
-  }, [view]);
+    [from, setFrom] = useState(0);
   function filterThemes(next: Filters) {
     setFilters(next);
-    setShown(pageSize);
+    setFrom(0);
     // Each tab is a step for the Back button; each filter isn't.
     window.history[next.tab === filters.tab ? "replaceState" : "pushState"](
       {},
@@ -818,11 +809,10 @@ export function ThemeSpace({
   }
   /** Opens a page, or one app's place on the Apps page. */
   function go(next: View, id?: string, back = false) {
-    if (view === "explore") exploreScroll.current = window.scrollY;
     // Going back from a theme finds Explore as it was left.
     if (next === "explore" && !back) {
       setFilters(noFilters);
-      setShown(pageSize);
+      setFrom(0);
     }
     setApp(id);
     setView(next);
@@ -831,8 +821,7 @@ export function ThemeSpace({
       "",
       viewPath(next, id) + (back ? writeFilters(filters) : ""),
     );
-    if (back) returning.current = true;
-    else window.scrollTo({ top: 0, behavior: "instant" });
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
   /** Goes through the list without filling the Back button's history. */
   function openApp(id?: string) {
@@ -1041,7 +1030,7 @@ export function ThemeSpace({
       onSessionTransition={setAuthTransition}
     >
       <div
-        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" || view === "apps" ? "fit-shell" : ""}`}
+        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" || view === "apps" || view === "explore" ? "fit-shell" : ""}`}
       >
         <header className="site-header">
           <Link
@@ -1149,7 +1138,7 @@ export function ThemeSpace({
           </div>
         )}
         <main
-          className={`main-shell${view === "fonts" || view === "apps" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
+          className={`main-shell${view === "fonts" || view === "apps" || view === "explore" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
         >
           {draftChoice && (
             <section
@@ -1990,8 +1979,8 @@ export function ThemeSpace({
               loading={!catalogError && entries.length <= presetEntries.length}
               filters={filters}
               onFilters={filterThemes}
-              shown={shown}
-              onShown={setShown}
+              from={from}
+              onFrom={setFrom}
               onOpen={(entry, mode) => {
                 setDetailMode(mode);
                 navigate("theme", entry);
@@ -2013,7 +2002,6 @@ export function ThemeSpace({
               }}
               onShare={({ theme: own }) => setShareTarget(own)}
               onDelete={deleteTheme}
-              onCreate={() => navigate("studio")}
             >
               {catalogError && (
                 <div className="notice warning" role="alert">

@@ -56,21 +56,21 @@ panel: [`core`](https://github.com/themespace-app/core) has them for React, egui
 
 Explore holds the starter palettes, what people publish, and 425 built-in
 themes from the [Tinted Theming](https://github.com/tinted-theming/schemes)
-collection. It has three tabs:
+collection. It fits the window: themes come in pages instead of a long scroll,
+and the arrow keys turn them. Its tabs are Classics, ThemeSpace, Vivid, Muted,
+High contrast, Low contrast, People, All and Mine. Mine has the themes you
+saved, in your account or in this browser. Classics is a list we keep of widely
+known themes. It isn't a count: nothing records which themes people open or
+download.
 
-- **Discover** shows a few themes of each kind, and every color to start from.
-- **All** has every theme, with filters. A search always looks here.
-- **Mine** has the themes you saved, in your account or in this browser.
-
-The filters are worked out from a theme's own colors, never stored in it:
+One line of filters works on every tab and stays on when the tab changes. The
+filters are worked out from a theme's own colors, never stored in it:
 
 - **Color** goes by the background, which is what people see first. The accent
   is the other choice; most of the collection's accents are blue. Any color
   can also be picked, or typed as `#7aa2f7`, to put the closest themes first.
 - **Light** and **Dark** also decide which side of a theme its card shows.
-- **Kind** is Classics, By ThemeSpace, From people, Vivid, Muted, High contrast
-  or Low contrast. Classics is a list we keep of widely known themes. It isn't
-  a count: nothing records which themes people open or download.
+- Typing in the search looks in All, unless Mine is open.
 
 Versions of one theme, such as the Gruvbox ones, share a card until someone
 searches or opens the versions. The address keeps the tab and filters, so a
