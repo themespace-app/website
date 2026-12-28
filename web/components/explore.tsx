@@ -1,6 +1,6 @@
 "use client";
 import { readCode, showCode } from "@core/codes";
-import type { Appearance, Resolved } from "@core/theme";
+import type { Appearance } from "@core/theme";
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,18 +14,17 @@ import {
   colorCounts,
   colors,
   find,
-  looks,
   noFilters,
   sorts,
   tabs,
-  type Card,
   type Filters,
   type Item,
 } from "@/lib/explore";
 import { ThemedSelect } from "./ui/select";
+import { ThemeHalf, ownHalves } from "./theme-half";
 
 /** The least room a card needs, and the space between cards. */
-const least = { width: 190, height: 128, gap: 16 };
+const least = { width: 190, height: 104, gap: 16 };
 /** On a phone the cards scroll, this many at a time. */
 const phone = { columns: 2, rows: 12 };
 
@@ -74,47 +73,6 @@ type Props<T extends Item, O extends Own> = {
   /** Something to say above the themes, such as what a typed code opens. */
   children?: ReactNode;
 };
-
-/** A few lines of code in a theme's colors, with its other side beside them. */
-function Sample({
-  item,
-  colors: c,
-  mode,
-}: Pick<Card<Item>, "item" | "colors" | "mode">) {
-  const other = looks(item.theme).find((look) => look.mode !== mode);
-  return (
-    <span
-      className="theme-sample"
-      style={{ background: c.background, color: c.foreground }}
-      aria-hidden="true"
-    >
-      <span>
-        <code>
-          <i style={{ color: c.syntaxComment }}>{"// tonight"}</i>
-          {"\n"}
-          <i style={{ color: c.syntaxKeyword }}>const</i> sky ={" "}
-          <i style={{ color: c.syntaxString }}>&quot;dusk&quot;</i>
-          {"\n"}
-          <i style={{ color: c.syntaxFunction }}>paint</i>(sky,{" "}
-          <i style={{ color: c.syntaxNumber }}>24</i>)
-        </code>
-        <Dots colors={c} />
-      </span>
-      {other && (
-        <span style={{ background: other.colors.background }}>
-          <Dots colors={other.colors} />
-        </span>
-      )}
-    </span>
-  );
-}
-const Dots = ({ colors: c }: { colors: Resolved }) => (
-  <span className="theme-dots">
-    {[c.accentFill, c.error, c.warning, c.success].map((color, i) => (
-      <i key={i} style={{ background: color }} />
-    ))}
-  </span>
-);
 
 export function Explore<T extends Item, O extends Own>({
   items,
@@ -298,45 +256,43 @@ export function Explore<T extends Item, O extends Own>({
             {waiting &&
               Array.from({ length: size }, (_, i) => (
                 <div key={i} className="explore-card" aria-hidden="true">
-                  <span className="theme-sample" />
+                  <span className="theme-half" />
                 </div>
               ))}
             {!waiting &&
               !own &&
-              visible(theirs.cards).map(
-                ({ item, mode, colors: c, family, versions }) => (
-                  <article key={item.id} className="explore-card">
+              visible(theirs.cards).map(({ item, mode, family, versions }) => (
+                <article key={item.id} className="explore-card">
+                  <button
+                    title={`${item.theme.name}, by ${item.theme.author}`}
+                    onClick={() => onOpen(item, mode)}
+                  >
+                    <ThemeHalf halves={ownHalves(item.theme)} />
+                    <strong>{item.theme.name}</strong>
+                  </button>
+                  {versions > 1 && !filters.family && (
                     <button
-                      title={`${item.theme.name}, by ${item.theme.author}`}
-                      onClick={() => onOpen(item, mode)}
+                      className="explore-versions"
+                      title={`Show all ${versions} versions of ${family}`}
+                      aria-label={`Show all ${versions} versions of ${family}`}
+                      onClick={() =>
+                        onFilters({ ...noFilters, tab: "all", family })
+                      }
                     >
-                      <Sample item={item} colors={c} mode={mode} />
-                      <strong>{item.theme.name}</strong>
+                      +{versions - 1}
                     </button>
-                    {versions > 1 && !filters.family && (
-                      <button
-                        className="explore-versions"
-                        title={`Show all ${versions} versions of ${family}`}
-                        aria-label={`Show all ${versions} versions of ${family}`}
-                        onClick={() =>
-                          onFilters({ ...noFilters, tab: "all", family })
-                        }
-                      >
-                        +{versions - 1}
-                      </button>
-                    )}
-                  </article>
-                ),
-              )}
+                  )}
+                </article>
+              ))}
             {own &&
-              visible(own.cards).map(({ item, mode, colors: c }) => (
+              visible(own.cards).map(({ item }) => (
                 <article key={item.id} className="explore-card">
                   <button
                     title={`${item.note}${item.code ? `, ${showCode(item.code)}` : ""}`}
                     aria-label={`Open ${item.theme.name} in Studio. ${item.note}`}
                     onClick={() => onEdit(item)}
                   >
-                    <Sample item={item} colors={c} mode={mode} />
+                    <ThemeHalf halves={ownHalves(item.theme)} />
                     <strong>{item.theme.name}</strong>
                   </button>
                   <span className="explore-actions">

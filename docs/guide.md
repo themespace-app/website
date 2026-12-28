@@ -69,7 +69,8 @@ filters are worked out from a theme's own colors, never stored in it:
 - **Color** goes by the background, which is what people see first. The accent
   is the other choice; most of the collection's accents are blue. Any color
   can also be picked, or typed as `#7aa2f7`, to put the closest themes first.
-- **Light** and **Dark** also decide which side of a theme its card shows.
+- **Light** and **Dark** also decide which side a theme opens on. Its card always
+  shows both, light on the left, as in the hub. A theme with one side fills it.
 - Typing in the search looks in All, unless Mine is open.
 
 Versions of one theme, such as the Gruvbox ones, share a card until someone

@@ -19,6 +19,9 @@ export const halfColors = (theme: Theme) =>
       accentFill: c.accentFill,
     };
   });
+/** Only the sides a theme really has, light first. */
+export const ownHalves = (theme: Theme) =>
+  halfColors(theme).filter((_, i) => theme.modes[i ? "dark" : "light"]);
 /** A theme at a glance: its light half beside its dark one, as in the hub. */
 export function ThemeHalf({ halves }: { halves: Colors[] }) {
   return (
