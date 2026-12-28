@@ -21,27 +21,28 @@ import {
   type Item,
 } from "@/lib/explore";
 import { ThemedSelect } from "./ui/select";
-import { ThemeHalf, ownHalves } from "./theme-half";
+import { ThemeSample } from "./theme-sample";
 
 /** The least room a card needs, and the space between cards. */
-const least = { width: 190, height: 104, gap: 16 };
+const least = { width: 320, height: 190, gap: 24 };
 /** On a phone the cards scroll, this many at a time. */
-const phone = { columns: 2, rows: 12 };
+const phone = { columns: 1, rows: 12 };
 
 /** How many cards fit, so a page of them never needs scrolling. */
 function useFit() {
   const box = useRef<HTMLDivElement>(null),
-    [fit, setFit] = useState({ columns: 6, rows: 4 });
+    [fit, setFit] = useState({ columns: 3, rows: 3 });
   useEffect(() => {
     const measure = () => {
       const { clientWidth: width, clientHeight: height } = box.current!;
       const room = (all: number, one: number) =>
-        Math.max(2, Math.floor((all + least.gap) / (one + least.gap)));
+        Math.max(1, Math.floor((all + least.gap) / (one + least.gap)));
       const next = window.matchMedia("(max-width: 760px)").matches
         ? phone
         : {
             columns: room(width, least.width),
-            rows: room(height, least.height),
+            // Two at least: a short window scrolls instead of stretching one.
+            rows: Math.max(2, room(height, least.height)),
           };
       setFit((old) =>
         old.columns === next.columns && old.rows === next.rows ? old : next,
@@ -250,13 +251,13 @@ export function Explore<T extends Item, O extends Own>({
             className="explore-grid"
             style={{
               gridTemplateColumns: `repeat(${fit.columns}, minmax(0, 1fr))`,
-              gridTemplateRows: `repeat(${fit.rows}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${fit.rows}, minmax(${least.height}px, 1fr))`,
             }}
           >
             {waiting &&
               Array.from({ length: size }, (_, i) => (
                 <div key={i} className="explore-card" aria-hidden="true">
-                  <span className="theme-half" />
+                  <span className="theme-sample" />
                 </div>
               ))}
             {!waiting &&
@@ -267,7 +268,7 @@ export function Explore<T extends Item, O extends Own>({
                     title={`${item.theme.name}, by ${item.theme.author}`}
                     onClick={() => onOpen(item, mode)}
                   >
-                    <ThemeHalf halves={ownHalves(item.theme)} />
+                    <ThemeSample theme={item.theme} />
                     <strong>{item.theme.name}</strong>
                   </button>
                   {versions > 1 && !filters.family && (
@@ -292,7 +293,7 @@ export function Explore<T extends Item, O extends Own>({
                     aria-label={`Open ${item.theme.name} in Studio. ${item.note}`}
                     onClick={() => onEdit(item)}
                   >
-                    <ThemeHalf halves={ownHalves(item.theme)} />
+                    <ThemeSample theme={item.theme} />
                     <strong>{item.theme.name}</strong>
                   </button>
                   <span className="explore-actions">

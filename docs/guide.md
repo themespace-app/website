@@ -70,7 +70,8 @@ filters are worked out from a theme's own colors, never stored in it:
   is the other choice; most of the collection's accents are blue. Any color
   can also be picked, or typed as `#7aa2f7`, to put the closest themes first.
 - **Light** and **Dark** also decide which side a theme opens on. Its card always
-  shows both, light on the left, as in the hub. A theme with one side fills it.
+  shows both on a small piece of an app, light on the left. A theme with one
+  side fills the card.
 - Typing in the search looks in All, unless Mine is open.
 
 Versions of one theme, such as the Gruvbox ones, share a card until someone
