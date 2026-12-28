@@ -128,6 +128,17 @@ export function TerminalSurface({
       renderHost.className = "engine-terminal-host";
       element!.appendChild(renderHost);
       instance.open(renderHost);
+      if ("renderer" in instance) {
+        // Ghostty's drawing blanks the last columns for a scrollbar, even with
+        // nothing to scroll, which cut long lines short.
+        const drawing = instance.renderer as unknown as {
+          renderScrollbar(...args: number[]): void;
+        };
+        const draw = drawing.renderScrollbar.bind(drawing);
+        drawing.renderScrollbar = (at, history, ...rest) => {
+          if (history > 0) draw(at, history, ...rest);
+        };
+      }
       // Ghostty's open() focuses its textarea automatically. Preserve the draft
       // field being edited, including during a live palette change.
       if (restoreTerminalFocus.current) instance.focus();

@@ -39,6 +39,9 @@ export function OverviewScene({ theme, mode, colors: c }: Props) {
     ["18:30", "Evening walk", "Riverside, with Noor", c.accent],
     ["20:00", "Dinner at Ada's", "Bring dessert", c.accent2],
     ["21:30", "Watch the comet", "Clear skies until midnight", c.accent3],
+    // Only in a tall window
+    ["22:45", "Night train home", "Platform 4", c.success],
+    ["23:30", "Water the plants", "The fern first", c.warning],
   ];
   return (
     <div className="scene scene-planner" style={styled(theme, mode)}>
@@ -49,7 +52,7 @@ export function OverviewScene({ theme, mode, colors: c }: Props) {
         </b>
         {(
           [
-            [CalendarDays, "Today", "3"],
+            [CalendarDays, "Today", ""],
             [Inbox, "Inbox", "12"],
             [FileText, "Notes", ""],
             [Users, "People", ""],
@@ -66,7 +69,7 @@ export function OverviewScene({ theme, mode, colors: c }: Props) {
         <header>
           <div>
             <h3>Saturday</h3>
-            <p>3 plans, 2 friends</p>
+            <p>With Noor and Ada</p>
           </div>
           <Bell size={16} />
           <span className="scene-button" data-kind="primary">

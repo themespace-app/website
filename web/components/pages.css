@@ -1454,6 +1454,12 @@
     zoom: 1.35;
   }
 }
+/* A tall window has room for more plans. */
+@container (max-height: 999px) or (max-width: 959px) {
+  .theme-fit .scene-plans > :nth-child(n + 4) {
+    display: none;
+  }
+}
 .theme-fit
   :is(
     .integration-renderer,
@@ -1723,7 +1729,6 @@
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  max-height: 264px;
 }
 .scene-plans > div {
   display: flex;
@@ -2099,7 +2104,9 @@
   .scene-planner > section {
     padding: 14px;
   }
-  .theme-fit .scene-chat .scene-said:nth-child(-n + 2) {
+  .theme-fit .scene-chat .scene-said:nth-child(-n + 2),
+  .theme-fit .scene-choices > :last-child,
+  .theme-fit .spotify-song-table tbody tr:nth-child(n + 4) {
     display: none;
   }
 }

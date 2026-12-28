@@ -4,15 +4,15 @@ What the studio, settings, gallery and exports do, how to run and check them, an
 
 ## The pages
 
-| Page                       | What it's for                                                                                                  |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `/`                        | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme this site** in Settings does |
-| `/explore`, `/themes/<id>` | Finding a theme, and one theme up close                                                                        |
-| `/studio`, `/fonts`        | Making a theme: its colors and style, and its fonts                                                            |
-| `/apps`, `/apps/<app>`     | One list of every app, with each way to theme it: a plugin, the hub, or a theme file                           |
-| `/hub`                     | The hub, with a board to try                                                                                   |
-| `/developers`              | The panels for React, egui and GPUI, the web exports and the component gallery                                 |
-| `/settings`, `/account`    | In the account menu                                                                                            |
+| Page | What it's for |
+| --- | --- |
+| `/` | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme this site** in Settings does |
+| `/explore`, `/themes/<id>` | Finding a theme, and one theme up close |
+| `/studio`, `/fonts` | Making a theme: its colors and style, and its fonts |
+| `/apps`, `/apps/<app>` | One list of every app, with each way to theme it: a plugin, the hub, or a theme file |
+| `/hub` | The hub, with a board to try |
+| `/developers` | The panels for React, egui and GPUI, the web exports and the component gallery |
+| `/settings`, `/account` | In the account menu |
 
 `web/lib/apps.ts` owns the list of apps. An app's theme file comes from `core/lib/targets.ts`; its plugin and
 hub support are written there, and must match the plugin's own README and the hub's `src/apps.rs`.
@@ -63,8 +63,8 @@ saved, in your account or in this browser. Classics is a list we keep of widely
 known themes. It isn't a count: nothing records which themes people open or
 download.
 
-Under the tabs are the search, the Filters button and **Sort by**. The Filters button works on every tab, and its filters stay on when the tab
-changes. It shows how many are on, with a cross beside it that clears them. They
+Under the tabs are the search, the Filters button and **Sort by**. The Filters
+button works on every tab, and its filters stay on when the tab changes. It shows how many are on, with a cross beside it that clears them. They
 are worked out from a theme's own colors, never stored in it:
 
 - **Color** goes by the background, which is what people see first. The accent
@@ -148,16 +148,16 @@ reconstructed application shells; they do not run complete desktop applications.
 
 ## Exports
 
-| Category        | Working exporters (47 total)                                                                                                                        |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web             | CSS custom properties, Sass/SCSS module, Tailwind CSS v4, shadcn/ui with Tailwind v4, DTCG 2025.10 tokens                                           |
-| Terminals       | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop |
-| Editors         | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat / TextMate                                                                           |
-| Workspace & Git | T3 Code, GitComet, SmartGit, Lazygit                                                                                                                |
-| Chat and music  | Spicetify, BetterDiscord, Vencord, Slack                                                                                                            |
-| Browsers        | Firefox, Chrome/Chromium, Vivaldi, Zen Browser, Stylus                                                                                              |
-| Notes           | Obsidian                                                                                                                                            |
-| Desktop         | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi                                                                                                   |
+| Category       | Working exporters (47 total)                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web            | CSS custom properties, Sass/SCSS module, Tailwind CSS v4, shadcn/ui with Tailwind v4, DTCG 2025.10 tokens                                          |
+| Terminals      | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop |
+| Editors        | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat / TextMate                                                                          |
+| Workspace & Git| T3 Code, GitComet, SmartGit, Lazygit                                                                                                               |
+| Chat and music | Spicetify, BetterDiscord, Vencord, Slack                                                                                                           |
+| Browsers       | Firefox, Chrome/Chromium, Vivaldi, Zen Browser, Stylus                                                                                             |
+| Notes          | Obsidian                                                                                                                                           |
+| Desktop        | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi                                                                                                  |
 
 The large export dialog combines integration selection with Preview, Files,
 and Install tabs. Inspect a target or the full package, then download one file,
