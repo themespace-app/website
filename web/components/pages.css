@@ -1512,6 +1512,17 @@
   justify-content: center;
   min-height: 0;
 }
+.theme-fit .native-browser:not(.zen) {
+  zoom: 1.2;
+}
+.theme-fit .native-browser-page input::placeholder {
+  color: var(--ts-muted);
+  opacity: 1;
+}
+.theme-fit .discord-clone {
+  border: 1px solid var(--ts-border);
+  border-radius: 10px;
+}
 .theme-fit .native-browser-page form {
   width: 100%;
 }
@@ -1842,7 +1853,19 @@
   gap: 8px;
   font-size: 13px;
 }
+/* The two rows share their columns. */
+.scene-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.scene-choices > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
 .scene-switch {
+  flex: none;
   width: 32px;
   height: 18px;
   border-radius: 9px;
@@ -1864,6 +1887,7 @@
   margin-left: 16px;
 }
 .scene-check {
+  flex: none;
   display: grid;
   place-items: center;
   width: 17px;

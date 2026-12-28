@@ -221,7 +221,7 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
               aria-pressed={shown === "versions"}
               onClick={() => setShown("versions")}
             >
-              Versions <small>{versions.length + 1}</small>
+              Versions <small>{versions.length}</small>
             </button>
           )}
         </div>

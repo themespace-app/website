@@ -9,9 +9,9 @@ import {
   CircleCheck,
   FileText,
   Inbox,
-  MapPin,
   Plus,
   Search,
+  SendHorizontal,
   TriangleAlert,
   Users,
 } from "lucide-react";
@@ -125,7 +125,7 @@ export function OverviewScene({ theme, mode, colors: c }: Props) {
             </div>
             <span className="scene-input">
               Message Noor
-              <MapPin size={14} />
+              <SendHorizontal size={14} />
             </span>
           </div>
         </div>
@@ -166,19 +166,27 @@ export function ComponentsScene({ theme, mode, colors: c }: Props) {
       </div>
       <div className="scene-card">
         <b>Choices</b>
-        <div className="scene-row">
-          <span className="scene-switch" data-on />
-          Remind me
-          <span className="scene-switch" />
-          Repeat
-        </div>
-        <div className="scene-row">
-          <span className="scene-check" data-on>
-            <Check size={11} strokeWidth={3} />
+        <div className="scene-row scene-choices">
+          <span>
+            <span className="scene-switch" data-on />
+            Remind me
           </span>
-          Bring water
-          <span className="scene-check" />
-          Camera
+          <span>
+            <span className="scene-switch" />
+            Repeat
+          </span>
+        </div>
+        <div className="scene-row scene-choices">
+          <span>
+            <span className="scene-check" data-on>
+              <Check size={11} strokeWidth={3} />
+            </span>
+            Bring water
+          </span>
+          <span>
+            <span className="scene-check" />
+            Camera
+          </span>
         </div>
       </div>
       <div className="scene-card">
