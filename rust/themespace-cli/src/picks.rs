@@ -280,7 +280,7 @@ fn color(text: &str, under: Option<Color>) -> Option<Color> {
     }
 }
 
-/// A theme with the colors in a file of VS Code's. `web/lib/importers.ts` does the same.
+/// A theme with the colors in a file of VS Code's. `core/lib/importers.ts` does the same.
 fn made(name: &str, mode: Appearance, file: &Colors) -> Option<Theme> {
     let of = |key: &str, under| color(file.colors.get(key)?.as_str()?, under);
     let dark = mode == Appearance::Dark;

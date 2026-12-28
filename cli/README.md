@@ -128,7 +128,7 @@ npm test                          # in throwaway homes, never yours
 THEMESPACE_TEST_VSCODE=1 npm test # also installs into a throwaway VS Code
 ```
 
-Unit tests are beside the code: `cargo test -p themespace-cli` in `rust`. The website owns
-the theme files; after changing one there, run `npm run rust:fixtures` in `web`.
+Unit tests are beside the code: `cargo test -p themespace-cli` in `rust`. `core` owns
+the theme files; after moving to a new one, run `npm run hub:fixtures` in `web`.
 
 It isn't published. Install it from here with `cargo install --path rust/themespace-cli`.

@@ -22,7 +22,7 @@ async function until(look, what, ms = 12000) {
   }
   throw new Error(`${what} never happened: ${last}`);
 }
-const themes = JSON.parse(readFileSync(new URL("../../rust/themespace/data/themes.json", import.meta.url)));
+const themes = JSON.parse(readFileSync(new URL("../../core/rust/themespace/data/themes.json", import.meta.url)));
 const find = (id) => themes.find((theme) => theme.id === id);
 const of = (id, mode) => find(id).modes[mode].background.toLowerCase();
 

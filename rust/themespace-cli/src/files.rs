@@ -1,4 +1,4 @@
-//! The theme files of the apps it themes. `web/lib/exporters.ts` owns what's in
+//! The theme files of the apps it themes. `core/lib/exporters.ts` owns what's in
 //! them; a test compares these to the website's, byte for byte.
 use serde::{Serialize, Serializer};
 use themespace::{Appearance, Color, Colors, Theme, slugify};

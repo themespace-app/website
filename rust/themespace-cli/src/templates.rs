@@ -1,4 +1,4 @@
-//! The files of the apps whose formats the website owns. `web/lib/app-templates.ts`
+//! The files of the apps whose formats `core` owns. `core/lib/app-templates.ts`
 //! makes them from its exporters, and says how a place in one is written.
 use std::{collections::BTreeMap, sync::OnceLock};
 

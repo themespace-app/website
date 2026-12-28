@@ -31,7 +31,7 @@ const background = (of = page) =>
   of.evaluate(() =>
     getComputedStyle(document.querySelector(".monaco-workbench")).getPropertyValue("--vscode-editor-background").trim(),
   );
-const colors = JSON.parse(readFileSync(new URL("../../rust/themespace/data/themes.json", import.meta.url)));
+const colors = JSON.parse(readFileSync(new URL("../../core/rust/themespace/data/themes.json", import.meta.url)));
 const of = (id, mode) => colors.find((theme) => theme.id === id).modes[mode].background.toLowerCase();
 const shows = async (id, mode, what) => {
   const wanted = of(id, mode);
