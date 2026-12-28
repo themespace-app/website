@@ -78,7 +78,7 @@ export function HomePage({ count, go }: { count: number; go: Go }) {
               onClick={() => go("apps", app.id)}
               aria-label={`ThemeSpace for ${app.name}`}
             >
-              <AppLogo id={app.id} name={app.name} />
+              <AppLogo id={app.id} />
               <span>{app.name}</span>
             </button>
           ))}

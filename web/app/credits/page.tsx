@@ -64,9 +64,11 @@ export default function CreditsPage() {
                 <Out href="https://lucide.dev">Lucide</Out> (ISC): icons.
               </li>
               <li>
-                <Out href="https://simpleicons.org">Simple Icons</Out> (CC0):
-                many of the app logos. The rest are from each app&rsquo;s own
-                project.
+                App logos: each belongs to its project.{" "}
+                <Out href="https://github.com/themespace-app/website/blob/main/web/public/logos/README.md">
+                  Where each is from
+                </Out>
+                .
               </li>
               <li>
                 <Out href="https://fontsource.org">Fontsource</Out>: the fonts,

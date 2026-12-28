@@ -51,6 +51,11 @@ test("every logo is a file, and every file a logo", () => {
   );
 });
 
+test("every app has a logo", () => {
+  for (const id of [websites, ...apps.map((app) => app.id)])
+    assert.ok(logos[id], id);
+});
+
 test("each page's address opens that page", () => {
   for (const { view } of navigation) {
     assert.deepEqual(readPath(viewPath(view)), { view, id: undefined });

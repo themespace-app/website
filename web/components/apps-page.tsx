@@ -135,7 +135,7 @@ export function AppsPage(props: Props) {
         <div className="apps-grid">
           {site && (
             <button className="app-card" onClick={() => onSelect(websites)}>
-              <AppLogo id={websites} name={anySite.name} />
+              <AppLogo id={websites} />
               <strong>{anySite.name}</strong>
               <small>Browser extension</small>
             </button>
@@ -146,7 +146,7 @@ export function AppsPage(props: Props) {
               className="app-card"
               onClick={() => onSelect(app.id)}
             >
-              <AppLogo id={app.id} name={app.name} />
+              <AppLogo id={app.id} />
               <strong>{app.name}</strong>
               <small>
                 {ways
@@ -234,7 +234,7 @@ function AppPage({
         >
           <ArrowLeft size={16} />
         </button>
-        <AppLogo id={id} name={name} />
+        <AppLogo id={id} />
         <div>
           <h1>{name}</h1>
           <p>{group}</p>

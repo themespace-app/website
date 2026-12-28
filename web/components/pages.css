@@ -136,15 +136,10 @@
   height: 32px;
   color: var(--app-fg);
 }
-.app-logo > i,
 .app-logo > img {
   width: 22px;
   height: 22px;
   object-fit: contain;
-}
-.app-logo > i {
-  background: currentColor;
-  mask: var(--logo) center / contain no-repeat;
 }
 .app-logo > img {
   border-radius: 5px;
@@ -152,16 +147,6 @@
 .app-logo > img[data-dark] {
   padding: 2px;
   background: #fff;
-}
-.app-logo > b {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--app-soft);
-  font-size: 12px;
-  font-weight: 600;
 }
 .export-options .app-logo {
   width: 24px;
@@ -724,8 +709,8 @@
 }
 .app-card .app-logo > *,
 .app-page .theme-head .app-logo > * {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
 }
 .app-card strong {
   align-self: end;

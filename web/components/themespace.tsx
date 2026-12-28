@@ -1863,7 +1863,7 @@ export function ThemeSpace({
                           checked={theme.targets.includes(target.id)}
                           onChange={() => toggleTarget(target.id)}
                         />
-                        <AppLogo id={target.id} name={target.name} />
+                        <AppLogo id={target.id} />
                         <span>{target.name}</span>
                       </label>
                     ))}

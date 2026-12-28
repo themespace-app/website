@@ -157,7 +157,7 @@ export function HubBoard() {
                   halves={themes.find((t) => t.id === group.theme)!.halves}
                 />
                 <span>
-                  <AppLogo id={app} name={nameOf(app)} />
+                  <AppLogo id={app} />
                   {nameOf(app)}
                 </span>
               </button>

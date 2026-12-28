@@ -78,7 +78,7 @@ export function HubPage({ go }: { go: (view: View, id?: string) => void }) {
         <div className="logo-links">
           {hubApps.map((app) => (
             <button key={app.id} onClick={() => go("apps", app.id)}>
-              <AppLogo id={app.id} name={app.name} />
+              <AppLogo id={app.id} />
               <span>{app.name}</span>
             </button>
           ))}
