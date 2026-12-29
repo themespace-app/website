@@ -166,7 +166,9 @@ export function HubSteps({
         </Ask>
       </More>
       <Facts>
-        <Fact name="Works with">{hubReleased ? "Linux, macOS and Windows" : "Linux"}</Fact>
+        <Fact name="Works with">
+          {hubReleased ? "Linux, macOS and Windows" : "Linux"}
+        </Fact>
         <Fact name="Source">
           <Out href={`${github}hub`}>hub</Out>
         </Fact>
