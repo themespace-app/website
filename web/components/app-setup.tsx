@@ -2,8 +2,8 @@
 import { generateTarget } from "@core/exporters";
 import { getTarget } from "@core/targets";
 import { slugify, type Theme } from "@core/theme";
-import { Check, Download, ExternalLink, File } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Check, ChevronDown, Download, ExternalLink, File } from "lucide-react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { github, stores, type App, type Plugin } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
 import type { View } from "@/lib/views";
@@ -45,6 +45,21 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
     </div>
   );
 }
+/** Questions that open in place, one at a time. */
+function More({ children }: { children: ReactNode }) {
+  return <div className="app-more">{children}</div>;
+}
+function Ask({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <details name="app-more">
+      <summary>
+        {name}
+        <ChevronDown size={16} aria-hidden="true" />
+      </summary>
+      <div>{children}</div>
+    </details>
+  );
+}
 function Out({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
@@ -54,13 +69,22 @@ function Out({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/** "Terminal" is where to run it; anything else is a file to add it to. */
+const where = (text: string) =>
+  text.startsWith("Terminal")
+    ? `Run in a terminal${text.slice(8)}`
+    : text === "Claude Code"
+      ? "Run in Claude Code"
+      : `Add to ${text}`;
+
 export function PluginSetup({ plugin }: { plugin: Plugin }) {
   return (
     <>
       <ol className="app-steps">
         {plugin.steps.map(({ text = "Terminal", code }) => (
           <li key={code}>
-            <CopyCode code={code} label={text} title={text} />
+            <p>{where(text)}</p>
+            <CopyCode code={code} label={text} />
           </li>
         ))}
         <li>
@@ -69,9 +93,13 @@ export function PluginSetup({ plugin }: { plugin: Plugin }) {
           </p>
         </li>
       </ol>
+      {plugin.note && (
+        <More>
+          <Ask name="Good to know">{plugin.note}</Ask>
+        </More>
+      )}
       <Facts>
         {plugin.needs && <Fact name="Works with">{plugin.needs}</Fact>}
-        {plugin.note && <Fact name="Good to know">{plugin.note}</Fact>}
         <Fact name="Source">
           <Out href={github + plugin.repo}>{plugin.repo}</Out>
         </Fact>
@@ -80,43 +108,83 @@ export function PluginSetup({ plugin }: { plugin: Plugin }) {
   );
 }
 
-/** The app in a group with others, as on the hub's Board. */
-export function HubSetup({
+const system = () => {
+  const agent = navigator.userAgent;
+  return /Windows/.test(agent)
+    ? "Windows"
+    : /Mac/.test(agent)
+      ? "macOS"
+      : "Linux";
+};
+const never = () => () => {};
+
+/** What to do with the hub, step by step. */
+export function HubSteps({
   app,
-  others,
   theme,
   swatch,
   go,
 }: {
   app: App;
-  others: App[];
   theme: Theme;
   swatch: ReactNode;
   go: (view: View) => void;
 }) {
+  const here = useSyncExternalStore(never, system, () => "Linux");
   return (
     <>
-      <p>
-        Put {app.name} in a group. Change the theme once, and every app in the
-        group follows.
-      </p>
-      <ul className="app-group" aria-label="A group in the hub">
-        {[app, ...others].map(({ id, name }) => (
-          <li key={id}>
-            <AppLogo id={id} />
-            <span>{name}</span>
-            <small>{theme.name}</small>
-            {swatch}
-          </li>
-        ))}
-      </ul>
-      <button className="primary-button" onClick={() => go("hub")}>
-        See the hub
-      </button>
+      <ol className="app-steps">
+        <li>
+          <p>Get the hub</p>
+          <div className="app-hub">
+            <AppLogo id="websites" />
+            <span>ThemeSpace for {here}</span>
+            <a
+              className="primary-button"
+              href={`${github}hub/releases/latest`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Download size={14} aria-hidden="true" />
+              Download
+            </a>
+          </div>
+        </li>
+        <li>
+          <p className="app-line">
+            Add {app.name}
+            <AppLogo id={app.id} />
+          </p>
+        </li>
+        <li>
+          <p className="app-line">
+            Pick a theme
+            <span>
+              {theme.name}
+              {swatch}
+            </span>
+          </p>
+        </li>
+        <li>
+          <p>
+            Sync it with another app <small>Optional</small>
+          </p>
+        </li>
+      </ol>
+      <More>
+        <Ask name="How does syncing work?">
+          Drop one app on another in the hub to make a group. Pick its light and
+          dark theme, and every app in it changes.{" "}
+          <button className="text-button" onClick={() => go("hub")}>
+            Try it
+          </button>
+        </Ask>
+        <Ask name="Can I undo it?">
+          Yes, every change. Your settings files come back as they were.
+        </Ask>
+      </More>
       <Facts>
-        {app.plugin && (
-          <Fact name="Good to know">It adds the plugin for you.</Fact>
-        )}
+        <Fact name="Works with">Linux, macOS and Windows</Fact>
         <Fact name="Source">
           <Out href={`${github}hub`}>hub</Out>
         </Fact>
@@ -146,10 +214,12 @@ export function FileSetup({
     <>
       <ol className="app-steps">
         <li>
+          <p>
+            {files.length === 1
+              ? "Download the file"
+              : `Download the ${files.length} files`}
+          </p>
           <div className="app-files">
-            <div className="app-files-title">
-              {files.length === 1 ? "1 file" : `${files.length} files`}
-            </div>
             <ul aria-label="Files">
               {files.map(({ path }) => (
                 <li key={path}>
@@ -183,10 +253,12 @@ export function FileSetup({
           </p>
         </li>
       </ol>
+      {target.limitation && (
+        <More>
+          <Ask name="Good to know">{target.limitation}</Ask>
+        </More>
+      )}
       <Facts>
-        {target.limitation && (
-          <Fact name="Good to know">{target.limitation}</Fact>
-        )}
         <Fact name="Guide">
           <Out href={target.docs}>
             {new URL(target.docs).hostname.replace(/^www\./, "")}
@@ -230,30 +302,31 @@ export function SiteSetup({
           </button>
         </p>
       )}
-      <details>
-        <summary>Install it from a file</summary>
-        <p>
-          <a
-            href="/downloads/themespace-companion-chrome.zip"
-            download="themespace-companion-chrome.zip"
-          >
-            Chromium ZIP
-          </a>
-          : unzip it, open <code>chrome://extensions</code>, turn on Developer
-          mode and choose Load unpacked.
-        </p>
-        <p>
-          <a
-            href="/downloads/themespace-companion-firefox.zip"
-            download="themespace-companion-firefox.zip"
-          >
-            Firefox ZIP
-          </a>
-          : unzip it, open <code>about:debugging#/runtime/this-firefox</code>,
-          choose Load Temporary Add-on and pick <code>manifest.json</code>. Then
-          press Enable ThemeSpace sync in the popup.
-        </p>
-      </details>
+      <More>
+        <Ask name="Install it from a file">
+          <p>
+            <a
+              href="/downloads/themespace-companion-chrome.zip"
+              download="themespace-companion-chrome.zip"
+            >
+              Chromium ZIP
+            </a>
+            : unzip it, open <code>chrome://extensions</code>, turn on Developer
+            mode and choose Load unpacked.
+          </p>
+          <p>
+            <a
+              href="/downloads/themespace-companion-firefox.zip"
+              download="themespace-companion-firefox.zip"
+            >
+              Firefox ZIP
+            </a>
+            : unzip it, open <code>about:debugging#/runtime/this-firefox</code>,
+            choose Load Temporary Add-on and pick <code>manifest.json</code>.
+            Then press Enable ThemeSpace sync in the popup.
+          </p>
+        </Ask>
+      </More>
       <Facts>
         <Fact name="Source">
           <Out href={`${github}browser-extension`}>browser-extension</Out>

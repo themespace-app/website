@@ -16,6 +16,7 @@ import {
   integrationTheme,
   terminalEngine,
 } from "../lib/integration-theme";
+import { tuiAnsi } from "../lib/tui-ansi";
 import { presets } from "@core/theme";
 
 const require = createRequire(import.meta.url);
@@ -156,4 +157,33 @@ test("the bundled Ghostty WebAssembly core renders the exported ANSI palette and
   } finally {
     terminal.free();
   }
+});
+
+test("a tall window has more in it, and nothing scrolls off its top", async () => {
+  const lines = (text: string) => text.split("\r\n").length;
+  const short = terminalScene("shell", theme.name);
+  assert.equal(terminalScene("shell", theme.name, false, 20), short);
+  let last = short;
+  for (let rows = 21; rows <= 60; rows++) {
+    const text = terminalScene("shell", theme.name, false, rows);
+    assert.ok(text.startsWith(last), `${rows} rows keep what fewer had`);
+    // An empty line and the prompt follow it.
+    if (text !== short) assert.ok(lines(text) + 1 <= rows, `${rows} rows`);
+    last = text;
+  }
+  assert.ok(lines(last) > lines(short) + 20);
+  for (const target of ["btop", "lazygit"])
+    for (const rows of [24, 39, 52])
+      assert.equal(
+        lines(tuiAnsi(target, theme, "dark", 60, rows)),
+        rows,
+        `${target} is as tall as its window`,
+      );
+  for (const cols of [51, 60, 90])
+    assert.match(
+      terminalText(tuiAnsi("btop", theme, "dark", cols, 39)),
+      /Cpu%.*14\.2%/,
+      `btop's last column is whole at ${cols} columns`,
+    );
+  assert.ok(lines(tuiAnsi("starship", theme, "dark", 60, 39)) > 30);
 });

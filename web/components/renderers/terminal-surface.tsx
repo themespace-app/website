@@ -43,7 +43,7 @@ export function TerminalSurface({
   const sizeRef = useRef({ cols: 80, rows: 20 });
   const session = useRef<ReturnType<typeof createTerminalSession> | null>(null);
   const transcript = useRef(createTerminalTranscript());
-  const context = useRef({ name: theme.name, windows });
+  const context = useRef({ name: theme.name, windows, rows: 0 });
   const restoreTerminalFocus = useRef(false);
   const typed = useRef(false);
   const [scene, setScene] = useState<TerminalScene>("shell");
@@ -181,8 +181,13 @@ export function TerminalSurface({
           fit.fit();
           sizeRef.current = { cols: instance.cols, rows: instance.rows };
           setSize(`${instance.cols} × ${instance.rows}`);
+          if (context.current.rows !== instance.rows) {
+            context.current.rows = instance.rows;
+            if (!typed.current) session.current?.start(latest.current.scene);
+          }
           if (latest.current.renderAnsi) {
-            const hideCursor = target !== "starship" ? "\x1b[?25l" : "\x1b[?25h";
+            const hideCursor =
+              target !== "starship" ? "\x1b[?25l" : "\x1b[?25h";
             instance.write(
               `\x1b[2J\x1b[H${hideCursor}${latest.current.renderAnsi(instance.cols, instance.rows)}`,
             );

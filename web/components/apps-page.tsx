@@ -5,7 +5,7 @@ import {
   type Resolved,
   type Theme,
 } from "@core/theme";
-import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowLeft, Boxes, FileDown, Puzzle, Search } from "lucide-react";
 import {
   useLayoutEffect,
   useRef,
@@ -13,29 +13,47 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import {
-  apps,
-  browsers,
-  findApp,
-  hubApps,
-  websites,
-  type App,
-} from "@/lib/apps";
+import { apps, browsers, findApp, websites, type App } from "@/lib/apps";
 import { looks } from "@/lib/explore";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { AppScene, hasScene } from "./app-scenes";
-import { FileSetup, HubSetup, PluginSetup, SiteSetup } from "./app-setup";
+import { FileSetup, HubSteps, PluginSetup, SiteSetup } from "./app-setup";
 import { IntegrationPreview } from "./integration-preview";
 import { OverviewScene } from "./theme-scenes";
+import { ThemeStrip } from "./theme-strip";
 import { Choice } from "./ui/choice";
-import { ThemedSelect } from "./ui/select";
 
 type Way = "plugin" | "hub" | "file";
-const ways: { id: Way; label: string; has: (a: App) => boolean }[] = [
-  { id: "plugin", label: "Plugin", has: (a) => !!a.plugin },
-  { id: "hub", label: "Hub", has: (a) => a.hub },
-  { id: "file", label: "Theme file", has: (a) => !!a.file },
+const ways: {
+  id: Way;
+  label: string;
+  has: (a: App) => boolean;
+  Icon: typeof Puzzle;
+  /** What it's for. */
+  says: (app: string) => string;
+}[] = [
+  {
+    id: "plugin",
+    label: "Plugin",
+    has: (a) => !!a.plugin,
+    Icon: Puzzle,
+    says: (app) => `Change themes inside ${app}`,
+  },
+  {
+    id: "hub",
+    label: "Hub",
+    has: (a) => a.hub,
+    Icon: Boxes,
+    says: () => "Change all your apps at once",
+  },
+  {
+    id: "file",
+    label: "Theme file",
+    has: (a) => !!a.file,
+    Icon: FileDown,
+    says: () => "Add one theme by hand",
+  },
 ];
 /** Any website is always first; the rest are easiest to find by name. */
 const byName = apps.toSorted((x, y) => x.name.localeCompare(y.name, "en"));
@@ -198,8 +216,6 @@ function List({
   );
 }
 
-const shown = ["studio", ...presets.map((preset) => preset.id)];
-
 function AppPage({
   app,
   onSelect,
@@ -220,8 +236,15 @@ function AppPage({
   const has = app ? ways.filter((w) => w.has(app)) : [];
   const [way, setWay] = useState(has[0]?.id);
   const sides = looks(theme).toSorted((x) => (x.mode === "light" ? -1 : 1));
-  const step = (by: number) =>
-    onWear(shown.at((shown.indexOf(worn) + by) % shown.length)!);
+  const swatch = (
+    <i className="app-swatch" aria-hidden="true">
+      {sides.map(({ mode, colors }) => (
+        <b key={mode} style={{ background: colors.background }}>
+          <b style={{ background: colors.accentFill }} />
+        </b>
+      ))}
+    </i>
+  );
   return (
     <div className="theme-page app-page">
       <section className="app-setup" aria-label={`Set up ${name}`}>
@@ -236,68 +259,35 @@ function AppPage({
             <p>{group}</p>
           </div>
         </header>
-        {way && has.length > 1 && (
-          <Choice
-            label="Ways to set it up"
-            value={way}
-            options={has.map(({ id, label }) => [id, label])}
-            onChange={setWay}
-          />
-        )}
         {!app && <SiteSetup connected={companionConnected} go={go} />}
+        {has.length > 0 && (
+          <div
+            className="app-ways"
+            role="group"
+            aria-label="Ways to set it up"
+          >
+            {has.map(({ id, label, Icon, says }) => (
+              <button
+                key={id}
+                aria-pressed={way === id}
+                disabled={has.length === 1}
+                onClick={() => setWay(id)}
+              >
+                <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
+                <strong>{label}</strong>
+                <small>{says(name)}</small>
+                <i aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
         {way === "plugin" && <PluginSetup plugin={app!.plugin!} />}
         {way === "hub" && (
-          <HubSetup
-            app={app!}
-            others={hubApps
-              .filter((other) => other.plugin && other.id !== id)
-              .slice(0, 3)}
-            theme={theme}
-            swatch={
-              <i className="app-swatch" aria-hidden="true">
-                {sides.map(({ mode, colors }) => (
-                  <b key={mode} style={{ background: colors.background }}>
-                    <b style={{ background: colors.accentFill }} />
-                  </b>
-                ))}
-              </i>
-            }
-            go={go}
-          />
+          <HubSteps app={app!} theme={theme} swatch={swatch} go={go} />
         )}
         {way === "file" && <FileSetup app={app!} theme={theme} ready={ready} />}
       </section>
       <div className="app-show">
-        <div className="app-wear">
-          <button
-            className="icon-button"
-            aria-label="Previous theme"
-            title="Previous theme"
-            onClick={() => step(-1)}
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <ThemedSelect
-            label="Theme to show"
-            value={worn}
-            onValueChange={onWear}
-            options={[
-              { value: "studio", label: `${own.name}, in your Studio` },
-              ...presets.map((preset) => ({
-                value: preset.id,
-                label: preset.name,
-              })),
-            ]}
-          />
-          <button
-            className="icon-button"
-            aria-label="Next theme"
-            title="Next theme"
-            onClick={() => step(1)}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
         <div className="theme-stage">
           {sides.map(({ mode, colors }) => (
             <section
@@ -314,6 +304,7 @@ function AppPage({
             </section>
           ))}
         </div>
+        <ThemeStrip own={own} worn={worn} onWear={onWear} />
       </div>
     </div>
   );

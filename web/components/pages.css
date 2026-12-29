@@ -235,23 +235,6 @@
   border-radius: 10px;
   background: var(--app-board);
 }
-.copy-code[data-titled] pre {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  padding: 10px 14px 12px;
-}
-.copy-code-title {
-  align-self: center;
-  padding-left: 14px;
-  color: var(--app-muted);
-  font-size: 12px;
-}
-.copy-code[data-titled] .icon-button {
-  margin: 3px 5px;
-}
-.copy-code[data-titled] {
-  overflow: hidden;
-}
 .copy-code pre > span {
   display: inline-block;
   max-width: 100%;
@@ -747,19 +730,23 @@
   font-size: 12px;
   line-height: 18px;
 }
+/* A side bar with how to set it up, and what it looks like beside it */
 .theme-page.app-page {
+  --code: var(--app-soft);
   flex-direction: row;
-  gap: 20px;
+  gap: 0;
+  max-width: none;
+  padding: 0;
 }
 .app-setup {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 20px;
-  width: 432px;
-  padding: 16px 20px 20px;
+  gap: 18px;
+  width: 464px;
+  padding: 20px 24px 16px;
   overflow-y: auto;
-  border-radius: 14px;
+  border-right: 1px solid var(--app-border);
   background: var(--app-panel);
   scrollbar-color: var(--app-border) transparent;
   scrollbar-width: thin;
@@ -805,9 +792,6 @@
 .app-setup > header p {
   color: var(--app-muted);
 }
-.app-setup > .choice button {
-  flex: 1;
-}
 .app-setup p {
   margin: 0;
   font-size: 14px;
@@ -829,24 +813,88 @@
   font-family: inherit;
   text-align: center;
 }
+.app-ways {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+}
+.app-ways button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  color: var(--app-fg);
+  text-align: left;
+}
+.app-ways button + button {
+  border-top: 1px solid var(--app-border);
+}
+.app-ways button:is(:hover, [aria-pressed="true"]) {
+  background: var(--app-soft);
+}
+.app-ways button:focus-visible {
+  outline-offset: -2px;
+}
+.app-ways svg {
+  flex: none;
+  color: var(--app-muted);
+}
+.app-ways [aria-pressed="true"] svg {
+  color: var(--app-primary);
+}
+.app-ways strong {
+  flex: none;
+  width: 78px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.app-ways small {
+  color: var(--app-muted);
+  font-size: 13px;
+}
+.app-ways i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  border: 1.5px solid var(--app-muted);
+  border-radius: 50%;
+}
+.app-ways [aria-pressed="true"] i {
+  border: 5px solid var(--app-primary);
+}
+/* Nothing to choose */
+.app-ways button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.app-ways button:disabled i {
+  display: none;
+}
 .app-steps {
   display: grid;
-  gap: 12px;
   margin: 0;
   padding: 0;
   counter-reset: step;
   list-style: none;
 }
-/* The number sits in the bar of the step's own box. */
 .app-steps > li {
   position: relative;
+  min-width: 0;
+  padding: 0 0 22px 34px;
   counter-increment: step;
+}
+.app-steps > li:last-child {
+  padding-bottom: 0;
 }
 .app-steps > li::before {
   content: counter(step);
   position: absolute;
-  top: 7px;
-  left: 9px;
+  top: 0;
+  left: 0;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -856,35 +904,62 @@
   line-height: 22px;
   text-align: center;
 }
-.app-steps .copy-code-title,
-.app-files-title,
-.app-steps > li > p {
-  padding-left: 41px;
+/* The line from one step to the next */
+.app-steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: 6px;
+  left: 10.5px;
+  width: 1px;
+  background: var(--app-border);
 }
 .app-steps > li > p {
-  padding-block: 7px;
+  min-height: 22px;
+  padding-right: 32px;
+  font-weight: 500;
+}
+.app-steps > li > p + * {
+  margin-top: 10px;
+}
+/* A step you can skip */
+.app-steps > li > p > small {
+  margin-left: 6px;
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.app-setup :is(.copy-code, .app-files) {
+  border: 0;
+  border-radius: 10px;
+  background: var(--code);
 }
 .app-setup .copy-code pre {
-  padding: 4px 12px 13px;
+  grid-column: 1 / -1;
+  padding: 11px 10px;
   font-size: 11.5px;
+  line-height: 20px;
 }
-.app-files-title {
-  color: var(--app-muted);
-  font-size: 12px;
-  line-height: 36px;
+/* On the step's own line, so the code has the whole width */
+.app-setup .copy-code .icon-button {
+  position: absolute;
+  top: -6px;
+  right: 0;
+  margin: 0;
 }
 .app-files {
-  overflow: hidden;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: var(--app-board);
+  display: flex;
+  align-items: start;
 }
 .app-files ul {
   display: grid;
+  flex: 1;
   gap: 6px;
+  min-width: 0;
   margin: 0;
-  padding: 2px 12px 12px;
+  padding: 12px 14px;
   list-style: none;
+  overflow-wrap: anywhere;
 }
 .app-files li {
   display: flex;
@@ -898,33 +973,57 @@
 .app-files li svg {
   color: var(--app-muted);
 }
-.app-files .primary-button {
-  width: calc(100% - 16px);
-  min-height: 36px;
-  margin: 0 8px 8px;
+.app-setup .primary-button {
+  flex: none;
+  width: auto;
+  min-height: 32px;
+  margin: 5px;
+  padding: 0 12px;
+  font-size: 13px;
 }
-.app-group {
-  margin: 0;
-  padding: 6px 14px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: var(--app-board);
-  list-style: none;
-}
-.app-group li {
+.app-hub {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   height: 44px;
-  font-size: 14px;
+  padding-left: 12px;
+  border-radius: 10px;
+  background: var(--code);
+  font-size: 13px;
 }
-.app-group li + li {
-  border-top: 1px solid var(--app-border);
+.app-hub .app-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--app-panel);
 }
-.app-group small {
+.app-hub .app-logo > img {
+  width: 20px;
+  height: 20px;
+}
+.app-hub .primary-button {
   margin-left: auto;
+}
+/* A step that is one line, with what it's about at its end */
+.app-steps > li > .app-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 12px;
+}
+.app-line > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: var(--app-muted);
   font-size: 13px;
+  font-weight: 400;
+}
+.app-line .app-logo,
+.app-line .app-logo > img {
+  width: 22px;
+  height: 22px;
+  background: none;
 }
 .app-swatch {
   display: flex;
@@ -943,10 +1042,6 @@
   width: 100%;
   height: 6px;
 }
-.app-setup > .primary-button {
-  min-height: 40px;
-  margin: 0;
-}
 .app-stores {
   display: grid;
   gap: 8px;
@@ -957,43 +1052,79 @@
   gap: 10px;
   height: 52px;
   padding: 0 16px 0 12px;
-  border: 1px solid var(--app-border);
   border-radius: 10px;
-  background: var(--app-board);
+  background: var(--code);
   color: var(--app-fg);
   font-size: 14px;
   font-weight: 500;
 }
 .app-stores a:hover {
-  border-color: var(--app-primary);
+  box-shadow: 0 0 0 1px var(--app-primary);
 }
 .app-stores svg {
   margin-left: auto;
   color: var(--app-muted);
 }
-.app-setup details {
+/* Questions that open in place */
+.app-more {
+  margin-top: auto;
+  border-top: 1px solid var(--app-border);
   color: var(--app-muted);
   font-size: 13px;
+  line-height: 20px;
 }
-.app-setup summary {
+.app-more details {
+  border-bottom: 1px solid var(--app-border);
+}
+.app-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  color: var(--app-fg);
   cursor: pointer;
+  list-style: none;
 }
-.app-setup details p {
-  margin-top: 10px;
+.app-more summary::-webkit-details-marker {
+  display: none;
+}
+.app-more summary svg {
+  color: var(--app-muted);
+}
+.app-more [open] summary svg {
+  transform: rotate(180deg);
+}
+.app-more details > div {
+  display: grid;
+  gap: 10px;
+  padding: 0 32px 12px 0;
+}
+.app-more p {
   font-size: 13px;
+  line-height: 20px;
 }
-.app-setup details a,
-.app-facts a {
+.app-setup .text-button {
+  min-height: 0;
+  padding: 0;
+  color: var(--app-primary);
+  font-size: inherit;
+}
+:is(.app-more, .app-facts) a {
   color: var(--app-primary);
 }
 .app-facts {
   display: grid;
-  gap: 10px;
+  gap: 6px;
   margin: auto 0 0;
   padding-top: 16px;
   border-top: 1px solid var(--app-border);
   font-size: 13px;
   line-height: 20px;
+}
+.app-more + .app-facts {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 .app-facts > div {
   display: grid;
@@ -1017,17 +1148,79 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
+  max-width: 2000px;
+  margin-inline: auto;
+  padding: 20px 24px 14px;
 }
-.app-wear {
+/* A window the shape of a window, not a tall half-empty one */
+.app-page .theme-room {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
 }
-.app-wear .app-select-trigger {
-  width: 240px;
+.app-page .theme-fit {
+  flex: 1;
+  min-width: 0;
+  max-height: 800px;
+}
+.theme-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.theme-strip > div {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.theme-strip > div > button {
+  display: grid;
+  gap: 6px;
+  color: var(--app-muted);
+  font-size: 12px;
+  text-align: center;
+}
+.theme-strip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.theme-strip i {
+  display: flex;
+  overflow: hidden;
+  height: 52px;
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px var(--app-border);
+}
+.theme-strip i > b {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 14%;
+}
+.theme-strip i b b {
+  width: 100%;
+  height: 8px;
+  border-radius: 3px;
+}
+.theme-strip i b b + b {
+  width: 60%;
+  height: 4px;
+  opacity: 0.6;
+}
+.theme-strip button:is(:hover, [aria-pressed="true"]) {
+  color: var(--app-fg);
+}
+.theme-strip button[aria-pressed="true"] i {
+  box-shadow: 0 0 0 2px var(--app-primary);
+}
+.theme-strip .icon-button:disabled {
+  opacity: 0.3;
 }
 
 /* The likenesses in app-scenes.tsx */
@@ -2339,9 +2532,11 @@
   .app-setup {
     width: 100%;
     overflow: visible;
+    border: 0;
   }
   .app-show {
     flex: none;
+    width: 100%;
   }
 }
 @media (max-width: 760px) {
@@ -2376,8 +2571,19 @@
   .app-setup {
     padding-inline: 16px;
   }
-  .app-wear .app-select-trigger {
-    flex: 1;
+  .app-show {
+    padding-inline: 16px;
+  }
+  .app-ways button {
+    height: auto;
+    min-height: 48px;
+    padding-block: 7px;
+  }
+  .app-ways small {
+    line-height: 17px;
+  }
+  .theme-strip > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .explore-head:has(.explore-filters) {
     position: static;
@@ -2398,7 +2604,7 @@
   .explore-grid {
     grid-auto-rows: 204px;
   }
-  .theme-page {
+  .theme-page:not(.app-page) {
     padding: 12px 16px 24px;
   }
   .theme-head {

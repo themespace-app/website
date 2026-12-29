@@ -135,6 +135,22 @@ export function tuiAnsi(
       { pid: "1108", name: "hyprland", cmd: "Hyprland --config", thr: " 6", mem: "162M", cpu: " 2.1%", sel: false },
       { pid: " 944", name: "pipewire", cmd: "/usr/bin/pipewire", thr: " 4", mem: " 22M", cpu: " 0.4%", sel: false },
       { pid: " 612", name: "systemd-journal", cmd: "systemd-journald", thr: " 1", mem: " 64M", cpu: " 0.1%", sel: false },
+      { pid: " 871", name: "wireplumber", cmd: "/usr/bin/wireplumber", thr: " 5", mem: " 31M", cpu: " 0.2%", sel: false },
+      { pid: "3312", name: "nvim", cmd: "nvim web/lib/theme.ts", thr: " 2", mem: " 74M", cpu: " 1.3%", sel: false },
+      { pid: "3340", name: "node", cmd: "tsserver --stdio", thr: "11", mem: "412M", cpu: " 3.6%", sel: false },
+      { pid: "2207", name: "firefox", cmd: "firefox --new-window", thr: "38", mem: "1.4G", cpu: " 6.2%", sel: false },
+      { pid: "1893", name: "obsidian", cmd: "obsidian --type=gpu", thr: "14", mem: "296M", cpu: " 0.9%", sel: false },
+      { pid: "2764", name: "spotify", cmd: "spotify --type=audio", thr: "21", mem: "338M", cpu: " 1.8%", sel: false },
+      { pid: "1377", name: "dunst", cmd: "/usr/bin/dunst", thr: " 4", mem: " 18M", cpu: " 0.0%", sel: false },
+      { pid: "4077", name: "zsh", cmd: "-zsh", thr: " 1", mem: "  9M", cpu: " 0.0%", sel: false },
+      { pid: "4260", name: "lazygit", cmd: "lazygit", thr: "10", mem: " 42M", cpu: " 0.6%", sel: false },
+      { pid: "4311", name: "btop", cmd: "btop", thr: " 2", mem: " 12M", cpu: " 1.1%", sel: false },
+      { pid: " 702", name: "dbus-broker", cmd: "dbus-broker --scope", thr: " 1", mem: "  6M", cpu: " 0.1%", sel: false },
+      { pid: " 688", name: "NetworkManager", cmd: "NetworkManager -n", thr: " 4", mem: " 24M", cpu: " 0.0%", sel: false },
+      { pid: " 655", name: "polkitd", cmd: "polkitd --no-debug", thr: " 3", mem: " 11M", cpu: " 0.0%", sel: false },
+      { pid: "2051", name: "postgres", cmd: "postgres -D /var/lib", thr: " 7", mem: "128M", cpu: " 0.5%", sel: false },
+      { pid: "2098", name: "redis-server", cmd: "redis-server *:6379", thr: " 5", mem: " 15M", cpu: " 0.3%", sel: false },
+      { pid: "   1", name: "systemd", cmd: "/usr/lib/systemd", thr: " 1", mem: " 14M", cpu: " 0.0%", sel: false },
     ];
     const cpuBodyRows = H >= 17 ? 4 : H >= 14 ? 3 : 2;
     const memBodyRows = H >= 16 ? 3 : 2;
@@ -155,21 +171,23 @@ export function tuiAnsi(
       ...(memBodyRows >= 3 ? [`${boxRow(OK, ` ${fg(M)}Disk/ ${meter(5, 12, A, S)} ${fg(F)}248G`, leftW)} ${boxRow(ERR, ` ${fg(M)}Tot ▼ ${fg(F)}18.4G  ${fg(M)}▲ ${fg(F)}4.1G`, rightW)}`] : []),
       `${boxBottom(OK, leftW)} ${boxBottom(ERR, rightW)}`,
     ];
+    // The commands give way first, so the last column is whole.
+    const cmdW = Math.max(6, Math.min(23, W - 45));
     const lines = [
       ...cpuLines,
       ...memNetLines,
       boxTop(INFO, `${fg(INFO)}${BOLD}⁴ proc${RST}`, `${fg(M)} filter: / · tree: e · sort: cpu `, W),
-      boxRow(INFO, ` ${fg(M)}Pid    Program          Command                  Thr   Mem    Cpu%`, W),
+      boxRow(INFO, ` ${fg(M)}Pid    Program          ${"Command".padEnd(cmdW)}Thr   Mem   Cpu%`, W),
     ];
     for (let i = 0; i < procCount; i++) {
       const p = procs[i];
       const nameCol = p.name.padEnd(16);
-      const cmdCol = p.cmd.slice(0, 22).padEnd(23);
+      const cmdCol = p.cmd.slice(0, cmdW - 1).padEnd(cmdW);
       if (p.sel) {
         lines.push(
           boxRow(
             INFO,
-            `${bg(SEL)}${fg(SELFG)}${BOLD} ${p.pid}   ${nameCol} ${cmdCol}  ${p.thr}  ${p.mem}  ${p.cpu}`,
+            `${bg(SEL)}${fg(SELFG)}${BOLD} ${p.pid}   ${nameCol} ${cmdCol} ${p.thr}  ${p.mem}  ${p.cpu}`,
             W,
             SEL,
           ),
@@ -179,12 +197,14 @@ export function tuiAnsi(
         lines.push(
           boxRow(
             INFO,
-            ` ${fg(M)}${p.pid}   ${fg(F)}${nameCol} ${fg(M)}${cmdCol}  ${fg(M)}${p.thr}  ${fg(INFO)}${p.mem}  ${fg(cpuColor)}${p.cpu}`,
+            ` ${fg(M)}${p.pid}   ${fg(F)}${nameCol} ${fg(M)}${cmdCol} ${fg(M)}${p.thr}  ${fg(INFO)}${p.mem}  ${fg(cpuColor)}${p.cpu}`,
             W,
           ),
         );
       }
     }
+    // btop is as tall as its window.
+    while (lines.length < H - 1) lines.push(boxRow(INFO, "", W));
     lines.push(boxBottom(INFO, W));
     return lines.join("\r\n");
   }
@@ -192,6 +212,20 @@ export function tuiAnsi(
   if (target === "lazygit") {
     const leftW = Math.min(32, Math.floor(W * 0.4));
     const rightW = W - 1 - leftW;
+    const commits = [
+      ["3d8c57c", "Real previews"],
+      ["b7a90e2", "Fonts per theme"],
+      ["1f6cc84", "Share by link"],
+      ["90de3b5", "Import base16"],
+      ["c25f7a1", "Softer borders"],
+      ["7e41d09", "Chart colors"],
+      ["a8830fb", "Keyboard focus"],
+      ["52cb6de", "Light mode"],
+      ["e0179c3", "Syntax colors"],
+      ["6bd2f48", "ANSI palette"],
+      ["d94ae17", "Corner radius"],
+      ["08f5b2c", "First theme"],
+    ];
     const leftLines: string[] = [
       boxTop(BRD, `${fg(M)}[1] Status`, "", leftW),
       boxRow(BRD, ` ${fg(OK)}✓ ${fg(F)}themespace ${fg(A)}→ main ${fg(M)}↑2`, leftW),
@@ -213,6 +247,15 @@ export function tuiAnsi(
             boxTop(BRD, `${fg(F)}[4] Commits`, "", leftW),
             boxRow(BRD, ` ${fg(WARN)}64b0589 ${fg(F)}Real upstream specs`, leftW),
             boxRow(BRD, ` ${fg(WARN)}4df4d4a ${fg(M)}Studio contrast fix`, leftW),
+            // The last box takes the rest of the window.
+            ...Array.from({ length: Math.max(0, H - 20) }, (_, i) => {
+              const commit = commits[i];
+              return boxRow(
+                BRD,
+                commit ? ` ${fg(WARN)}${commit[0]} ${fg(M)}${commit[1]}` : "",
+                leftW,
+              );
+            }),
             boxBottom(BRD, leftW),
           ]
         : []),
@@ -281,6 +324,36 @@ export function tuiAnsi(
       fit(`${fg(A)}${BOLD}~/git/themespace${RST} ${fg(M)}on${RST} ${fg(OK)}${BOLD}⎇ main${RST} ${fg(INFO)}via ⬢ v22.14.0${RST}`, W),
       fit(`${fg(A)}${BOLD}❯${RST} ${fg(F)}themespace export ${theme.name.toLowerCase().replace(/\s+/g, "-")}${bg(AF)}${fg(AFG)} ${RST}`, W),
     ];
+    const at = (rest: string) =>
+      fit(`${fg(A)}${BOLD}~/git/themespace${RST} ${fg(M)}on${RST} ${fg(OK)}${BOLD}⎇ main${RST} ${rest}${RST}`, W);
+    const ran = (command: string) =>
+      fit(`${fg(A)}${BOLD}❯${RST} ${fg(F)}${command}${RST}`, W);
+    const more = [
+      [
+        at(`${fg(INFO)}via ⬢ v22.14.0`),
+        ran("git log --oneline -3"),
+        fit(`${fg(WARN)}64b0589${RST} ${fg(F)}Check contrast in tests`, W),
+        fit(`${fg(WARN)}4df4d4a${RST} ${fg(F)}Softer evening colors`, W),
+        fit(`${fg(WARN)}3d8c57c${RST} ${fg(F)}Real previews`, W),
+        ``,
+      ],
+      [
+        at(`${fg(WARN)}[+2]`),
+        ran("git switch -c feat/dusk"),
+        fit(`${fg(M)}Switched to a new branch 'feat/dusk'`, W),
+        ``,
+      ],
+      [
+        fit(`${fg(A)}${BOLD}~/git/dusk${RST} ${fg(M)}on${RST} ${fg(OK)}${BOLD}⎇ main${RST} ${fg(ERR)}via 🦀 v1.90.0`, W),
+        ran("cargo test"),
+        fit(`${fg(OK)}   Compiling${RST} ${fg(F)}dusk v0.3.1`, W),
+        fit(`${fg(OK)}    Finished${RST} ${fg(F)}in 2.18s`, W),
+        fit(`${fg(F)}test result: ${fg(OK)}ok${fg(F)}. 12 passed; 0 failed`, W),
+        ``,
+      ],
+    ];
+    for (const part of more)
+      if (lines.length + part.length <= H) lines.splice(-2, 0, ...part);
     return lines.slice(0, H).join("\r\n");
   }
 
