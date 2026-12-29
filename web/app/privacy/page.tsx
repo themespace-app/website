@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/site-footer";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { navigation, viewPath } from "@/lib/views";
@@ -154,6 +155,7 @@ export default function PrivacyPage() {
           </section>
         </article>
       </main>
+      <SiteFooter />
     </div>
   );
 }

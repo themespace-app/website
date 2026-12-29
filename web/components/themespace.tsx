@@ -74,6 +74,7 @@ import { AccountButton } from "./account-button";
 import { authClient } from "@/lib/auth-client";
 import type { AccountUser } from "@/lib/account";
 import { useSitePreferences } from "./site-preferences";
+import { SiteFooter } from "./site-footer";
 import {
   draftSnapshot,
   readPreferences,
@@ -2097,27 +2098,8 @@ export function ThemeSpace({
               }
             />
           )}
-          <footer className="site-footer">
-            <span>
-              Made by{" "}
-              <a
-                href="https://hashimkarim.com"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Hashim Karim
-              </a>
-            </span>
-            <nav aria-label="About this site">
-              <Link href="/credits" prefetch={false}>
-                Credits
-              </Link>
-              <Link href="/privacy" prefetch={false}>
-                Privacy
-              </Link>
-            </nav>
-          </footer>
         </main>
+        <SiteFooter />
         {imagePaletteOpen && (
           <Modal
             open={imagePaletteOpen}

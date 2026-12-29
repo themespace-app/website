@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/site-footer";
 import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -110,6 +111,7 @@ export default function CreditsPage() {
           </section>
         </article>
       </main>
+      <SiteFooter />
     </div>
   );
 }

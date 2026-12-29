@@ -8,6 +8,53 @@
 .site-shell.studio-shell > .site-header {
   height: 60px;
 }
+/* In line with the bar on top */
+.site-shell {
+  display: flex;
+  flex-direction: column;
+}
+.site-shell > .main-shell {
+  flex: 1;
+  width: 100%;
+}
+.site-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 56px;
+  padding-inline: 24px;
+  border-top: 1px solid var(--app-border);
+  background: var(--app-panel);
+  color: var(--app-muted);
+  font-size: 14px;
+}
+.site-footer p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+}
+.site-footer svg {
+  fill: var(--app-primary);
+  color: var(--app-primary);
+}
+.site-footer nav {
+  display: flex;
+  gap: 24px;
+}
+.site-footer a:hover {
+  color: var(--app-fg);
+}
+.site-footer p a {
+  color: var(--app-primary);
+  font-weight: 500;
+}
+.site-footer p a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .brand {
   font-size: 18px;
   font-weight: 600;
@@ -279,14 +326,10 @@
   max-width: 1280px;
   margin-inline: auto;
 }
-.main-shell-home > .site-footer,
 .home-part {
   width: 100%;
   max-width: 1344px;
   margin-inline: auto;
-}
-.main-shell-home > .site-footer {
-  padding-inline: 32px;
 }
 .home-hero {
   padding: 56px 32px 64px;
@@ -758,9 +801,9 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   width: 464px;
-  padding: 20px 24px 16px;
+  padding: 18px 24px 12px;
   overflow-y: auto;
   border-right: 1px solid var(--app-border);
   background: var(--app-panel);
@@ -900,7 +943,7 @@
 .app-steps > li {
   position: relative;
   min-width: 0;
-  padding: 0 0 22px 34px;
+  padding: 0 0 18px 34px;
   counter-increment: step;
 }
 .app-steps > li:last-child {
@@ -1319,14 +1362,17 @@
   }
 }
 @media (max-width: 760px) {
+  .site-footer {
+    padding-inline: 16px;
+  }
+  .site-footer nav {
+    gap: 16px;
+  }
   .home-hero {
     padding: 32px 16px 40px;
   }
   .home-part {
     padding: 40px 16px;
-  }
-  .main-shell-home > .site-footer {
-    padding-inline: 16px;
   }
   .desk-window > pre {
     font-size: 12px;
@@ -2013,6 +2059,19 @@
     display: none;
   }
 }
+@container (max-height: 540px) {
+  .theme-fit .spotify-song-table tbody tr:nth-child(n + 4) {
+    display: none;
+  }
+  .theme-fit .discord-clone {
+    zoom: 0.95;
+  }
+}
+@container (max-height: 460px) {
+  .theme-fit .spotify-song-table tbody tr:nth-child(n + 3) {
+    display: none;
+  }
+}
 @container (max-height: 640px) {
   .theme-fit .scene-parts > .scene-card {
     gap: 7px;
@@ -2442,10 +2501,6 @@
 }
 .scene a {
   color: var(--ts-accent);
-}
-.site-footer nav {
-  display: flex;
-  gap: 20px;
 }
 
 @media (max-width: 1360px) {

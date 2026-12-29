@@ -504,15 +504,6 @@ input[type="color"]::-webkit-color-swatch {
   text-align: center;
   margin-top: 12px;
 }
-.site-footer {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 36px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  color: var(--app-muted);
-  font-size: 10px;
-}
 @media (min-width: 1550px) {
   .main-shell {
     padding: 48px 60px;
@@ -2535,9 +2526,6 @@ input[type="color"]::-webkit-color-swatch {
 .modal-header p,
 .modal-content > p.small,
 .publish-summary p,
-.site-footer {
-  color: var(--app-muted);
-}
 .scene-tabs button,
 .file-list > button,
 .file-preview pre,
@@ -7013,20 +7001,6 @@ body {
 .studio-shell .studio-tip {
   display: none;
 }
-.studio-shell .site-footer {
-  flex-shrink: 0;
-  margin-top: 10px;
-  padding-top: 8px;
-}
-.site-footer a {
-  color: var(--app-fg);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: var(--app-border);
-}
-.site-footer a:hover {
-  text-decoration-color: currentColor;
-}
 .studio-shell .export-options {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -7725,14 +7699,6 @@ body {
   max-width: none;
   margin: 0;
   padding: 0;
-}
-.fit-shell .site-footer {
-  flex: none;
-  margin: 0;
-  padding: 6px clamp(20px, 4vw, 64px);
-  border-top: 1px solid var(--app-border);
-  background: var(--app-panel);
-  font-size: 12px;
 }
 .fit {
   position: relative;
