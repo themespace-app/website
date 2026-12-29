@@ -1900,6 +1900,10 @@
   margin-bottom: 4px;
   padding-bottom: 4px;
 }
+/* The first row is as tall when the details are open. */
+.hb-app.on-card > .hb-badge {
+  margin-block: 10px;
+}
 .hb-app > .hb-badge {
   margin-right: 1px;
 }

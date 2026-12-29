@@ -1489,8 +1489,8 @@
 .explore-sets {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+  gap: 24px;
 }
 .explore-sets button {
   display: grid;
@@ -1560,6 +1560,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.explore-sort:has(:disabled) {
+  opacity: 0.5;
+}
+.explore-sort .app-select-trigger:disabled {
+  opacity: 1;
 }
 .explore-sort .app-select-trigger {
   width: 148px;
