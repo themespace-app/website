@@ -84,7 +84,7 @@ export function Apps() {
           </div>
         </>
       )}
-      <h3 style={{ marginTop: 10 }}>On the Board, {apps.length}</h3>
+      <h3 style={{ marginTop: found.length ? 16 : 10 }}>On the Board, {apps.length}</h3>
       <div className="hb-found">
         {apps.map((app) => (
           <OnBoard key={app} app={app} narrow={narrow} />

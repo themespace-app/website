@@ -194,7 +194,12 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
       letGo();
       if (!was) return;
       if (was.over) {
-        if (join(drag)) raise("hub");
+        if (join(drag)) {
+          raise("hub");
+          itself
+            .current!.querySelector<HTMLElement>(".hb")!
+            .focus({ preventScroll: true });
+        }
         return;
       }
       // Somewhere else on the desktop: it stays there, within reach.

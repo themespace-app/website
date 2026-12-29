@@ -150,6 +150,7 @@
 }
 .hb .hb-badge {
   display: block;
+  aspect-ratio: 1;
   flex: none;
   object-fit: contain;
 }
@@ -183,7 +184,7 @@
   justify-content: center;
   height: 100%;
   margin: 0 calc(var(--pad) * -1);
-  padding: 1px var(--pad) 0;
+  padding: 2px var(--pad) 0;
   box-sizing: border-box;
   border-radius: 9px;
   background: var(--face);
@@ -417,8 +418,8 @@
 }
 .hb-you-tab[aria-current] .hb-portrait {
   box-shadow:
-    0 0 0 3px var(--hb-rail),
-    0 0 0 5px var(--hb-ink);
+    0 0 0 3.5px var(--hb-rail),
+    0 0 0 6px var(--hb-ink);
 }
 
 /* Any page */
@@ -469,6 +470,7 @@
 .hb-page h2 {
   font-size: 22px;
   line-height: 36px;
+  translate: 0 1px;
 }
 .hb-page h3 {
   margin-bottom: 4px;
@@ -835,6 +837,7 @@
 /* Themes */
 .hb-themes-top {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: none;
   gap: 12px;
   padding: 14px 18px 10px;
@@ -847,11 +850,17 @@
 }
 .hb-themes-top h2 {
   overflow: hidden;
+  translate: 0 1px;
   min-width: 0;
   font-size: 22px;
 }
 .hb-themes-top[data-narrow] {
   gap: 10px;
+}
+.hb-themes-top[data-narrow] .hb-segment button {
+  flex-shrink: 1;
+  min-width: 0;
+  padding: 0;
 }
 .hb .hb-themes-top .hb-key {
   height: 34px;
@@ -1325,7 +1334,7 @@
 }
 .hb-colors-title {
   height: 30px;
-  margin: 18px 0 0;
+  margin: 23px 0 0;
   font-size: 16px;
 }
 .hb-colors-title small {
@@ -1375,14 +1384,14 @@
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   height: 22px;
-  margin-left: 22px;
+  margin: 7px 0 0 22px;
   color: var(--hb-quiet);
   font-size: 12px;
   text-align: center;
 }
 .hb-like {
   height: 36px;
-  margin-top: 12px;
+  margin: -1px 0 3px;
   padding-top: 0;
 }
 .hb-sample {
@@ -1551,9 +1560,6 @@
   display: grid;
   gap: 6px 10px;
 }
-.hb-found + h3 {
-  margin-top: 16px;
-}
 .hb-app {
   display: flex;
   flex-wrap: wrap;
@@ -1567,11 +1573,6 @@
   background: var(--hb-plate);
   box-shadow: 0 5px 0 var(--hb-side);
 }
-.hb[data-mode="light"] :is(.hb-app, .hb-look, .hb-past-item) {
-  box-shadow:
-    inset 0 0 0 1px var(--hb-side),
-    0 5px 0 var(--hb-side);
-}
 .hb-app.on-card {
   margin-bottom: 4px;
   padding-bottom: 4px;
@@ -1581,6 +1582,7 @@
 }
 .hb-app > span:not(.hb-tile) {
   flex: 1;
+  margin-top: -1px;
   min-width: 0;
 }
 .hb-app > span:not(.hb-tile) > * {
@@ -1591,7 +1593,7 @@
 }
 .hb-app > span b {
   font-size: 14.5px;
-  line-height: 19px;
+  line-height: 20px;
 }
 .hb-app > span small {
   font-size: 13px;
@@ -1670,9 +1672,6 @@
 }
 .hb-look > div > span {
   background: var(--hb-plate);
-}
-.hb[data-mode="light"] .hb-look > div > span {
-  box-shadow: inset 0 0 0 1px var(--hb-side);
 }
 .hb-look > div > b {
   padding: 0;
@@ -1812,9 +1811,10 @@
 }
 .hb-past-when {
   font-size: 13px;
+  white-space: nowrap;
 }
 .hb-past-item[data-narrow] .hb-past-when {
-  line-height: 30px;
+  line-height: 34px;
 }
 .hb .hb-past-item .hb-key {
   width: 38px;
@@ -1869,6 +1869,7 @@
   max-width: 620px;
 }
 .hb-you h2 {
+  translate: 0 1px;
   font-size: 22px;
   line-height: 27px;
 }
@@ -1897,8 +1898,9 @@
 .hb-radios label {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   height: 28px;
+  margin-left: -1px;
   font-size: 14px;
 }
 .hb .hb-radios input {
@@ -1926,7 +1928,7 @@
 }
 .hb-account header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
   margin-bottom: 22px;
 }
@@ -1938,6 +1940,9 @@
 .hb-account header .hb-icon {
   width: 42px;
   height: 42px;
+}
+.hb-account header > div {
+  padding-top: 5px;
 }
 .hb-account header p {
   margin-top: 2px;
@@ -1951,7 +1956,7 @@
 .hb-account li {
   position: relative;
   margin-top: 4px;
-  padding-left: 15px;
+  padding: 0 12px 0 15px;
   font-size: 14px;
   line-height: 17px;
 }

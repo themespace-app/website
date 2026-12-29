@@ -65,6 +65,13 @@ export function HubWindow({
     mode = nearest(theme, asked),
     look = lookOf(theme, asked);
   const { page, library, toast } = hub;
+  // What had the keyboard can go away, like a name being typed or an app that
+  // moves. The hub keeps it, so Ctrl+Z still works.
+  const active = useRef(false);
+  useEffect(() => {
+    if (active.current && document.activeElement === document.body)
+      root?.focus({ preventScroll: true });
+  });
 
   useEffect(() => {
     if (!root) return;
@@ -172,6 +179,10 @@ export function HubWindow({
           ) as CSSProperties
         }
         onKeyDown={onKeyDown}
+        onFocus={() => (active.current = true)}
+        onBlur={(e) => {
+          if (e.target.isConnected) active.current = false;
+        }}
         onPointerEnter={() => void load()}
       >
         <nav className="hb-side" aria-label="The hub's pages">
