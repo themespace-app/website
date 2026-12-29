@@ -4,7 +4,7 @@ import { getTarget } from "@core/targets";
 import { slugify, type Theme } from "@core/theme";
 import { Check, ChevronDown, Download, ExternalLink, File } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { github, stores, type App, type Plugin } from "@/lib/apps";
+import { github, hubReleased, stores, type App, type Plugin } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
@@ -166,7 +166,7 @@ export function HubSteps({
         </Ask>
       </More>
       <Facts>
-        <Fact name="Works with">Linux, macOS and Windows</Fact>
+        <Fact name="Works with">{hubReleased ? "Linux, macOS and Windows" : "Linux"}</Fact>
         <Fact name="Source">
           <Out href={`${github}hub`}>hub</Out>
         </Fact>

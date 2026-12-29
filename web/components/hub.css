@@ -68,6 +68,11 @@
   font-size: 13px;
 }
 
+.app-hub .hub-download-soon {
+  margin-left: auto;
+  padding-right: 12px;
+}
+
 /* The desktop */
 .hub-demo {
   display: grid;
