@@ -114,8 +114,10 @@ import { AccessibilityReport } from "./accessibility-report";
 import { DescribeTheme } from "./describe-theme";
 import { ShareTheme, accessNames } from "./share-theme";
 import { useLibrary } from "./use-library";
-import { Explore } from "./explore";
+import { useFavorites } from "./use-favorites";
+import { Explore, StarButton } from "./explore";
 import { ThemePage } from "./theme-page";
+import { favoriteOf, isKept } from "@/lib/favorites";
 import {
   familyOf,
   noFilters,
@@ -381,11 +383,11 @@ export function ThemeSpace({
     setFilters(next);
     exploreTop.current = 0;
     // Each tab is a step for the Back button; each filter isn't.
-    window.history[next.tab === filters.tab ? "replaceState" : "pushState"](
-      {},
-      "",
-      viewPath("explore") + writeFilters(next),
-    );
+    window.history[
+      next.tab === filters.tab && next.collection === filters.collection
+        ? "replaceState"
+        : "pushState"
+    ]({}, "", viewPath("explore") + writeFilters(next));
   }
   const [exportOpen, setExportOpen] = useState(false),
     // "draft" follows the Studio; a theme is one picked elsewhere.
@@ -406,6 +408,11 @@ export function ThemeSpace({
     toastTimer.current = setTimeout(() => setToast(""), 4500);
   }, []);
   const library = useLibrary(user?.id, loaded);
+  const { favorites, canKeep, toggle } = useFavorites(user?.id, loaded);
+  const star = (favorite: string) =>
+    void toggle(favorite).catch((error) =>
+      notify(error instanceof Error ? error.message : "Please try again."),
+    );
   const [communityPacks, setCommunityPacks] = useState<PublishedFontPack[]>([]),
     [packsError, setPacksError] = useState("");
   const myPacks = library.items.flatMap((i) =>
@@ -467,6 +474,24 @@ export function ThemeSpace({
       `Image palette applied to ${target === "both" ? "light and dark" : target}. Undo to go back.`,
     );
   };
+  // Favorites that were only shared by their code aren't in any list.
+  const [shared, setShared] = useState<Entry[]>([]),
+    asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (view !== "explore" || filters.tab !== "favorites") return;
+    for (const code of favorites) {
+      const isListed = entries.some((entry) => entry.code === code);
+      if (!isKept(code) || code.startsWith("preset-") || isListed) continue;
+      if (asked.current.has(code)) continue;
+      asked.current.add(code);
+      request<Omit<Entry, "id" | "version">>(`/api/codes/${code}`).then(
+        (found) =>
+          setShared((all) => [...all, { ...found, id: code, version: 1 }]),
+        // It's no longer shared, so there's nothing to show.
+        () => {},
+      );
+    }
+  }, [view, filters.tab, favorites, entries]);
   const refreshCatalog = useCallback(async () => {
     const problem = (error: unknown) =>
       setCatalogError(
@@ -1962,7 +1987,9 @@ export function ThemeSpace({
           )}
           {view === "explore" && (
             <Explore
-              items={entries}
+              items={
+                filters.tab === "favorites" ? [...entries, ...shared] : entries
+              }
               loading={!catalogError && entries.length <= presetEntries.length}
               filters={filters}
               onFilters={filterThemes}
@@ -1980,6 +2007,9 @@ export function ThemeSpace({
                   : "Not shared",
               }))}
               signedIn={!!user}
+              favorites={favorites}
+              canKeep={canKeep}
+              onStar={star}
               onEdit={({ theme: own }) => {
                 dispatch({ type: "edit", theme: own });
                 navigate("studio");
@@ -2071,6 +2101,16 @@ export function ThemeSpace({
               onBack={() => go("explore", undefined, true)}
               codeButton={
                 <CodeButton entry={detail} onCopy={(code) => void copy(code)} />
+              }
+              star={
+                canKeep && (
+                  <StarButton
+                    className="secondary-button theme-star"
+                    name={detail.theme.name}
+                    on={favorites.includes(favoriteOf(detail))}
+                    onClick={() => star(favoriteOf(detail))}
+                  />
+                )
               }
               onCopy={(text) => void copy(text)}
               onGet={() => openExport(withTools(detail.theme))}

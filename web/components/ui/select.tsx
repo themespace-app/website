@@ -1,7 +1,7 @@
 "use client";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 type Option = string | { value: string; label: string; disabled?: boolean };
 export function ThemedSelect({
   value,
@@ -9,6 +9,7 @@ export function ThemedSelect({
   options,
   label,
   placeholder,
+  icon,
   id,
   disabled = false,
   className = "",
@@ -20,6 +21,8 @@ export function ThemedSelect({
   label: string;
   /** Shown while nothing is chosen. */
   placeholder?: string;
+  /** Before what's chosen. */
+  icon?: ReactNode;
   id?: string;
   disabled?: boolean;
   className?: string;
@@ -36,6 +39,7 @@ export function ThemedSelect({
         aria-label={label}
         className={`app-select-trigger ${className}`}
       >
+        {icon}
         <Select.Value placeholder={placeholder} />
         <Select.Icon>
           <ChevronDown size={14} />

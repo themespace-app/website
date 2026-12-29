@@ -105,14 +105,16 @@ export default function PrivacyPage() {
               <li>
                 <strong>Guest use:</strong> You can design, preview, extract
                 palettes from images (processed locally on your device), and
-                export themes without an account. Guest drafts and site
-                preferences are stored locally in your browser.
+                export themes without an account. Guest drafts, favorites and
+                site preferences are stored locally in your browser. Favorites
+                move to your account when you sign in.
               </li>
               <li>
                 <strong>Optional accounts:</strong> If you create an account on{" "}
                 <code>themespace.app</code>, we store your display name, email
                 address, securely hashed password, session cookie, private saved
-                draft, and the themes and font packs you save, share or publish.
+                draft, your favorites, and the themes and font packs you save,
+                share or publish.
               </li>
               <li>
                 <strong>Sharing:</strong> A saved theme is private until you

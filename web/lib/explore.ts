@@ -1,5 +1,6 @@
 import {
   contrast,
+  presets,
   resolve,
   rgb,
   type Appearance,
@@ -59,19 +60,28 @@ export function colorName(hex: string, faint = 0.04): ColorId {
     .find((c) => h < c.to)!.id;
 }
 
+/**
+ * The tabs every list of themes has, in this order. A list leaves out the ones
+ * that can't work there: docs/guide.md, "Tabs".
+ */
 export const tabs = [
-  { id: "classics", label: "Classics" },
-  { id: "themespace", label: "ThemeSpace" },
-  { id: "vivid", label: "Vivid" },
-  { id: "muted", label: "Muted" },
-  { id: "high-contrast", label: "High contrast" },
-  { id: "low-contrast", label: "Low contrast" },
-  { id: "people", label: "People" },
   { id: "all", label: "All" },
+  { id: "favorites", label: "Favorites" },
   { id: "mine", label: "Mine" },
+  { id: "collections", label: "Collections" },
 ] as const;
 export type TabId = (typeof tabs)[number]["id"];
-/** Widely known themes, in the order their tab shows them. A list we keep, not a count. */
+
+/** How a theme's colors look, whichever they are. */
+export const styles = [
+  { value: "vivid", label: "Vivid" },
+  { value: "muted", label: "Muted" },
+  { value: "high-contrast", label: "High contrast" },
+  { value: "low-contrast", label: "Low contrast" },
+] as const;
+type StyleId = (typeof styles)[number]["value"];
+
+/** Widely known themes, in the order they're shown. A list we keep, not a count. */
 export const classics = [
   "Catppuccin",
   "Tokyo Night",
@@ -92,6 +102,7 @@ export const classics = [
 ];
 
 export const sorts = [
+  { value: "best", label: "Best known" },
   { value: "name", label: "A to Z" },
   { value: "color", label: "By color" },
   { value: "dark", label: "Darkest first" },
@@ -107,6 +118,8 @@ export type Item = {
 };
 export type Filters = {
   tab: TabId;
+  /** The open collection. Without one, that tab lists them all. */
+  collection: string;
   q: string;
   mode: "" | Appearance;
   /** Which color of a theme `color` and `near` look at. */
@@ -115,17 +128,20 @@ export type Filters = {
   /** A picked color: the closest themes come first. */
   near: string;
   family: string;
+  style: "" | StyleId;
   sort: SortId;
 };
 export const noFilters: Filters = {
-  tab: "classics",
+  tab: "all",
+  collection: "",
   q: "",
   mode: "",
   by: "background",
   color: "",
   near: "",
   family: "",
-  sort: "name",
+  style: "",
+  sort: "best",
 };
 
 const families: [name: string, match: RegExp][] = [
@@ -173,11 +189,54 @@ const families: [name: string, match: RegExp][] = [
     new RegExp(`^${name}(?![\\p{L}\\d])`, "iu"),
   ]),
 ];
+const familyNamed = (name: string) =>
+  families.find(([, match]) => match.test(name))?.[0];
 /** The family a built-in theme is a version of, or its own name. */
 export const familyOf = (item: Item) =>
-  families.find(
-    ([, match]) => item.preset && match.test(item.theme.name),
-  )?.[0] ?? item.theme.name;
+  (item.preset && familyNamed(item.theme.name)) || item.theme.name;
+
+/** Themes that belong together. The hub has the same ones, but Community. */
+export const collections = [
+  "Classics",
+  "ThemeSpace",
+  "Community",
+  "Atelier",
+  "Black Metal",
+  "Catppuccin",
+  "Da One",
+  "Everforest",
+  "GitHub",
+  "Gruvbox",
+  "Lumina",
+  "Material",
+  "Nightfox",
+  "Rosé Pine",
+  "Stranger Theme",
+  "Tokyo Night",
+  "Windows",
+  "Tinted Theming",
+];
+/** Whether a collection has a theme. Only Community has what people publish. */
+export function isIn(collection: string, { theme, preset }: Item) {
+  if (!preset) return collection === "Community";
+  switch (collection) {
+    case "Classics":
+      return classics.includes(theme.name);
+    case "ThemeSpace":
+      return theme.author === "ThemeSpace";
+    case "Tinted Theming":
+      return theme.description.endsWith("from the Tinted Theming collection.");
+    default:
+      return familyNamed(theme.name) === collection;
+  }
+}
+const starters = new Set(presets.map(({ id }) => id));
+/** Classics first, then the other starters, then the rest. */
+function fame({ theme, preset }: Item) {
+  const place = preset ? classics.indexOf(theme.name) : -1;
+  if (place >= 0) return place;
+  return classics.length + (preset && starters.has(theme.id) ? 0 : 1);
+}
 
 type Look = {
   mode: Appearance;
@@ -225,17 +284,10 @@ const nameOf = (look: Look, by: Filters["by"]) =>
     ? colorName(look.colors.background, 0.012)
     : colorName(look.colors.accent);
 
-function isOn(item: Item, look: Look, tab: TabId) {
-  switch (tab) {
-    case "all":
-    case "mine":
+function has(look: Look, style: Filters["style"]) {
+  switch (style) {
+    case "":
       return true;
-    case "classics":
-      return !!item.preset && classics.includes(item.theme.name);
-    case "themespace":
-      return !!item.preset && item.theme.author === "ThemeSpace";
-    case "people":
-      return !item.preset;
     case "vivid":
       return look.strength >= 0.17;
     case "muted":
@@ -256,7 +308,10 @@ export type Card<T extends Item> = {
   /** How many themes its family has, matching or not. */
   versions: number;
 };
-/** The themes that match, one card for each family, and how many matched. */
+/**
+ * The themes that match, and how many. Versions share a card in the long lists.
+ * Favorites and a person's own are passed in as they are.
+ */
 export function find<T extends Item>(
   items: T[],
   filters: Filters,
@@ -265,18 +320,20 @@ export function find<T extends Item>(
     near = isHex(text) ? text : filters.near,
     target = near ? oklab(near) : undefined,
     words = isHex(text) ? "" : text;
+  const inside = filters.tab === "collections" ? filters.collection : "";
   const sizes = new Map<string, number>();
   const matches = items.flatMap((item) => {
     const family = familyOf(item);
     if (item.preset) sizes.set(family, (sizes.get(family) ?? 0) + 1);
     if (filters.family && family !== filters.family) return [];
+    if (inside && !isIn(inside, item)) return [];
     const { name, author, description } = item.theme;
     const said = `${name} ${author} ${description}`.toLowerCase();
     const fits = looks(item.theme).filter(
       (look) =>
         (!filters.mode || look.mode === filters.mode) &&
         (!filters.color || nameOf(look, filters.by) === filters.color) &&
-        isOn(item, look, filters.tab) &&
+        has(look, filters.style) &&
         // Naming a color finds its themes as well as anything called that.
         (!words || said.includes(words) || nameOf(look, filters.by) === words),
     );
@@ -304,25 +361,32 @@ export function find<T extends Item>(
       return x.look.background[0] - y.look.background[0] || byName(x, y);
     if (filters.sort === "light")
       return y.look.background[0] - x.look.background[0] || byName(x, y);
-    if (filters.tab === "classics")
-      return (
-        classics.indexOf(x.item.theme.name) -
-        classics.indexOf(y.item.theme.name)
-      );
-    if (filters.tab === "people")
-      return (y.item.publishedAt ?? "").localeCompare(x.item.publishedAt ?? "");
+    if (filters.sort === "best") {
+      // The last ones starred come first already.
+      if (filters.tab === "favorites") return 0;
+      if (inside === "Community")
+        return (y.item.publishedAt ?? "").localeCompare(
+          x.item.publishedAt ?? "",
+        );
+      if (filters.tab !== "mine")
+        return fame(x.item) - fame(y.item) || byName(x, y);
+    }
     return byName(x, y);
   });
+  const isLong =
+    !words &&
+    !filters.family &&
+    (filters.tab === "all" || inside === "Tinted Theming");
   const cards = new Map<string, Card<T>>();
   for (const { item, look, family } of matches) {
-    const key = words || filters.family || !item.preset ? item.id : family;
+    const key = isLong && item.preset ? family : item.id;
     if (!cards.has(key))
       cards.set(key, {
         item,
         mode: look.mode,
         colors: look.colors,
         family,
-        versions: (item.preset && sizes.get(family)) || 1,
+        versions: (isLong && item.preset && sizes.get(family)) || 1,
       });
   }
   return { cards: [...cards.values()], count: matches.length };
@@ -338,16 +402,26 @@ export const colorCounts = (items: Item[], filters: Filters) =>
 
 const allowed: { [K in keyof Filters]?: readonly string[] } = {
   tab: tabs.map((t) => t.id),
+  collection: collections,
+  style: styles.map((s) => s.value),
   mode: ["light", "dark"],
   by: ["background", "accent"],
   color: colors.map((c) => c.id),
   sort: sorts.map((s) => s.value),
   family: families.map(([name]) => name),
 };
+/** Tabs there used to be. Addresses with them still open what they did. */
+const moved: Record<string, Partial<Filters> | undefined> = {
+  classics: { tab: "collections", collection: "Classics" },
+  themespace: { tab: "collections", collection: "ThemeSpace" },
+  people: { tab: "collections", collection: "Community" },
+  ...Object.fromEntries(styles.map(({ value }) => [value, { style: value }])),
+};
 /** The filters an address names. Anything it gets wrong is left out. */
 export function readFilters(search: string): Filters {
   const params = new URLSearchParams(search),
-    filters = { ...noFilters };
+    old = params.get("tab") ?? "",
+    filters = { ...noFilters, ...(Object.hasOwn(moved, old) && moved[old]) };
   for (const key of Object.keys(noFilters) as (keyof Filters)[]) {
     const value = params.get(key);
     if (!value) continue;

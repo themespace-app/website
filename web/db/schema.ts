@@ -157,6 +157,16 @@ export const libraryItems = sqliteTable(
     primaryKey({ columns: [table.ownerId, table.kind, table.itemId] }),
   ],
 );
+/** Starred themes, by what lib/favorites.ts remembers them by. */
+export const themeFavorites = sqliteTable(
+  "theme_favorites",
+  {
+    ownerId: text("owner_id").notNull(),
+    theme: text("theme").notNull(),
+    addedAt: text("added_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.ownerId, table.theme] })],
+);
 export const publishedFonts = sqliteTable(
   "published_fonts",
   {

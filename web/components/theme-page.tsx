@@ -65,6 +65,8 @@ type Props<T extends { id: string; theme: Theme }> = {
   onVersion: (item: T) => void;
   onBack: () => void;
   codeButton: ReactNode;
+  /** Makes it a favorite, where those can be kept. */
+  star: ReactNode;
   onCopy: (text: string) => void;
   onGet: () => void;
   onRemix: () => void;
@@ -123,6 +125,7 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
   onVersion,
   onBack,
   codeButton,
+  star,
   onCopy,
   onGet,
   onRemix,
@@ -169,6 +172,7 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
         </div>
         <div className="theme-actions">
           {codeButton}
+          {star}
           <button className="primary-button" onClick={onGet}>
             <Download size={14} />
             Get it for your apps

@@ -70,14 +70,37 @@ CSS copy, and JSON export so you can refine and publish them here.
 Apps can offer the same themes to their own users with a ready-made settings
 panel: [`core`](https://github.com/themespace-app/core) has them for React, egui and GPUI.
 
+### The tabs
+
+Wherever themes are listed, the tabs are the same and in the same order: **All**,
+**Favorites**, **Mine**, **In use** and **Collections**, with light or dark at the
+end. A tab is left out where it can't work, such as Mine and Favorites where
+nothing can be saved, and never only because it's empty. This holds for Explore,
+the hub and the panels in apps; the hub's
+[specification](https://github.com/themespace-app/hub/blob/main/specs/themespace-everywhere/slices/14-hub.md)
+says what each one shows.
+
+### Explore
+
 Explore holds the starter palettes, what people publish, and 425 built-in
 themes from the [Tinted Theming](https://github.com/tinted-theming/schemes)
-collection. A tab is one list you scroll, with no pages, and the tabs and
-filters stay on top. Its tabs are Classics, ThemeSpace, Vivid, Muted,
-High contrast, Low contrast, People, All and Mine. Mine has the themes you
-saved, in your account or in this browser. Classics is a list we keep of widely
-known themes. It isn't a count: nothing records which themes people open or
-download.
+collection: 447 built-in ones in all. A tab is one list you scroll, with no
+pages, and the tabs and filters stay on top.
+
+- **All** starts with the best known themes. That's a list we keep. It isn't a
+  count: nothing records which themes people open or download.
+- **Favorites** has the themes with a star, the last one first. **Mine** has the
+  themes you saved. Both are kept in your account, or in this browser when you
+  aren't signed in. Favorites made in the browser move to the account at sign-in.
+  Where the browser can't store anything and nobody is signed in, both tabs and
+  the stars are gone.
+- **Collections** has named sets: the best known ones (Classics), ThemeSpace's
+  own, what people published (Community), Tinted Theming, and one for each big
+  family of themes. Opening one lists its themes.
+- There's no In use, since the website doesn't know what your apps wear.
+- **Light or dark**, at the end of the tabs, leaves out what's only for the other
+  one, and decides which side a theme opens on. A card always shows both on a
+  small piece of an app, light on the left. A theme with one side fills the card.
 
 Under the tabs are the Filters button, the search and **Sort by**. Filters opens
 one row right under them, and works on every tab; its filters stay on when the
@@ -88,14 +111,14 @@ theme's own colors, never stored in it:
 - **Color** goes by the background, which is what people see first. The accent
   is the other choice; most of the collection's accents are blue. Any color
   can also be picked, or typed as `#7aa2f7`, to put the closest themes first.
-- **Light** and **Dark** also decide which side a theme opens on. Its card always
-  shows both on a small piece of an app, light on the left. A theme with one
-  side fills the card.
-- Typing in the search looks in All, unless Mine is open.
+- **Look** is vivid, muted, high contrast or low contrast.
+- Typing, or picking a color or a look, searches the tab that's open. In the list
+  of collections it goes to All.
 
 Versions of one theme, such as the Gruvbox ones, share a card until someone
 searches or opens the versions. The address keeps the tab and filters, so a
-filtered view can be shared.
+filtered view can be shared. Addresses from before these tabs still open the
+same themes.
 
 Under each card, one button copies the theme's code and one opens a copy in
 Studio. A theme's own page fits the window: light on the left, dark on the

@@ -1,28 +1,37 @@
 "use client";
 import { readCode, showCode } from "@core/codes";
 import {
+  ChevronLeft,
+  Contrast,
   Copy,
   GitFork,
   SlidersHorizontal,
   X,
   Pipette,
+  Moon,
   Search,
   Share2,
+  Star,
+  Sun,
   Trash2,
 } from "lucide-react";
 import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
   type RefObject,
 } from "react";
+import { favoriteOf } from "@/lib/favorites";
 import {
+  collections,
   colorCounts,
   colors,
   find,
   noFilters,
   sorts,
+  styles,
   tabs,
   type Filters,
   type Item,
@@ -32,7 +41,8 @@ import { ThemedSelect } from "./ui/select";
 import { ThemePreview } from "./theme-preview";
 
 type Own = Item & { note: string; code?: string };
-type Props<T extends Item, O extends Own> = {
+type Shown = Item & { code?: string };
+type Props<T extends Shown, O extends Own> = {
   items: T[];
   /** The built-in collection is still on its way. */
   loading: boolean;
@@ -46,6 +56,11 @@ type Props<T extends Item, O extends Own> = {
   onOpen: (item: T) => void;
   mine: O[];
   signedIn: boolean;
+  /** The starred ones, the last first. */
+  favorites: string[];
+  /** Whether a star or a theme of your own can be kept here. */
+  canKeep: boolean;
+  onStar: (favorite: string) => void;
   onEdit: (item: O) => void;
   onShare: (item: O) => void;
   onDelete: (item: O) => void;
@@ -55,7 +70,7 @@ type Props<T extends Item, O extends Own> = {
   children?: ReactNode;
 };
 
-export function Explore<T extends Item, O extends Own>({
+export function Explore<T extends Shown, O extends Own>({
   items,
   loading,
   filters,
@@ -66,6 +81,9 @@ export function Explore<T extends Item, O extends Own>({
   onOpen,
   mine,
   signedIn,
+  favorites,
+  canKeep,
+  onStar,
   onEdit,
   onShare,
   onDelete,
@@ -75,6 +93,14 @@ export function Explore<T extends Item, O extends Own>({
 }: Props<T, O>) {
   const set = (change: Partial<Filters>) =>
     onFilters({ ...filters, ...change });
+  const star = (item: Shown) =>
+    canKeep && (
+      <StarButton
+        name={item.theme.name}
+        on={favorites.includes(favoriteOf(item))}
+        onClick={() => onStar(favoriteOf(item))}
+      />
+    );
   const box = useRef<HTMLDivElement>(null);
   const shown = JSON.stringify(filters),
     last = useRef(shown);
@@ -84,21 +110,57 @@ export function Explore<T extends Item, O extends Own>({
     last.current = shown;
     box.current!.scrollTop = topRef.current;
   }, [shown, topRef]);
-  const { tab } = filters,
-    isMine = tab === "mine";
-  const theirs = useMemo(() => find(items, filters), [items, filters]);
-  const own = isMine ? find(mine, filters) : undefined;
-  const { cards, count } = own ?? theirs;
-  const counts = useMemo(
-    () => (open ? colorCounts(isMine ? mine : items, filters) : undefined),
-    [open, isMine, mine, items, filters],
+  // Where nothing can be kept, those two tabs aren't there.
+  const tab =
+      canKeep || (filters.tab !== "favorites" && filters.tab !== "mine")
+        ? filters.tab
+        : "all",
+    isMine = tab === "mine",
+    isStarred = tab === "favorites",
+    { collection } = filters,
+    listing = tab === "collections" && !collection;
+  // One that loses its star stays until the tab is opened again.
+  const [stay, setStay] = useState<string[]>([]);
+  const added = isStarred ? favorites.filter((one) => !stay.includes(one)) : [];
+  if (added.length) setStay([...added, ...stay]);
+  if (!isStarred && stay.length) setStay([]);
+  const pool = useMemo((): (T | O)[] => {
+    if (tab === "mine") return mine;
+    if (tab !== "favorites") return items;
+    const known = new Map(
+      [...mine, ...items].map((item) => [favoriteOf(item), item]),
+    );
+    return stay.flatMap((one) => known.get(one) ?? []);
+  }, [tab, items, mine, stay]);
+  const found = useMemo(
+    () => find(pool, { ...filters, tab }),
+    [pool, filters, tab],
   );
-  // Only the starters are here at first, and they fill these two tabs.
-  const waiting =
-    loading && !isMine && tab !== "classics" && tab !== "themespace";
+  const { cards, count } = found;
+  const own = new Set<T | O>(mine);
+  const sets = useMemo(
+    () =>
+      listing
+        ? collections
+            .map((name) => ({
+              name,
+              ...find(items, { ...filters, collection: name }),
+            }))
+            .filter((set) => set.count > 0)
+        : [],
+    [listing, items, filters],
+  );
+  const counts = useMemo(
+    () => (open ? colorCounts(pool, { ...filters, tab }) : undefined),
+    [open, pool, filters, tab],
+  );
   const typed = filters.q.trim(),
     near = /^#[0-9a-f]{6}$/i.test(typed) ? typed : filters.near;
-  const cleared = { ...noFilters, tab };
+  const cleared = { ...noFilters, tab, collection };
+  const filtered = shown !== JSON.stringify(cleared);
+  // The starters are here from the start, and first in All.
+  const waiting = loading && !isMine,
+    early = waiting && tab === "all" && !filtered;
   const picked = colors.find(({ id }) => id === filters.color);
   const on = [
     filters.family && {
@@ -115,15 +177,33 @@ export function Explore<T extends Item, O extends Own>({
       swatch: filters.near,
       off: { near: "" },
     },
-    filters.mode && {
-      label: filters.mode === "light" ? "Light" : "Dark",
-      off: { mode: "" as const },
+    filters.style && {
+      label: styles.find(({ value }) => value === filters.style)!.label,
+      off: { style: "" as const },
     },
   ].filter((chip) => !!chip);
   const said = waiting
     ? "Loading themes"
-    : `${count} ${count === 1 ? "theme" : "themes"}${isMine ? (signedIn ? ", saved in your account" : ", saved in this browser") : ""}`;
-  const filtered = shown !== JSON.stringify(cleared);
+    : listing
+      ? `${sets.length} ${sets.length === 1 ? "collection" : "collections"}`
+      : `${count} ${count === 1 ? "theme" : "themes"}${isMine ? (signedIn ? ", saved in your account" : ", saved in this browser") : ""}`;
+  const best =
+    tab === "favorites"
+      ? "Last starred"
+      : collection === "Community"
+        ? "Newest first"
+        : "Best known";
+  const modes = [
+    { value: "all", label: "All", Icon: Contrast },
+    { value: "light", label: "Light", Icon: Sun },
+    { value: "dark", label: "Dark", Icon: Moon },
+  ];
+  const { Icon: ModeIcon } = modes.find(
+    ({ value }) => value === (filters.mode || "all"),
+  )!;
+  // Colors, looks and words are for themes, not for the names of collections.
+  const narrow = (change: Partial<Filters>) =>
+    set(listing ? { ...change, tab: "all" } : change);
 
   return (
     <div
@@ -138,19 +218,39 @@ export function Explore<T extends Item, O extends Own>({
         {said}
       </p>
       <div className="explore-head">
-        <div className="explore-tabs" role="group" aria-label="Themes to show">
-          {tabs.map(({ id, label }) => (
-            <button
-              key={id}
-              aria-pressed={tab === id}
-              onClick={() => {
-                box.current!.scrollTop = 0;
-                set({ tab: id, family: "" });
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="explore-bar">
+          <div
+            className="explore-tabs"
+            role="group"
+            aria-label="Themes to show"
+          >
+            {tabs
+              .filter(
+                ({ id }) => canKeep || (id !== "favorites" && id !== "mine"),
+              )
+              .map(({ id, label }) => (
+                <button
+                  key={id}
+                  aria-pressed={tab === id}
+                  onClick={() => {
+                    box.current!.scrollTop = 0;
+                    set({ tab: id, family: "", collection: "" });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+          </div>
+          <ThemedSelect
+            label="Light or dark"
+            className="explore-mode"
+            icon={<ModeIcon size={14} aria-hidden="true" />}
+            value={filters.mode || "all"}
+            onValueChange={(mode) =>
+              set({ mode: mode === "all" ? "" : (mode as "light" | "dark") })
+            }
+            options={modes}
+          />
         </div>
         <div className="explore-find">
           <button
@@ -170,7 +270,7 @@ export function Explore<T extends Item, O extends Own>({
               placeholder={isMine ? "Search yours" : "Name, author or code"}
               value={filters.q}
               onChange={(e) =>
-                set({ q: e.target.value, tab: isMine ? "mine" : "all" })
+                (e.target.value.trim() ? narrow : set)({ q: e.target.value })
               }
             />
           </label>
@@ -178,22 +278,24 @@ export function Explore<T extends Item, O extends Own>({
             Sort by
             <ThemedSelect
               label="Sort by"
-              value={near ? "near" : filters.sort}
-              disabled={!!near}
+              value={
+                near
+                  ? "near"
+                  : isMine && filters.sort === "best"
+                    ? "name"
+                    : filters.sort
+              }
+              disabled={!!near || listing}
               onValueChange={(sort) => set({ sort: sort as Filters["sort"] })}
               options={
                 near
                   ? [{ value: "near", label: "Closest first" }]
-                  : sorts.map((sort) =>
-                      sort.value === "name" &&
-                      (tab === "classics" || tab === "people")
-                        ? {
-                            value: sort.value,
-                            label:
-                              tab === "people" ? "Newest first" : "Best known",
-                          }
-                        : { ...sort },
-                    )
+                  : sorts
+                      .filter(({ value }) => !isMine || value !== "best")
+                      .map(({ value, label }) => ({
+                        value,
+                        label: value === "best" ? best : label,
+                      }))
               }
             />
           </span>
@@ -223,7 +325,7 @@ export function Explore<T extends Item, O extends Own>({
                   aria-pressed={filters.color === id}
                   data-none={!counts?.get(id) || undefined}
                   onClick={() =>
-                    set({ color: filters.color === id ? "" : id, near: "" })
+                    narrow({ color: filters.color === id ? "" : id, near: "" })
                   }
                 >
                   <i style={{ background: swatch }} />
@@ -242,26 +344,41 @@ export function Explore<T extends Item, O extends Own>({
                   aria-label="Pick any color"
                   value={near || "#7c6cf0"}
                   onChange={(e) =>
-                    set({ near: e.target.value, color: "", q: "" })
+                    narrow({ near: e.target.value, color: "", q: "" })
                   }
                 />
               </label>
             </div>
-            <Choice
-              label="Light or dark"
-              value={filters.mode}
-              options={[
-                ["", "Both"],
-                ["light", "Light"],
-                ["dark", "Dark"],
-              ]}
-              onChange={(mode) => set({ mode })}
+            <ThemedSelect
+              label="Look"
+              className="explore-style"
+              value={filters.style || "any"}
+              onValueChange={(style) =>
+                narrow({
+                  style: (style === "any" ? "" : style) as Filters["style"],
+                })
+              }
+              options={[{ value: "any", label: "Any look" }, ...styles]}
             />
           </div>
         )}
       </div>
       <div className="explore-results">
         <div className="explore-said">
+          {tab === "collections" && collection && (
+            <button
+              className="explore-back"
+              aria-label={`All collections, from ${collection}`}
+              title="All collections"
+              onClick={() => {
+                box.current!.scrollTop = 0;
+                set({ collection: "" });
+              }}
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+              {collection}
+            </button>
+          )}
           <span className="explore-count" aria-hidden="true">
             {said}
           </span>
@@ -280,7 +397,12 @@ export function Explore<T extends Item, O extends Own>({
             <button
               className="explore-clear"
               onClick={() =>
-                onFilters({ ...cleared, q: filters.q, sort: filters.sort })
+                onFilters({
+                  ...cleared,
+                  q: filters.q,
+                  sort: filters.sort,
+                  mode: filters.mode,
+                })
               }
             >
               Clear all
@@ -288,68 +410,69 @@ export function Explore<T extends Item, O extends Own>({
           )}
         </div>
         {children}
-        {waiting || cards.length > 0 ? (
+        {listing && !waiting && sets.length > 0 ? (
+          <div className="explore-sets">
+            {sets.map(({ name, cards: some, count: many }) => (
+              <button
+                key={name}
+                onClick={() => {
+                  box.current!.scrollTop = 0;
+                  set({ collection: name });
+                }}
+              >
+                <span>
+                  {some.slice(0, 4).map(({ item }) => (
+                    <ThemePreview
+                      key={item.id}
+                      size="tile"
+                      theme={item.theme}
+                    />
+                  ))}
+                </span>
+                <strong>{name}</strong>
+                <small>
+                  {many} {many === 1 ? "theme" : "themes"}
+                </small>
+              </button>
+            ))}
+          </div>
+        ) : waiting || cards.length > 0 ? (
           <div className="explore-grid">
-            {waiting &&
-              Array.from({ length: 15 }, (_, i) => (
-                <div key={i} className="explore-card" aria-hidden="true">
-                  <span className="theme-card" />
-                </div>
-              ))}
-            {!waiting &&
-              !own &&
-              theirs.cards.map(({ item, family, versions }) => (
-                <article key={item.id} className="explore-card">
-                  <button
-                    title={`${item.theme.name}, by ${item.theme.author}`}
-                    onClick={() => onOpen(item)}
-                  >
-                    <ThemePreview size="card" theme={item.theme} />
-                    <strong>{item.theme.name}</strong>
-                  </button>
-                  <span className="explore-actions">
-                    {versions > 1 && !filters.family && (
-                      <button
-                        className="explore-versions"
-                        title={`Show all ${versions} versions of ${family}`}
-                        aria-label={`Show all ${versions} versions of ${family}`}
-                        onClick={() =>
-                          onFilters({ ...noFilters, tab: "all", family })
-                        }
-                      >
-                        +{versions - 1}
-                      </button>
-                    )}
+            {(!waiting || early) &&
+              cards.map(({ item, family, versions }) =>
+                own.has(item) ? (
+                  <OwnCard
+                    key={item.id}
+                    item={item as O}
+                    star={star(item)}
+                    onEdit={onEdit}
+                    onShare={onShare}
+                    onDelete={onDelete}
+                    onCopyCode={onCopyCode}
+                  />
+                ) : (
+                  <article key={item.id} className="explore-card">
                     <button
-                      title="Copy code"
-                      aria-label={`Copy the code of ${item.theme.name}`}
-                      onClick={() => onCopyCode(item)}
+                      title={`${item.theme.name}, by ${item.theme.author}`}
+                      onClick={() => onOpen(item as T)}
                     >
-                      <Copy size={14} />
+                      <ThemePreview size="card" theme={item.theme} />
+                      <strong>{item.theme.name}</strong>
                     </button>
-                    <button
-                      title="Edit a copy in Studio"
-                      aria-label={`Edit a copy of ${item.theme.name} in Studio`}
-                      onClick={() => onRemix(item)}
-                    >
-                      <GitFork size={14} />
-                    </button>
-                  </span>
-                </article>
-              ))}
-            {own &&
-              own.cards.map(({ item }) => (
-                <article key={item.id} className="explore-card">
-                  <button
-                    title={`${item.note}${item.code ? `, ${showCode(item.code)}` : ""}`}
-                    aria-label={`Open ${item.theme.name} in Studio. ${item.note}`}
-                    onClick={() => onEdit(item)}
-                  >
-                    <ThemePreview size="card" theme={item.theme} />
-                    <strong>{item.theme.name}</strong>
-                  </button>
-                  <span className="explore-actions">
-                    {item.code && (
+                    <span className="explore-actions">
+                      {versions > 1 && (
+                        <button
+                          className="explore-versions"
+                          title={`Show all ${versions} versions of ${family}`}
+                          aria-label={`Show all ${versions} versions of ${family}`}
+                          onClick={() =>
+                            onFilters({ ...noFilters, tab: "all", family })
+                          }
+                        >
+                          +{versions - 1}
+                        </button>
+                      )}
+                      {star(item)}
                       <button
                         title="Copy code"
                         aria-label={`Copy the code of ${item.theme.name}`}
@@ -357,23 +480,22 @@ export function Explore<T extends Item, O extends Own>({
                       >
                         <Copy size={14} />
                       </button>
-                    )}
-                    <button
-                      title="Share"
-                      aria-label={`Share ${item.theme.name}`}
-                      onClick={() => onShare(item)}
-                    >
-                      <Share2 size={14} />
-                    </button>
-                    <button
-                      title="Delete"
-                      aria-label={`Delete ${item.theme.name}`}
-                      onClick={() => onDelete(item)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </span>
-                </article>
+                      <button
+                        title="Edit a copy in Studio"
+                        aria-label={`Edit a copy of ${item.theme.name} in Studio`}
+                        onClick={() => onRemix(item as T)}
+                      >
+                        <GitFork size={14} />
+                      </button>
+                    </span>
+                  </article>
+                ),
+              )}
+            {waiting &&
+              Array.from({ length: 15 }, (_, i) => (
+                <div key={i} className="explore-card" aria-hidden="true">
+                  <span className="theme-card" />
+                </div>
               ))}
           </div>
         ) : (
@@ -381,16 +503,16 @@ export function Explore<T extends Item, O extends Own>({
             <p>
               {isMine && !mine.length
                 ? "Themes you save in the Studio show up here."
-                : tab === "people" && !filtered
-                  ? "Nobody has published a theme yet."
+                : isStarred && !favorites.length
+                  ? "Star a theme, and it's here next time."
                   : readCode(typed)
                     ? "No theme is called that, but it could be a code."
                     : "Nothing here fits that."}
             </p>
-            {!isMine && tab !== "all" && filtered && (
+            {tab !== "all" && (filtered || isStarred) && (
               <button
                 className="text-button"
-                onClick={() => set({ tab: "all" })}
+                onClick={() => set({ tab: "all", collection: "" })}
               >
                 Look in All
               </button>
@@ -399,5 +521,87 @@ export function Explore<T extends Item, O extends Own>({
         )}
       </div>
     </div>
+  );
+}
+
+/** Makes a theme a favorite, or no longer one. */
+export function StarButton({
+  name,
+  on,
+  onClick,
+  className,
+}: {
+  name: string;
+  on: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      className={className}
+      title={on ? "Take out of favorites" : "Add to favorites"}
+      aria-label={
+        on ? `Take ${name} out of favorites` : `Add ${name} to favorites`
+      }
+      data-starred={on || undefined}
+      onClick={onClick}
+    >
+      <Star size={14} fill={on ? "currentColor" : "none"} />
+    </button>
+  );
+}
+
+function OwnCard<O extends Own>({
+  item,
+  star,
+  onEdit,
+  onShare,
+  onDelete,
+  onCopyCode,
+}: {
+  item: O;
+  star: ReactNode;
+  onEdit: (item: O) => void;
+  onShare: (item: O) => void;
+  onDelete: (item: O) => void;
+  onCopyCode: (item: O) => void;
+}) {
+  return (
+    <article className="explore-card">
+      <button
+        title={`${item.note}${item.code ? `, ${showCode(item.code)}` : ""}`}
+        aria-label={`Open ${item.theme.name} in Studio. ${item.note}`}
+        onClick={() => onEdit(item)}
+      >
+        <ThemePreview size="card" theme={item.theme} />
+        <strong>{item.theme.name}</strong>
+      </button>
+      <span className="explore-actions">
+        {star}
+        {item.code && (
+          <button
+            title="Copy code"
+            aria-label={`Copy the code of ${item.theme.name}`}
+            onClick={() => onCopyCode(item)}
+          >
+            <Copy size={14} />
+          </button>
+        )}
+        <button
+          title="Share"
+          aria-label={`Share ${item.theme.name}`}
+          onClick={() => onShare(item)}
+        >
+          <Share2 size={14} />
+        </button>
+        <button
+          title="Delete"
+          aria-label={`Delete ${item.theme.name}`}
+          onClick={() => onDelete(item)}
+        >
+          <Trash2 size={14} />
+        </button>
+      </span>
+    </article>
   );
 }

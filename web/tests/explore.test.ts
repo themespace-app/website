@@ -4,6 +4,7 @@ import catalog from "../../core/data/catalog.json";
 import { presets, type Theme } from "../../core/lib/theme";
 import {
   classics,
+  collections,
   colorCounts,
   colorName,
   colors,
@@ -11,15 +12,21 @@ import {
   find,
   noFilters,
   readFilters,
-  tabs,
+  styles,
   writeFilters,
   type Item,
 } from "../lib/explore";
+import { favoriteOf, isKept } from "../lib/favorites";
 
 const items: Item[] = [...presets, ...(catalog as unknown as Theme[])].map(
   (theme) => ({ id: theme.id, theme, preset: true }),
 );
-const all = { ...noFilters, tab: "all" as const };
+const all = noFilters;
+const open = (collection: string) => ({
+  ...all,
+  tab: "collections" as const,
+  collection,
+});
 
 test("colors get the name a person would give them", () => {
   for (const { id, swatch } of colors) assert.equal(colorName(swatch), id);
@@ -47,7 +54,7 @@ test("every theme is found once, and has a color", () => {
   assert.ok(found.size > 300);
 });
 
-test("each color and tab finds the number of themes it says", () => {
+test("each color finds the number of themes it says, and nothing is empty", () => {
   for (const by of ["background", "accent"] as const) {
     const counts = colorCounts(items, { ...noFilters, tab: "all", by });
     for (const { id } of colors)
@@ -57,13 +64,15 @@ test("each color and tab finds the number of themes it says", () => {
         `${by} ${id}`,
       );
   }
-  for (const { id } of tabs)
-    if (id !== "people")
-      assert.ok(find(items, { ...all, tab: id }).cards.length >= 4, id);
+  for (const { value } of styles)
+    assert.ok(find(items, { ...all, style: value }).cards.length >= 4, value);
+  for (const name of collections)
+    if (name !== "Community")
+      assert.ok(find(items, open(name)).count >= 3, name);
 });
 
 test("a card counts its whole family, however little of it matches", () => {
-  const { cards } = find(items, { ...all, tab: "classics" });
+  const { cards } = find(items, all);
   const gruvbox = cards.find((card) => card.family === "Gruvbox")!;
   assert.equal(
     gruvbox.versions,
@@ -73,11 +82,49 @@ test("a card counts its whole family, however little of it matches", () => {
 
 test("every classic is a theme we ship", () => {
   assert.deepEqual(
-    find(items, { ...all, tab: "classics" }).cards.map(
-      ({ item }) => item.theme.name,
-    ),
+    find(items, open("Classics")).cards.map(({ item }) => item.theme.name),
     classics,
   );
+});
+
+test("All starts with what's known, and the starters stay where they are", () => {
+  const names = (list: Item[]) =>
+    find(list, all).cards.map(({ item }) => item.theme.name);
+  const early = names(items.slice(0, presets.length));
+  assert.deepEqual(names(items).slice(0, early.length), early);
+  assert.deepEqual(early.slice(0, classics.length), classics);
+});
+
+test("an open collection shows every version, and what people publish has its own", () => {
+  const gruvbox = find(items, open("Gruvbox"));
+  assert.equal(gruvbox.cards.length, gruvbox.count);
+  const theme = { ...presets[0], name: "Gruvbox mine", author: "ThemeSpace" };
+  const own = [{ id: "x", theme }];
+  for (const name of collections)
+    assert.equal(find(own, open(name)).count, +(name === "Community"), name);
+});
+
+test("favorites stay in the order they were starred", () => {
+  const some = [items[9], items[2], items[40]];
+  const { cards } = find(some, { ...all, tab: "favorites" });
+  assert.deepEqual(
+    cards.map(({ item }) => item),
+    some,
+  );
+});
+
+test("a favorite is remembered the same from every page it's on", () => {
+  const theme = presets[0];
+  const listed = favoriteOf({ id: `preset-${theme.id}`, theme, preset: true });
+  assert.equal(favoriteOf({ id: "KJQSM", theme, code: "KJQSM" }), listed);
+  assert.ok(isKept(listed));
+  // Each version someone publishes has another ID, and the same code.
+  const code = "KQMXHTZR";
+  assert.equal(favoriteOf({ id: "v1", theme, code }), code);
+  assert.ok(isKept(code));
+  assert.ok(!isKept(favoriteOf({ id: "mine", theme })));
+  for (const bad of ["", "preset-", "preset-../x", "kqmx-htzr", "<b>"])
+    assert.ok(!isKept(bad), bad);
 });
 
 test("a card shows the side that matched", () => {
@@ -125,6 +172,18 @@ test("an address keeps the filters, and ignores what it can't read", () => {
   };
   assert.deepEqual(readFilters(writeFilters(filters)), filters);
   assert.equal(writeFilters(noFilters), "");
+  assert.deepEqual(
+    readFilters(writeFilters(open("Tokyo Night"))),
+    open("Tokyo Night"),
+  );
+  // The tabs there used to be.
+  assert.deepEqual(readFilters("?tab=classics"), open("Classics"));
+  assert.deepEqual(readFilters("?tab=people"), open("Community"));
+  assert.deepEqual(readFilters("?tab=vivid&color=purple"), {
+    ...all,
+    style: "vivid",
+    color: "purple",
+  });
   assert.deepEqual(
     readFilters("?tab=nope&color=beige&near=red&family=__proto__&other=1"),
     noFilters,

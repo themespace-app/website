@@ -458,6 +458,32 @@ try {
     body: "{}",
   });
   assert.notEqual(response.status, 200);
+  // Favorites: the account's own, and only what every device could show.
+  const star = (id: string, method = "PUT", with_: HeadersInit = headers) =>
+    fetch(`${origin}/api/favorites/${id}`, { method, headers: with_ });
+  const starred = async (with_: HeadersInit = headers) =>
+    (await json(await fetch(origin + "/api/favorites", { headers: with_ })))
+      .favorites;
+  assert.equal((await fetch(origin + "/api/favorites")).status, 401);
+  assert.equal((await star("preset-nord", "PUT", {})).status, 401);
+  assert.equal(
+    (
+      await star("preset-nord", "PUT", {
+        ...headers,
+        Origin: "https://unrelated.example",
+      })
+    ).status,
+    403,
+  );
+  assert.equal((await star("own-mine")).status, 404);
+  for (const id of ["preset-nord", "KQMXHTZR", "preset-nord"]) {
+    assert.equal((await star(id)).status, 200);
+    // They're ordered by the clock.
+    await new Promise((done) => setTimeout(done, 5));
+  }
+  assert.deepEqual(await starred(), ["KQMXHTZR", "preset-nord"]);
+  assert.equal((await star("KQMXHTZR", "DELETE")).status, 200);
+  assert.deepEqual(await starred(), ["preset-nord"]);
   response = await fetch(origin + "/api/themes/absent-theme");
   assert.equal(response.status, 404);
   response = await authRequest(
@@ -479,6 +505,7 @@ try {
     headers: { Cookie: otherCookie },
   });
   assert.deepEqual((await json(response)).items, [], "Libraries are private");
+  assert.deepEqual(await starred({ Cookie: otherCookie }), []);
 
   // Signing a device in with a code: the CLI asks, a person approves here.
   type Code = { device_code: string; user_code: string };
