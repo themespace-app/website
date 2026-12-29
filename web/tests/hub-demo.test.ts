@@ -2,89 +2,201 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { presets } from "@core/theme";
 import {
-  accept,
-  board,
-  goTo,
-  groupOf,
+  act,
+  canFlip,
+  changing,
+  desktopApps,
+  differences,
+  foundApps,
+  inFiles,
+  later,
   lookIsOn,
-  looks,
-  move,
-  pick,
-  putOn,
-  reject,
+  nameOf,
+  outfit,
+  pieceOf,
   start,
-  wear,
-  worn,
+  title,
+  wornBy,
+  type Act,
+  type Hub,
 } from "../lib/hub-demo";
 import { findApp } from "../lib/apps";
+import { rows, settle } from "../lib/hub-places";
+import { fits, lookOf, ownLook, themeOf } from "../lib/hub-themes";
 
-const names = (apps: string[]) => apps.join(" and ");
-const all = ["neovim", "obsidian", "ghostty", "vesktop", "btop"];
+const all = (...acts: Act[]) =>
+  acts.reduce((hub, one) => act(hub, one, 5), start(0));
+const group = (hub: Hub) => pieceOf(hub.pieces, "neovim")!.id;
+const nord = { light: "nord", dark: "nord" };
 
-test("an app dropped on a group takes its theme, and one taken out keeps it", () => {
-  const joined = move(start, "ghostty", 1, names);
-  assert.equal(worn(joined, "ghostty"), worn(joined, "neovim"));
-  assert.equal(worn(start, "ghostty"), "nord", "what was there is untouched");
-  const theme = wear(joined, groupOf(joined, "neovim")!, "dracula");
-  assert.deepEqual(
-    ["neovim", "obsidian", "ghostty"].map((app) => worn(theme, app)),
-    ["dracula", "dracula", "dracula"],
-  );
-  const out = move(theme, "ghostty", undefined, names);
-  assert.equal(worn(out, "ghostty"), "dracula");
-  assert.notEqual(groupOf(out, "ghostty")!.id, groupOf(out, "neovim")!.id);
-  assert.equal(move(out, "ghostty", undefined, names), out);
-});
-
-test("a theme picked in the hub shows at once and is saved when accepted", () => {
-  const group = groupOf(start, "neovim")!;
-  const tried = pick(start, group, "catppuccin");
-  assert.equal(worn(tried, "obsidian"), "catppuccin");
-  assert.equal(tried.steps, start.steps, "nothing is saved yet");
-  assert.equal(worn(reject(tried), "obsidian"), "tokyo-night");
-  const kept = accept(tried);
-  assert.equal(worn(kept, "obsidian"), "catppuccin");
-  assert.equal(kept.steps.length, start.steps.length + 1);
-  assert.deepEqual(kept.waiting, {});
-  assert.deepEqual(pick(tried, group, "tokyo-night").waiting, {});
-});
-
-test("history goes to any step, and a new change replaces the undone ones", () => {
-  let demo = start;
-  for (const app of ["ghostty", "vesktop", "btop"])
-    demo = move(demo, app, 1, names);
-  const back = goTo(demo, start.at + 1);
-  assert.equal(worn(back, "ghostty"), "tokyo-night");
-  assert.equal(worn(back, "btop"), "rose-pine");
-  assert.equal(worn(goTo(back, start.at + 3), "btop"), "tokyo-night");
-  const next = wear(back, board(back).groups[0], "nord");
-  assert.equal(next.steps.length, start.steps.length + 2);
-});
-
-test("a look changes every group at once, and never adds an app", () => {
-  for (const look of looks) {
-    const on = putOn(start, look);
-    assert.ok(lookIsOn(on, look), look.name);
-    assert.equal(worn(on, "btop"), "rose-pine", "still not in the hub");
-    let full = start;
-    for (const app of ["ghostty", "vesktop", "btop"])
-      full = move(full, app, 1, names);
-    const wide = putOn(full, look);
-    for (const { apps, theme } of look.sets)
-      for (const app of apps) assert.equal(worn(wide, app), theme);
+test("everything on the desktop is on the Board from the start", () => {
+  const hub = start();
+  for (const app of [...desktopApps, "hub"])
+    assert.ok(pieceOf(hub.pieces, app), app);
+  for (const app of [...desktopApps, ...foundApps(hub)]) {
+    assert.ok(findApp(app), app);
+    assert.ok(inFiles[app], app);
   }
-});
-
-test("everything in it is real: the hub's apps and shipped themes", () => {
-  for (const app of all) assert.ok(findApp(app)?.hub, app);
-  const used = [
-    ...Object.values(board(start).away),
-    ...board(start).groups.map((group) => group.theme),
-    ...looks.flatMap((look) => look.sets.map((set) => set.theme)),
-  ];
-  for (const id of used)
+  const worn = [
+    ...hub.pieces,
+    ...hub.looks.flatMap((look) => look.pieces),
+  ].flatMap((piece) => [piece.wears!.light, piece.wears!.dark]);
+  for (const id of worn)
     assert.ok(
-      presets.some((t) => t.id === id),
+      id === ownLook.id || presets.some((theme) => theme.id === id),
       id,
     );
+});
+
+test("grouping gives an app the group's theme at once, and can be undone", () => {
+  let hub = all({ do: "group", app: "ghostty", with: "neovim" });
+  assert.deepEqual(wornBy(hub, "ghostty"), wornBy(start(), "neovim"));
+  assert.equal(
+    hub.toast?.text,
+    "Ghostty joined Neovim and Obsidian, and wears the same theme.",
+  );
+  hub = act(hub, { do: "undo" });
+  assert.deepEqual(wornBy(hub, "ghostty"), nord);
+  assert.equal(hub.past.undone, 1);
+  hub = act(hub, { do: "redo" });
+  assert.equal(
+    title(pieceOf(hub.pieces, "ghostty")!),
+    "Ghostty, Neovim and 1 more",
+  );
+});
+
+test("a theme waits: the apps only change once it's accepted", () => {
+  let hub = start();
+  const id = group(hub);
+  hub = act(hub, { do: "put on", id, theme: "dracula" });
+  assert.equal(wornBy(hub, "neovim")!.dark, "tokyo-night");
+  assert.deepEqual(changing(hub, pieceOf(hub.pieces, "neovim")!), [
+    "light",
+    "dark",
+  ]);
+  hub = act(hub, { do: "accept", ids: [id], mode: "dark" });
+  assert.deepEqual(wornBy(hub, "neovim"), {
+    light: "tokyo-night",
+    dark: "dracula",
+  });
+  assert.equal(
+    hub.toast?.text,
+    "Neovim and Obsidian now wear Dracula in dark mode.",
+  );
+  assert.deepEqual(changing(hub, pieceOf(hub.pieces, "neovim")!), ["light"]);
+  hub = act(hub, { do: "reject", ids: [id] });
+  assert.deepEqual(hub.waiting, {});
+  assert.deepEqual(later(pieceOf(hub.pieces, "neovim")!), [
+    "Neovim",
+    "Obsidian",
+  ]);
+});
+
+test("a theme picked inside an app is for its whole group, at once", () => {
+  const hub = all({ do: "inside", app: "neovim", theme: "nord" });
+  assert.deepEqual(wornBy(hub, "obsidian"), nord);
+  assert.equal(
+    hub.toast?.text,
+    "Neovim and Obsidian now wear Nord, picked in Neovim.",
+  );
+});
+
+test("an app that leaves keeps its theme, and one taken off has its own", () => {
+  const out = all({ do: "out", app: "obsidian" });
+  assert.equal(pieceOf(out.pieces, "neovim")!.apps.length, 1);
+  assert.equal(wornBy(out, "obsidian")!.dark, "tokyo-night");
+  const off = act(out, { do: "remove", app: "obsidian" });
+  assert.equal(wornBy(off, "obsidian"), undefined);
+  assert.ok(foundApps(off).includes("obsidian"));
+  assert.ok(pieceOf(act(off, { do: "undo" }).pieces, "obsidian"));
+});
+
+test("looks change the whole Board, and only say they're on when they are", () => {
+  const work = start().looks.findIndex((look) => look.name === "Work");
+  let hub = act(start(), { do: "put on look", i: work });
+  assert.ok(lookIsOn(hub, hub.looks[work]));
+  assert.equal(wornBy(hub, "ghostty")!.dark, "nord");
+  assert.equal(hub.past.entries[0].lead, "Put on Work");
+  hub = act(hub, { do: "own", app: "btop" });
+  assert.ok(!lookIsOn(hub, hub.looks[work]));
+  hub = act(act(hub, { do: "undo" }), { do: "undo" });
+  assert.deepEqual(
+    differences(hub.pieces, start().pieces).map((did) => did.text),
+    [],
+  );
+});
+
+test("history goes to any step, and one can be undone by itself", () => {
+  let hub = all(
+    { do: "inside", app: "ghostty", theme: "dracula" },
+    { do: "inside", app: "btop", theme: "nord" },
+  );
+  assert.equal(hub.past.entries.length, 3);
+  assert.ok(canFlip(hub, 1));
+  hub = act(hub, { do: "flip", i: 1 });
+  assert.equal(wornBy(hub, "ghostty")!.dark, "nord");
+  assert.equal(wornBy(hub, "btop")!.dark, "nord");
+  hub = act(hub, { do: "flip", i: 1 });
+  assert.equal(wornBy(hub, "ghostty")!.dark, "dracula");
+  hub = act(hub, { do: "undo to", i: 2 });
+  assert.equal(hub.past.undone, 3);
+  assert.equal(wornBy(hub, "obsidian")!.dark, "comfy");
+  assert.ok(!pieceOf(hub.pieces, "neovim")!.apps.includes("obsidian"));
+  hub = act(hub, { do: "redo to", i: 0 });
+  assert.equal(hub.past.undone, 0);
+  assert.equal(wornBy(hub, "btop")!.dark, "nord");
+});
+
+test("the hub wears what it previews, and nothing else does", () => {
+  const hub = all({ do: "preview", theme: "nord" });
+  assert.equal(outfit(hub).pair.dark, "nord");
+  assert.equal(pieceOf(hub.pieces, "hub")!.wears!.dark, ownLook.id);
+  const gone = act(hub, { do: "preview" });
+  assert.equal(outfit(gone).pair.dark, ownLook.id);
+});
+
+test("pieces land where the hub puts them, and never on each other", () => {
+  const items = [
+    { id: "a", apps: 1 },
+    { id: "b", apps: 14 },
+    { id: "c", apps: 4 },
+    { id: "d", apps: 2 },
+  ];
+  for (const columns of [6, 13, 20, 46, 90])
+    for (const areas of [
+      settle(items, { b: [40, 3], c: [-4, -2] }, undefined, columns),
+      rows(items, {}, columns),
+    ]) {
+      const list = Object.values(areas);
+      assert.equal(list.length, 4);
+      for (const a of list) {
+        assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= columns);
+        for (const b of list)
+          assert.ok(
+            a === b ||
+              a.x >= b.x + b.w + 1 ||
+              b.x >= a.x + a.w + 1 ||
+              a.y >= b.y + b.h + 1 ||
+              b.y >= a.y + a.h + 1,
+          );
+      }
+    }
+  const [a, b] = [
+    { id: "a", apps: 1 },
+    { id: "new", apps: 1 },
+  ];
+  const { new: free } = settle([a, b], { a: [0, 0] }, undefined, 46);
+  assert.deepEqual([free.x, free.y], [7, 0]);
+});
+
+test("its colors and its search are the hub's", () => {
+  // Read off a picture of the real one.
+  const look = lookOf(ownLook, "dark");
+  assert.equal(look.board, "#1d1d24");
+  assert.equal(look.plate, "#313138");
+  const words = ["nor", "purple", "orange", "dracula purple"].map((query) =>
+    fits(themeOf(query === "nor" ? "nord" : "dracula"), query),
+  );
+  assert.deepEqual(words, [0, 2, undefined, 2]);
+  assert.equal(nameOf("hub"), "Hub");
 });

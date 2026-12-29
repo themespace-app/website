@@ -8,14 +8,14 @@
   margin: 0 auto;
   padding: 0 0 48px;
 }
-.hub-page :is(h1, h2, h3, p, ul, ol) {
+:where(.hub-page) :is(h1, h2, h3, p, ul, ol) {
   margin: 0;
 }
-.hub-page :is(ul, ol) {
+:where(.hub-page) :is(ul, ol) {
   padding: 0;
   list-style: none;
 }
-.hub-page h2 {
+:is(.hub-reach, .hub-get) h2 {
   font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -82,7 +82,7 @@
   --line: color-mix(in srgb, #fff 14%, transparent);
   position: relative;
   overflow: hidden;
-  height: 640px;
+  height: 680px;
   border: 1px solid var(--app-border);
   border-radius: 16px;
   background: linear-gradient(#262138, #4a3c66);
@@ -224,15 +224,10 @@
   right: 2.5%;
   display: flex;
   flex-direction: column;
-  width: 46%;
-  height: 552px;
-  background: var(--app-bg);
-  color: var(--app-fg);
-}
-.hub-win-hub[data-over] {
-  box-shadow:
-    0 0 0 2px var(--app-primary),
-    0 16px 40px #0000004d;
+  width: 50%;
+  height: 580px;
+  background: #15121f;
+  color: #e9e5f3;
 }
 .hub-win > header {
   position: absolute;
@@ -249,7 +244,10 @@
 .hub-win-hub > header {
   position: static;
   flex: none;
-  border-bottom: 1px solid var(--app-border);
+}
+[data-mode="light"] .hub-win-hub {
+  background: #f7f5fb;
+  color: #2a2538;
 }
 .hub-win > header .app-logo,
 .hub-win > header .app-logo > * {
@@ -469,241 +467,6 @@
   background: var(--app-hover);
 }
 
-/* The hub's own window */
-.hub-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-.hub-body nav {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 2px;
-  width: 136px;
-  padding: 12px 8px;
-  border-right: 1px solid var(--app-border);
-  background: var(--app-soft);
-}
-.hub-body nav button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--app-muted);
-  font-size: 14px;
-  cursor: pointer;
-}
-.hub-body nav button:is(:hover, [aria-current]) {
-  background: var(--app-hover);
-  color: var(--app-fg);
-}
-.hub-tab {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  overflow-y: auto;
-  padding: 16px 20px;
-  scrollbar-width: thin;
-}
-.hub-page .hub-tab h2 {
-  font-size: 16px;
-  letter-spacing: -0.01em;
-}
-.hub-pieces {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.hub-piece-group {
-  display: grid;
-  align-content: end;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--app-border);
-  border-radius: 14px;
-  background: var(--app-soft);
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-.hub-piece-group[data-over] {
-  border-color: var(--app-primary);
-  background: var(--app-hover);
-}
-.hub-piece-group > span {
-  color: var(--app-muted);
-  font-size: 13px;
-}
-.hub-piece-group > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.hub-piece {
-  display: grid;
-  gap: 8px;
-  width: 120px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: inherit;
-  font-size: 13px;
-  cursor: grab;
-  touch-action: none;
-}
-.hub-piece > span:last-child {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.hub-piece .app-logo,
-.hub-piece .app-logo > *,
-.hub-list .app-logo,
-.hub-list .app-logo > *,
-.hub-for .app-logo,
-.hub-for .app-logo > *,
-.hub-steps .app-logo,
-.hub-steps .app-logo > *,
-.hub-waiting .app-logo,
-.hub-waiting .app-logo > * {
-  width: 18px;
-  height: 18px;
-}
-.hub-new {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  width: 120px;
-  min-height: 130px;
-  border: 1px dashed var(--app-border);
-  border-radius: 14px;
-  color: var(--app-muted);
-  font-size: 13px;
-}
-.hub-new[data-over] {
-  border-color: var(--app-primary);
-  background: var(--app-hover);
-}
-.hub-hint {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  color: var(--app-muted);
-  font-size: 13px;
-}
-.hub-new button {
-  display: none;
-}
-.hub-for {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.hub-for button {
-  display: flex;
-  gap: 6px;
-  padding: 7px 10px;
-  border: 1px solid var(--app-border);
-  border-radius: 9px;
-  background: none;
-  cursor: pointer;
-}
-.hub-for button[aria-pressed="true"] {
-  border-color: var(--app-primary);
-  background: var(--app-hover);
-}
-.hub-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
-}
-.hub-list {
-  display: grid;
-  max-width: 460px;
-}
-.hub-list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  border-bottom: 1px solid var(--app-border);
-  font-size: 14px;
-}
-.hub-list li:last-child {
-  border: 0;
-}
-.hub-list li > span:not(.app-logo, .theme-chip) {
-  flex: 1;
-}
-.hub-list small,
-.hub-steps small {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--app-muted);
-  font-size: 13px;
-}
-.hub-list :is(.primary-button, .secondary-button) {
-  min-width: 72px;
-}
-.hub-steps {
-  display: grid;
-  gap: 2px;
-}
-.hub-steps li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 6px 0 12px;
-  border-radius: 9px;
-  font-size: 13px;
-}
-.hub-steps li[data-now] {
-  background: var(--app-hover);
-}
-.hub-steps li[data-undone] > :not(button) {
-  opacity: 0.45;
-}
-.hub-steps li > svg {
-  color: var(--app-muted);
-}
-.hub-steps li > :is(small, button) {
-  margin-left: auto;
-}
-.hub-steps small {
-  padding-right: 8px;
-}
-.hub-steps .icon-button {
-  width: 32px;
-  height: 32px;
-}
-.hub-waiting {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--app-border);
-  background: var(--app-soft);
-}
-.hub-waiting > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.hub-waiting > .secondary-button {
-  margin-left: auto;
-}
-
 /* What it does, each a way into the desktop above */
 .hub-tour {
   display: grid;
@@ -909,13 +672,8 @@
     margin-bottom: -36px;
   }
   /* Windows stay put here, so nothing says to drag one */
-  .hub-top p span,
-  .hub-hint,
-  .hub-new span {
+  .hub-top p span {
     display: none;
-  }
-  .hub-new button {
-    display: block;
   }
   .hub-desk {
     display: grid;
@@ -940,7 +698,7 @@
   }
   .hub-win.hub-win-hub {
     grid-column: 1 / -1;
-    height: 480px;
+    height: 580px;
   }
   .hub-get > ol {
     grid-template-columns: 1fr;
@@ -953,7 +711,7 @@
     height: 116px;
   }
   .hub-win.hub-win-hub {
-    height: 420px;
+    height: 560px;
   }
   .hub-inside {
     left: 0;
@@ -969,28 +727,6 @@
   }
   .hub-app pre {
     padding: 4px 12px;
-  }
-  .hub-body {
-    flex-direction: column;
-  }
-  .hub-body nav {
-    flex-direction: row;
-    width: auto;
-    padding: 6px;
-    border-right: 0;
-    border-bottom: 1px solid var(--app-border);
-  }
-  .hub-body nav button {
-    flex: 1;
-    flex-direction: column;
-    gap: 3px;
-    height: 48px;
-    justify-content: center;
-    padding: 0;
-    font-size: 12px;
-  }
-  .hub-tab {
-    padding: 14px;
   }
   .hub-tour {
     grid-template-columns: 1fr;

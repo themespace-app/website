@@ -4,6 +4,7 @@ import "../../core/typefaces.css";
 import "./globals.css";
 import "../components/pages.css";
 import "../components/hub.css";
+import "../components/hub-window/hub-window.css";
 import { SitePreferences } from "@/components/site-preferences";
 import { appearanceBootstrap } from "@/lib/preferences";
 
