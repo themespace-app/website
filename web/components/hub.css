@@ -197,7 +197,7 @@
 }
 .hub-win[data-app="btop"] {
   top: 52px;
-  left: 28%;
+  left: 31%;
   width: 350px;
   height: 240px;
 }
@@ -209,7 +209,7 @@
 }
 .hub-win[data-app="obsidian"] {
   top: 404px;
-  left: 33%;
+  left: 36%;
   width: 280px;
   height: 220px;
 }
@@ -221,10 +221,10 @@
 }
 .hub-win-hub {
   top: 60px;
-  right: 2.5%;
+  right: 2%;
   display: flex;
   flex-direction: column;
-  width: 50%;
+  width: 51.5%;
   height: 580px;
   background: #15121f;
   color: #e9e5f3;
@@ -661,6 +661,28 @@
   }
 }
 /* No room to lay windows over each other: they sit in rows, the hub under them */
+/* Less room: narrower windows, so a part of each stays in sight. */
+@media (max-width: 1280px) {
+  .hub-win[data-app="vesktop"] {
+    width: 27%;
+  }
+  .hub-win[data-app="btop"] {
+    left: 28%;
+    width: 26%;
+  }
+  .hub-win[data-app="neovim"] {
+    left: 3%;
+    width: 29%;
+  }
+  .hub-win[data-app="obsidian"] {
+    left: 31.5%;
+    width: 24%;
+  }
+  .hub-win[data-app="ghostty"] {
+    left: 21%;
+    width: 29%;
+  }
+}
 @media (max-width: 1000px) {
   .hub-page {
     gap: 56px;
