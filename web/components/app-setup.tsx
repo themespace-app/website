@@ -6,10 +6,11 @@ import { Check, ChevronDown, Download, ExternalLink, File } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { github, hubReleased, stores, type App, type Plugin } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
+import { useSystem } from "@/lib/system";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { CopyCode } from "./copy-code";
-import { HubDownload, useSystem } from "./hub-download";
+import { HubDownload } from "./hub-download";
 import { ThemePreview } from "./theme-preview";
 
 /** Draws `code` and [Key] as those. */

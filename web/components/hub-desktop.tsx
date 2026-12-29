@@ -1,6 +1,6 @@
 "use client";
 import { presets, type Appearance } from "@core/theme";
-import { Moon, Palette, Sun } from "lucide-react";
+import { Palette } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -25,6 +25,7 @@ import {
 import { nearest, themeOf } from "@/lib/hub-themes";
 import { AppLogo } from "./app-logo";
 import { HubScene } from "./hub-scenes";
+import { SystemBar, Wallpaper, WindowKeys } from "./hub-system";
 import { aim, HubWindow, type Drag, type Handles } from "./hub-window";
 import { ThemePreview } from "./theme-preview";
 import { sceneStyle } from "./theme-scenes";
@@ -206,6 +207,10 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
       const room = desk.current!.getBoundingClientRect(),
         win = e.currentTarget.closest(".hub-win")!.getBoundingClientRect(),
         spot = spots[app] ?? { x: 0, y: 0 };
+      // What the system's bars take.
+      const css = getComputedStyle(desk.current!),
+        top = parseInt(css.getPropertyValue("--top")),
+        bottom = parseInt(css.getPropertyValue("--bottom"));
       setSpots({
         ...spots,
         [app]: {
@@ -217,8 +222,8 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
           y:
             spot.y +
             was.y +
-            Math.min(0, room.bottom - win.bottom) +
-            Math.max(0, room.top + 33 - win.top),
+            Math.min(0, room.bottom - bottom - win.bottom) +
+            Math.max(0, room.top + top + 1 - win.top),
         },
       });
     },
@@ -278,18 +283,14 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
   return (
     <div className="hub-demo">
       <div className="hub-desk" ref={desk} data-mode={mode}>
-        <Hills />
-        <div className="hub-desk-bar">
-          <span>Saturday 20:14</span>
-          <button
-            className="icon-button"
-            aria-label={`Switch the desktop to ${mode === "dark" ? "light" : "dark"}`}
-            title={`Switch the desktop to ${mode === "dark" ? "light" : "dark"}`}
-            onClick={() => setMode(mode === "dark" ? "light" : "dark")}
-          >
-            {mode === "dark" ? <Moon size={15} /> : <Sun size={15} />}
-          </button>
-        </div>
+        <Wallpaper />
+        <SystemBar
+          open={["hub", ...desktopApps]}
+          front={front.at(-1)!}
+          raise={raise}
+          mode={mode}
+          flip={() => setMode(mode === "dark" ? "light" : "dark")}
+        />
         {desktopApps.map((app) => {
           const theme = themeOf(wornBy(hub, app)?.[mode] ?? own[app]),
             move = moving?.app === app ? moving : undefined,
@@ -299,6 +300,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
               key={app}
               className="hub-win"
               data-app={app}
+              data-front={front.at(-1) === app || undefined}
               data-theme-id={theme.id}
               data-moving={!!move || undefined}
               data-aiming={move?.over || undefined}
@@ -331,6 +333,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
                     <Palette size={14} />
                   </button>
                 )}
+                <WindowKeys />
               </header>
               {picker === app && (
                 <div
@@ -360,6 +363,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
           ref={itself}
           className="hub-win hub-win-hub"
           aria-label="The hub"
+          data-front={front.at(-1) === "hub" || undefined}
           data-moving={moving?.app === "hub" || undefined}
           style={
             {
@@ -373,6 +377,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
           <header {...windowHandles("hub")}>
             <AppLogo id="websites" />
             <span>ThemeSpace hub</span>
+            <WindowKeys />
           </header>
           <HubWindow
             hub={hub}
@@ -411,22 +416,5 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
         ))}
       </div>
     </div>
-  );
-}
-
-/** The desktop's own picture: hills at dusk, or in the morning. */
-function Hills() {
-  return (
-    <svg
-      className="hub-hills"
-      viewBox="0 0 1200 660"
-      preserveAspectRatio="xMidYMax slice"
-      aria-hidden="true"
-    >
-      <circle cx="250" cy="250" r="62" />
-      <path d="M0 400C160 330 300 350 460 400S800 330 960 360s180 50 240 30v270H0Z" />
-      <path d="M0 480c140-50 260-20 400 10s300-70 460-50 240 60 340 30v190H0Z" />
-      <path d="M0 570c200-60 340-20 520 0s360-60 680-20v110H0Z" />
-    </svg>
   );
 }

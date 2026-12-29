@@ -7,6 +7,7 @@ import "../components/hub.css";
 import "../components/hub-window/hub-window.css";
 import { SitePreferences } from "@/components/site-preferences";
 import { appearanceBootstrap } from "@/lib/preferences";
+import { systemBootstrap } from "@/lib/system";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -60,6 +61,7 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
+        <script dangerouslySetInnerHTML={{ __html: systemBootstrap }} />
       </head>
       <body className="antialiased">
         <SitePreferences>{children}</SitePreferences>

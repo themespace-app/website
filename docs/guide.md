@@ -4,15 +4,15 @@ What the studio, settings, gallery and exports do, how to run and check them, an
 
 ## The pages
 
-| Page | What it's for |
-| --- | --- |
-| `/` | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme this site** in Settings does |
-| `/explore`, `/themes/<id>` | Finding a theme, and one theme up close |
-| `/studio`, `/fonts` | Making a theme: its colors and style, and its fonts |
-| `/apps`, `/apps/<app>` | Every app by kind, and one app up close: how to theme it (a plugin, the hub or a theme file) beside what it looks like in a theme |
-| `/hub` | The hub on a small desktop to try. The window in it is a copy of the real hub's, view by view (`web/components/hub-window/`), taken from hub commit `b590255`: when the hub's look changes, change this one too. `web/lib/hub-demo.ts` has its rules, which are the real hub's |
-| `/developers` | The panels for React, egui and GPUI, the web exports and the component gallery |
-| `/settings`, `/account` | In the account menu |
+| Page                       | What it's for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                        | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme this site** in Settings does                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/explore`, `/themes/<id>` | Finding a theme, and one theme up close                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `/studio`, `/fonts`        | Making a theme: its colors and style, and its fonts                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/apps`, `/apps/<app>`     | Every app by kind, and one app up close: how to theme it (a plugin, the hub or a theme file) beside what it looks like in a theme                                                                                                                                                                                                                                                                                                                                                                                      |
+| `/hub`                     | The hub on a small desktop to try, which looks like the visitor's own system: Linux, Windows or macOS, each with its bar, window buttons and a drawing of its classic wallpaper. `web/lib/system.ts` finds the system before the first paint, and an unknown one is Linux. The window in it is a copy of the real hub's, view by view (`web/components/hub-window/`), taken from hub commit `b590255`: when the hub's look changes, change this one too. `web/lib/hub-demo.ts` has its rules, which are the real hub's |
+| `/developers`              | The panels for React, egui and GPUI, the web exports and the component gallery                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/settings`, `/account`    | In the account menu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 `web/lib/apps.ts` owns the list of apps. An app's theme file comes from `core/lib/targets.ts`; its plugin and
 hub support are written there, and must match the plugin's own README and the hub's `src/apps.rs`.
@@ -24,12 +24,12 @@ small likeness of its own in `web/components/app-scenes.tsx`.
 A theme has four sizes, the same on every page. Each shows what the one before it does, and more. Light is
 always on the left, and a theme with one side fills all of it.
 
-| Size | Space | Shows | Used for |
-| --- | --- | --- | --- |
-| Chip | 32 × 22, beside text | Background, text, accent | Naming a theme in a line: a step, a list, Settings |
-| Tile | 56 high, name under it | Muted text too, and the accent as a button | Picking from a row: home, the hub's board, under an app |
-| Card | About 330 × 214, name under it | A piece of an app, and code | Browsing: Explore, versions, a theme just made |
-| App | A whole window a side | The app itself | One theme or one app up close |
+| Size | Space                          | Shows                                      | Used for                                                |
+| ---- | ------------------------------ | ------------------------------------------ | ------------------------------------------------------- |
+| Chip | 32 × 22, beside text           | Background, text, accent                   | Naming a theme in a line: a step, a list, Settings      |
+| Tile | 56 high, name under it         | Muted text too, and the accent as a button | Picking from a row: home, the hub's board, under an app |
+| Card | About 330 × 214, name under it | A piece of an app, and code                | Browsing: Explore, versions, a theme just made          |
+| App  | A whole window a side          | The app itself                             | One theme or one app up close                           |
 
 `web/components/theme-preview.tsx` draws the first three; nothing else should draw its own.
 
@@ -166,16 +166,16 @@ reconstructed application shells; they do not run complete desktop applications.
 
 ## Exports
 
-| Category       | Working exporters (47 total)                                                                                                                       |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web            | CSS custom properties, Sass/SCSS module, Tailwind CSS v4, shadcn/ui with Tailwind v4, DTCG 2025.10 tokens                                          |
-| Terminals      | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop |
-| Editors        | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat / TextMate                                                                          |
-| Workspace & Git| T3 Code, GitComet, SmartGit, Lazygit                                                                                                               |
-| Chat and music | Spicetify, BetterDiscord, Vencord, Slack                                                                                                           |
-| Browsers       | Firefox, Chrome/Chromium, Vivaldi, Zen Browser, Stylus                                                                                             |
-| Notes          | Obsidian                                                                                                                                           |
-| Desktop        | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi                                                                                                  |
+| Category        | Working exporters (47 total)                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web             | CSS custom properties, Sass/SCSS module, Tailwind CSS v4, shadcn/ui with Tailwind v4, DTCG 2025.10 tokens                                           |
+| Terminals       | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop |
+| Editors         | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat / TextMate                                                                           |
+| Workspace & Git | T3 Code, GitComet, SmartGit, Lazygit                                                                                                                |
+| Chat and music  | Spicetify, BetterDiscord, Vencord, Slack                                                                                                            |
+| Browsers        | Firefox, Chrome/Chromium, Vivaldi, Zen Browser, Stylus                                                                                              |
+| Notes           | Obsidian                                                                                                                                            |
+| Desktop         | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi                                                                                                   |
 
 The large export dialog combines integration selection with Preview, Files,
 and Install tabs. Inspect a target or the full package, then download one file,
