@@ -1,12 +1,14 @@
 import { exportTargets } from "@core/targets";
 
-/** One thing to paste, and where it goes when that isn't a terminal. */
+/** One thing to paste, and where it goes when that isn't just a terminal. */
 export type Step = { text?: string; code: string };
 export type Plugin = {
   repo: string;
-  /** How someone opens it once it's installed. */
+  /** How someone opens it once it's installed: `code` and [Key] are drawn as those. */
   open: string;
   steps: Step[];
+  /** The app's version or system it works with. */
+  needs?: string;
   note?: string;
 };
 export type App = {
@@ -46,18 +48,18 @@ const plugins: Record<string, Plugin> = {
   },
   neovim: {
     repo: "themespace.nvim",
-    open: "Run :ThemeSpace.",
+    open: "Run `:ThemeSpace`.",
     steps: [
       {
-        text: "With lazy.nvim",
+        text: "lazy.nvim",
         code: '{ "themespace-app/themespace.nvim", lazy = false }',
       },
     ],
-    note: "For Neovim 0.10 or newer.",
+    needs: "Neovim 0.10 or newer",
   },
   vim: {
     repo: "vim-themespace",
-    open: "Run :ThemeSpace.",
+    open: "Run `:ThemeSpace`.",
     steps: [
       {
         code: clone(
@@ -66,50 +68,50 @@ const plugins: Record<string, Plugin> = {
         ),
       },
     ],
-    note: "For Vim 9 or newer.",
+    needs: "Vim 9 or newer",
   },
   tmux: {
     repo: "tmux-themespace",
-    open: "Run :themespace in tmux.",
+    open: "Run `:themespace` in tmux.",
     steps: [
       {
-        text: "With TPM, in tmux.conf",
+        text: "tmux.conf, with TPM",
         code: "set -g @plugin 'themespace-app/tmux-themespace'",
       },
     ],
   },
   kitty: {
     repo: "kitty-themespace",
-    open: "Press Ctrl Shift P, then T.",
+    open: "Press [Ctrl] [Shift] [P], then [T].",
     steps: [
       { code: clone("kitty-themespace", "~/.config/kitty/kitty-themespace") },
       {
-        text: "In kitty.conf",
+        text: "kitty.conf",
         code: "map ctrl+shift+p>t kitten kitty-themespace/themespace.py",
       },
     ],
-    note: "For kitty 0.38 or newer.",
+    needs: "kitty 0.38 or newer",
   },
   wezterm: {
     repo: "themespace.wezterm",
-    open: "Press Ctrl Shift P, then choose ThemeSpace: Themes.",
+    open: "Press [Ctrl] [Shift] [P] and choose ThemeSpace: Themes.",
     steps: [
       {
-        text: "In wezterm.lua, just before return config",
+        text: "wezterm.lua, just before return config",
         code: `wezterm.plugin.require("${github}themespace.wezterm").apply_to_config(config)`,
       },
     ],
-    note: "For Linux and macOS.",
+    needs: "Linux and macOS",
   },
   zellij: {
     repo: "zellij-themespace",
-    open: "Press Alt T.",
+    open: "Press [Alt] [T].",
     steps: [
       {
         code: `curl -fsSLo ~/.config/zellij/themespace.wasm ${github}zellij-themespace/raw/main/themespace.wasm`,
       },
       {
-        text: "In config.kdl, inside keybinds",
+        text: "config.kdl, inside keybinds",
         code: `shared_except "locked" {
     bind "Alt t" {
         LaunchOrFocusPlugin "file:~/.config/zellij/themespace.wasm" {
@@ -120,88 +122,87 @@ const plugins: Record<string, Plugin> = {
 }`,
       },
     ],
-    note: "For Zellij 0.46.",
+    needs: "Zellij 0.46",
   },
   sublime: {
     repo: "sublime-themespace",
-    open: "Press Ctrl Shift P, then choose ThemeSpace: Themes.",
+    open: "Press [Ctrl] [Shift] [P] and choose ThemeSpace: Themes.",
     steps: [
       {
-        text: "On Linux",
+        text: "Terminal, on Linux",
         code: clone(
           "sublime-themespace",
           "~/.config/sublime-text/Packages/sublime-themespace",
         ),
       },
     ],
-    note: "For Sublime Text 4.",
+    needs: "Sublime Text 4",
   },
   obsidian: {
     repo: "obsidian-themespace",
-    open: "Click the palette in the left ribbon.",
+    open: "Turn on ThemeSpace in Settings, under Community plugins. Then click the palette in the left ribbon.",
     steps: [
       {
-        text: "In your vault's folder",
+        text: "Terminal, in your vault's folder",
         code: clone("obsidian-themespace", ".obsidian/plugins/themespace"),
       },
     ],
-    note: "Then turn on ThemeSpace in Obsidian's settings, under Community plugins.",
   },
   yazi: {
     repo: "themespace.yazi",
-    open: "Press T.",
+    open: "Press [T].",
     steps: [
       { code: "ya pkg add themespace-app/themespace" },
       {
-        text: "In keymap.toml",
+        text: "keymap.toml",
         code: '[[mgr.prepend_keymap]]\non = "T"\nrun = "plugin themespace"\ndesc = "ThemeSpace"',
       },
     ],
   },
   rofi: {
     repo: "rofi-themespace",
-    open: "Run rofi -show themespace.",
+    open: "Run `rofi -show themespace`.",
     steps: [
       {
         code: `${clone("rofi-themespace", "~/.local/share/rofi-themespace")}\nmkdir -p ~/.config/rofi/scripts\nln -s ~/.local/share/rofi-themespace/themespace ~/.config/rofi/scripts/themespace`,
       },
     ],
-    note: "For Rofi 1.7 or newer.",
+    needs: "Rofi 1.7 or newer",
   },
   lazygit: {
     repo: "lazygit-themespace",
-    open: "Press Alt T.",
+    open: "Press [Alt] [T].",
     steps: [
       {
         code: clone("lazygit-themespace", "~/.local/share/lazygit-themespace"),
       },
       {
-        text: "In ~/.bashrc or ~/.zshrc",
+        text: "~/.bashrc or ~/.zshrc",
         code: 'eval "$(~/.local/share/lazygit-themespace/themespace.sh init)"',
       },
     ],
   },
   micro: {
     repo: "micro-themespace",
-    open: "Press Ctrl E, then type themespace.",
+    open: "Press [Ctrl] [E] and type `themespace`.",
     steps: [
       { code: clone("micro-themespace", "~/.config/micro/plug/themespace") },
     ],
   },
   opencode: {
     repo: "opencode-themespace",
-    open: "Type /themespace.",
+    open: "Type `/themespace`.",
     steps: [
       { code: "opencode plugin add github:themespace-app/opencode-themespace" },
     ],
-    note: "For OpenCode 2.",
+    needs: "OpenCode 2",
   },
   claude: {
     repo: "claude-code-themespace",
-    open: "Type /themespace.",
+    open: "Type `/themespace`.",
     steps: [
       {
-        text: "In Claude Code",
+        text: "Claude Code",
         code: "/plugin install themespace --marketplace themespace-app/claude-code-themespace",
       },
     ],
@@ -250,7 +251,6 @@ const groups: [name: string, ids: string][] = [
     "vesktop vencord betterdiscord spicetify slack obsidian",
   ],
   ["Desktop", "rofi gtk kde waybar hyprland"],
-  ["Web projects", "css scss tailwind shadcn tokens"],
 ];
 
 export const apps: App[] = groups.flatMap(([group, ids]) =>
@@ -265,6 +265,10 @@ export const apps: App[] = groups.flatMap(([group, ids]) =>
       file: target?.id,
     };
   }),
+);
+/** Theme files for someone's own project. They're on the Developers page. */
+export const projects = exportTargets.filter(
+  (target) => target.category === "Web frameworks",
 );
 export const findApp = (id?: string) => apps.find((app) => app.id === id);
 export const pluginApps = apps.filter((app) => app.plugin);

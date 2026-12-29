@@ -9,7 +9,7 @@ What the studio, settings, gallery and exports do, how to run and check them, an
 | `/` | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme this site** in Settings does |
 | `/explore`, `/themes/<id>` | Finding a theme, and one theme up close |
 | `/studio`, `/fonts` | Making a theme: its colors and style, and its fonts |
-| `/apps`, `/apps/<app>` | Every app by kind, and one app up close: how to theme it (a plugin, the hub or a theme file) beside what it looks like |
+| `/apps`, `/apps/<app>` | Every app by kind, and one app up close: how to theme it (a plugin, the hub or a theme file) beside what it looks like in a theme |
 | `/hub` | The hub, with a board to try |
 | `/developers` | The panels for React, egui and GPUI, the web exports and the component gallery |
 | `/settings`, `/account` | In the account menu |

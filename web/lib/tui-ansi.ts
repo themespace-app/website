@@ -101,7 +101,7 @@ export function tuiAnsi(
   rows = 20,
 ): string {
   const W = Math.max(50, Math.min(110, cols - 1));
-  const H = Math.max(10, Math.min(30, rows));
+  const H = Math.max(10, Math.min(60, rows));
   const r = integrationTheme(theme, mode, target).roles;
   const S = r.surface;
   const F = r.foreground;
@@ -326,7 +326,7 @@ export function tuiAnsi(
     ];
     const botRightBody = [
       ` ${fg(A)}❯${fg(F)} npm test -- --grep zellij`,
-      ` ${fg(OK)}✔${fg(F)} zellij 0.40+ RGB KDL`,
+      ` ${fg(OK)}✔${fg(F)} frame matches the theme`,
       ` ${fg(OK)}✔${fg(F)} ribbon & frame colors`,
       ` ${fg(OK)}✔${fg(F)} dark + light modes`,
       ` ${fg(M)}pass 50 · fail 0 · 84ms`,

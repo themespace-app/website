@@ -45,6 +45,7 @@ export function TerminalSurface({
   const transcript = useRef(createTerminalTranscript());
   const context = useRef({ name: theme.name, windows });
   const restoreTerminalFocus = useRef(false);
+  const typed = useRef(false);
   const [scene, setScene] = useState<TerminalScene>("shell");
   const [state, setState] = useState("loading");
   const [size, setSize] = useState("");
@@ -167,7 +168,10 @@ export function TerminalSurface({
           session.current.start(latest.current.scene);
         } else instance.write(transcript.current.replay());
         const input = session.current;
-        subscription = instance.onData((data) => input.input(data));
+        subscription = instance.onData((data) => {
+          typed.current = true;
+          input.input(data);
+        });
       }
       const resize = () => {
         cancelAnimationFrame(frame);
@@ -232,6 +236,10 @@ export function TerminalSurface({
       );
     }
   }, [renderAnsi, target]);
+  // The scene names the theme. Once someone has typed, it's theirs to keep.
+  useEffect(() => {
+    if (!typed.current) session.current?.start(latest.current.scene);
+  }, [theme.name]);
   const choose = (next: TerminalScene) => {
     setScene(next);
     session.current?.start(next);

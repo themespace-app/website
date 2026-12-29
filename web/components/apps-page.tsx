@@ -1,12 +1,11 @@
 "use client";
-import { getTarget } from "@core/targets";
 import {
   presets,
   type Appearance,
   type Resolved,
   type Theme,
 } from "@core/theme";
-import { ArrowLeft, Download, ExternalLink, Search } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import {
   useLayoutEffect,
   useRef,
@@ -18,8 +17,7 @@ import {
   apps,
   browsers,
   findApp,
-  github,
-  stores,
+  hubApps,
   websites,
   type App,
 } from "@/lib/apps";
@@ -27,9 +25,9 @@ import { looks } from "@/lib/explore";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { AppScene, hasScene } from "./app-scenes";
-import { CopyCode } from "./copy-code";
+import { FileSetup, HubSetup, PluginSetup, SiteSetup } from "./app-setup";
 import { IntegrationPreview } from "./integration-preview";
-import { ComponentsScene, OverviewScene } from "./theme-scenes";
+import { OverviewScene } from "./theme-scenes";
 import { Choice } from "./ui/choice";
 import { ThemedSelect } from "./ui/select";
 
@@ -52,7 +50,6 @@ type Props = {
   theme: Theme;
   ready: boolean;
   companionConnected: boolean;
-  onDownload: (target: string, theme: Theme) => void;
   go: (view: View) => void;
 };
 export function AppsPage(props: Props) {
@@ -201,13 +198,14 @@ function List({
   );
 }
 
+const shown = ["studio", ...presets.map((preset) => preset.id)];
+
 function AppPage({
   app,
   onSelect,
   theme: own,
   ready,
   companionConnected,
-  onDownload,
   go,
   worn,
   onWear,
@@ -222,25 +220,63 @@ function AppPage({
   const has = app ? ways.filter((w) => w.has(app)) : [];
   const [way, setWay] = useState(has[0]?.id);
   const sides = looks(theme).toSorted((x) => (x.mode === "light" ? -1 : 1));
-  const target = app?.file ? getTarget(app.file) : undefined;
+  const step = (by: number) =>
+    onWear(shown.at((shown.indexOf(worn) + by) % shown.length)!);
   return (
     <div className="theme-page app-page">
-      <header className="theme-head">
-        <button
-          className="icon-button"
-          aria-label="All apps"
-          title="All apps"
-          onClick={() => onSelect()}
-        >
-          <ArrowLeft size={16} />
+      <section className="app-setup" aria-label={`Set up ${name}`}>
+        <button className="app-back" onClick={() => onSelect()}>
+          <ArrowLeft size={14} aria-hidden="true" />
+          All apps
         </button>
-        <AppLogo id={id} />
-        <div>
-          <h1>{name}</h1>
-          <p>{group}</p>
-        </div>
-        <span className="explore-sort">
-          Theme
+        <header>
+          <AppLogo id={id} />
+          <div>
+            <h1>{name}</h1>
+            <p>{group}</p>
+          </div>
+        </header>
+        {way && has.length > 1 && (
+          <Choice
+            label="Ways to set it up"
+            value={way}
+            options={has.map(({ id, label }) => [id, label])}
+            onChange={setWay}
+          />
+        )}
+        {!app && <SiteSetup connected={companionConnected} go={go} />}
+        {way === "plugin" && <PluginSetup plugin={app!.plugin!} />}
+        {way === "hub" && (
+          <HubSetup
+            app={app!}
+            others={hubApps
+              .filter((other) => other.plugin && other.id !== id)
+              .slice(0, 3)}
+            theme={theme}
+            swatch={
+              <i className="app-swatch" aria-hidden="true">
+                {sides.map(({ mode, colors }) => (
+                  <b key={mode} style={{ background: colors.background }}>
+                    <b style={{ background: colors.accentFill }} />
+                  </b>
+                ))}
+              </i>
+            }
+            go={go}
+          />
+        )}
+        {way === "file" && <FileSetup app={app!} theme={theme} ready={ready} />}
+      </section>
+      <div className="app-show">
+        <div className="app-wear">
+          <button
+            className="icon-button"
+            aria-label="Previous theme"
+            title="Previous theme"
+            onClick={() => step(-1)}
+          >
+            <ChevronLeft size={16} />
+          </button>
           <ThemedSelect
             label="Theme to show"
             value={worn}
@@ -253,87 +289,15 @@ function AppPage({
               })),
             ]}
           />
-        </span>
-      </header>
-      <div className="app-body">
-        <section className="app-setup" aria-label="Set it up">
-          {way && has.length > 1 ? (
-            <Choice
-              label="Ways to set it up"
-              value={way}
-              options={has.map(({ id, label }) => [id, label])}
-              onChange={setWay}
-            />
-          ) : (
-            <h2>{has[0]?.label ?? "Browser extension"}</h2>
-          )}
-          {!app && <Companion connected={companionConnected} go={go} />}
-          {way === "plugin" && app?.plugin && (
-            <>
-              <p>Pick a theme without leaving {name}.</p>
-              <ol>
-                {app.plugin.steps.map((step) => (
-                  <li key={step.code}>
-                    <p>{step.text ?? "In a terminal"}</p>
-                    <CopyCode
-                      code={step.code}
-                      label={step.text ?? "the command"}
-                    />
-                  </li>
-                ))}
-                <li>
-                  <p>{app.plugin.open}</p>
-                </li>
-              </ol>
-              {app.plugin.note && <small>{app.plugin.note}</small>}
-              <a
-                className="text-button"
-                href={github + app.plugin.repo}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                GitHub <ExternalLink size={13} />
-              </a>
-            </>
-          )}
-          {way === "hub" && (
-            <>
-              <p>
-                Change {name} together with your other apps
-                {app?.plugin ? ". It adds the plugin for you." : "."}
-              </p>
-              <button className="primary-button" onClick={() => go("hub")}>
-                See the hub
-              </button>
-            </>
-          )}
-          {way === "file" && target && (
-            <>
-              <p>
-                {target.category === "Web frameworks"
-                  ? `${theme.name} for your own project.`
-                  : `${theme.name} as a file you add to ${name} yourself.`}
-              </p>
-              <button
-                className="primary-button"
-                disabled={!ready}
-                onClick={() => onDownload(target.id, theme)}
-              >
-                <Download size={14} />
-                Download
-              </button>
-              {target.limitation && <small>{target.limitation}</small>}
-              <a
-                className="text-button"
-                href={target.docs}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {name} guide <ExternalLink size={13} />
-              </a>
-            </>
-          )}
-        </section>
+          <button
+            className="icon-button"
+            aria-label="Next theme"
+            title="Next theme"
+            onClick={() => step(1)}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
         <div className="theme-stage">
           {sides.map(({ mode, colors }) => (
             <section
@@ -370,7 +334,6 @@ function Look(props: {
   const { id, theme, mode } = props,
     app = findApp(id);
   if (!app) return <OverviewScene {...props} />;
-  if (app.group === "Web projects") return <ComponentsScene {...props} />;
   if (hasScene(id)) return <AppScene {...props} />;
   return (
     <IntegrationPreview
@@ -379,70 +342,5 @@ function Look(props: {
       theme={theme}
       mode={mode}
     />
-  );
-}
-
-function Companion({
-  connected,
-  go,
-}: {
-  connected: boolean;
-  go: (view: View) => void;
-}) {
-  return (
-    <>
-      <p>
-        ThemeSpace Companion puts your theme on the sites you visit. Give a site
-        its own theme, or take one from its colors.
-      </p>
-      <a
-        className="primary-button"
-        href={stores.chrome}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Chrome Web Store
-      </a>
-      <a
-        className="secondary-button"
-        href={stores.firefox}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Firefox Add-ons
-      </a>
-      {connected && (
-        <p>
-          It&apos;s connected: sites you visit follow your Studio as you edit.{" "}
-          <button className="text-button" onClick={() => go("studio")}>
-            Open the Studio
-          </button>
-        </p>
-      )}
-      <details>
-        <summary>Install it from a file</summary>
-        <p>
-          <a
-            href="/downloads/themespace-companion-chrome.zip"
-            download="themespace-companion-chrome.zip"
-          >
-            Chromium ZIP
-          </a>
-          : unzip it, open <code>chrome://extensions</code>, turn on Developer
-          mode and choose Load unpacked.
-        </p>
-        <p>
-          <a
-            href="/downloads/themespace-companion-firefox.zip"
-            download="themespace-companion-firefox.zip"
-          >
-            Firefox ZIP
-          </a>
-          : unzip it, open <code>about:debugging#/runtime/this-firefox</code>,
-          choose Load Temporary Add-on and pick <code>manifest.json</code>. Then
-          press Enable ThemeSpace sync in the popup.
-        </p>
-      </details>
-    </>
   );
 }

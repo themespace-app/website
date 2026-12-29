@@ -2016,7 +2016,21 @@ export function ThemeSpace({
           )}
           {view === "home" && <HomePage count={themeCount} go={go} />}
           {view === "hub" && <HubPage go={go} />}
-          {view === "developers" && <DevelopersPage go={go} />}
+          {view === "developers" && (
+            <DevelopersPage
+              go={go}
+              ready={loaded}
+              onGet={(target) =>
+                openExport({
+                  ...theme,
+                  targets: [
+                    target,
+                    ...theme.targets.filter((id) => id !== target),
+                  ],
+                })
+              }
+            />
+          )}
           {view === "apps" && (
             <AppsPage
               selected={app}
@@ -2024,15 +2038,6 @@ export function ThemeSpace({
               theme={theme}
               ready={loaded}
               companionConnected={companionConnected}
-              onDownload={(target, picked) =>
-                openExport({
-                  ...picked,
-                  targets: [
-                    target,
-                    ...picked.targets.filter((id) => id !== target),
-                  ],
-                })
-              }
               go={go}
             />
           )}

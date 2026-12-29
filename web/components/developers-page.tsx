@@ -1,7 +1,7 @@
 "use client";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
-import { apps, github } from "@/lib/apps";
+import { projects, github } from "@/lib/apps";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { CopyCode } from "./copy-code";
@@ -65,8 +65,13 @@ cx.subscribe(&panel, |_, _: &Changed, cx| {
 
 export function DevelopersPage({
   go,
+  ready,
+  onGet,
 }: {
-  go: (view: View, id?: string) => void;
+  go: (view: View) => void;
+  ready: boolean;
+  /** Gets the Studio's theme for one kind of project. */
+  onGet: (target: string) => void;
 }) {
   const [chosen, setChosen] = useState("react"),
     kit = kits.find((k) => k.id === chosen)!;
@@ -167,14 +172,12 @@ export function DevelopersPage({
           <p>Download your Studio theme for a web project.</p>
         </div>
         <div className="logo-links">
-          {apps
-            .filter((app) => app.group === "Web projects")
-            .map((app) => (
-              <button key={app.id} onClick={() => go("apps", app.id)}>
-                <AppLogo id={app.id} />
-                <span>{app.name}</span>
-              </button>
-            ))}
+          {projects.map(({ id, name }) => (
+            <button key={id} disabled={!ready} onClick={() => onGet(id)}>
+              <AppLogo id={id} />
+              <span>{name}</span>
+            </button>
+          ))}
         </div>
       </section>
       <section className="page-split">

@@ -4,7 +4,14 @@ import test from "node:test";
 import catalog from "../../core/data/catalog.json";
 import { exportTargets } from "../../core/lib/targets";
 import { presets } from "../../core/lib/theme";
-import { apps, findApp, pluginApps, themeCount, websites } from "../lib/apps";
+import {
+  apps,
+  findApp,
+  pluginApps,
+  projects,
+  themeCount,
+  websites,
+} from "../lib/apps";
 import { logos } from "../lib/logos";
 import { navigation, readPath, viewPath } from "../lib/views";
 
@@ -17,9 +24,12 @@ test("every app is listed once, with a name and a way to theme it", () => {
   assert.equal(findApp(websites), undefined);
 });
 
-test("every theme file can be reached from its app", () => {
+test("every theme file can be reached from its app, or from Developers", () => {
   assert.deepEqual(
-    apps.flatMap((app) => app.file ?? []).sort(),
+    [
+      ...apps.flatMap((app) => app.file ?? []),
+      ...projects.map(({ id }) => id),
+    ].sort(),
     exportTargets.map((target) => target.id).sort(),
   );
 });
@@ -52,7 +62,7 @@ test("every logo is a file, and every file a logo", () => {
 });
 
 test("every app has a logo", () => {
-  for (const id of [websites, ...apps.map((app) => app.id)])
+  for (const { id } of [{ id: websites }, ...apps, ...projects])
     assert.ok(logos[id], id);
 });
 
