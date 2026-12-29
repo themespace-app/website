@@ -1,6 +1,6 @@
 "use client";
 import { presets } from "@core/theme";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { github, hubApps, hubReleased, type App } from "@/lib/apps";
 import { siteAppearance } from "@/lib/preferences";
@@ -20,7 +20,7 @@ const systems: { id: System; logo: ReactNode }[] = [
   {
     id: "Linux",
     // eslint-disable-next-line @next/next/no-img-element
-    logo: <img src="/logos/linux.webp" alt="" />,
+    logo: <img src="/linux.webp" alt="" />,
   },
   {
     id: "macOS",
@@ -106,7 +106,7 @@ export function HubPage({ go }: { go: (view: View, id?: string) => void }) {
                   <div key={id}>
                     <AppLogo id={id} />
                     <strong>{app.name}</strong>
-                    <span className="hub-get-add">Add</span>
+                    <Check size={18} />
                   </div>
                 );
               })}

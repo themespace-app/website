@@ -5,7 +5,7 @@ Names and logos belong to their projects. Each is the project's own, in its own 
 - `bat`, `gitui`, `micro`, `starship`, `tmux`, `zellij` and `opencode` are the hub's, whose
   [list](https://github.com/themespace-app/hub/blob/main/logos/README.md) has their licenses.
 - `themespace` is ours.
-- `linux` is [Tux](https://commons.wikimedia.org/wiki/File:Tux.svg), by Larry
+- `../linux.webp` is [Tux](https://commons.wikimedia.org/wiki/File:Tux.svg), by Larry
   Ewing <lewing@isc.tamu.edu> and The GIMP.
 - From each project's source code: [Alacritty](https://github.com/alacritty/alacritty) (Apache-2.0), [btop](https://github.com/aristocratos/btop) (Apache-2.0),
   [cava](https://github.com/karlstav/cava) (MIT), [CSS](https://github.com/CSS-Next/logo.css) (CC0-1.0), [foot](https://codeberg.org/dnkl/foot) (MIT),

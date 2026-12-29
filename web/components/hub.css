@@ -134,6 +134,10 @@
   background: #f7f5fb;
   color: #2a2538;
 }
+.hub-desk .hub-desk-bar button.icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+  color: inherit;
+}
 .hub-desk-bar button {
   position: absolute;
   right: 4px;
@@ -151,8 +155,9 @@
   box-shadow:
     0 0 0 1px #0000004d,
     0 16px 40px #0000004d;
-  transform: translate(var(--x, 0), var(--y, 0));
-  transition: transform var(--move);
+  /* Not transform: that would shrink with it and leave the pointer. */
+  translate: var(--x, 0) var(--y, 0);
+  transition: translate var(--move);
 }
 [data-mode="light"] .hub-win {
   box-shadow:
@@ -168,9 +173,15 @@
   transition: scale var(--move);
 }
 .hub-win[data-app] {
+  overflow: visible;
+  color: var(--ts-foreground);
   cursor: grab;
 }
-.hub-win[data-moving] {
+.hub-win-hub > header {
+  cursor: grab;
+}
+.hub-win[data-moving],
+.hub-win[data-moving] > header {
   cursor: grabbing;
 }
 .hub-win[data-app="vesktop"] {
@@ -245,7 +256,6 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  margin-left: auto;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -258,8 +268,11 @@
 
 /* What's in it, in its own theme */
 .hub-app {
+  position: relative;
+  overflow: hidden;
   height: 100%;
   padding-top: 36px;
+  border-radius: 12px;
   background: var(--ts-background);
   color: var(--ts-foreground);
   font-size: 13px;
@@ -372,7 +385,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--ts-elevated);
+  background: color-mix(in srgb, var(--ts-muted) 40%, var(--ts-surface));
 }
 .hub-app-chat aside i[data-on] {
   border-radius: 10px;
@@ -423,7 +436,7 @@
 .hub-inside {
   position: absolute;
   top: 38px;
-  right: 8px;
+  left: 8px;
   display: grid;
   width: 180px;
   padding: 4px;
@@ -559,17 +572,29 @@
   width: 18px;
   height: 18px;
 }
-.hub-hint {
+.hub-new {
   display: grid;
-  flex: 1;
   place-items: center;
-  min-height: 64px;
+  align-content: center;
+  width: 120px;
+  min-height: 130px;
   border: 1px dashed var(--app-border);
   border-radius: 14px;
   color: var(--app-muted);
   font-size: 13px;
 }
-.hub-hint button {
+.hub-new[data-over] {
+  border-color: var(--app-primary);
+  background: var(--app-hover);
+}
+.hub-hint {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+.hub-new button {
   display: none;
 }
 .hub-for {
@@ -854,12 +879,8 @@
   width: 28px;
   height: 28px;
 }
-.hub-get-add {
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--app-hover);
-  font-size: 13px;
-  line-height: 30px;
+.hub-get-picture > div > svg:last-child {
+  color: var(--app-primary);
 }
 .hub-get-theme {
   align-content: stretch;
@@ -884,15 +905,16 @@
   }
   /* Windows stay put here, so nothing says to drag one */
   .hub-top p span,
-  .hub-hint span {
+  .hub-hint,
+  .hub-new span {
     display: none;
   }
-  .hub-hint button {
+  .hub-new button {
     display: block;
   }
   .hub-desk {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
     height: auto;
     padding: 44px 10px 10px;
@@ -921,6 +943,17 @@
   }
 }
 @media (max-width: 640px) {
+  /* All of it at once, so what a theme does is in sight */
+  .hub-win[data-app] {
+    height: 116px;
+  }
+  .hub-win.hub-win-hub {
+    height: 420px;
+  }
+  .hub-inside {
+    left: 0;
+    width: 100%;
+  }
   .hub-top h1 {
     font-size: 28px;
   }

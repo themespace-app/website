@@ -40,11 +40,11 @@ test("a theme picked in the hub shows at once and is saved when accepted", () =>
   const group = groupOf(start, "neovim")!;
   const tried = pick(start, group, "catppuccin");
   assert.equal(worn(tried, "obsidian"), "catppuccin");
-  assert.equal(tried.steps.length, 1, "nothing is saved yet");
+  assert.equal(tried.steps, start.steps, "nothing is saved yet");
   assert.equal(worn(reject(tried), "obsidian"), "tokyo-night");
   const kept = accept(tried);
   assert.equal(worn(kept, "obsidian"), "catppuccin");
-  assert.equal(kept.steps.length, 2);
+  assert.equal(kept.steps.length, start.steps.length + 1);
   assert.deepEqual(kept.waiting, {});
   assert.deepEqual(pick(tried, group, "tokyo-night").waiting, {});
 });
@@ -53,12 +53,12 @@ test("history goes to any step, and a new change replaces the undone ones", () =
   let demo = start;
   for (const app of ["ghostty", "vesktop", "btop"])
     demo = move(demo, app, 1, names);
-  const back = goTo(demo, 1);
+  const back = goTo(demo, start.at + 1);
   assert.equal(worn(back, "ghostty"), "tokyo-night");
   assert.equal(worn(back, "btop"), "rose-pine");
-  assert.equal(worn(goTo(back, 3), "btop"), "tokyo-night");
+  assert.equal(worn(goTo(back, start.at + 3), "btop"), "tokyo-night");
   const next = wear(back, board(back).groups[0], "nord");
-  assert.equal(next.steps.length, 3);
+  assert.equal(next.steps.length, start.steps.length + 2);
 });
 
 test("a look changes every group at once, and never adds an app", () => {

@@ -1,6 +1,4 @@
-import type { Appearance, Theme } from "@core/theme";
 import type { ReactNode } from "react";
-import { sceneStyle } from "./theme-scenes";
 
 /*
  * What the windows on the hub page's desktop show. They're apart from
@@ -144,18 +142,6 @@ const inside: Record<string, ReactNode> = {
   ),
 };
 
-export function HubScene({
-  app,
-  theme,
-  mode,
-}: {
-  app: string;
-  theme: Theme;
-  mode: Appearance;
-}) {
-  return (
-    <div className="hub-app" style={sceneStyle(theme, mode)}>
-      {inside[app]}
-    </div>
-  );
+export function HubScene({ app }: { app: string }) {
+  return <div className="hub-app">{inside[app]}</div>;
 }

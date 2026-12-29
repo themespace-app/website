@@ -21,17 +21,29 @@ export type Demo = {
   waiting: Record<number, string>;
 };
 
+const away = { ghostty: "nord", vesktop: "orchid", btop: "rose-pine" };
+/** Already has a step to undo, so History isn't empty. */
 export const start: Demo = {
   steps: [
     {
       kind: "start",
       apps: [],
       text: "Start",
+      groups: [
+        { id: 1, apps: ["neovim"], theme: "tokyo-night" },
+        { id: 2, apps: ["obsidian"], theme: "comfy" },
+      ],
+      away,
+    },
+    {
+      kind: "together",
+      apps: ["obsidian"],
+      text: "joined Neovim",
       groups: [{ id: 1, apps: ["neovim", "obsidian"], theme: "tokyo-night" }],
-      away: { ghostty: "nord", vesktop: "orchid", btop: "rose-pine" },
+      away,
     },
   ],
-  at: 0,
+  at: 1,
   waiting: {},
 };
 export const looks: { name: string; sets: Omit<Group, "id">[] }[] = [

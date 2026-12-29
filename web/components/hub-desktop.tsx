@@ -48,6 +48,7 @@ import {
 import { AppLogo } from "./app-logo";
 import { HubScene } from "./hub-scenes";
 import { ThemePreview, ThemeTile } from "./theme-preview";
+import { sceneStyle } from "./theme-scenes";
 
 const windows = ["vesktop", "btop", "neovim", "ghostty", "obsidian"];
 const themeOf = (id: string) => presets.find((theme) => theme.id === id)!;
@@ -104,8 +105,8 @@ const tour: { tab: Tab; inside?: string; name: string; says: string }[] = [
   },
   {
     tab: "looks",
-    name: "Save a look",
-    says: "Keep a whole setup, and bring it back in one click.",
+    name: "Switch looks",
+    says: "Save a whole setup, and bring it back in one click.",
   },
   {
     tab: "history",
@@ -115,7 +116,7 @@ const tour: { tab: Tab; inside?: string; name: string; says: string }[] = [
   {
     tab: "apps",
     name: `Add any of ${hubApps.length} apps`,
-    says: "It finds the ones you have, and asks before it changes one.",
+    says: "It finds the ones you have. You choose which to add.",
   },
 ];
 
@@ -125,7 +126,7 @@ type Drag = {
   from: "window" | "piece";
   x: number;
   y: number;
-  /** The group under it, null off the hub. */
+  /** The group under it, 0 for a new one, null off the hub. */
   over?: number | null;
   /** Where it's held, so it shrinks toward the pointer. */
   held: string;
@@ -145,12 +146,14 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
   const desk = useRef<HTMLDivElement>(null),
     hub = useRef<HTMLElement>(null),
     grip = useRef<{ x: number; y: number; held: string } | null>(null),
-    dragged = useRef(false);
+    dragged = useRef(false),
+    held = useRef<string>(undefined);
   const mode = own ?? siteMode;
   const { groups, away } = board(demo),
     current = groups.find((group) => group.id === chosen) ?? groups[0];
   const waiting = groups.filter((group) => demo.waiting[group.id]);
   const change = (next: Demo, text: string) => {
+    held.current = (document.activeElement as HTMLElement).dataset.piece ?? "";
     setDemo(next);
     say(text);
   };
@@ -165,6 +168,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
     if (next === demo) return;
     const group = groupOf(next, app)!;
     setChosen(group.id);
+    raise("hub");
     change(
       next,
       group.apps.length > 1
@@ -191,6 +195,8 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
         if (e.pointerType === "touch" && !at.closest("header")) return;
       }
       const box = e.currentTarget.getBoundingClientRect();
+      // Both only run when something is moved, never while drawing.
+      // eslint-disable-next-line react-hooks/refs
       grip.current = {
         x: e.clientX,
         y: e.clientY,
@@ -204,7 +210,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
         y = e.clientY - grip.current.y;
       if (!drag && Math.hypot(x, y) < 5) return;
       dragged.current = true;
-      const over = under(e);
+      const over = app === "hub" ? null : under(e);
       if (from === "window" && over !== null && tab !== "board")
         setTab("board");
       setDrag({ app, from, x, y, over, held: grip.current.held });
@@ -212,9 +218,10 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
     onPointerUp: (e: PointerEvent<HTMLElement>) => {
       grip.current = null;
       if (!drag) return;
-      const over = under(e);
+      const over = app === "hub" ? null : under(e);
       setDrag(undefined);
       if (from === "piece") {
+        // eslint-disable-next-line react-hooks/refs
         if (over !== null) join(app, over);
         return;
       }
@@ -225,7 +232,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
       if (over !== null) return;
       // Somewhere else on the desktop: it stays there, within reach.
       const room = desk.current!.getBoundingClientRect(),
-        win = e.currentTarget.getBoundingClientRect(),
+        win = e.currentTarget.closest(".hub-win")!.getBoundingClientRect(),
         was = spots[app] ?? { x: 0, y: 0 };
       setSpots({
         ...spots,
@@ -233,13 +240,13 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
           x:
             was.x +
             drag.x +
-            Math.min(0, room.right - 80 - win.left) +
-            Math.max(0, room.left + 80 - win.right),
+            Math.min(0, room.right - win.right) +
+            Math.max(0, room.left - win.left),
           y:
             was.y +
             drag.y +
-            Math.min(0, room.bottom - 40 - win.top) +
-            Math.max(0, room.top + 36 - win.top),
+            Math.min(0, room.bottom - win.bottom) +
+            Math.max(0, room.top + 33 - win.top),
         },
       });
     },
@@ -248,6 +255,16 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
       setDrag(undefined);
     },
   });
+  // A button that's gone after a change leaves the keyboard nowhere.
+  useEffect(() => {
+    if (held.current === undefined || document.activeElement !== document.body)
+      return;
+    hub.current
+      ?.querySelector<HTMLElement>(
+        held.current ? `[data-piece="${held.current}"]` : "nav [aria-current]",
+      )
+      ?.focus({ preventScroll: true });
+  }, [demo]);
   useEffect(() => {
     if (!drag && !picker) return;
     const stop = (e: globalThis.KeyboardEvent) => {
@@ -293,6 +310,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
                   <button
                     key={app}
                     className="hub-piece"
+                    data-piece={app}
                     aria-label={`${nameOf(app)}, ${themeOf(groupTheme(demo, group)).name}. Opens its themes. Left and right arrows move it to another group.`}
                     style={
                       drag?.app === app && drag.from === "piece"
@@ -325,14 +343,19 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
               </div>
             </div>
           ))}
-        </div>
-        {Object.keys(away).length > 0 && (
-          <div className="hub-hint">
-            <span>Drag a window here</span>
+          <div
+            className="hub-new"
+            data-group={0}
+            data-over={(drag && aimed === 0) || undefined}
+          >
+            <span>New group</span>
             <button className="secondary-button" onClick={() => setTab("apps")}>
               Add an app
             </button>
           </div>
+        </div>
+        {Object.keys(away).length > 0 && (
+          <p className="hub-hint">Drag a window here</p>
         )}
       </>
     ),
@@ -504,6 +527,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
               aria-label={`${nameOf(app)}, in ${theme.name}`}
               style={
                 {
+                  ...sceneStyle(theme, mode),
                   zIndex: moving ? 20 : front.indexOf(app) + 1,
                   "--x": `${spot.x + (moving ? drag.x : 0)}px`,
                   "--y": `${spot.y + (moving ? drag.y : 0)}px`,
@@ -514,7 +538,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
               onPointerDownCapture={() => raise(app)}
               {...handles(app, "window")}
             >
-              <HubScene app={app} theme={theme} mode={mode} />
+              <HubScene app={app} />
               <header>
                 <AppLogo id={app} />
                 <span>{nameOf(app)}</span>
@@ -537,7 +561,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
                   role="group"
                   aria-label={`Themes in ${nameOf(app)}`}
                 >
-                  {choices.slice(0, 6).map((choice) => (
+                  {choices.slice(0, 5).map((choice) => (
                     <button
                       key={choice.id}
                       aria-pressed={theme.id === choice.id}
@@ -564,10 +588,17 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
           data-over={
             (drag?.from === "window" && drag.over !== null) || undefined
           }
-          style={{ zIndex: front.indexOf("hub") + 1 }}
+          data-moving={drag?.app === "hub" || undefined}
+          style={
+            {
+              zIndex: front.indexOf("hub") + 1,
+              "--x": `${(spots.hub?.x ?? 0) + (drag?.app === "hub" ? drag.x : 0)}px`,
+              "--y": `${(spots.hub?.y ?? 0) + (drag?.app === "hub" ? drag.y : 0)}px`,
+            } as CSSProperties
+          }
           onPointerDownCapture={() => raise("hub")}
         >
-          <header>
+          <header {...handles("hub", "window")}>
             <AppLogo id="websites" />
             <span>ThemeSpace</span>
           </header>
@@ -630,10 +661,8 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
               setPicker(inside);
               if (inside) raise(inside);
               else raise("hub");
-              const shown = inside
-                ? desk.current?.querySelector(`[data-app="${inside}"]`)
-                : hub.current;
-              shown?.scrollIntoView({ block: "nearest" });
+              // The whole desktop: what changes is on both sides of it.
+              desk.current?.scrollIntoView({ block: "nearest" });
             }}
           >
             <strong>{name}</strong>
