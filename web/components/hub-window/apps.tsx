@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import {
   foundApps,
   inFiles,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/hub-demo";
 import { useMeasured, widthOf } from "./measure";
 import { Badge, Key, Tile, useRoom, Scroll } from "./parts";
+import { QuickPopup } from "./quick";
 
 /** A path from its end, as much as there's room for. */
 function ending(path: string, room: number) {
@@ -109,15 +111,20 @@ function OnBoard({ app, narrow }: { app: string; narrow: boolean }) {
     name = nameOf(app),
     known = inFiles[app];
   const group = isGroup(piece) ? `In ${groupOf(piece, app)}` : undefined;
+  const [by, setBy] = useState<HTMLElement>();
   const change = (as?: string) => (
     <Key
-      text="Change theme…"
-      name={as ?? `Change theme…: ${name}`}
-      onClick={() => act({ do: "set for", id: piece.id })}
+      text="Change theme"
+      name={as ?? `Change theme: ${name}`}
+      aria-expanded={!!by}
+      onClick={(e) => setBy(by ? undefined : e.currentTarget)}
     />
   );
   return (
     <div className="hb-app on-card">
+      {by && (
+        <QuickPopup by={by} piece={piece} close={() => setBy(undefined)} />
+      )}
       <Badge app={app} size={34} />
       <span>
         <b>{name}</b>

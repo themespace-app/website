@@ -2,6 +2,7 @@
 import type { Appearance, Theme } from "@core/theme";
 import { presets } from "@core/theme";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -99,18 +100,18 @@ export function HubWindow({
     return () => clearTimeout(end);
   }, [act, toast]);
   /** The other themes, once someone may look for them. */
-  const load = async () => {
+  const load = useCallback(async () => {
     if (loading.current) return;
     loading.current = true;
     const all = (await import("../../../core/data/catalog.json"))
       .default as unknown as Theme[];
     know(all);
     setThemes([...presets, ...all]);
-  };
+  }, []);
   const needs = page === "themes";
   useEffect(() => {
     if (needs) void load();
-  }, [needs]);
+  }, [load, needs]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && page === "themes" && library.open)
@@ -144,6 +145,7 @@ export function HubWindow({
     root,
     themes,
     open,
+    load,
   };
   const tab = (id: Page, name: string, style: CSSProperties) => (
     <button

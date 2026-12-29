@@ -21,6 +21,13 @@ import {
   type Hub,
 } from "../lib/hub-demo";
 import { findApp } from "../lib/apps";
+import {
+  filled,
+  filtered,
+  noFilters,
+  nothing,
+  widened,
+} from "../lib/hub-shelf";
 import { rows, settle } from "../lib/hub-places";
 import { fits, lookOf, ownLook, themeOf } from "../lib/hub-themes";
 
@@ -199,4 +206,42 @@ test("its colors and its search are the hub's", () => {
   );
   assert.deepEqual(words, [0, 2, undefined, 2]);
   assert.equal(nameOf("hub"), "Hub");
+});
+
+test("the hub's lists have the same tabs, stars and collections as the real one", async () => {
+  const catalog = (await import("../../core/data/catalog.json")).default;
+  const every = [...presets, ...(catalog as unknown as typeof presets)];
+  const none = () => false;
+  const hub = all(
+    { do: "star", theme: "nord" },
+    { do: "star", theme: "comfy" },
+  );
+  assert.deepEqual(hub.favorites, ["nord", "comfy"]);
+  // One that loses its star stays until the tab is opened again.
+  const open = act(hub, { do: "library", set: { tab: "Favorites" } });
+  const off = act(open, { do: "star", theme: "nord" });
+  assert.deepEqual(off.library.starred, ["nord", "comfy"]);
+  assert.equal(filtered(every, off.library, undefined, none).length, 2);
+  const again = act(off, { do: "library", set: { tab: "Favorites" } });
+  assert.deepEqual(again.library.starred, ["comfy"]);
+
+  const sets = filled(every, noFilters, undefined);
+  assert.deepEqual(
+    sets.slice(0, 3).map(({ name }) => name),
+    ["Classics", "ThemeSpace", "Atelier"],
+  );
+  assert.equal(sets.length, 17);
+  const count = (name: string) =>
+    sets.find((set) => set.name === name)!.themes.length;
+  assert.equal(count("Classics"), 16);
+  assert.equal(count("Material"), 5);
+  assert.equal(sets[0].themes[0].name, "Catppuccin");
+
+  const listing = { ...noFilters, tab: "Collections" as const };
+  assert.equal(widened(listing).tab, "Collections");
+  assert.equal(widened({ ...listing, query: "nord" }).tab, "All");
+  assert.equal(widened({ ...listing, color: "blue" }).tab, "All");
+  const light = filtered(every, noFilters, "light", none);
+  assert.ok(light.length > 50 && light.every(({ modes }) => modes.light));
+  assert.match(nothing({ ...noFilters, tab: "Mine" }, undefined), /you make/);
 });

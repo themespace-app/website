@@ -1,6 +1,7 @@
 import type { Appearance } from "@core/theme";
 import { findApp } from "./apps";
 import { inOrder, settle, rows, wide, type Places } from "./hub-places";
+import { noFilters, type Filters, type Side } from "./hub-shelf";
 import { only, ownLook, themeOf } from "./hub-themes";
 
 /*
@@ -49,10 +50,7 @@ type History = {
 };
 export type Page =
   "board" | "themes" | "apps" | "looks" | "history" | "settings" | "account";
-export const shows = ["All", "In use", "Yours", "Light", "Dark"] as const;
-type Library = {
-  query: string;
-  show: (typeof shows)[number];
+type Library = Filters & {
   /** Whether clicking a theme sets it for a group. */
   setting: boolean;
   whose?: string;
@@ -85,6 +83,10 @@ export type Hub = {
   mode: Appearance | "system";
   page: Page;
   library: Library;
+  /** The themes with a star, in the order they got it. */
+  favorites: string[];
+  /** Leaves out what's only for the other one, in every list. */
+  side: Side;
   /** The app whose details are open, and the one to find on the Board. */
   opened?: string;
   finding?: string;
@@ -127,6 +129,8 @@ export type Act =
   | { do: "redo to"; i: number }
   | { do: "page"; page: Page }
   | { do: "library"; set: Partial<Library> }
+  | { do: "star"; theme: string }
+  | { do: "side"; side: Side }
   | { do: "open details"; app?: string }
   | { do: "mode"; mode: Hub["mode"] }
   | { do: "columns"; columns: number };
@@ -793,12 +797,24 @@ function cardOrder(hub: Hub, library: Library): Library["order"] {
 }
 function browse(hub: Hub, set: Partial<Library>): Hub {
   const library = { ...hub.library, ...set };
-  const moved = ["show", "setting", "whose", "open", "query"].some(
-    (key) => key in set,
-  );
+  const moved = [
+    "tab",
+    "collection",
+    "color",
+    "setting",
+    "whose",
+    "open",
+    "query",
+  ].some((key) => key in set);
   return {
     ...hub,
-    library: moved ? { ...library, order: cardOrder(hub, library) } : library,
+    library: moved
+      ? {
+          ...library,
+          order: cardOrder(hub, library),
+          starred: hub.favorites,
+        }
+      : library,
   };
 }
 /** Whose theme is being set, once anyone's is. It's more likely an app than the hub. */
@@ -1228,6 +1244,15 @@ export function act(hub: Hub, what: Act, when = Date.now()): Hub {
       };
     case "library":
       return browse(hub, what.set);
+    case "star":
+      return {
+        ...hub,
+        favorites: hub.favorites.includes(what.theme)
+          ? hub.favorites.filter((id) => id !== what.theme)
+          : [...hub.favorites, what.theme],
+      };
+    case "side":
+      return { ...hub, side: what.side };
     case "open details":
       return { ...hub, opened: what.app };
     case "mode":
@@ -1328,9 +1353,10 @@ export function start(when = Date.now()): Hub {
     },
     mode: "system",
     page: "board",
+    favorites: [],
+    side: undefined,
     library: {
-      query: "",
-      show: "All",
+      ...noFilters,
       setting: false,
       allWorn: false,
       order: { first: [], apps: {} },

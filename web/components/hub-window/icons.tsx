@@ -14,6 +14,8 @@ const dot = (x: number, y: number, r: number, fill = "currentColor") => (
   <circle cx={x} cy={y} r={r} fill={fill} stroke="none" />
 );
 const undo = "M-6.8 -2.2H2.8A4.2 4.2 0 0 1 2.8 6.2H-.5M-3 -6L-6.8 -2.2L-3 1.6";
+const star =
+  "M0 -6.4L1.82 -2.11L6.47 -1.7L2.95 1.36L4 5.9L0 3.5L-4 5.9L-2.95 1.36L-6.47 -1.7L-1.82 -2.11Z";
 const copy = (
   <>
     {box(-2.5, -2.5, 9, 9)}
@@ -97,6 +99,20 @@ const icons = {
       </>
     ),
   },
+  /** Light and dark, both. */
+  half: {
+    width: 0,
+    art: (
+      <>
+        {dot(0, 0, 5.5)}
+        <path d="M0 -4.2A4.2 4.2 0 0 1 0 4.2Z" fill="var(--behind)" />
+      </>
+    ),
+  },
+  star: { width: 1.3, art: <path d={star} /> },
+  starred: { width: 1.3, art: <path d={star} fill="currentColor" /> },
+  check: { width: 1.8, art: <path d="M-5 .5L-1.5 4L5 -3.5" /> },
+  "small down": { width: 1.6, art: <path d="M-3 -1.5L0 1.5L3 -1.5" /> },
   more: {
     width: 0,
     art: (

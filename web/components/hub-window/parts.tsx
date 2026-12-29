@@ -34,6 +34,8 @@ export type Room = {
   themes: Theme[];
   /** Opens an app: here that's its window on the desktop. */
   open: (app: string) => void;
+  /** Gets the rest of the themes. */
+  load: () => Promise<void>;
 };
 const RoomContext = createContext<Room | null>(null);
 export const RoomProvider = RoomContext.Provider;
@@ -248,12 +250,17 @@ export function Popup({
   close,
   label,
   className,
+  role = "menu",
+  foot = 0,
   children,
 }: {
   by: HTMLElement;
   close: () => void;
   label: string;
   className?: string;
+  role?: string;
+  /** What to leave in sight under it. */
+  foot?: number;
   children: ReactNode;
 }) {
   const { root } = useRoom();
@@ -269,7 +276,7 @@ export function Popup({
         left = from.left - room.left - 6 - w;
       const x =
         right + w <= room.width ? right : left >= 0 ? left : room.width - w;
-      const y = Math.min(from.top - room.top, room.height - h);
+      const y = Math.min(from.top - room.top, room.height - h - foot);
       it.style.translate = `${Math.max(0, x)}px ${Math.max(0, y)}px`;
     };
     place();
@@ -283,7 +290,7 @@ export function Popup({
       if (it.contains(document.activeElement))
         (by.isConnected ? by : root!).focus({ preventScroll: true });
     };
-  }, [by, root]);
+  }, [by, root, foot]);
   useEffect(() => {
     const outside = (e: Event) => {
       const at = e.target as Node;
@@ -313,7 +320,7 @@ export function Popup({
     <div
       ref={popup}
       className={`hb-popup ${className ?? ""}`}
-      role="menu"
+      role={role}
       aria-label={label}
       onKeyDown={onKeyDown}
       // What's under it isn't clicked too: React sends these up to its parent.

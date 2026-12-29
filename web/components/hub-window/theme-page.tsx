@@ -13,6 +13,7 @@ import { nameOf, title } from "@/lib/hub-demo";
 import { colorsOf, has, modes, only, ownLook, themeOf } from "@/lib/hub-themes";
 import { useCopies, useCopy } from "./copies";
 import { PutOn } from "./dock";
+import { Star } from "./filters";
 import { Icon } from "./icons";
 import { Badge, Key, Segment, useRoom, Scroll } from "./parts";
 import { by, Like, wearing } from "./themes";
@@ -89,6 +90,7 @@ export function ThemePage({ id }: { id: string }) {
             Copy link
           </button>
         )}
+        <Star theme={theme} />
       </div>
     </div>
   );

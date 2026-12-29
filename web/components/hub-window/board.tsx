@@ -23,6 +23,7 @@ import {
 import { across, rows, settle, size, wide, type Area } from "@/lib/hub-places";
 import { Icon, type IconName } from "./icons";
 import { Badge, Popup, Row, Tile, useRoom, Scroll } from "./parts";
+import { QuickPopup } from "./quick";
 
 const PEG = 22;
 export const columnsOf = (width: number) =>
@@ -121,7 +122,11 @@ export function Board({
   const columns = columnsOf(width),
     areas = areasOf(hub, columns);
   const field = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<{ of: string; by: HTMLElement }>();
+  const [menu, setMenu] = useState<{
+    of: string;
+    by: HTMLElement;
+    changing?: boolean;
+  }>();
   useEffect(() => act({ do: "columns", columns }), [act, columns]);
   // It goes to its place from where it was let go.
   useLayoutEffect(() => {
@@ -290,6 +295,9 @@ export function Board({
         });
   const open = menu && order.find((piece) => piece.id === menu.of);
   const close = () => setMenu(undefined);
+  // The menu becomes a list of themes.
+  const its = open ?? (menu && pieceOf(hub.pieces, menu.of)),
+    change = () => setMenu({ ...menu!, changing: true });
   return (
     <>
       <header className="hb-board-top">
@@ -345,16 +353,19 @@ export function Board({
           </div>
         </div>
       </Scroll>
-      {menu && (
+      {menu?.changing && its && (
+        <QuickPopup by={menu.by} piece={its} close={close} />
+      )}
+      {menu && !menu.changing && (
         <Popup
           by={menu.by}
           close={close}
           label={open ? title(open) : nameOf(menu.of)}
         >
           {open && isGroup(open) ? (
-            <GroupMenu piece={open} close={close} />
+            <GroupMenu piece={open} close={close} change={change} />
           ) : (
-            <AppMenu app={menu.of} close={close} />
+            <AppMenu app={menu.of} close={close} change={change} />
           )}
         </Popup>
       )}
@@ -397,15 +408,12 @@ function Naming({ piece }: { piece: Piece }) {
 }
 
 /** The part of a menu about the theme of a group or app. */
-function ThemeRows({ piece, close }: { piece: Piece; close: () => void }) {
+type Menu = { close: () => void; change: () => void };
+function ThemeRows({ piece, close, change }: Menu & { piece: Piece }) {
   const { hub, act } = useRoom();
   return (
     <>
-      <Row
-        sign="sign theme"
-        text="Change theme…"
-        onClick={() => act({ do: "set for", id: piece.id })}
-      />
+      <Row sign="sign theme" text="Change theme" onClick={change} />
       <Row
         sign="sign copy"
         text="Copy theme"
@@ -429,11 +437,11 @@ function ThemeRows({ piece, close }: { piece: Piece; close: () => void }) {
     </>
   );
 }
-function GroupMenu({ piece, close }: { piece: Piece; close: () => void }) {
+function GroupMenu({ piece, close, change }: Menu & { piece: Piece }) {
   const { act } = useRoom();
   return (
     <>
-      <ThemeRows piece={piece} close={close} />
+      <ThemeRows piece={piece} close={close} change={change} />
       <hr />
       <Row
         sign="sign rename"
@@ -454,7 +462,7 @@ function GroupMenu({ piece, close }: { piece: Piece; close: () => void }) {
     </>
   );
 }
-function AppMenu({ app, close }: { app: string; close: () => void }) {
+function AppMenu({ app, close, change }: Menu & { app: string }) {
   const { hub, act, open } = useRoom();
   const [joining, setJoining] = useState(false);
   const piece = pieceOf(hub.pieces, app)!;
@@ -481,7 +489,7 @@ function AppMenu({ app, close }: { app: string; close: () => void }) {
           <hr />
         </>
       )}
-      <ThemeRows piece={piece} close={close} />
+      <ThemeRows piece={piece} close={close} change={change} />
       <hr />
       {isGroup(piece) &&
         row("sign out", "Take out of its group", () => act({ do: "out", app }))}

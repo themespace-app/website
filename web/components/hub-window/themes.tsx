@@ -6,57 +6,42 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import {
   isGroup,
   isOne,
   nameOf,
   piecesInOrder,
-  shows,
   title,
   wears,
   whoseOf,
   type Hub,
   type Piece,
 } from "@/lib/hub-demo";
+import { apart, colorsOf, has, modes, only, themeOf } from "@/lib/hub-themes";
 import {
-  apart,
-  colorsOf,
-  fits,
-  has,
-  modes,
-  only,
-  themeOf,
-} from "@/lib/hub-themes";
+  every,
+  filled,
+  filtered,
+  isListing,
+  isTyping,
+  noFilters,
+  nothing,
+  widened,
+  type Filters,
+  type Tab,
+} from "@/lib/hub-shelf";
 import { useCopies } from "./copies";
+import { Dots, Star, Tabs } from "./filters";
 import { Icon } from "./icons";
 import { useMeasured, widthOf } from "./measure";
-import {
-  Badge,
-  IconButton,
-  Key,
-  Segment,
-  Tile,
-  useRoom,
-  Scroll,
-} from "./parts";
+import { Badge, IconButton, Key, Tile, useRoom, Scroll } from "./parts";
 
 const SIDE = 18;
 /** How many of the worn ones show before the rest. */
 const WORN = 8;
 
-/** Every theme there is, once, with any other that's worn. */
-function every(hub: Hub, themes: Theme[]) {
-  const worn = [
-    ...hub.pieces.flatMap((piece) => wears(hub, piece) ?? []),
-    ...hub.pieces.flatMap((piece) => piece.wears ?? []),
-  ].flatMap(({ light, dark }) => [light, dark]);
-  const known = new Set(themes.map(({ id }) => id));
-  return [
-    ...themes,
-    ...[...new Set(worn)].filter((id) => !known.has(id)).map(themeOf),
-  ];
-}
 /** The groups and apps that wear a theme in one mode. */
 export const wearing = (hub: Hub, theme: Theme, mode: Appearance) =>
   piecesInOrder(hub).filter((piece) => wears(hub, piece)?.[mode] === theme.id);
@@ -65,27 +50,20 @@ export const by = (theme: Theme) => `By ${theme.author}`;
 type Section = { name: string; themes: Theme[]; count: number };
 function sections(hub: Hub, all: Theme[]): Section[] {
   const { library } = hub;
-  const worn = (theme: Theme) => theme.id in library.order.apps;
-  let left = all.filter((theme) =>
-    library.show === "All"
-      ? true
-      : library.show === "In use"
-        ? worn(theme)
-        : library.show === "Yours"
-          ? false
-          : has(theme, library.show === "Light" ? "light" : "dark"),
-  );
-  if (library.query.trim()) {
-    const found = left
-      .map((theme) => ({ theme, how: fits(theme, library.query) }))
-      .filter(({ how }) => how !== undefined)
-      .toSorted((a, b) => a.how! - b.how!)
-      .map(({ theme }) => theme);
-    return [{ name: "Found", themes: found, count: found.length }];
+  const { first, apps } = library.order;
+  const worn = (theme: Theme) => theme.id in apps;
+  let left = filtered(all, library, hub.side, worn);
+  if (isTyping(library) || library.tab !== "All") {
+    if (library.tab === "In use" && !isTyping(library))
+      left = left.toSorted((a, b) => apps[b.id] - apps[a.id]);
+    const name =
+      library.collection ?? (isTyping(library) ? "Found" : library.tab);
+    return [{ name, themes: left, count: left.length }];
   }
   const done: Section[] = [];
   for (const [name, belongs] of [
     ["Worn now", worn],
+    ["Favorites", ({ id }: Theme) => library.starred.includes(id)],
     ["Light and dark", (theme: Theme) => !only(theme)],
     ["Light only", (theme: Theme) => has(theme, "light")],
     ["Dark only", () => true],
@@ -94,13 +72,11 @@ function sections(hub: Hub, all: Theme[]): Section[] {
     left = left.filter((theme) => !belongs(theme));
     const count = themes.length;
     if (name === "Worn now") {
-      const { first, apps } = library.order,
-        later = ({ id }: Theme) => Number(!first.includes(id));
+      const later = ({ id }: Theme) => Number(!first.includes(id));
       themes = themes.toSorted(
         (a, b) => later(a) - later(b) || apps[b.id] - apps[a.id],
       );
-      if (!library.allWorn && library.show !== "In use")
-        themes = themes.slice(0, WORN);
+      if (!library.allWorn) themes = themes.slice(0, WORN);
     }
     if (count) done.push({ name, themes, count });
   }
@@ -116,8 +92,21 @@ export function Themes() {
   // Anything that changes the list starts it from the top.
   useLayoutEffect(() => {
     top.current!.parentElement!.querySelector(".hb-scroll")!.scrollTop = 0;
-  }, [library.query, library.show, library.setting]);
-  const shown = sections(hub, every(hub, themes));
+  }, [
+    library.query,
+    library.tab,
+    library.collection,
+    library.color,
+    library.setting,
+    hub.side,
+  ]);
+  const all = every(hub, themes),
+    listing = isListing(library),
+    sets = listing ? filled(all, library, hub.side) : [],
+    shown = listing ? [] : sections(hub, all);
+  const change = (set: Filters) => act({ do: "library", set });
+  const open = (tab: Tab, collection?: string) =>
+    act({ do: "library", set: { tab, collection } });
   const set = (
     <Key
       text="Set for a group"
@@ -136,17 +125,18 @@ export function Themes() {
       value={library.query}
       placeholder="Search by name or color"
       aria-label="Search themes"
-      onChange={(e) => act({ do: "library", set: { query: e.target.value } })}
+      onChange={(e) => change(widened({ ...library, query: e.target.value }))}
       onKeyDown={(e) => e.stopPropagation()}
     />
   );
-  const show = (
-    <Segment
-      options={shows}
-      now={library.show}
-      pick={(show) => act({ do: "library", set: { show } })}
+  const choices = (
+    <Tabs
+      filters={library}
+      room={width - SIDE * 2 - (narrow ? 0 : 160)}
+      open={open}
     />
   );
+  const dots = <Dots filters={library} change={change} />;
   const status = library.setting && <Status piece={whose} />;
   return (
     <>
@@ -162,7 +152,8 @@ export function Themes() {
               {set}
             </div>
             {search}
-            {show}
+            {choices}
+            {dots}
             {status}
           </>
         ) : (
@@ -172,64 +163,131 @@ export function Themes() {
               {search}
             </div>
             <div>
+              {choices}
               {set}
-              {status || <span className="hb-status" />}
-              {show}
+            </div>
+            <div>
+              {dots}
+              {status}
             </div>
           </>
         )}
       </header>
       <Scroll>
         {library.setting && <Whose now={whose} room={width - SIDE * 2} />}
-        {shown.every((section) => !section.themes.length) && (
-          <div className="hb-nothing">
-            <p>
-              {library.query.trim()
-                ? `No theme matches "${library.query.trim()}". Try a color, like blue.`
-                : library.show === "In use"
-                  ? "No app is wearing a theme yet."
-                  : "Themes you make or add in your apps appear here."}
-            </p>
-            <Key
-              text="Show all themes"
-              onClick={() =>
-                act({ do: "library", set: { query: "", show: "All" } })
-              }
-            />
+        {(listing
+          ? !sets.length
+          : shown.every((section) => !section.themes.length)) && (
+          <>
+            {library.collection && (
+              <SectionName
+                name={library.collection}
+                count={0}
+                back={() => open("Collections")}
+              />
+            )}
+            <div className="hb-nothing">
+              <p>{nothing(library, hub.side)}</p>
+              <Key
+                text="Show all themes"
+                onClick={() => {
+                  act({ do: "side", side: undefined });
+                  change({
+                    ...noFilters,
+                    color: undefined,
+                    collection: undefined,
+                  });
+                }}
+              />
+            </div>
+          </>
+        )}
+        {listing && (
+          <div
+            className="hb-cards hb-sets"
+            style={{ "--columns": columnsIn(width) } as CSSProperties}
+          >
+            {sets.map(({ name, themes }) => (
+              <button
+                key={name}
+                type="button"
+                className="hb-card"
+                aria-label={`Open ${name}, ${themes.length} ${themes.length === 1 ? "theme" : "themes"}`}
+                onClick={() => open("Collections", name)}
+              >
+                <span>
+                  {themes.slice(0, 4).map((theme) => (
+                    <Tile
+                      key={theme.id}
+                      wears={{ light: theme.id, dark: theme.id }}
+                      mode={only(theme)}
+                      height={46}
+                    />
+                  ))}
+                </span>
+                <b>{name}</b>
+                <small>
+                  {themes.length} {themes.length === 1 ? "theme" : "themes"}
+                </small>
+              </button>
+            ))}
           </div>
         )}
         {shown
           .filter((section) => section.themes.length)
           .map((section) => (
             <section key={section.name}>
-              <h3 className="hb-section">
-                {section.name}
-                <small>{section.count}</small>
-                {section.name === "Worn now" &&
-                  library.show !== "In use" &&
-                  section.count > WORN && (
-                    <button
-                      type="button"
-                      className="hb-link"
-                      onClick={() =>
-                        act({
-                          do: "library",
-                          set: { allWorn: !library.allWorn },
-                        })
-                      }
-                    >
-                      {library.allWorn
-                        ? "Show fewer"
-                        : `Show all ${section.count}`}
-                    </button>
-                  )}
-              </h3>
+              <SectionName
+                name={section.name}
+                count={section.count}
+                back={
+                  library.collection ? () => open("Collections") : undefined
+                }
+              >
+                {section.name === "Worn now" && section.count > WORN && (
+                  <button
+                    type="button"
+                    className="hb-link"
+                    onClick={() =>
+                      act({
+                        do: "library",
+                        set: { allWorn: !library.allWorn },
+                      })
+                    }
+                  >
+                    {library.allWorn
+                      ? "Show fewer"
+                      : `Show all ${section.count}`}
+                  </button>
+                )}
+              </SectionName>
               <Cards themes={section.themes} />
             </section>
           ))}
         <div style={{ height: 24 + covered }} />
       </Scroll>
     </>
+  );
+}
+
+function SectionName({
+  name,
+  count,
+  back,
+  children,
+}: {
+  name: string;
+  count: number;
+  back?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <h3 className="hb-section">
+      {back && <IconButton of="left" name="All collections" onClick={back} />}
+      {name}
+      <small>{count}</small>
+      {children}
+    </h3>
   );
 }
 
@@ -353,11 +411,12 @@ export function Like({ theme }: { theme: Theme }) {
 }
 
 const CARD = { w: 210, h: 192, x: 14, y: 16 };
+const columnsIn = (page: number) =>
+  Math.max(1, Math.trunc((page - SIDE * 2 + CARD.x) / (CARD.w + CARD.x)));
 /** A grid of themes. Only the ones in sight are drawn. */
 function Cards({ themes }: { themes: Theme[] }) {
   const { width: page, height } = useRoom();
-  const width = page - SIDE * 2;
-  const columns = Math.max(1, Math.trunc((width + CARD.x) / (CARD.w + CARD.x)));
+  const columns = columnsIn(page);
   const step = CARD.h + CARD.y,
     rows = Math.ceil(themes.length / columns);
   const grid = useRef<HTMLDivElement>(null);
@@ -374,7 +433,8 @@ function Cards({ themes }: { themes: Theme[] }) {
     look();
     scroller.addEventListener("scroll", look, { passive: true });
     return () => scroller.removeEventListener("scroll", look);
-  }, [step, themes.length, height]);
+    // Every time, as whatever is above it can have changed.
+  });
   const from = Math.max(0, first),
     to = first + Math.ceil(height / step) + 3;
   return (
@@ -455,6 +515,7 @@ function Card({ theme }: { theme: Theme }) {
         <b>{theme.name}</b>
         <small>{by(theme)}</small>
       </button>
+      <Star theme={theme} className="hb-card-star" />
       <div className="hb-card-foot on-card">
         <IconButton {...copies.code} of="copy" />
         {copies.link && <IconButton {...copies.link} of="share" />}
@@ -488,7 +549,7 @@ function CardHalf({ theme, mode }: { theme: Theme; mode: Appearance }) {
   const c = colorsOf(theme, mode);
   const apps = wearing(hub, theme, mode).flatMap((piece) => piece.apps);
   const width = page - SIDE * 2,
-    columns = Math.max(1, Math.trunc((width + CARD.x) / (CARD.w + CARD.x))),
+    columns = columnsIn(page),
     half = ((width + CARD.x) / columns - CARD.x - 14) / 2;
   const fit = Math.min(4, Math.max(1, Math.trunc((half - 34) / 17)));
   const shown = Math.max(1, apps.length > fit ? fit - 1 : apps.length);
