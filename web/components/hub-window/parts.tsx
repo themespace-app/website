@@ -268,8 +268,8 @@ export function Popup({
       const right = from.right - room.left + 6,
         left = from.left - room.left - 6 - w;
       const x =
-        right + w <= room.width ? right : left >= 0 ? left : room.width - w - 2;
-      const y = Math.min(from.top - room.top, room.height - h - 2);
+        right + w <= room.width ? right : left >= 0 ? left : room.width - w;
+      const y = Math.min(from.top - room.top, room.height - h);
       it.style.translate = `${Math.max(0, x)}px ${Math.max(0, y)}px`;
     };
     place();

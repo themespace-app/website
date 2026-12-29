@@ -774,6 +774,12 @@
   margin: 0 8px 0 -1px;
   color: var(--hb-board);
 }
+.hb .hb-dock-tight .hb-icon-button {
+  margin-right: 0;
+}
+.hb-dock-tight .hb-dock-words {
+  margin-right: 4px;
+}
 .hb-dock-row > .hb-tile {
   margin-right: 12px;
 }
@@ -1614,6 +1620,7 @@
 }
 .hb-app > div p {
   margin-bottom: 4px;
+  overflow-wrap: anywhere;
 }
 .hb-app > div > span {
   display: flex;

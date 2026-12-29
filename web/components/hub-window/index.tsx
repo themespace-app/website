@@ -236,7 +236,11 @@ export function HubWindow({
           {page === "account" && <Account />}
         </div>
         {waits && (
-          <div ref={dock} className="hb-dock" style={{ width: dockWidth }}>
+          <div
+            ref={dock}
+            className={dockWidth < 250 ? "hb-dock hb-dock-tight" : "hb-dock"}
+            style={{ width: dockWidth }}
+          >
             <Dock width={dockWidth} />
           </div>
         )}

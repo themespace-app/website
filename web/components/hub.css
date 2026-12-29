@@ -728,6 +728,14 @@
   }
 }
 @media (max-width: 640px) {
+  /* To the edges: the hub needs 344px, which is its smallest window. */
+  .hub-desk {
+    gap: 6px;
+    margin-inline: -16px;
+    padding: 40px 6px 6px;
+    border-inline: 0;
+    border-radius: 0;
+  }
   /* All of it at once, so what a theme does is in sight */
   .hub-win[data-app] {
     height: 116px;
