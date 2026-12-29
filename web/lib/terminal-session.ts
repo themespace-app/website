@@ -29,12 +29,13 @@ export function createTerminalTranscript(limit = 200000) {
 }
 export const terminalText = (text: string) =>
   text.replace(/[\x00-\x1f\x7f-\x9f]/g, "");
-/** `rows` is the window's height: a tall one has more commands in it. */
+/** A window with rows to spare has more commands in it. */
 export function terminalScene(
   scene: TerminalScene,
   name: string,
   windows = false,
   rows = 0,
+  cols = 80,
 ) {
   const theme = terminalText(name);
   const prompt = windows
@@ -100,7 +101,14 @@ export function terminalScene(
   ];
   let text = shell;
   // The prompt comes after an empty line.
-  const height = (value: string) => value.split("\r\n").length + 1;
+  const height = (value: string) =>
+    value
+      .replace(/\x1b\[[\d;]*m/g, "")
+      .split("\r\n")
+      .reduce(
+        (sum, line) => sum + Math.max(1, Math.ceil(line.length / cols)),
+        1,
+      );
   for (const command of more) {
     const next = `${text}\r\n${esc}36m❯${esc}0m ${command}\r\n`;
     if (height(next) > rows) break;
@@ -112,7 +120,7 @@ export function terminalScene(
 /** A bounded local demo, connected to terminal input events, with no process or network access. */
 export function createTerminalSession(
   write: (text: string) => void,
-  context: { name: string; windows: boolean; rows?: number },
+  context: { name: string; windows: boolean; rows?: number; cols?: number },
 ) {
   let line = "",
     position = 0,
@@ -167,7 +175,7 @@ export function createTerminalSession(
       line = "";
       position = 0;
       write(
-        `${esc}2J${esc}H${terminalScene(scene, context.name, context.windows, context.rows)}\r\n${prompt()}`,
+        `${esc}2J${esc}H${terminalScene(scene, context.name, context.windows, context.rows, context.cols)}\r\n${prompt()}`,
       );
     },
     input(data: string) {

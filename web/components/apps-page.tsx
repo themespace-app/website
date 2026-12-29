@@ -236,15 +236,6 @@ function AppPage({
   const has = app ? ways.filter((w) => w.has(app)) : [];
   const [way, setWay] = useState(has[0]?.id);
   const sides = looks(theme).toSorted((x) => (x.mode === "light" ? -1 : 1));
-  const swatch = (
-    <i className="app-swatch" aria-hidden="true">
-      {sides.map(({ mode, colors }) => (
-        <b key={mode} style={{ background: colors.background }}>
-          <b style={{ background: colors.accentFill }} />
-        </b>
-      ))}
-    </i>
-  );
   return (
     <div className="theme-page app-page">
       <section className="app-setup" aria-label={`Set up ${name}`}>
@@ -261,11 +252,7 @@ function AppPage({
         </header>
         {!app && <SiteSetup connected={companionConnected} go={go} />}
         {has.length > 0 && (
-          <div
-            className="app-ways"
-            role="group"
-            aria-label="Ways to set it up"
-          >
+          <div className="app-ways" role="group" aria-label="Ways to set it up">
             {has.map(({ id, label, Icon, says }) => (
               <button
                 key={id}
@@ -282,9 +269,7 @@ function AppPage({
           </div>
         )}
         {way === "plugin" && <PluginSetup plugin={app!.plugin!} />}
-        {way === "hub" && (
-          <HubSteps app={app!} theme={theme} swatch={swatch} go={go} />
-        )}
+        {way === "hub" && <HubSteps app={app!} theme={theme} go={go} />}
         {way === "file" && <FileSetup app={app!} theme={theme} ready={ready} />}
       </section>
       <div className="app-show">

@@ -9,6 +9,7 @@ import { downloadBlob, zipFiles } from "@/lib/bundle";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { CopyCode } from "./copy-code";
+import { ThemePreview } from "./theme-preview";
 
 /** Draws `code` and [Key] as those. */
 function Rich({ text }: { text: string }) {
@@ -122,12 +123,10 @@ const never = () => () => {};
 export function HubSteps({
   app,
   theme,
-  swatch,
   go,
 }: {
   app: App;
   theme: Theme;
-  swatch: ReactNode;
   go: (view: View) => void;
 }) {
   const here = useSyncExternalStore(never, system, () => "Linux");
@@ -161,7 +160,7 @@ export function HubSteps({
             Pick a theme
             <span>
               {theme.name}
-              {swatch}
+              <ThemePreview size="chip" theme={theme} />
             </span>
           </p>
         </li>

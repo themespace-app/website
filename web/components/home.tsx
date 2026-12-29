@@ -6,12 +6,12 @@ import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { HubBoard } from "./hub-board";
 import { useSitePreferences } from "./site-preferences";
-import { ThemeHalf, halfColors } from "./theme-half";
+import { ThemeTile } from "./theme-preview";
 
 type Go = (view: View, id?: string) => void;
 /** The site's own look first, then themes people know by name. */
 const choices = [
-  { id: "default", name: "ThemeSpace", halves: siteHalves },
+  { id: "default", name: "ThemeSpace", theme: siteHalves },
   ...[
     "tokyo-night",
     "dracula",
@@ -25,7 +25,7 @@ const choices = [
     "synthwave-84",
   ].map((id) => {
     const theme = presets.find((t) => t.id === id)!;
-    return { id, name: theme.name, halves: halfColors(theme) };
+    return { id, name: theme.name, theme };
   }),
 ];
 
@@ -47,15 +47,13 @@ export function HomePage({ count, go }: { count: number; go: Go }) {
         </div>
         <div className="home-themes" role="group" aria-label="Try a theme">
           {choices.map((choice) => (
-            <button
+            <ThemeTile
               key={choice.id}
-              className="half-card"
-              aria-pressed={settings.themeId === choice.id}
+              theme={choice.theme}
+              name={choice.name}
+              on={settings.themeId === choice.id}
               onClick={() => update({ themeId: choice.id })}
-            >
-              <ThemeHalf halves={choice.halves} />
-              <span>{choice.name}</span>
-            </button>
+            />
           ))}
         </div>
         <Desk />

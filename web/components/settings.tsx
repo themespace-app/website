@@ -12,10 +12,15 @@ import {
   Upload,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { presets, baseRoles, resolve, type Theme } from "@core/theme";
-import { parsePreferences, appliedSiteTheme } from "@/lib/preferences";
+import { presets, type Theme } from "@core/theme";
+import {
+  parsePreferences,
+  appliedSiteTheme,
+  siteHalves,
+} from "@/lib/preferences";
 import { downloadBlob } from "@/lib/bundle";
 import { useSitePreferences } from "./site-preferences";
+import { ThemePreview } from "./theme-preview";
 import { ThemedSelect } from "./ui/select";
 import { FontPicker } from "./font-picker";
 import {
@@ -148,11 +153,7 @@ export function SettingsPage({
                 aria-pressed={settings.themeId === "default"}
                 onClick={() => update({ themeId: "default" })}
               >
-                <span className="site-theme-swatches">
-                  <i style={{ background: "#f8f8fa" }} />
-                  <i style={{ background: "#7166aa" }} />
-                  <i style={{ background: "#292637" }} />
-                </span>
+                <ThemePreview size="chip" theme={siteHalves} />
                 <span>ThemeSpace</span>
                 {settings.themeId === "default" && <Check size={14} />}
               </button>
@@ -165,18 +166,7 @@ export function SettingsPage({
                 }}
                 title="Updates live with your Studio draft"
               >
-                <span className="site-theme-swatches">
-                  {baseRoles.slice(0, 3).map((role) => (
-                    <i
-                      key={role}
-                      style={{
-                        background: resolve(draft, draft.defaultAppearance)[
-                          role
-                        ],
-                      }}
-                    />
-                  ))}
-                </span>
+                <ThemePreview size="chip" theme={draft} />
                 <span>
                   Draft <small className="live-theme-label">LIVE</small>
                 </span>
@@ -189,19 +179,7 @@ export function SettingsPage({
                   aria-pressed={settings.themeId === theme.id}
                   onClick={() => update({ themeId: theme.id })}
                 >
-                  <span className="site-theme-swatches">
-                    {baseRoles.slice(0, 3).map((role) => (
-                      <i
-                        key={role}
-                        style={{
-                          background: resolve(
-                            theme,
-                            settings.appearance === "light" ? "light" : "dark",
-                          )[role],
-                        }}
-                      />
-                    ))}
-                  </span>
+                  <ThemePreview size="chip" theme={theme} />
                   <span>{theme.name}</span>
                   {settings.themeId === theme.id && <Check size={14} />}
                 </button>
@@ -213,19 +191,7 @@ export function SettingsPage({
                   aria-pressed={settings.themeId === "custom"}
                   aria-label={`${settings.customTheme.name} saved snapshot`}
                 >
-                  <span className="site-theme-swatches">
-                    {baseRoles.slice(0, 3).map((role) => (
-                      <i
-                        key={role}
-                        style={{
-                          background: resolve(
-                            settings.customTheme!,
-                            settings.customTheme!.defaultAppearance,
-                          )[role],
-                        }}
-                      />
-                    ))}
-                  </span>
+                  <ThemePreview size="chip" theme={settings.customTheme} />
                   <span>
                     {settings.customTheme.name}
                     <small className="theme-option-note">Saved snapshot</small>

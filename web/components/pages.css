@@ -156,56 +156,75 @@
   width: 18px;
   height: 18px;
 }
-.theme-half {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  height: 52px;
-  overflow: hidden;
-  border-radius: 7px;
-}
-.theme-half > span {
+/* How a theme is shown: docs/guide.md says which size goes where */
+.theme-chip,
+.theme-tile {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 10px 9px;
+  flex: none;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--app-border);
 }
-.theme-half i {
-  width: 82%;
-  height: 4px;
+.theme-chip {
+  width: 32px;
+  height: 22px;
+  border-radius: 5px;
+}
+.theme-tile {
+  height: 56px;
+  border-radius: 9px;
+}
+.theme-chip > span,
+.theme-tile > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding-left: 4px;
+}
+.theme-tile > span {
+  gap: 5px;
+  padding-inline: 14%;
+}
+:is(.theme-chip, .theme-tile) i {
+  width: 8px;
+  height: 2px;
   border-radius: 2px;
 }
-.theme-half i:nth-child(2) {
-  width: 56%;
+.theme-tile i {
+  width: 100%;
+  height: 4px;
 }
-.theme-half i:nth-child(3) {
-  width: 18px;
+.theme-tile i:nth-child(2) {
+  width: 65%;
+}
+.theme-chip i:last-child {
+  height: 6px;
+}
+.theme-tile i:last-child {
+  width: 20px;
   height: 10px;
   border-radius: 3px;
 }
-.half-card {
-  flex: none;
-  width: 116px;
-  padding: 6px;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  background: var(--app-panel);
-  color: var(--app-fg);
-  text-align: left;
-}
-.half-card:hover {
-  background: var(--app-soft);
-}
-.half-card[aria-pressed="true"] {
-  border-color: var(--app-primary);
-  box-shadow: 0 0 0 1px var(--app-primary);
-}
-.half-card > span:last-child {
-  display: block;
-  overflow: hidden;
-  padding: 7px 4px 2px;
+.theme-pick {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--app-muted);
   font-size: 13px;
+  text-align: center;
+}
+.theme-pick > span:last-child {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.theme-pick:is(:hover, [aria-pressed="true"]) {
+  color: var(--app-fg);
+}
+.theme-pick[aria-pressed="true"] .theme-tile {
+  box-shadow: 0 0 0 2px var(--app-primary);
 }
 .logo-links {
   display: flex;
@@ -305,7 +324,7 @@
   padding: 2px;
   scrollbar-width: none;
 }
-.home-themes > .half-card {
+.home-themes > .theme-pick {
   flex: 1 0 100px;
 }
 .desk {
@@ -538,9 +557,6 @@
 .hub-pin:active {
   cursor: grabbing;
 }
-.hub-pin .theme-half {
-  height: 60px;
-}
 .hub-pin > span:last-child {
   display: flex;
   align-items: center;
@@ -567,7 +583,7 @@
   padding: 2px;
   scrollbar-width: none;
 }
-.hub-themes .half-card {
+.hub-themes .theme-pick {
   flex: 1 0 100px;
 }
 
@@ -1025,23 +1041,6 @@
   height: 22px;
   background: none;
 }
-.app-swatch {
-  display: flex;
-  overflow: hidden;
-  width: 32px;
-  height: 22px;
-  border-radius: 4px;
-  box-shadow: 0 0 0 1px var(--app-border);
-}
-.app-swatch > b {
-  display: flex;
-  flex: 1;
-  align-items: end;
-}
-.app-swatch b b {
-  width: 100%;
-  height: 6px;
-}
 .app-stores {
   display: grid;
   gap: 8px;
@@ -1175,49 +1174,6 @@
   flex: 1;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
-}
-.theme-strip > div > button {
-  display: grid;
-  gap: 6px;
-  color: var(--app-muted);
-  font-size: 12px;
-  text-align: center;
-}
-.theme-strip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.theme-strip i {
-  display: flex;
-  overflow: hidden;
-  height: 52px;
-  border-radius: 9px;
-  box-shadow: 0 0 0 1px var(--app-border);
-}
-.theme-strip i > b {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: 5px;
-  padding: 0 14%;
-}
-.theme-strip i b b {
-  width: 100%;
-  height: 8px;
-  border-radius: 3px;
-}
-.theme-strip i b b + b {
-  width: 60%;
-  height: 4px;
-  opacity: 0.6;
-}
-.theme-strip button:is(:hover, [aria-pressed="true"]) {
-  color: var(--app-fg);
-}
-.theme-strip button[aria-pressed="true"] i {
-  box-shadow: 0 0 0 2px var(--app-primary);
 }
 .theme-strip .icon-button:disabled {
   opacity: 0.3;
@@ -1689,7 +1645,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.theme-sample {
+.theme-card {
   container-type: inline-size;
   /* Cards out of sight cost nothing to draw. */
   content-visibility: auto;
@@ -1702,10 +1658,10 @@
   background: var(--app-panel);
   box-shadow: 0 0 0 1px var(--app-border);
 }
-.explore-card > button:first-child:hover .theme-sample {
+.explore-card > button:first-child:hover .theme-card {
   box-shadow: 0 0 0 2px var(--app-primary);
 }
-.theme-sample > span {
+.theme-card > span {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -1716,7 +1672,7 @@
   overflow: hidden;
   padding: 12px;
 }
-.theme-sample > span > span {
+.theme-card > span > span {
   display: grid;
   flex: 1 1 140px;
   gap: 1px;
@@ -1729,30 +1685,30 @@
 }
 /* A theme with one side has the whole card, so its piece is bigger. */
 @container (min-width: 380px) {
-  .theme-sample > span:only-child {
+  .theme-card > span:only-child {
     zoom: 1.25;
   }
-  .theme-sample > span:only-child > * {
+  .theme-card > span:only-child > * {
     flex-basis: 128px;
   }
 }
-.theme-sample b {
+.theme-card b {
   font-size: 13px;
   font-weight: 600;
 }
-.theme-sample > span > span > span:last-child {
+.theme-card > span > span > span:last-child {
   display: flex;
   gap: 6px;
   margin-top: 8px;
 }
-.theme-sample i {
+.theme-card i {
   padding: 2px 10px;
   border: 1px solid transparent;
   border-radius: 6px;
   font-style: normal;
   font-weight: 500;
 }
-.theme-sample code {
+.theme-card code {
   flex: 1 1 140px;
   padding-inline: 2px;
   font-family: var(--app-mono);

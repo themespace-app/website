@@ -172,6 +172,11 @@ test("a tall window has more in it, and nothing scrolls off its top", async () =
     last = text;
   }
   assert.ok(lines(last) > lines(short) + 20);
+  assert.ok(
+    lines(terminalScene("shell", theme.name, false, 40, 24)) <
+      lines(terminalScene("shell", theme.name, false, 40, 80)),
+    "lines that wrap take the room of more than one",
+  );
   for (const target of ["btop", "lazygit"])
     for (const rows of [24, 39, 52])
       assert.equal(

@@ -3,6 +3,7 @@ import { presets, type Theme } from "@core/theme";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { looks } from "@/lib/explore";
+import { ThemeTile } from "./theme-preview";
 
 const drawn = (theme: Theme) =>
   JSON.stringify(looks(theme).map((look) => look.colors));
@@ -45,23 +46,13 @@ export function ThemeStrip({
       </button>
       <div>
         {all.slice(page * size, page * size + size).map(({ id, theme }) => (
-          <button
+          <ThemeTile
             key={id}
-            aria-pressed={worn === id}
+            theme={theme}
+            name={id === "studio" ? "Your Studio" : theme.name}
+            on={worn === id}
             onClick={() => onWear(id)}
-          >
-            <i aria-hidden="true">
-              {looks(theme)
-                .toSorted((x) => (x.mode === "light" ? -1 : 1))
-                .map(({ mode, colors }) => (
-                  <b key={mode} style={{ background: colors.background }}>
-                    <b style={{ background: colors.accentFill }} />
-                    <b style={{ background: colors.foreground }} />
-                  </b>
-                ))}
-            </i>
-            <span>{id === "studio" ? "Your Studio" : theme.name}</span>
-          </button>
+          />
         ))}
       </div>
       <button

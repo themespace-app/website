@@ -19,6 +19,20 @@ hub support are written there, and must match the plugin's own README and the hu
 An app's page shows it in the Studio's theme or a starter, picked from the row under it, light and dark. An app with no theme file has a
 small likeness of its own in `web/components/app-scenes.tsx`.
 
+### How a theme is shown
+
+A theme has four sizes, the same on every page. Each shows what the one before it does, and more. Light is
+always on the left, and a theme with one side fills all of it.
+
+| Size | Space | Shows | Used for |
+| --- | --- | --- | --- |
+| Chip | 32 × 22, beside text | Background, text, accent | Naming a theme in a line: a step, a list, Settings |
+| Tile | 56 high, name under it | Muted text too, and the accent as a button | Picking from a row: home, the hub's board, under an app |
+| Card | About 330 × 214, name under it | A piece of an app, and code | Browsing: Explore, versions, a theme just made |
+| App | A whole window a side | The app itself | One theme or one app up close |
+
+`web/components/theme-preview.tsx` draws the first three; nothing else should draw its own.
+
 The Companion and links people already have still open `/`: `/#share=…` and `/?companion=import` go on
 to the Studio. `/integrations` goes to `/apps`.
 

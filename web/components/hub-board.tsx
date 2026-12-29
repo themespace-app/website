@@ -3,7 +3,7 @@ import { presets } from "@core/theme";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { findApp } from "@/lib/apps";
 import { AppLogo } from "./app-logo";
-import { ThemeHalf, halfColors } from "./theme-half";
+import { ThemePreview, ThemeTile } from "./theme-preview";
 
 type Group = { id: number; apps: string[]; theme: string };
 const themes = [
@@ -13,10 +13,7 @@ const themes = [
   "rose-pine",
   "orchid",
   "dracula",
-].map((id) => {
-  const theme = presets.find((t) => t.id === id)!;
-  return { id, name: theme.name, halves: halfColors(theme) };
-});
+].map((id) => presets.find((t) => t.id === id)!);
 const start: Group[] = [
   { id: 1, apps: ["neovim", "tmux"], theme: "tokyo-night" },
   { id: 2, apps: ["ghostty"], theme: "nord" },
@@ -153,8 +150,9 @@ export function HubBoard() {
                   setDrag(undefined);
                 }}
               >
-                <ThemeHalf
-                  halves={themes.find((t) => t.id === group.theme)!.halves}
+                <ThemePreview
+                  size="tile"
+                  theme={themes.find((t) => t.id === group.theme)!}
                 />
                 <span>
                   <AppLogo id={app} />
@@ -169,10 +167,11 @@ export function HubBoard() {
         <span>Theme for {groupName(current)}</span>
         <div role="group" aria-label={`Theme for ${groupName(current)}`}>
           {themes.map((theme) => (
-            <button
+            <ThemeTile
               key={theme.id}
-              className="half-card"
-              aria-pressed={current.theme === theme.id}
+              theme={theme}
+              name={theme.name}
+              on={current.theme === theme.id}
               onClick={() => {
                 setGroups(
                   groups.map((g) =>
@@ -181,10 +180,7 @@ export function HubBoard() {
                 );
                 say(`${groupName(current)} wear ${theme.name}.`);
               }}
-            >
-              <ThemeHalf halves={theme.halves} />
-              <span>{theme.name}</span>
-            </button>
+            />
           ))}
         </div>
       </div>

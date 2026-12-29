@@ -29,7 +29,7 @@ import {
 } from "@/lib/explore";
 import { Choice } from "./ui/choice";
 import { ThemedSelect } from "./ui/select";
-import { ThemeSample } from "./theme-sample";
+import { ThemePreview } from "./theme-preview";
 
 type Own = Item & { note: string; code?: string };
 type Props<T extends Item, O extends Own> = {
@@ -293,7 +293,7 @@ export function Explore<T extends Item, O extends Own>({
             {waiting &&
               Array.from({ length: 15 }, (_, i) => (
                 <div key={i} className="explore-card" aria-hidden="true">
-                  <span className="theme-sample" />
+                  <span className="theme-card" />
                 </div>
               ))}
             {!waiting &&
@@ -304,7 +304,7 @@ export function Explore<T extends Item, O extends Own>({
                     title={`${item.theme.name}, by ${item.theme.author}`}
                     onClick={() => onOpen(item)}
                   >
-                    <ThemeSample theme={item.theme} />
+                    <ThemePreview size="card" theme={item.theme} />
                     <strong>{item.theme.name}</strong>
                   </button>
                   <span className="explore-actions">
@@ -345,7 +345,7 @@ export function Explore<T extends Item, O extends Own>({
                     aria-label={`Open ${item.theme.name} in Studio. ${item.note}`}
                     onClick={() => onEdit(item)}
                   >
-                    <ThemeSample theme={item.theme} />
+                    <ThemePreview size="card" theme={item.theme} />
                     <strong>{item.theme.name}</strong>
                   </button>
                   <span className="explore-actions">

@@ -16,7 +16,7 @@ import { useState, type ReactNode } from "react";
 import { looks } from "@/lib/explore";
 import { previewProfiles } from "@/lib/preview-targets";
 import { IntegrationPreview } from "./integration-preview";
-import { ThemeSample } from "./theme-sample";
+import { ThemePreview } from "./theme-preview";
 import { ComponentsScene, OverviewScene } from "./theme-scenes";
 import { ThemedSelect } from "./ui/select";
 
@@ -240,7 +240,7 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
             {versions.map((item) => (
               <article key={item.id} className="explore-card">
                 <button onClick={() => onVersion(item)}>
-                  <ThemeSample theme={item.theme} />
+                  <ThemePreview size="card" theme={item.theme} />
                   <strong>{item.theme.name}</strong>
                 </button>
               </article>
