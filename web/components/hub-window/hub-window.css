@@ -1579,6 +1579,11 @@
   background: var(--hb-plate);
   box-shadow: 0 5px 0 var(--hb-side);
 }
+.hb[data-mode="light"] :is(.hb-app, .hb-look, .hb-past-item) {
+  box-shadow:
+    inset 0 0 0 1px var(--hb-side),
+    0 5px 0 var(--hb-side);
+}
 .hb-app.on-card {
   margin-bottom: 4px;
   padding-bottom: 4px;
@@ -1679,6 +1684,9 @@
 }
 .hb-look > div > span {
   background: var(--hb-plate);
+}
+.hb[data-mode="light"] .hb-look > div > span {
+  box-shadow: inset 0 0 0 1px var(--hb-side);
 }
 .hb-look > div > b {
   padding: 0;
