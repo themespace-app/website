@@ -7,6 +7,7 @@ import {
 } from "@core/theme";
 import { ArrowLeft, Boxes, FileDown, Puzzle, Search } from "lucide-react";
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -78,6 +79,12 @@ export function AppsPage(props: Props) {
     // Kept while someone looks from app to app.
     [worn, setWorn] = useState("studio");
   const top = useRef(0);
+  // The hub's page asks for its own apps with /apps?with=hub.
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get("with");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (ways.some(({ id }) => id === asked)) setWay(asked as Way);
+  }, []);
   if (selected)
     return (
       <AppPage

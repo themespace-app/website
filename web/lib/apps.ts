@@ -23,6 +23,8 @@ export type App = {
 };
 
 export const github = "https://github.com/themespace-app/";
+/** Until the hub has a release, its buttons say so instead of leading nowhere. */
+export const hubReleased = process.env.NEXT_PUBLIC_HUB_RELEASED === "yes";
 export const stores = {
   chrome:
     "https://chromewebstore.google.com/detail/bkhigolhjhhjfohjplegkgiaeplnigbk",

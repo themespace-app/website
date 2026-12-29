@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "../../core/typefaces.css";
 import "./globals.css";
 import "../components/pages.css";
+import "../components/hub.css";
 import { SitePreferences } from "@/components/site-preferences";
 import { appearanceBootstrap } from "@/lib/preferences";
 

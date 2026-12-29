@@ -3,12 +3,13 @@ import { generateTarget } from "@core/exporters";
 import { getTarget } from "@core/targets";
 import { slugify, type Theme } from "@core/theme";
 import { Check, ChevronDown, Download, ExternalLink, File } from "lucide-react";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { github, stores, type App, type Plugin } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { CopyCode } from "./copy-code";
+import { HubDownload, useSystem } from "./hub-download";
 import { ThemePreview } from "./theme-preview";
 
 /** Draws `code` and [Key] as those. */
@@ -109,16 +110,6 @@ export function PluginSetup({ plugin }: { plugin: Plugin }) {
   );
 }
 
-const system = () => {
-  const agent = navigator.userAgent;
-  return /Windows/.test(agent)
-    ? "Windows"
-    : /Mac/.test(agent)
-      ? "macOS"
-      : "Linux";
-};
-const never = () => () => {};
-
 /** What to do with the hub, step by step. */
 export function HubSteps({
   app,
@@ -129,7 +120,7 @@ export function HubSteps({
   theme: Theme;
   go: (view: View) => void;
 }) {
-  const here = useSyncExternalStore(never, system, () => "Linux");
+  const here = useSystem();
   return (
     <>
       <ol className="app-steps">
@@ -138,15 +129,7 @@ export function HubSteps({
           <div className="app-hub">
             <AppLogo id="websites" />
             <span>ThemeSpace for {here}</span>
-            <a
-              className="primary-button"
-              href={`${github}hub/releases/latest`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Download size={14} aria-hidden="true" />
-              Download
-            </a>
+            <HubDownload system={here} />
           </div>
         </li>
         <li>

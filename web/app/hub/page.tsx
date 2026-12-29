@@ -1,7 +1,8 @@
 import { ThemeSpace } from "@/components/themespace";
 export const metadata = {
   title: "Hub — ThemeSpace",
-  description: "Change your theme once, and every app in the group changes with it.",
+  description:
+    "One theme for all your apps. Group them, change one, and the rest follow.",
 };
 export default function Page() {
   return <ThemeSpace initialView="hub" />;
