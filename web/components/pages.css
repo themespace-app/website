@@ -951,8 +951,9 @@
   background: none;
   box-shadow: none;
 }
-/* The egui or GPUI panel, which draws the whole page itself */
-.native-demo > canvas {
+/* The egui or GPUI panel, which draws the whole page itself. GPUI adds its own canvas. */
+.native-demo > canvas,
+body:has(.native-demo) > canvas {
   position: fixed;
   inset: 0;
   width: 100%;
