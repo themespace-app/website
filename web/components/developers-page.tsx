@@ -15,7 +15,7 @@ import {
 import {
   signInAsked,
   type SignInAsked,
-  type ThemeAsked,
+  type SendAsked,
 } from "@/lib/pretend-sign-in";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
@@ -45,7 +45,7 @@ export function DevelopersPage(props: Props) {
     [desktop, setDesktop] = useState(false),
     /** How often a mode was picked beside the live panel, which then shows what it adds. */
     [picked, setPicked] = useState(0),
-    [asked, setAsked] = useState<SignInAsked | ThemeAsked>();
+    [asked, setAsked] = useState<SignInAsked | SendAsked>();
   // Another framework shows the same mode, but doesn't open what it adds again.
   const [last, setLast] = useState(framework);
   if (last !== framework) {
@@ -313,12 +313,12 @@ function Steps({
         <p>
           {online ? (
             <>
-              Also themes from ThemeSpace{signsIn && ", with sign-in"}. Adds the{" "}
+              Also themes from ThemeSpace, with sign-in. Adds the{" "}
               <mark>marked lines</mark>
               {signsIn && !native && ", for Tauri"}.
             </>
           ) : (
-            "Only the themes that come with the panel."
+            "The themes that come with the panel, and files or pasted JSON."
           )}
         </p>
       </div>
@@ -433,16 +433,19 @@ function Steps({
           </Ask>
         )}
         {mode === "online" && !signsIn && (
-          <Ask name="Do people sign in?">
+          <Ask name="How do people sign in?">
             <p>
-              Not to your site. To open a private theme, they sign in to
-              ThemeSpace in its own window, which sends you just that theme.
+              With the account button. ThemeSpace opens in its own window, and
+              sends your site a copy of their name and saved themes. Your site
+              gets no key to their account, so the copy only changes when they
+              update it.
             </p>
           </Ask>
         )}
         {mode === "offline" ? (
           <Ask name="Does it need the internet?">
-            No. It never contacts ThemeSpace.
+            No. It never contacts ThemeSpace. People bring in a theme as a file
+            or pasted JSON, and online with a code or link too.
           </Ask>
         ) : (
           <Ask name="When does it go online?">

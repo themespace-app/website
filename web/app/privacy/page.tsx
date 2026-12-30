@@ -122,6 +122,12 @@ export default function PrivacyPage() {
                 public on Explore, and make it private again at any time. Copies
                 people already took stay with them.
               </li>
+              <li>
+                <strong>Other websites:</strong> A website with our theme picker
+                can ask for your name and saved themes. It gets a copy, private
+                themes included, only when you press Send. It keeps that copy,
+                and gets no access to your account.
+              </li>
             </ul>
           </section>
 

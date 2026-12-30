@@ -1,3 +1,4 @@
+import type { SentTheme } from "@/components/send-account";
 import { presets, type Theme } from "@core/theme";
 
 /** Someone the preview's panel asks to sign in, for the pretend browser to show. */
@@ -6,12 +7,12 @@ export type SignInAsked = {
   /** Answers what the approval page asks the server. */
   ask: typeof fetch;
 };
-/** One of someone's own themes that a website asks for, for the pretend browser to show. */
-export type ThemeAsked = {
-  code: string;
-  theme: Theme;
-  /** Hands it to the panel. */
-  give: () => void;
+/** What a website's panel asks for in a window of ThemeSpace's, for the pretend browser to show. */
+export type SendAsked = {
+  /** Everything they saved, or just the theme with this code, when they have it. */
+  themes: SentTheme[];
+  code?: string;
+  decide: (send: boolean) => void;
 };
 /** The event on the panel's frame that carries either, or nothing to close it. */
 export const signInAsked = "themespace:sign-in";
@@ -34,11 +35,11 @@ const theirs = (from: string, name: string): Theme => ({
   name,
   author: pretendName,
 });
-/** The saved theme the preview's website asks for. */
-export const askedTheme = {
-  code: saved[0].code,
-  theme: theirs(saved[0].from, saved[0].name),
-};
+const library: SentTheme[] = saved.map(({ from, name, code }) => ({
+  theme: theirs(from, name),
+  code,
+  access: "private",
+}));
 
 /**
  * Plays ThemeSpace's side of signing in, with a made-up account, so the preview's panel
@@ -47,10 +48,11 @@ export const askedTheme = {
  */
 export function pretend(
   /** Shows the approval page, or closes it. */
-  show: (asked?: SignInAsked) => void,
+  show: (asked?: SignInAsked | SendAsked) => void,
   onSignedIn: () => void,
 ) {
-  const real = window.fetch;
+  const real = window.fetch,
+    realOpen = window.open;
   let decided = Promise.withResolvers<boolean>();
   const answers: Record<string, (init?: RequestInit) => unknown> = {
     "/api/auth/device/code": () => {
@@ -83,10 +85,10 @@ export function pretend(
       }),
     "/api/session": () => ({ user: { displayName: pretendName } }),
     "/api/library": () => ({
-      items: saved.map(({ from, name, code }) => ({
+      items: library.map(({ theme, code, access }) => ({
         kind: "theme",
-        item: theirs(from, name),
-        sharing: { code, access: "private" },
+        item: theme,
+        sharing: { code, access },
       })),
     }),
   };
@@ -113,16 +115,61 @@ export function pretend(
       scope: app,
     });
   };
+  /**
+   * A website's panel opens a window and waits for what it sends. An empty frame stands in
+   * for it, so the panel checks who sent it as it always does.
+   */
+  function openWindow(code?: string) {
+    const frame = document.createElement("iframe");
+    frame.hidden = true;
+    document.body.appendChild(frame);
+    const opened = frame.contentWindow!,
+      themes = library.filter((one) => !code || one.code === code);
+    opened.close = () => {
+      frame.remove();
+      show();
+    };
+    show({
+      themes,
+      code,
+      decide(send) {
+        if (send)
+          window.dispatchEvent(
+            new MessageEvent("message", {
+              source: opened,
+              origin: pretendServer,
+              data: code
+                ? { type: "themespace:theme", ...themes[0] }
+                : { type: "themespace:account", name: pretendName, themes },
+            }),
+          );
+        opened.close();
+        if (send && !code) onSignedIn();
+      },
+    });
+    return opened;
+  }
+  window.open = (address, ...rest) => {
+    const { origin, pathname, search, hash } = new URL(
+      address ?? "",
+      location.href,
+    );
+    if (origin !== pretendServer) return realOpen(address, ...rest);
+    const [, code] = /^\/open(?:\/(\w+))?$/.exec(pathname) ?? [];
+    return code || pathname === "/open"
+      ? openWindow(code)
+      : realOpen(pathname + search + hash, ...rest);
+  };
   return {
     /** Opens an address of the panel's: the approval page here, the rest in a tab. */
     openPage(address: string) {
-      const { pathname, search, hash } = new URL(address);
-      if (pathname === "/device") show({ code, ask });
-      else window.open(pathname + search + hash, "_blank", "noopener");
+      if (new URL(address).pathname === "/device") show({ code, ask });
+      else window.open(address, "_blank", "noopener");
     },
     stop() {
       show();
       window.fetch = real;
+      window.open = realOpen;
     },
   };
 }

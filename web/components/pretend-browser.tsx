@@ -5,20 +5,25 @@ import {
   approvedFor,
   pretendName,
   type SignInAsked,
-  type ThemeAsked,
+  type SendAsked,
 } from "@/lib/pretend-sign-in";
 import { DeviceSignIn } from "./device-sign-in";
 import { HandOver } from "./hand-over";
+import { SendAccount } from "./send-account";
 
-/** The real page where someone signs an app in, or sends a website one theme, in a browser window over the sample app, with a made-up account. */
+/** The sample website, as its address bar says. */
+const site = "http://localhost:3000";
+
+/** The real page where someone signs an app in, or sends a website their themes, in a browser window over the sample app, with a made-up account. */
 export function PretendBrowser({
   asked,
   onClose,
 }: {
-  asked: SignInAsked | ThemeAsked;
+  asked: SignInAsked | SendAsked;
   onClose: () => void;
 }) {
-  const [decided, setDecided] = useState(false),
+  const sends = "themes" in asked,
+    [decided, setDecided] = useState(false),
     close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -34,25 +39,32 @@ export function PretendBrowser({
       <header>
         <span>
           <Lock size={12} aria-hidden="true" />
-          themespace.app/{"theme" in asked ? "open" : "device"}
+          themespace.app/{sends ? "open" : "device"}
         </span>
         <small>Demo</small>
-        <button aria-label="Close the browser" onClick={onClose}>
+        <button
+          aria-label="Close the browser"
+          onClick={() => (sends ? asked.decide(false) : onClose())}
+        >
           <X size={16} aria-hidden="true" />
         </button>
       </header>
       <div className="account-ui">
-        {"theme" in asked ? (
+        {sends && asked.code ? (
           <HandOver
             name={pretendName}
             code={asked.code}
-            site="http://localhost:3000"
-            theme={asked.theme}
+            site={site}
+            theme={asked.themes[0]?.theme ?? null}
             problem=""
-            onDecided={(send) => {
-              if (send) asked.give();
-              onClose();
-            }}
+            onDecided={asked.decide}
+          />
+        ) : sends ? (
+          <SendAccount
+            name={pretendName}
+            site={site}
+            themes={asked.themes}
+            onDecided={asked.decide}
           />
         ) : (
           <DeviceSignIn

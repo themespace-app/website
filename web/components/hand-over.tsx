@@ -108,7 +108,12 @@ export function HandOver({
                     ThemeSpace first.
                   </p>
                   <div className="device-actions">
-                    <Button variant="outline" onClick={() => window.close()}>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        onDecided ? onDecided(false) : window.close()
+                      }
+                    >
                       Close
                     </Button>
                   </div>

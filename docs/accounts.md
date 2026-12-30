@@ -16,6 +16,10 @@ exception: only the hub's (`themespace-hub`) can also add and change saved theme
 marked on the session when it's made, so an earlier sign-in never gains it. No token can
 delete, publish or change the account.
 
+A website gets no token, since other scripts on its pages could read one. Its panel opens `/open?to=<its address>`, where the
+person signs in to ThemeSpace itself and chooses to send that one address a copy of their name and saved themes. `/open/<code>`
+does the same for one private theme. Neither is a cross-site API: the page posts its message to the address it named.
+
 ## Local setup
 
 From `web/`, run `npm run auth:setup`, then start the development server. The

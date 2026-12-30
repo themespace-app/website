@@ -1,31 +1,26 @@
 "use client";
-import {
-  add,
-  AppearancePanel,
-  ThemeSpaceProvider,
-  useThemeSpace,
-} from "@core-js/index";
+import { AppearancePanel, ThemeSpaceProvider } from "@core-js/index";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   approvedFor,
-  askedTheme,
   pretend,
   pretendServer,
   signInAsked,
   type SignInAsked,
-  type ThemeAsked,
+  type SendAsked,
 } from "@/lib/pretend-sign-in";
 
 const storageKey = "themespace:panel-demo";
 // The pretend sign-in lasts as long as the page.
 if (typeof window !== "undefined")
-  localStorage.removeItem(`${storageKey}:login`);
+  for (const kept of ["login", "account"])
+    localStorage.removeItem(`${storageKey}:${kept}`);
 
 /** Developers says so on the frame, so changing it doesn't load the panel again. */
 const frame = () =>
   typeof window === "undefined" ? null : window.frameElement;
 /** Shows a page of ThemeSpace's in the browser beside the panel, or closes it. */
-const show = (detail?: SignInAsked | ThemeAsked) =>
+const show = (detail?: SignInAsked | SendAsked) =>
   frame()?.dispatchEvent(new CustomEvent(signInAsked, { detail }));
 const watch = (onChange: () => void) => {
   const here = frame();
@@ -50,49 +45,38 @@ async function press(names: string[], stop: AbortSignal) {
 
 function Panel({ mode, picked }: { mode: string; picked: boolean }) {
   const server = useRef<ReturnType<typeof pretend>>(null),
-    signsIn = mode === "desktop",
-    { settings, setSettings } = useThemeSpace(),
-    take = useRef(() => {});
+    online = mode !== "offline",
+    inApp = mode === "desktop";
   useEffect(() => {
-    take.current = () =>
-      setSettings(add(settings, { ...askedTheme, private: true }).settings);
-  });
-  useEffect(() => {
+    if (!online) return;
     const stop = new AbortController();
-    if (signsIn)
-      server.current = pretend(
-        show,
-        // Whose account it is, once the browser is out of the way.
-        () =>
-          setTimeout(() => {
-            if (!document.querySelector("dialog[open], :popover-open"))
-              void press(["Account"], stop.signal);
-          }, approvedFor + 200),
-      );
-    // Someone who picks a mode sees what their account does in it.
-    if (picked && signsIn)
-      void press(["Account", "Sign in to ThemeSpace"], stop.signal);
-    if (picked && mode === "online")
-      show({ ...askedTheme, give: () => take.current() });
+    server.current = pretend(show, () =>
+      // Whose account it is, once the browser is out of the way.
+      setTimeout(
+        () => {
+          if (!document.querySelector("dialog[open], :popover-open"))
+            void press(["Account"], stop.signal);
+        },
+        (inApp ? approvedFor : 0) + 200,
+      ),
+    );
+    // Someone who picks online sees the account it adds.
+    if (picked) void press(["Account", "Sign in to ThemeSpace"], stop.signal);
     return () => {
       stop.abort();
-      show();
       server.current?.stop();
       server.current = null;
     };
-  }, [mode, picked, signsIn]);
-  return signsIn ? (
+  }, [online, inApp, picked]);
+  return (
     <AppearancePanel
-      online
+      online={online}
       server={pretendServer}
-      signIn="code"
-      appName="Notebook"
-      openPage={(address) => server.current?.openPage(address)}
-    />
-  ) : (
-    <AppearancePanel
-      online={mode === "online"}
-      server={mode === "online" ? location.origin : undefined}
+      {...(inApp && {
+        signIn: "code",
+        appName: "Notebook",
+        openPage: (address: string) => server.current?.openPage(address),
+      })}
     />
   );
 }

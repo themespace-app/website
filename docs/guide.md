@@ -24,12 +24,13 @@ follows the steps in the real apps of core's `frameworks/apps`, in each mode, an
 packages, which have to be built first. There is one web panel, so every web framework shows the same one, live, from `/panel`.
 
 Two switches change each framework's steps, and the lines they change are pointed out. One is offline or online:
-**Offline** never contacts ThemeSpace, **Online** adds published themes and codes. The other is a website or a desktop app,
-for the frameworks people put inside one. Offline they're the same. Online, a desktop app also signs in with a code. That keeps
-a token in the page's storage, so a website's steps never offer it.
+**Offline** never contacts ThemeSpace, and takes themes as files or pasted JSON. **Online** adds published themes, codes,
+links and the person's account. The other is a website or a desktop app, for the frameworks people put inside one. Offline they're
+the same. Online, a desktop app signs in with a code, which keeps a token in the page's storage, so a website's steps never offer
+that. A website is sent a copy of the person's name and themes from `/open`, a window of ThemeSpace's, and gets no token.
 
-The preview does what the switches say. Picking online shows what someone's account does there, never the whole theme window:
-a desktop app signs in, and a website is sent one saved theme. For both, the preview plays ThemeSpace itself with
+The preview does what the switches say. Picking online signs in and then opens the account menu, never the whole theme window.
+For both, the preview plays ThemeSpace itself with
 a made-up account (`web/lib/pretend-sign-in.ts`), so no real sign-in is ever made there. The pictures of egui and GPUI come from
 their `pictures` tests in core.
 
