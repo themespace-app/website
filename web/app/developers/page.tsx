@@ -1,7 +1,8 @@
 import { ThemeSpace } from "@/components/themespace";
 export const metadata = {
   title: "Developers — ThemeSpace",
-  description: "Theme pickers for React, egui and GPUI, and themes as code for the web.",
+  description:
+    "A theme picker for your app: React, Next.js, Vue, Svelte, Angular, Solid, plain HTML, Electron, Tauri, egui and GPUI.",
 };
 export default function Page() {
   return <ThemeSpace initialView="developers" />;

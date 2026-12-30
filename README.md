@@ -44,7 +44,7 @@ cd .. && ./dev.sh
 | --- | --- |
 | [web](web/) | The site |
 | [extension](https://github.com/themespace-app/browser-extension) | The browser extension, which the site offers as a download |
-| [core](https://github.com/themespace-app/core) | The theme format, the themes, and theme panels for React, egui and GPUI |
+| [core](https://github.com/themespace-app/core) | The theme format, the themes, and theme panels for web frameworks, egui and GPUI |
 
 The last two are submodules: they have repositories of their own. So have [the hub](https://github.com/themespace-app/hub), one theme for all your apps, and
 [the VS Code extension](https://github.com/themespace-app/vscode).

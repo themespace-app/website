@@ -1135,6 +1135,7 @@ try {
     "/apps/neovim",
     "/hub",
     "/developers",
+    "/developers/next",
     "/panel",
     "/logos/neovim.svg",
     "/settings",
@@ -1153,7 +1154,7 @@ try {
     new URL(response.headers.get("location")!, origin).pathname,
     "/apps",
   );
-  for (const path of ["/apps/nothing", "/account/forgot-password"])
+  for (const path of ["/apps/nothing", "/developers/nothing", "/account/forgot-password"])
     assert.equal((await fetch(origin + path)).status, 404, path);
   console.log(
     "API checks passed: Better Auth sign-up/sign-in, cookie sessions, profile/password changes, revocation, rate limits, account isolation, draft ownership, publication, and page metadata.",

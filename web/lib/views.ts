@@ -20,13 +20,13 @@ export const navigation: { view: View; label: string; also?: View[] }[] = [
   { view: "developers", label: "Developers", also: ["components"] },
 ];
 
-/** `id` names one theme or one app. */
+/** `id` names one theme, one app or one framework. */
 export const viewPath = (view: View, id?: string) =>
   view === "home"
     ? "/"
     : view === "theme"
       ? `/themes/${id}`
-      : `/${view}${view === "apps" && id ? `/${id}` : ""}`;
+      : `/${view}${(view === "apps" || view === "developers") && id ? `/${id}` : ""}`;
 
 const pages: View[] = [
   "studio",

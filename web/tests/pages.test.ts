@@ -12,6 +12,7 @@ import {
   themeCount,
   websites,
 } from "../lib/apps";
+import { frameworks } from "../lib/frameworks";
 import { logos } from "../lib/logos";
 import { navigation, readPath, viewPath } from "../lib/views";
 
@@ -52,18 +53,25 @@ test("the front page's number of themes is the real one", () => {
 test("every logo is a file, and every file a logo", () => {
   const folder = new URL("../public/logos/", import.meta.url);
   assert.deepEqual(
-    Object.values(logos)
-      .map((logo) => logo.name)
-      .sort(),
+    [...new Set(Object.values(logos).map((logo) => logo.name))].sort(),
     readdirSync(folder)
       .filter((name) => name !== "README.md")
       .sort(),
   );
 });
 
-test("every app has a logo", () => {
-  for (const { id } of [{ id: websites }, ...apps, ...projects])
+test("every app and framework has a logo", () => {
+  for (const { id } of [{ id: websites }, ...apps, ...projects, ...frameworks])
     assert.ok(logos[id], id);
+});
+
+test("every framework is listed once, and its steps use ThemeSpace", () => {
+  assert.equal(new Set(frameworks.map(({ id }) => id)).size, frameworks.length);
+  for (const { id, setup, page } of frameworks)
+    assert.ok(
+      [...setup, page].some(({ code }) => /theme[-_]?space/i.test(code)),
+      id,
+    );
 });
 
 test("each page's address opens that page", () => {
@@ -75,6 +83,10 @@ test("each page's address opens that page", () => {
   assert.deepEqual(readPath(viewPath("apps", "neovim")), {
     view: "apps",
     id: "neovim",
+  });
+  assert.deepEqual(readPath(viewPath("developers", "next")), {
+    view: "developers",
+    id: "next",
   });
   assert.deepEqual(readPath(viewPath("theme", "abcd-efgh")), {
     view: "theme",

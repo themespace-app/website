@@ -37,10 +37,10 @@ const marked = (text: string) =>
     },
   );
 
-function Facts({ children }: { children: ReactNode }) {
+export function Facts({ children }: { children: ReactNode }) {
   return <dl className="app-facts">{children}</dl>;
 }
-function Fact({ name, children }: { name: string; children: ReactNode }) {
+export function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div>
       <dt>{name}</dt>
@@ -49,10 +49,10 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 /** Questions that open in place, one at a time. */
-function More({ children }: { children: ReactNode }) {
+export function More({ children }: { children: ReactNode }) {
   return <div className="app-more">{children}</div>;
 }
-function Ask({ name, children }: { name: string; children: ReactNode }) {
+export function Ask({ name, children }: { name: string; children: ReactNode }) {
   return (
     <details name="app-more">
       <summary>
@@ -63,7 +63,7 @@ function Ask({ name, children }: { name: string; children: ReactNode }) {
     </details>
   );
 }
-function Out({ href, children }: { href: string; children: ReactNode }) {
+export function Out({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
       {children}

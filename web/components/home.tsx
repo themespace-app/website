@@ -124,7 +124,8 @@ export function HomePage({ count, go }: { count: number; go: Go }) {
         <div>
           <h2>In the app you&apos;re making</h2>
           <p>
-            A theme picker for your settings page, for React, egui and GPUI.
+            A theme picker for your settings page, for React, Vue, Svelte,
+            Angular and 30 more.
           </p>
           <button className="secondary-button" onClick={() => go("developers")}>
             See the panels

@@ -30,7 +30,11 @@ Names and logos belong to their projects. Each is the project's own, in its own 
   design tokens, the [community group](https://www.designtokens.org/press-kit/)'s (without the letters).
 - From the app's page on [Flathub](https://flathub.org): Chromium, Firefox, gedit, Obsidian, Slack, SmartGit, Sublime Text, Vivaldi and VSCodium.
 - `xresources` is the [X.Org logo](https://commons.wikimedia.org/wiki/File:X.Org_Logo.svg) (CC BY-SA 3.0).
+- Frameworks: most are from [gilbarbara/logos](https://github.com/gilbarbara/logos) (CC0-1.0). Ember's and Waku's are from
+  [Devicon](https://github.com/devicons/devicon) (MIT). From the projects themselves: [egui](https://github.com/emilk/egui) (Apache-2.0 or MIT),
+  [GPUI](https://gpui.rs), [Rsbuild](https://rsbuild.rs), [TanStack](https://tanstack.com) and [VitePress](https://vitepress.dev).
+  SolidStart has Solid's, and SvelteKit has Svelte's.
 - VS Code's is Microsoft's.
 - Waybar has no logo. `waybar` is ours: the bar in its README, drawn small.
 
-Every app needs one; a test checks.
+Every app and framework needs one; a test checks.

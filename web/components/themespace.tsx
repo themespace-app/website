@@ -340,7 +340,7 @@ export function ThemeSpace({
   initialView?: View;
   /** Explore's filters, as its address has them. */
   initialSearch?: string;
-  /** The app open on the Apps page. */
+  /** The app open on the Apps page, or the framework on Developers. */
   initialApp?: string;
   initialEntry?: Entry;
   initialLibrary?: ComponentGalleryKind;
@@ -1042,7 +1042,7 @@ export function ThemeSpace({
       onSessionTransition={setAuthTransition}
     >
       <div
-        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" || view === "apps" || view === "explore" || view === "theme" ? "fit-shell" : ""}`}
+        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? "fit-shell" : ""}`}
       >
         <header className="site-header">
           <Link
@@ -1150,7 +1150,7 @@ export function ThemeSpace({
           </div>
         )}
         <main
-          className={`main-shell${view === "fonts" || view === "apps" || view === "explore" || view === "theme" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
+          className={`main-shell${view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
         >
           {draftChoice && (
             <section
@@ -2049,6 +2049,8 @@ export function ThemeSpace({
           {view === "hub" && <HubPage go={go} />}
           {view === "developers" && (
             <DevelopersPage
+              selected={app}
+              onSelect={(id) => go("developers", id)}
               go={go}
               ready={loaded}
               onGet={(target) =>
