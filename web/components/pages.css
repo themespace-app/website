@@ -730,8 +730,16 @@
 .dev-page .copy-code pre > span {
   display: inline;
 }
-.dev-page .app-ways strong {
-  width: 92px;
+.app-setup > .dev-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dev-modes > p {
+  width: 100%;
+  margin: 2px 0 0;
+  color: var(--app-muted);
+  font-size: 13px;
 }
 /* What a mode changes */
 .copy-code mark {
@@ -744,11 +752,7 @@
   background: color-mix(in srgb, var(--app-primary) 14%, transparent);
   color: inherit;
 }
-.app-setup > .dev-key {
-  color: var(--app-muted);
-  font-size: 13px;
-}
-.dev-key mark {
+.dev-modes mark {
   padding: 2px 6px;
   border-left: 2px solid var(--app-primary);
   background: color-mix(in srgb, var(--app-primary) 14%, transparent);
@@ -840,6 +844,16 @@
   color: var(--app-muted);
   font-size: 13px;
 }
+.dev-window > figcaption[data-app="false"] {
+  gap: 6px;
+  width: min(320px, calc(100% - 32px));
+  height: 28px;
+  margin: 6px auto;
+  border: 0;
+  border-radius: 8px;
+  background: var(--app-soft);
+  font-size: 12px;
+}
 .dev-window > figcaption > .app-logo {
   width: 20px;
   height: 20px;
@@ -854,6 +868,85 @@
   width: 100%;
   min-height: 0;
   border: 0;
+}
+/* Someone's browser, over the app that asked them to sign in */
+.dev-page > .app-show {
+  position: relative;
+}
+.dev-browser {
+  position: absolute;
+  right: 48px;
+  bottom: 36px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: 400px;
+  max-height: calc(100% - 56px);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-bg);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 28%);
+  animation: dev-browser 0.22s ease-out;
+}
+@keyframes dev-browser {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dev-browser {
+    animation: none;
+  }
+}
+.dev-browser > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-panel);
+}
+.dev-browser > header > span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  background: var(--app-bg);
+  color: var(--app-muted);
+  font-size: 12px;
+}
+.dev-browser > header > small {
+  color: var(--app-muted);
+  font-size: 12px;
+}
+.dev-browser > header > button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--app-muted);
+}
+.dev-browser > header > button:hover {
+  background: var(--app-hover, var(--app-border));
+  color: var(--app-fg);
+}
+.dev-browser > div {
+  overflow: hidden auto;
+  min-height: 0;
+  scrollbar-width: none;
+}
+.dev-browser .device-card {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 .dev-picture {
   flex: 1;
@@ -2764,6 +2857,10 @@
   }
   .theme-page.app-page {
     flex-direction: column;
+  }
+  .dev-browser {
+    right: 24px;
+    width: calc(100% - 48px);
   }
   .dev-window {
     flex: none;

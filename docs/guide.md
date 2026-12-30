@@ -23,10 +23,14 @@ small likeness of its own in `web/components/app-scenes.tsx`.
 follows the steps in the real apps of core's `frameworks/apps`, in each mode, and picks a theme; run it after changing a step or core's
 packages, which have to be built first. There is one web panel, so every web framework shows the same one, live, from `/panel`.
 
-Each framework's steps come in modes, and the lines a mode changes are pointed out. **Offline** never contacts ThemeSpace.
-**Online** adds published themes and codes. **Desktop app** adds signing in with a code, for a page inside Tauri or Electron;
-frameworks that only make desktop apps have that in Online. It keeps a token in the page's storage, so a website's steps never
-offer it. The live panel follows the mode and asks this site, but never shows the desktop sign-in.
+Two switches change each framework's steps, and the lines they change are pointed out. One is offline or online:
+**Offline** never contacts ThemeSpace, **Online** adds published themes and codes. The other is a website or a desktop app,
+for the frameworks people put inside one. Offline they're the same. Online, a desktop app also signs in with a code. That keeps
+a token in the page's storage, so a website's steps never offer it.
+
+The preview does what the switches say. Picking one opens what it adds. For signing in, the preview plays ThemeSpace itself with
+a made-up account (`web/lib/pretend-sign-in.ts`), so no real sign-in is ever made there. The pictures of egui and GPUI come from
+their `pictures` tests in core.
 
 ### How a theme is shown
 

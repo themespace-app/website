@@ -4,6 +4,9 @@ declare module "@core-js/index" {
   export const AppearancePanel: ComponentType<{
     online?: boolean;
     server?: string;
+    signIn?: "window" | "code";
+    appName?: string;
+    openPage?: (address: string) => void;
   }>;
   export const ThemeSpaceProvider: ComponentType<{
     storageKey?: string;

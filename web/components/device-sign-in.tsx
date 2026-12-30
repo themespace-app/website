@@ -42,9 +42,9 @@ type Checked = {
 };
 
 /** Asks the server about a code: what's wrong with it, or which app it's for. */
-async function check(code: string): Promise<Checked> {
+async function check(code: string, ask: typeof fetch): Promise<Checked> {
   try {
-    const response = await fetch(
+    const response = await ask(
       `/api/auth/device?user_code=${encodeURIComponent(code)}`,
     );
     if (!response.ok) return { wrong: await problem(response) };
@@ -67,9 +67,14 @@ async function check(code: string): Promise<Checked> {
 export function DeviceSignIn({
   name,
   given,
+  ask = fetch,
+  onDecided,
 }: {
   name: string | null;
   given: string;
+  /** Who answers, when it isn't the server. */
+  ask?: typeof fetch;
+  onDecided?: () => void;
 }) {
   const [code, setCode] = useState(clean(given)),
     [step, setStep] = useState<Step>(name && given ? "checking" : "enter"),
@@ -85,7 +90,7 @@ export function DeviceSignIn({
     setStep(wrong ? "enter" : "review");
   }
   useEffect(() => {
-    if (name && given) void check(clean(given)).then(checked);
+    if (name && given) void check(clean(given), ask).then(checked);
     // Only for the link's own code, once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -94,13 +99,15 @@ export function DeviceSignIn({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/auth/device/${action}`, {
+      const response = await ask(`/api/auth/device/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userCode: code }),
       });
-      if (response.ok) setStep(action === "approve" ? "approved" : "denied");
-      else setError(await problem(response));
+      if (response.ok) {
+        setStep(action === "approve" ? "approved" : "denied");
+        onDecided?.();
+      } else setError(await problem(response));
     } catch {
       setError("Couldn't reach ThemeSpace. Try again.");
     }
@@ -110,7 +117,7 @@ export function DeviceSignIn({
     event.preventDefault();
     setStep("checking");
     setError("");
-    void check(code).then(checked);
+    void check(code, ask).then(checked);
   }
 
   const title = {

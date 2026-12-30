@@ -1,45 +1,27 @@
 "use client";
-import { ArrowLeft, Globe, Monitor, WifiOff } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { projects } from "@/lib/apps";
 import {
   core,
   findFramework,
   frameworks,
-  modesOf,
   newLines,
   packages,
   stepsFor,
   type Framework,
   type Mode,
 } from "@/lib/frameworks";
+import { signInAsked, type SignInAsked } from "@/lib/pretend-sign-in";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { Ask, Fact, Facts, More, Out } from "./app-setup";
 import { CopyCode } from "./copy-code";
+import { PretendBrowser } from "./pretend-browser";
 
 const groups = [...new Set(frameworks.map(({ group }) => group))];
 /** The ones drawn by their own library, not by a web page. */
 const native = ["egui", "gpui"] as const;
-
-const modes: Record<Mode, { label: string; says: string; Icon: typeof Globe }> =
-  {
-    offline: {
-      label: "Offline",
-      says: "Only the themes that come with it",
-      Icon: WifiOff,
-    },
-    online: {
-      label: "Online",
-      says: "Also themes and codes from ThemeSpace",
-      Icon: Globe,
-    },
-    desktop: {
-      label: "Desktop app",
-      says: "Online, with sign-in, inside Tauri",
-      Icon: Monitor,
-    },
-  };
 
 type Props = {
   /** The framework in the address, or none for the list. */
@@ -55,9 +37,24 @@ export function DevelopersPage(props: Props) {
   const framework = findFramework(props.selected),
     [group, setGroup] = useState("All"),
     // Kept while someone looks from framework to framework.
-    [wanted, setMode] = useState<Mode>("offline");
-  const mode =
-    framework && !modesOf(framework).includes(wanted) ? "online" : wanted;
+    [online, setOnline] = useState(false),
+    [desktop, setDesktop] = useState(false),
+    /** How often a mode was picked beside the live panel, which then shows what it adds. */
+    [picked, setPicked] = useState(0),
+    [asked, setAsked] = useState<SignInAsked>();
+  // Another framework shows the same mode, but doesn't open what it adds again.
+  const [last, setLast] = useState(framework);
+  if (last !== framework) {
+    setLast(framework);
+    setPicked(0);
+  }
+  const inApp =
+      !!framework && (!!framework.native || (desktop && !!framework.desktop)),
+    mode: Mode = !online
+      ? "offline"
+      : inApp && !framework.native
+        ? "desktop"
+        : "online";
   const picture = native.find((id) => id === framework?.id);
   // On a phone the whole page scrolls: steps start at the top, and the list is where it was.
   const box = useRef<HTMLDivElement>(null),
@@ -66,6 +63,20 @@ export function DevelopersPage(props: Props) {
   useLayoutEffect(() => {
     box.current!.scrollTop = listed ? top.current : 0;
   }, [listed]);
+  const panel = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const frame = panel.current!;
+    const show = (event: Event) =>
+      setAsked((event as CustomEvent<SignInAsked | undefined>).detail);
+    frame.addEventListener(signInAsked, show);
+    return () => frame.removeEventListener(signInAsked, show);
+  }, []);
+  const shown =
+    !framework || !online ? "offline" : inApp ? "desktop" : "online";
+  function pick(choose: () => void) {
+    choose();
+    if (!picture) setPicked(picked + 1);
+  }
   return (
     <div
       className="theme-page app-page dev-page"
@@ -79,7 +90,9 @@ export function DevelopersPage(props: Props) {
           key={framework.id}
           framework={framework}
           mode={mode}
-          onMode={setMode}
+          inApp={inApp}
+          onOnline={(online) => pick(() => setOnline(online))}
+          onInApp={(inApp) => pick(() => setDesktop(inApp))}
           onBack={() => props.onSelect()}
         />
       ) : (
@@ -87,31 +100,36 @@ export function DevelopersPage(props: Props) {
       )}
       <div className="app-show">
         <figure className="dev-window">
-          <figcaption>
+          {/* A site is in a browser, and an app in a window of its own. */}
+          <figcaption data-app={inApp}>
             <AppLogo id={framework?.id ?? "websites"} />
-            {framework ? `Your ${framework.name} app` : "Your app"}
+            {inApp ? `Your ${framework!.name} app` : "localhost:3000/settings"}
           </figcaption>
           {/* Kept while a picture is shown, so what someone picked in it stays. */}
           <iframe
+            ref={panel}
             src="/panel"
-            data-online={!!framework && mode !== "offline"}
+            data-mode={`${shown} ${framework ? picked : 0}`}
             title="The theme picker in a sample app, working"
             hidden={!!picture}
           />
           {picture && (
             <div className="dev-picture">
-              {(["light", "dark"] as const).map((mode) => (
+              {(["light", "dark"] as const).map((side) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  key={mode}
-                  data-mode={mode}
-                  src={`/shots/${picture}-${mode}.webp`}
-                  alt={`The theme picker in ${framework!.name}, with a choice of light, dark and system, and a grid of themes`}
+                  key={side}
+                  data-mode={side}
+                  src={`/shots/${picture}-${online ? "online-" : ""}${side}.webp`}
+                  alt={`The theme picker in ${framework!.name}, with a choice of light, dark and system, a grid of themes${online ? " and a code to sign in with" : ""}`}
                 />
               ))}
             </div>
           )}
         </figure>
+        {asked && !picture && (
+          <PretendBrowser asked={asked} onClose={() => setAsked(undefined)} />
+        )}
       </div>
     </div>
   );
@@ -195,15 +213,47 @@ const Place = ({ to, path }: { to: string; path: string }) =>
     </>
   );
 
+/** One of two. */
+function Choice({
+  label,
+  options,
+  second,
+  onChange,
+}: {
+  label: string;
+  options: [string, string];
+  second: boolean;
+  onChange: (second: boolean) => void;
+}) {
+  return (
+    <div className="choice" role="group" aria-label={label}>
+      {options.map((option, i) => (
+        <button
+          key={option}
+          aria-pressed={second === !!i}
+          onClick={() => onChange(!!i)}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Steps({
   framework,
   mode,
-  onMode,
+  inApp,
+  onOnline,
+  onInApp,
   onBack,
 }: {
   framework: Framework;
   mode: Mode;
-  onMode: (mode: Mode) => void;
+  /** Whether it's for a desktop app, not a website. */
+  inApp: boolean;
+  onOnline: (online: boolean) => void;
+  onInApp: (inApp: boolean) => void;
   onBack: () => void;
 }) {
   const { id, name, works, app, note, native } = framework;
@@ -215,7 +265,8 @@ function Steps({
       : `${core}/tree/main/js#going-online`;
   const { add, setup, page } = stepsFor(framework, mode),
     offline = stepsFor(framework, "offline"),
-    signsIn = mode === "desktop" || (mode === "online" && !!native);
+    online = mode !== "offline",
+    signsIn = online && inApp;
   /** What this mode changes in a step. */
   const marked = (code: string, path?: string) =>
     mode === "offline"
@@ -240,32 +291,36 @@ function Steps({
           <p>Tested with {works}</p>
         </div>
       </header>
-      <div className="app-ways" role="group" aria-label="Ways to use it">
-        {modesOf(framework).map((one) => {
-          const { label, says, Icon } = modes[one];
-          return (
-            <button
-              key={one}
-              aria-pressed={mode === one}
-              onClick={() => onMode(one)}
-            >
-              <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
-              <strong>{label}</strong>
-              <small>
-                {one === "online" && native
-                  ? "Also themes and codes from ThemeSpace, with sign-in"
-                  : says}
-              </small>
-              <i aria-hidden="true" />
-            </button>
-          );
-        })}
-      </div>
-      {mode !== "offline" && (
-        <p className="dev-key">
-          <mark>Marked lines</mark> are what {modes[mode].label} changes
+      <div className="dev-modes">
+        {framework.desktop && !native && (
+          <Choice
+            label="What you're making"
+            options={["Website", "Desktop app"]}
+            second={inApp}
+            onChange={onInApp}
+          />
+        )}
+        <Choice
+          label="Whether it uses ThemeSpace"
+          options={["Offline", "Online"]}
+          second={online}
+          onChange={onOnline}
+        />
+        <p>
+          {!online
+            ? "Only the themes that come with it."
+            : signsIn
+              ? "Also themes and codes from ThemeSpace, with sign-in."
+              : "Also themes and codes from ThemeSpace."}
+          {online && (
+            <>
+              {" "}
+              {signsIn && !native ? "For Tauri, it" : "It"} adds the{" "}
+              <mark>marked lines</mark>.
+            </>
+          )}
         </p>
-      )}
+      </div>
       <ol className="app-steps">
         {!crate && (
           <li>
@@ -345,6 +400,21 @@ function Steps({
             </Out>
           </p>
         </Ask>
+        <Ask name="Can I leave parts out?">
+          <p>
+            Yes, each has a switch: <code>modes</code> for light and dark,{" "}
+            <code>themes</code> for the cards, <code>library</code> for adding
+            and making themes, and <code>sliders</code> for text size and the
+            rest.
+          </p>
+        </Ask>
+        {inApp && (
+          <Ask name="Does it work with the hub?">
+            {crate
+              ? "On Linux, yes, and offline too. People turn it on under Other apps in the panel. Then your app can share themes with their other apps and change along with a group. To leave it out, set hub to None."
+              : "Not yet. The egui and GPUI panels do."}
+          </Ask>
+        )}
         {signsIn && (
           <Ask name="How do people sign in?">
             <p>
