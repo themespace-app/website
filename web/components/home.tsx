@@ -1,6 +1,7 @@
 "use client";
 import { presets } from "@core/theme";
 import { apps, pluginApps, stores } from "@/lib/apps";
+import { frameworks } from "@/lib/frameworks";
 import { siteHalves } from "@/lib/preferences";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
@@ -125,7 +126,7 @@ export function HomePage({ count, go }: { count: number; go: Go }) {
           <h2>In the app you&apos;re making</h2>
           <p>
             A theme picker for your settings page, for React, Vue, Svelte,
-            Angular and 30 more.
+            Angular and {frameworks.length - 4} more.
           </p>
           <button className="secondary-button" onClick={() => go("developers")}>
             See the panels

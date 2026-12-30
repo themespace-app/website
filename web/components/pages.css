@@ -722,6 +722,8 @@
 /* Code keeps its lines, and long ones go on to the side */
 .dev-page .copy-code pre {
   overflow-x: auto;
+  padding-right: 24px;
+  mask: linear-gradient(to left, transparent, #000 24px);
   scrollbar-width: none;
   white-space: pre;
 }

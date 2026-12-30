@@ -217,7 +217,12 @@ export default function Layout({ children }: React.PropsWithChildren) {
     setup: [
       {
         path: "src/routes/__root.tsx",
-        code: `import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+        code: `import {
+  createRootRoute,
+  HeadContent,
+  Outlet,
+  Scripts,
+} from "@tanstack/react-router";
 import { ThemeSpaceProvider } from "@themespace/react";
 import { themeScript } from "@themespace/react/core";
 import css from "@themespace/react/styles.css?url";

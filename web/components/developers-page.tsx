@@ -193,7 +193,7 @@ function Steps({
         {!crate && (
           <li>
             <p>
-              Build it <small>It isn&apos;t on npm yet</small>
+              Build the package <small>It isn&apos;t on npm yet</small>
             </p>
             <CopyCode code={kit.get} label="the commands that build it" />
           </li>
