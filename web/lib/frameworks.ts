@@ -7,7 +7,7 @@ export type File = {
   /** Something to run, not a file. */
   run?: true;
 };
-/** `desktop` is online too, for a page inside a desktop app, which needs its own way to sign in. */
+/** `desktop` is online too, for a page inside a desktop app, which opens a browser its own way. */
 export type Mode = "offline" | "online" | "desktop";
 export type Framework = {
   id: string;
@@ -23,7 +23,7 @@ export type Framework = {
   /** Puts the panel on a page. */
   page: File;
   note?: string;
-  /** For the ones people put inside a desktop app: `page` with all it takes to sign in there. */
+  /** For the ones people put inside a desktop app: `page` with how it opens a browser there. */
   desktop?: string;
   /** Only ever a desktop app, so being online includes signing in. */
   native?: { setup: File[]; page: File };
@@ -84,7 +84,6 @@ export default function Settings() {
   return (
     <AppearancePanel
       online
-      signIn="code"
       appName="Notebook"
       openPage={${open}}
     />
@@ -559,7 +558,6 @@ ${opener}import { AppearancePanel } from "@themespace/vue";
 <template>
   <AppearancePanel
     online
-    sign-in="code"
     app-name="Notebook"
     :open-page="openUrl"
   />
@@ -711,7 +709,6 @@ import { AppearancePanel } from "@themespace/vue";
 
 <AppearancePanel
   online
-  signIn="code"
   appName="Notebook"
   openPage={openUrl}
 />`,
@@ -801,7 +798,6 @@ ${opener}import { AppearancePanel } from "@themespace/angular";
   template: \`
     <themespace-appearance-panel
       online
-      signIn="code"
       appName="Notebook"
       [openPage]="openPage"
     />
@@ -1194,7 +1190,6 @@ document.querySelector("themespace-panel").openPage = openUrl;`,
         path: "index.html",
         code: `<themespace-panel
   online
-  sign-in="code"
   app-name="Notebook"
 ></themespace-panel>`,
       },

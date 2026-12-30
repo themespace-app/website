@@ -1,101 +1,105 @@
 "use client";
 import { AppearancePanel, ThemeSpaceProvider } from "@core-js/index";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  approvedFor,
   pretend,
   pretendServer,
   signInAsked,
   type SignInAsked,
-  type SendAsked,
 } from "@/lib/pretend-sign-in";
 
 const storageKey = "themespace:panel-demo";
-// The pretend sign-in lasts as long as the page.
-if (typeof window !== "undefined")
-  for (const kept of ["login", "account"])
-    localStorage.removeItem(`${storageKey}:${kept}`);
 
 /** Developers says so on the frame, so changing it doesn't load the panel again. */
 const frame = () =>
   typeof window === "undefined" ? null : window.frameElement;
-/** Shows a page of ThemeSpace's in the browser beside the panel, or closes it. */
-const show = (detail?: SignInAsked | SendAsked) =>
-  frame()?.dispatchEvent(new CustomEvent(signInAsked, { detail }));
+/** Shows ThemeSpace's approval page in the browser beside the panel. */
+const show = (detail: SignInAsked) =>
+  frame()?.dispatchEvent(
+    new CustomEvent(signInAsked, { detail, bubbles: true }),
+  );
 const watch = (onChange: () => void) => {
   const here = frame();
   if (!here) return () => {};
   const observer = new MutationObserver(onChange);
-  observer.observe(here, { attributeFilter: ["data-mode"] });
+  observer.observe(here, { attributeFilter: ["data-online"] });
   return () => observer.disconnect();
 };
-
-/** Presses buttons one after another, each as soon as it's there. */
-async function press(names: string[], stop: AbortSignal) {
-  for (const name of names)
-    for (let tries = 0; tries < 60 && !stop.aborted; tries++) {
-      const button = [...document.querySelectorAll("button")].find((b) =>
-        (b.ariaLabel ?? b.textContent).trim().startsWith(name),
-      );
-      button?.click();
-      if (button) break;
-      await new Promise((next) => setTimeout(next, 50));
-    }
-}
-
-function Panel({ mode, picked }: { mode: string; picked: boolean }) {
-  const server = useRef<ReturnType<typeof pretend>>(null),
-    online = mode !== "offline",
-    inApp = mode === "desktop";
+/** The pretend sign-in lasts as long as the page. */
+function usePretend(login: string) {
   useEffect(() => {
-    if (!online) return;
-    const stop = new AbortController();
-    server.current = pretend(show, () =>
-      // Whose account it is, once the browser is out of the way.
-      setTimeout(
-        () => {
-          if (!document.querySelector("dialog[open], :popover-open"))
-            void press(["Account"], stop.signal);
-        },
-        (inApp ? approvedFor : 0) + 200,
-      ),
-    );
-    // Someone who picks online sees the account it adds.
-    if (picked) void press(["Account", "Sign in to ThemeSpace"], stop.signal);
-    return () => {
-      stop.abort();
-      server.current?.stop();
-      server.current = null;
-    };
-  }, [online, inApp, picked]);
-  return (
-    <AppearancePanel
-      online={online}
-      server={pretendServer}
-      {...(inApp && {
-        signIn: "code",
-        appName: "Notebook",
-        openPage: (address: string) => server.current?.openPage(address),
-      })}
-    />
-  );
+    localStorage.removeItem(login);
+    return pretend(show);
+  }, [login]);
 }
 
 /** The real panel, as an app's settings page would have it. */
 export function PanelDemo() {
-  // The mode, and how many times one was picked.
-  const [mode, picked] = useSyncExternalStore(
+  usePretend(`${storageKey}:login`);
+  const online = useSyncExternalStore(
     watch,
-    () => frame()?.getAttribute("data-mode") ?? "offline 0",
-    () => "offline 0",
-  ).split(" ");
+    () => frame()?.getAttribute("data-online") === "true",
+    () => false,
+  );
   return (
     <ThemeSpaceProvider storageKey={storageKey}>
       <main className="panel-demo">
         <h1>Appearance</h1>
-        {/* A new one each time, so what the last mode had open is closed. */}
-        <Panel key={mode + picked} mode={mode} picked={picked !== "0"} />
+        <AppearancePanel
+          online={online}
+          server={pretendServer}
+          appName="Notebook"
+        />
       </main>
     </ThemeSpaceProvider>
+  );
+}
+
+const unpacked = async (address: string) => {
+  const { ok, body } = await fetch(address);
+  if (!ok || !body) throw new Error(`No ${address}`);
+  return new Response(body.pipeThrough(new DecompressionStream("gzip")), {
+    headers: { "Content-Type": "application/wasm" },
+  });
+};
+/** The real egui or GPUI panel, built for a web page by `rust/web` in core. */
+export function NativePanelDemo({ native }: { native: "egui" | "gpui" }) {
+  // Where a panel in a web page keeps its sign-in.
+  usePretend("themespace/app");
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  useEffect(() => {
+    const folder = "/panels/";
+    const start = async () => {
+      const { default: run } = (await import(
+        /* @vite-ignore */ /* webpackIgnore: true */ `${folder}${native}.js`
+      )) as {
+        default: (from: { module_or_path: Response }) => Promise<unknown>;
+      };
+      await run({
+        module_or_path: await unpacked(`${folder}${native}.bin`),
+      });
+    };
+    const failed = (error: unknown) => {
+      console.error(error);
+      setState("failed");
+    };
+    // One that can't draw finds out after it has started.
+    const broke = ({ error }: ErrorEvent) =>
+      error instanceof WebAssembly.RuntimeError && failed(error);
+    window.addEventListener("error", broke);
+    start().then(() => setState("ready"), failed);
+    return () => window.removeEventListener("error", broke);
+  }, [native]);
+  return (
+    <main className="native-demo">
+      {native === "egui" && <canvas aria-label="The egui panel" />}
+      {state !== "ready" && (
+        <p role="status">
+          {state === "loading"
+            ? "Loading the panel…"
+            : "This browser can't run the panel. It needs WebGL or WebGPU."}
+        </p>
+      )}
+    </main>
   );
 }

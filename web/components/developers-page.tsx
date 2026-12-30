@@ -12,11 +12,7 @@ import {
   type Framework,
   type Mode,
 } from "@/lib/frameworks";
-import {
-  signInAsked,
-  type SignInAsked,
-  type SendAsked,
-} from "@/lib/pretend-sign-in";
+import { signInAsked, type SignInAsked } from "@/lib/pretend-sign-in";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { Ask, Fact, Facts, More, Out } from "./app-setup";
@@ -43,15 +39,7 @@ export function DevelopersPage(props: Props) {
     // Kept while someone looks from framework to framework.
     [online, setOnline] = useState(false),
     [desktop, setDesktop] = useState(false),
-    /** How often a mode was picked beside the live panel, which then shows what it adds. */
-    [picked, setPicked] = useState(0),
-    [asked, setAsked] = useState<SignInAsked | SendAsked>();
-  // Another framework shows the same mode, but doesn't open what it adds again.
-  const [last, setLast] = useState(framework);
-  if (last !== framework) {
-    setLast(framework);
-    setPicked(0);
-  }
+    [asked, setAsked] = useState<SignInAsked>();
   const inApp =
       !!framework && (!!framework.native || (desktop && !!framework.desktop)),
     mode: Mode = !online
@@ -59,7 +47,14 @@ export function DevelopersPage(props: Props) {
       : inApp && !framework.native
         ? "desktop"
         : "online";
-  const picture = native.find((id) => id === framework?.id);
+  const own = native.find((id) => id === framework?.id);
+  // A sign-in belongs to the panel that asked for it.
+  const shown = own ? `${own} ${online}` : "web",
+    [last, setLast] = useState(shown);
+  if (last !== shown) {
+    setLast(shown);
+    setAsked(undefined);
+  }
   // On a phone the whole page scrolls: steps start at the top, and the list is where it was.
   const box = useRef<HTMLDivElement>(null),
     top = useRef(0),
@@ -67,7 +62,7 @@ export function DevelopersPage(props: Props) {
   useLayoutEffect(() => {
     box.current!.scrollTop = listed ? top.current : 0;
   }, [listed]);
-  const panel = useRef<HTMLIFrameElement>(null);
+  const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     const frame = panel.current!;
     const show = (event: Event) =>
@@ -75,12 +70,6 @@ export function DevelopersPage(props: Props) {
     frame.addEventListener(signInAsked, show);
     return () => frame.removeEventListener(signInAsked, show);
   }, []);
-  const shown =
-    !framework || !online ? "offline" : inApp ? "desktop" : "online";
-  function pick(choose: () => void) {
-    choose();
-    if (!picture) setPicked(picked + 1);
-  }
   return (
     <div
       className="theme-page app-page dev-page"
@@ -95,43 +84,36 @@ export function DevelopersPage(props: Props) {
           framework={framework}
           mode={mode}
           inApp={inApp}
-          onOnline={(online) => pick(() => setOnline(online))}
-          onInApp={(inApp) => pick(() => setDesktop(inApp))}
+          onOnline={setOnline}
+          onInApp={setDesktop}
           onBack={() => props.onSelect()}
         />
       ) : (
         <List {...props} group={group} onGroup={setGroup} />
       )}
       <div className="app-show">
-        <figure className="dev-window">
+        <figure className="dev-window" ref={panel}>
           {/* A site is in a browser, and an app in a window of its own. */}
           <figcaption data-app={inApp}>
             <AppLogo id={framework?.id ?? "websites"} />
             {inApp ? `Your ${framework!.name} app` : "localhost:3000/settings"}
           </figcaption>
-          {/* Kept while a picture is shown, so what someone picked in it stays. */}
+          {/* Kept while another panel is shown, so what someone picked in it stays. */}
           <iframe
-            ref={panel}
             src="/panel"
-            data-mode={`${shown} ${framework ? picked : 0}`}
+            data-online={online && !!framework}
             title="The theme picker in a sample app, working"
-            hidden={!!picture}
+            hidden={!!own}
           />
-          {picture && (
-            <div className="dev-picture">
-              {(["light", "dark"] as const).map((side) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={side}
-                  data-mode={side}
-                  src={`/shots/${picture}-${online ? "online-" : ""}${side}.webp`}
-                  alt={`The theme picker in ${framework!.name}, with a choice of light, dark and system, a grid of themes${online ? " and a code to sign in with" : ""}`}
-                />
-              ))}
-            </div>
+          {own && (
+            <iframe
+              key={shown}
+              src={`/panel?native=${own}${online ? "&online" : ""}`}
+              title={`The theme picker in a sample ${framework!.name} app, working`}
+            />
           )}
         </figure>
-        {asked && !picture && (
+        {asked && (
           <PretendBrowser asked={asked} onClose={() => setAsked(undefined)} />
         )}
       </div>
@@ -416,12 +398,14 @@ function Steps({
               : "Not yet. The egui and GPUI panels do."}
           </Ask>
         )}
-        {signsIn && (
+        {online && (
           <Ask name="How do people sign in?">
             <p>
-              With a code they approve in their browser. Your app can then read
-              their saved themes, fonts and name, and change nothing. Put your
-              app&apos;s name where it says Notebook.
+              With a code they approve on ThemeSpace. Your app can then read
+              their saved themes, fonts and name, and change nothing.{" "}
+              {inApp
+                ? "Put your app's name where it says Notebook."
+                : "The sign-in stays in the page's storage, where your other scripts can read it."}
               {crate && " To leave signing in out, set login_file to None."}
             </p>
           </Ask>
@@ -430,16 +414,6 @@ function Steps({
           <Ask name="What about Electron?">
             openUrl is Tauri&apos;s. In Electron, use a function of your own
             that opens their browser: Electron&apos;s steps here have one.
-          </Ask>
-        )}
-        {mode === "online" && !signsIn && (
-          <Ask name="How do people sign in?">
-            <p>
-              With the account button. ThemeSpace opens in its own window, and
-              sends your site a copy of their name and saved themes. Your site
-              gets no key to their account, so the copy only changes when they
-              update it.
-            </p>
           </Ask>
         )}
         {mode === "offline" ? (

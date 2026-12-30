@@ -896,28 +896,6 @@ try {
     await handOver({ Cookie: cookie }, "https://app.example/path"),
   ])
     assert.ok(!page.includes(mine.name));
-  // The same for all of someone's themes, which go to one site at a time.
-  const sendAll = async (
-    with_: Record<string, string>,
-    to = "https://app.example",
-  ) =>
-    (
-      await fetch(`${origin}/open?to=${encodeURIComponent(to)}`, {
-        headers: with_,
-      })
-    ).text();
-  const all = await sendAll({ Cookie: cookie });
-  assert.ok(all.includes(mine.name) && all.includes("app.example"));
-  assert.ok(!all.includes(token), "It holds no sign-in");
-  for (const page of [
-    await sendAll({}),
-    await sendAll(other),
-    await sendAll(device),
-    await sendAll({ Cookie: cookie }, "*"),
-    await sendAll({ Cookie: cookie }, "javascript:alert(1)"),
-    await sendAll({ Cookie: cookie }, "https://app.example/path"),
-  ])
-    assert.ok(!page.includes(mine.name));
   const refusal = async (code: string) =>
     (await fetch(origin + "/api/codes/" + code)).text();
   assert.equal(
@@ -1176,11 +1154,7 @@ try {
     new URL(response.headers.get("location")!, origin).pathname,
     "/apps",
   );
-  for (const path of [
-    "/apps/nothing",
-    "/developers/nothing",
-    "/account/forgot-password",
-  ])
+  for (const path of ["/apps/nothing", "/developers/nothing", "/account/forgot-password"])
     assert.equal((await fetch(origin + path)).status, 404, path);
   console.log(
     "API checks passed: Better Auth sign-up/sign-in, cookie sessions, profile/password changes, revocation, rate limits, account isolation, draft ownership, publication, and page metadata.",

@@ -951,22 +951,20 @@
   background: none;
   box-shadow: none;
 }
-.dev-picture {
-  flex: 1;
-  overflow: hidden auto;
-  min-height: 0;
-  scrollbar-width: none;
-}
-.dev-picture img {
-  display: block;
+/* The egui or GPUI panel, which draws the whole page itself */
+.native-demo > canvas {
+  position: fixed;
+  inset: 0;
   width: 100%;
+  height: 100%;
+  outline: none;
 }
-.dev-picture img[data-mode="dark"],
-[data-site-mode="dark"] .dev-picture img[data-mode="light"] {
-  display: none;
-}
-[data-site-mode="dark"] .dev-picture img[data-mode="dark"] {
-  display: block;
+.native-demo > p {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+  color: var(--app-muted);
 }
 
 /* Apps: the list is laid out like Explore, and an app like a theme's page */

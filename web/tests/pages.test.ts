@@ -80,15 +80,14 @@ test("a framework is online only in a mode that says so", () => {
   for (const framework of frameworks)
     for (const mode of modesOf(framework)) {
       const said = code(stepsFor(framework, mode)),
-        { id, native } = framework;
+        { id } = framework;
       assert.equal(
         /\bonline\b/.test(said),
         mode !== "offline",
         `${id} ${mode}`,
       );
-      // A website must not keep someone's sign-in.
-      if (mode === "online" && !native)
-        assert.doesNotMatch(said, /sign-?in/i, id);
+      // Every panel signs in the same way, so there's nothing to choose.
+      assert.doesNotMatch(said, /sign-?in\b/i, `${id} ${mode}`);
     }
 });
 

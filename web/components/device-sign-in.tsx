@@ -68,13 +68,11 @@ export function DeviceSignIn({
   name,
   given,
   ask = fetch,
-  onDecided,
 }: {
   name: string | null;
   given: string;
   /** Who answers, when it isn't the server. */
   ask?: typeof fetch;
-  onDecided?: () => void;
 }) {
   const [code, setCode] = useState(clean(given)),
     [step, setStep] = useState<Step>(name && given ? "checking" : "enter"),
@@ -106,7 +104,6 @@ export function DeviceSignIn({
       });
       if (response.ok) {
         setStep(action === "approve" ? "approved" : "denied");
-        onDecided?.();
       } else setError(await problem(response));
     } catch {
       setError("Couldn't reach ThemeSpace. Try again.");
@@ -146,9 +143,9 @@ export function DeviceSignIn({
         {!name ? (
           <>
             <p>
-              An app or terminal wants to use your saved themes and fonts. Sign
-              in to ThemeSpace first, then check that this code matches the one
-              it shows.
+              An app, website or terminal wants to use your saved themes and
+              fonts. Sign in to ThemeSpace first, then check that this code
+              matches the one it shows.
             </p>
             {code && <p className="device-code">{shown(code)}</p>}
             <div className="device-actions">
@@ -175,7 +172,9 @@ export function DeviceSignIn({
           </p>
         ) : step === "enter" ? (
           <form onSubmit={submit}>
-            <Label htmlFor="device-code">Code from your app or terminal</Label>
+            <Label htmlFor="device-code">
+              Code from your app, website or terminal
+            </Label>
             <Input
               id="device-code"
               className="device-input"
@@ -207,7 +206,8 @@ export function DeviceSignIn({
             <p className="device-code">{shown(code)}</p>
             <p>
               <strong>
-                Approve only if your app or terminal shows this code right now.
+                Approve only if your app, website or terminal shows this code
+                right now.
               </strong>
             </p>
             <p>
@@ -241,8 +241,8 @@ export function DeviceSignIn({
           </>
         ) : step === "approved" ? (
           <p className="device-wait">
-            <Check size={18} /> You can close this page and go back to your app
-            or terminal.
+            <Check size={18} /> You can close this page and go back to where you
+            were.
           </p>
         ) : (
           <p>

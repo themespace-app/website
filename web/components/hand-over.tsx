@@ -18,20 +18,16 @@ export function HandOver({
   site,
   theme,
   problem,
-  onDecided,
 }: {
   name: string | null;
   code: string | null;
   site: string | null;
   theme: Theme | null;
   problem: string;
-  /** Who's told, when no window opened this one. */
-  onDecided?: (send: boolean) => void;
 }) {
   const [lost, setLost] = useState(false);
 
   function give() {
-    if (onDecided) return onDecided(true);
     // Only a page at this address can read it, whoever opened the window.
     if (!window.opener || window.opener.closed) return setLost(true);
     (window.opener as Window).postMessage(
@@ -42,10 +38,7 @@ export function HandOver({
   }
 
   const cancel = (
-    <Button
-      variant="outline"
-      onClick={() => (onDecided ? onDecided(false) : window.close())}
-    >
+    <Button variant="outline" onClick={() => window.close()}>
       Cancel
     </Button>
   );
@@ -108,12 +101,7 @@ export function HandOver({
                     ThemeSpace first.
                   </p>
                   <div className="device-actions">
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        onDecided ? onDecided(false) : window.close()
-                      }
-                    >
+                    <Button variant="outline" onClick={() => window.close()}>
                       Close
                     </Button>
                   </div>

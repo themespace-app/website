@@ -123,10 +123,11 @@ export default function PrivacyPage() {
                 people already took stay with them.
               </li>
               <li>
-                <strong>Other websites:</strong> A website with our theme picker
-                can ask for your name and saved themes. It gets a copy, private
-                themes included, only when you press Send. It keeps that copy,
-                and gets no access to your account.
+                <strong>Other apps and websites:</strong> One with our theme
+                picker can read your name, saved themes and fonts, private ones
+                included, only after you approve its code here. It can&apos;t
+                change them. Your account lists what&apos;s signed in, and you
+                can sign each one out.
               </li>
             </ul>
           </section>

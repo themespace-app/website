@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HandOver } from "@/components/hand-over";
-import { askingSite } from "@/lib/asking-site";
 import { getAccountUser } from "@/lib/auth";
 import { readCode } from "@core/codes";
 import { ApiError } from "@/lib/store";
@@ -14,6 +13,18 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
+/** The site that asked, when it's one a theme can be sent to. */
+function siteOf(to: unknown) {
+  try {
+    const url = new URL(String(to));
+    return /^https?:$/.test(url.protocol) && url.origin === to
+      ? url.origin
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Where an app's owner hands it one of their private themes. */
 export default async function Page({
   params,
@@ -23,7 +34,7 @@ export default async function Page({
   searchParams: Promise<{ to?: string | string[] }>;
 }) {
   const code = readCode((await params).code),
-    site = askingSite((await searchParams).to),
+    site = siteOf((await searchParams).to),
     user = await getAccountUser();
   let theme = null,
     problem = "";

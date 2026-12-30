@@ -21,18 +21,17 @@ small likeness of its own in `web/components/app-scenes.tsx`.
 
 `web/lib/frameworks.ts` owns the list of frameworks and each one's steps. `npx tsx scripts/check-steps.ts` in `web/`
 follows the steps in the real apps of core's `frameworks/apps`, in each mode, and picks a theme; run it after changing a step or core's
-packages, which have to be built first. There is one web panel, so every web framework shows the same one, live, from `/panel`.
+packages, which have to be built first. There is one web panel, so every web framework shows the same one, live, from `/panel`. egui's and GPUI's are
+live there too: core's `rust/web/build.sh <this repo>/web/public/panels` builds them for a web page. Run it again after changing them.
 
 Two switches change each framework's steps, and the lines they change are pointed out. One is offline or online:
 **Offline** never contacts ThemeSpace, and takes themes as files or pasted JSON. **Online** adds published themes, codes,
-links and the person's account. The other is a website or a desktop app, for the frameworks people put inside one. Offline they're
-the same. Online, a desktop app signs in with a code, which keeps a token in the page's storage, so a website's steps never offer
-that. A website is sent a copy of the person's name and themes from `/open`, a window of ThemeSpace's, and gets no token.
+links and the person's account, with the same sign-in in every panel. The other is a website or a desktop app, for the
+frameworks people put inside one. They differ only online, in how a page is opened in the browser.
 
-The preview does what the switches say. Picking online signs in and then opens the account menu, never the whole theme window.
-For both, the preview plays ThemeSpace itself with
-a made-up account (`web/lib/pretend-sign-in.ts`), so no real sign-in is ever made there. The pictures of egui and GPUI come from
-their `pictures` tests in core.
+The preview is always the real panel, and nothing in it is pressed or opened for the visitor. Only the account is made up:
+`web/lib/pretend-sign-in.ts` answers for ThemeSpace, and its approval page opens beside the panel, not in a tab, so no real
+sign-in is ever made there.
 
 ### How a theme is shown
 

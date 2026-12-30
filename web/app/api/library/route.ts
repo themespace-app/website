@@ -1,10 +1,12 @@
 import {
   allowHeaders,
   apiFailure,
+  database,
   forAnySite,
   requireLibraryReader,
 } from "@/lib/store";
-import { libraryOf } from "@/lib/library";
+import { sharingOf } from "@/lib/theme-codes";
+import { parseLibraryItem, type LibraryKind } from "@core/library";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   // With a token it's an app asking, whose page may be anywhere. A cookie is this site's.
@@ -14,8 +16,40 @@ export async function GET(request: Request) {
 export const OPTIONS = () => allowHeaders("Authorization");
 async function list(request: Request) {
   try {
-    const user = await requireLibraryReader(request);
-    const items = await libraryOf(user.userId);
+    const user = await requireLibraryReader(request),
+      db = await database();
+    const rows = await db
+      .prepare(
+        "SELECT kind, item_id, body, revision FROM library_items WHERE owner_id = ? ORDER BY updated_at DESC",
+      )
+      .bind(user.userId)
+      .all<{
+        kind: LibraryKind;
+        item_id: string;
+        body: string;
+        revision: number;
+      }>();
+    const sharing = await sharingOf(
+      user.userId,
+      rows.results
+        .filter((row) => row.kind === "theme")
+        .map((row) => ({ id: row.item_id, body: row.body })),
+    );
+    const items = rows.results.flatMap((row) => {
+      try {
+        return [
+          {
+            kind: row.kind,
+            id: row.item_id,
+            item: parseLibraryItem(row.kind, JSON.parse(row.body)),
+            revision: row.revision,
+            ...(row.kind === "theme" && { sharing: sharing.get(row.item_id) }),
+          },
+        ];
+      } catch {
+        return [];
+      }
+    });
     return Response.json(
       { owner: user.userId, items },
       { headers: { "Cache-Control": "no-store" } },
