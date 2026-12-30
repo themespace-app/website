@@ -5,15 +5,17 @@ import {
   approvedFor,
   pretendName,
   type SignInAsked,
+  type ThemeAsked,
 } from "@/lib/pretend-sign-in";
 import { DeviceSignIn } from "./device-sign-in";
+import { HandOver } from "./hand-over";
 
-/** The real approval page in a browser window over the sample app, with a made-up account. */
+/** The real page where someone signs an app in, or sends a website one theme, in a browser window over the sample app, with a made-up account. */
 export function PretendBrowser({
   asked,
   onClose,
 }: {
-  asked: SignInAsked;
+  asked: SignInAsked | ThemeAsked;
   onClose: () => void;
 }) {
   const [decided, setDecided] = useState(false),
@@ -32,7 +34,7 @@ export function PretendBrowser({
       <header>
         <span>
           <Lock size={12} aria-hidden="true" />
-          themespace.app/device
+          themespace.app/{"theme" in asked ? "open" : "device"}
         </span>
         <small>Demo</small>
         <button aria-label="Close the browser" onClick={onClose}>
@@ -40,12 +42,26 @@ export function PretendBrowser({
         </button>
       </header>
       <div className="account-ui">
-        <DeviceSignIn
-          name={pretendName}
-          given={asked.code}
-          ask={asked.ask}
-          onDecided={() => setDecided(true)}
-        />
+        {"theme" in asked ? (
+          <HandOver
+            name={pretendName}
+            code={asked.code}
+            site="http://localhost:3000"
+            theme={asked.theme}
+            problem=""
+            onDecided={(send) => {
+              if (send) asked.give();
+              onClose();
+            }}
+          />
+        ) : (
+          <DeviceSignIn
+            name={pretendName}
+            given={asked.code}
+            ask={asked.ask}
+            onDecided={() => setDecided(true)}
+          />
+        )}
       </div>
     </section>
   );

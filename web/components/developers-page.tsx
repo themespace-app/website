@@ -12,7 +12,11 @@ import {
   type Framework,
   type Mode,
 } from "@/lib/frameworks";
-import { signInAsked, type SignInAsked } from "@/lib/pretend-sign-in";
+import {
+  signInAsked,
+  type SignInAsked,
+  type ThemeAsked,
+} from "@/lib/pretend-sign-in";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { Ask, Fact, Facts, More, Out } from "./app-setup";
@@ -41,7 +45,7 @@ export function DevelopersPage(props: Props) {
     [desktop, setDesktop] = useState(false),
     /** How often a mode was picked beside the live panel, which then shows what it adds. */
     [picked, setPicked] = useState(0),
-    [asked, setAsked] = useState<SignInAsked>();
+    [asked, setAsked] = useState<SignInAsked | ThemeAsked>();
   // Another framework shows the same mode, but doesn't open what it adds again.
   const [last, setLast] = useState(framework);
   if (last !== framework) {
@@ -67,7 +71,7 @@ export function DevelopersPage(props: Props) {
   useEffect(() => {
     const frame = panel.current!;
     const show = (event: Event) =>
-      setAsked((event as CustomEvent<SignInAsked | undefined>).detail);
+      setAsked((event as CustomEvent<typeof asked>).detail);
     frame.addEventListener(signInAsked, show);
     return () => frame.removeEventListener(signInAsked, show);
   }, []);

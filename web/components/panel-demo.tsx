@@ -1,11 +1,19 @@
 "use client";
-import { AppearancePanel, ThemeSpaceProvider } from "@core-js/index";
+import {
+  add,
+  AppearancePanel,
+  ThemeSpaceProvider,
+  useThemeSpace,
+} from "@core-js/index";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   approvedFor,
+  askedTheme,
   pretend,
   pretendServer,
   signInAsked,
+  type SignInAsked,
+  type ThemeAsked,
 } from "@/lib/pretend-sign-in";
 
 const storageKey = "themespace:panel-demo";
@@ -16,6 +24,9 @@ if (typeof window !== "undefined")
 /** Developers says so on the frame, so changing it doesn't load the panel again. */
 const frame = () =>
   typeof window === "undefined" ? null : window.frameElement;
+/** Shows a page of ThemeSpace's in the browser beside the panel, or closes it. */
+const show = (detail?: SignInAsked | ThemeAsked) =>
+  frame()?.dispatchEvent(new CustomEvent(signInAsked, { detail }));
 const watch = (onChange: () => void) => {
   const here = frame();
   if (!here) return () => {};
@@ -36,21 +47,21 @@ async function press(names: string[], stop: AbortSignal) {
       await new Promise((next) => setTimeout(next, 50));
     }
 }
-/** What to open when someone picks a mode, so they see what it adds. */
-const adds: Record<string, string[]> = {
-  online: ["Add theme", "Collections"],
-  desktop: ["Account", "Sign in to ThemeSpace"],
-};
 
 function Panel({ mode, picked }: { mode: string; picked: boolean }) {
   const server = useRef<ReturnType<typeof pretend>>(null),
-    signsIn = mode === "desktop";
+    signsIn = mode === "desktop",
+    { settings, setSettings } = useThemeSpace(),
+    take = useRef(() => {});
+  useEffect(() => {
+    take.current = () =>
+      setSettings(add(settings, { ...askedTheme, private: true }).settings);
+  });
   useEffect(() => {
     const stop = new AbortController();
     if (signsIn)
       server.current = pretend(
-        (detail) =>
-          frame()?.dispatchEvent(new CustomEvent(signInAsked, { detail })),
+        show,
         // Whose account it is, once the browser is out of the way.
         () =>
           setTimeout(() => {
@@ -58,9 +69,14 @@ function Panel({ mode, picked }: { mode: string; picked: boolean }) {
               void press(["Account"], stop.signal);
           }, approvedFor + 200),
       );
-    if (picked) void press(adds[mode] ?? [], stop.signal);
+    // Someone who picks a mode sees what their account does in it.
+    if (picked && signsIn)
+      void press(["Account", "Sign in to ThemeSpace"], stop.signal);
+    if (picked && mode === "online")
+      show({ ...askedTheme, give: () => take.current() });
     return () => {
       stop.abort();
+      show();
       server.current?.stop();
       server.current = null;
     };

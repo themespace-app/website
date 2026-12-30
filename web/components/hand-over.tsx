@@ -18,16 +18,20 @@ export function HandOver({
   site,
   theme,
   problem,
+  onDecided,
 }: {
   name: string | null;
   code: string | null;
   site: string | null;
   theme: Theme | null;
   problem: string;
+  /** Who's told, when no window opened this one. */
+  onDecided?: (send: boolean) => void;
 }) {
   const [lost, setLost] = useState(false);
 
   function give() {
+    if (onDecided) return onDecided(true);
     // Only a page at this address can read it, whoever opened the window.
     if (!window.opener || window.opener.closed) return setLost(true);
     (window.opener as Window).postMessage(
@@ -38,7 +42,10 @@ export function HandOver({
   }
 
   const cancel = (
-    <Button variant="outline" onClick={() => window.close()}>
+    <Button
+      variant="outline"
+      onClick={() => (onDecided ? onDecided(false) : window.close())}
+    >
       Cancel
     </Button>
   );
@@ -111,25 +118,30 @@ export function HandOver({
                 `Send “${theme.name}”?`,
                 <div key="d">
                   <div className="hand-over-colors">
-                    {Object.entries(theme.modes).map(([mode, palette]) => (
-                      <div key={mode}>
-                        <small>{mode === "light" ? "Light" : "Dark"}</small>
-                        {(
-                          [
-                            "background",
-                            "surface",
-                            "foreground",
-                            "muted",
-                            "accent",
-                          ] as const
-                        ).map((role) => (
-                          <span
-                            key={role}
-                            style={{ background: palette[role] }}
-                          />
-                        ))}
-                      </div>
-                    ))}
+                    {(["light", "dark"] as const).map((mode) => {
+                      const palette = theme.modes[mode];
+                      return (
+                        palette && (
+                          <div key={mode}>
+                            <small>{mode === "light" ? "Light" : "Dark"}</small>
+                            {(
+                              [
+                                "background",
+                                "surface",
+                                "foreground",
+                                "muted",
+                                "accent",
+                              ] as const
+                            ).map((role) => (
+                              <span
+                                key={role}
+                                style={{ background: palette[role] }}
+                              />
+                            ))}
+                          </div>
+                        )
+                      );
+                    })}
                   </div>
                   <p>
                     <strong>{new URL(site).host}</strong> gets a copy of this

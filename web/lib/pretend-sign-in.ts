@@ -6,7 +6,14 @@ export type SignInAsked = {
   /** Answers what the approval page asks the server. */
   ask: typeof fetch;
 };
-/** The event on the panel's frame that carries one, or nothing to close it. */
+/** One of someone's own themes that a website asks for, for the pretend browser to show. */
+export type ThemeAsked = {
+  code: string;
+  theme: Theme;
+  /** Hands it to the panel. */
+  give: () => void;
+};
+/** The event on the panel's frame that carries either, or nothing to close it. */
 export const signInAsked = "themespace:sign-in";
 /** Where a real app would go. The preview never sends anything there. */
 export const pretendServer = "https://themespace.app";
@@ -18,7 +25,7 @@ const app = "Notebook",
   code = "TKNWXRHB";
 /** What that account has saved: two shipped themes under names of their own. */
 const saved: { from: string; name: string; code: string }[] = [
-  { from: "kanagawa", name: "Late shift", code: "TKNWXRHC" },
+  { from: "tokyo-night", name: "Late shift", code: "TKNWXRHC" },
   { from: "everforest", name: "Allotment", code: "TKNWXRHD" },
 ];
 const theirs = (from: string, name: string): Theme => ({
@@ -27,6 +34,11 @@ const theirs = (from: string, name: string): Theme => ({
   name,
   author: pretendName,
 });
+/** The saved theme the preview's website asks for. */
+export const askedTheme = {
+  code: saved[0].code,
+  theme: theirs(saved[0].from, saved[0].name),
+};
 
 /**
  * Plays ThemeSpace's side of signing in, with a made-up account, so the preview's panel

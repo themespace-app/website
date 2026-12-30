@@ -28,7 +28,8 @@ Two switches change each framework's steps, and the lines they change are pointe
 for the frameworks people put inside one. Offline they're the same. Online, a desktop app also signs in with a code. That keeps
 a token in the page's storage, so a website's steps never offer it.
 
-The preview does what the switches say. Picking one opens what it adds. For signing in, the preview plays ThemeSpace itself with
+The preview does what the switches say. Picking online shows what someone's account does there, never the whole theme window:
+a desktop app signs in, and a website is sent one saved theme. For both, the preview plays ThemeSpace itself with
 a made-up account (`web/lib/pretend-sign-in.ts`), so no real sign-in is ever made there. The pictures of egui and GPUI come from
 their `pictures` tests in core.
 
