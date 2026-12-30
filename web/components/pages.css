@@ -753,6 +753,7 @@
   color: inherit;
 }
 .dev-modes mark {
+  white-space: nowrap;
   padding: 2px 6px;
   border-left: 2px solid var(--app-primary);
   background: color-mix(in srgb, var(--app-primary) 14%, transparent);
@@ -875,8 +876,8 @@
 }
 .dev-browser {
   position: absolute;
-  right: 48px;
-  bottom: 36px;
+  right: 14px;
+  bottom: 16px;
   display: flex;
   flex-direction: column;
   overflow: hidden;

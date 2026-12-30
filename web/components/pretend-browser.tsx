@@ -1,7 +1,11 @@
 "use client";
 import { Lock, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { pretendName, type SignInAsked } from "@/lib/pretend-sign-in";
+import {
+  approvedFor,
+  pretendName,
+  type SignInAsked,
+} from "@/lib/pretend-sign-in";
 import { DeviceSignIn } from "./device-sign-in";
 
 /** The real approval page in a browser window over the sample app, with a made-up account. */
@@ -20,7 +24,7 @@ export function PretendBrowser({
   // Long enough to read that it worked, then back to the app.
   useEffect(() => {
     if (!decided) return;
-    const wait = setTimeout(() => close.current(), 1600);
+    const wait = setTimeout(() => close.current(), approvedFor);
     return () => clearTimeout(wait);
   }, [decided]);
   return (

@@ -11,6 +11,8 @@ export const signInAsked = "themespace:sign-in";
 /** Where a real app would go. The preview never sends anything there. */
 export const pretendServer = "https://themespace.app";
 export const pretendName = "Alex";
+/** How long the approval page says it worked before it closes, in milliseconds. */
+export const approvedFor = 1600;
 
 const app = "Notebook",
   code = "TKNWXRHB";
@@ -34,6 +36,7 @@ const theirs = (from: string, name: string): Theme => ({
 export function pretend(
   /** Shows the approval page, or closes it. */
   show: (asked?: SignInAsked) => void,
+  onSignedIn: () => void,
 ) {
   const real = window.fetch;
   let decided = Promise.withResolvers<boolean>();
@@ -59,11 +62,12 @@ export function pretend(
         };
         if (signal!.aborted) return stop();
         signal!.addEventListener("abort", stop);
-        void decided.promise.then((yes) =>
+        void decided.promise.then((yes) => {
           resolve(
             yes ? { access_token: "pretend" } : { error: "access_denied" },
-          ),
-        );
+          );
+          if (yes) onSignedIn();
+        });
       }),
     "/api/session": () => ({ user: { displayName: pretendName } }),
     "/api/library": () => ({

@@ -307,17 +307,14 @@ function Steps({
           onChange={onOnline}
         />
         <p>
-          {!online
-            ? "Only the themes that come with it."
-            : signsIn
-              ? "Also themes and codes from ThemeSpace, with sign-in."
-              : "Also themes and codes from ThemeSpace."}
-          {online && (
+          {online ? (
             <>
-              {" "}
-              {signsIn && !native ? "For Tauri, it" : "It"} adds the{" "}
-              <mark>marked lines</mark>.
+              Also themes from ThemeSpace{signsIn && ", with sign-in"}. Adds the{" "}
+              <mark>marked lines</mark>
+              {signsIn && !native && ", for Tauri"}.
             </>
+          ) : (
+            "Only the themes that come with the panel."
           )}
         </p>
       </div>

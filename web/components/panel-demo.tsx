@@ -1,7 +1,12 @@
 "use client";
 import { AppearancePanel, ThemeSpaceProvider } from "@core-js/index";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { pretend, pretendServer, signInAsked } from "@/lib/pretend-sign-in";
+import {
+  approvedFor,
+  pretend,
+  pretendServer,
+  signInAsked,
+} from "@/lib/pretend-sign-in";
 
 const storageKey = "themespace:panel-demo";
 // The pretend sign-in lasts as long as the page.
@@ -43,8 +48,15 @@ function Panel({ mode, picked }: { mode: string; picked: boolean }) {
   useEffect(() => {
     const stop = new AbortController();
     if (signsIn)
-      server.current = pretend((detail) =>
-        frame()?.dispatchEvent(new CustomEvent(signInAsked, { detail })),
+      server.current = pretend(
+        (detail) =>
+          frame()?.dispatchEvent(new CustomEvent(signInAsked, { detail })),
+        // Whose account it is, once the browser is out of the way.
+        () =>
+          setTimeout(() => {
+            if (!document.querySelector("dialog[open], :popover-open"))
+              void press(["Account"], stop.signal);
+          }, approvedFor + 200),
       );
     if (picked) void press(adds[mode] ?? [], stop.signal);
     return () => {
