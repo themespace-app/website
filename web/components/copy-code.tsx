@@ -3,7 +3,16 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /** Something to paste, with a button that copies it. */
-export function CopyCode({ code, label }: { code: string; label: string }) {
+export function CopyCode({
+  code,
+  label,
+  marked,
+}: {
+  code: string;
+  label: string;
+  /** Lines to point out, counted from 0. */
+  marked?: number[];
+}) {
   const [state, setState] = useState<"" | "copied" | "failed">("");
   useEffect(() => {
     if (!state) return;
@@ -14,9 +23,21 @@ export function CopyCode({ code, label }: { code: string; label: string }) {
     <div className="copy-code">
       <pre tabIndex={0} aria-label={label}>
         {/* Lines break between words, not at an address's hyphens. */}
-        {code
-          .split(/(\s+)/)
-          .map((part, i) => (part.trim() ? <span key={i}>{part}</span> : part))}
+        {marked?.length
+          ? code
+              .split("\n")
+              .map((line, i) =>
+                marked.includes(i) ? (
+                  <mark key={i}>{line + "\n"}</mark>
+                ) : (
+                  line + "\n"
+                ),
+              )
+          : code
+              .split(/(\s+)/)
+              .map((part, i) =>
+                part.trim() ? <span key={i}>{part}</span> : part,
+              )}
       </pre>
       <button
         type="button"

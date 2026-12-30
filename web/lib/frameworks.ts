@@ -1,7 +1,14 @@
 import { github } from "./apps";
 
 /** A file to add to. `code` is all of it, or the part that matters. */
-export type File = { path: string; code: string };
+export type File = {
+  path: string;
+  code: string;
+  /** Something to run, not a file. */
+  run?: true;
+};
+/** `desktop` is online too, for a page inside a desktop app, which needs its own way to sign in. */
+export type Mode = "offline" | "online" | "desktop";
 export type Framework = {
   id: string;
   name: string;
@@ -16,6 +23,10 @@ export type Framework = {
   /** Puts the panel on a page. */
   page: File;
   note?: string;
+  /** For the ones people put inside a desktop app: `page` with all it takes to sign in there. */
+  desktop?: string;
+  /** Only ever a desktop app, so being online includes signing in. */
+  native?: { setup: File[]; page: File };
 };
 
 export const core = `${github}core`;
@@ -33,12 +44,14 @@ const built = (name: string, folder: string, thin = false, from = "") => ({
   ].join("\n"),
   /** Adds what was built to someone's own project. */
   add: `npm install ~/themespace-${name}-0.1.0.tgz`,
+  online: "",
 });
 const cargo = (name: string) => ({
   name,
   folder: `rust/${name}`,
   get: "",
-  add: `${name} = { git = "${core}" }`,
+  add: `[dependencies.${name}]\ngit = "${core}"`,
+  online: `[dependencies.${name}]\ngit = "${core}"\nfeatures = ["online"]`,
 });
 /** None is on npm or crates.io yet, so each is built from its source. */
 export const packages = {
@@ -61,9 +74,26 @@ export default function ${name}() {
   return <AppearancePanel />;
 }`,
 });
+const opener = `import { openUrl } from "@tauri-apps/plugin-opener";
+`;
+/** React's and Solid's are the same but for the package. */
+const jsxDesktop = (kit: string, open = "openUrl", from = opener) =>
+  `${from}import { AppearancePanel } from "@themespace/${kit}";
+
+export default function Settings() {
+  return (
+    <AppearancePanel
+      online
+      signIn="code"
+      appName="Notebook"
+      openPage={${open}}
+    />
+  );
+}`;
 const reactApp = (
   path = "src/main.tsx",
-): Pick<Framework, "setup" | "page"> => ({
+): Pick<Framework, "setup" | "page" | "desktop"> => ({
+  desktop: jsxDesktop("react"),
   setup: [
     {
       path,
@@ -468,6 +498,7 @@ render(
       },
     ],
     page: reactPage("src/Settings.tsx", "Settings"),
+    desktop: jsxDesktop("react"),
   },
   {
     id: "webpack",
@@ -521,6 +552,18 @@ createApp(App).use(themeSpacePlugin()).mount("#app");`,
       },
     ],
     page: vuePage("src/Settings.vue"),
+    desktop: `<script setup lang="ts">
+${opener}import { AppearancePanel } from "@themespace/vue";
+</script>
+
+<template>
+  <AppearancePanel
+    online
+    sign-in="code"
+    app-name="Notebook"
+    :open-page="openUrl"
+  />
+</template>`,
   },
   {
     id: "nuxt",
@@ -661,6 +704,17 @@ import { AppearancePanel } from "@themespace/vue";
 
 <AppearancePanel />`,
     },
+    desktop: `<script lang="ts">
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { AppearancePanel } from "@themespace/svelte";
+</script>
+
+<AppearancePanel
+  online
+  signIn="code"
+  appName="Notebook"
+  openPage={openUrl}
+/>`,
   },
   {
     id: "sveltekit",
@@ -738,6 +792,24 @@ import { AppearancePanel } from "@themespace/angular";
 export class Settings {}`,
     },
     note: "It's the same when a server draws your pages. There's nothing to add.",
+    desktop: `import { Component } from "@angular/core";
+${opener}import { AppearancePanel } from "@themespace/angular";
+
+@Component({
+  selector: "app-settings",
+  imports: [AppearancePanel],
+  template: \`
+    <themespace-appearance-panel
+      online
+      signIn="code"
+      appName="Notebook"
+      [openPage]="openPage"
+    />
+  \`,
+})
+export class Settings {
+  openPage = openUrl;
+}`,
   },
   {
     id: "solid",
@@ -766,6 +838,7 @@ render(
     ],
     page: solidPage("src/Settings.tsx"),
     note: "In Solid 1, render comes from solid-js/web.",
+    desktop: jsxDesktop("solid"),
   },
   {
     id: "solid-start",
@@ -1062,10 +1135,36 @@ export class SettingsPage {
     name: "Electron",
     group: "Desktop",
     package: "react",
-    works: "Electron 45 with React",
+    works: "Electron 45 and React",
     app: "electron",
     ...reactApp("src/main.jsx"),
-    note: 'To let people sign in, give the panel online, signIn="code", appName and an openPage that opens their browser.',
+    native: {
+      setup: [
+        {
+          path: "main.js",
+          code: `import { ipcMain, shell } from "electron";
+
+// The page can ask for any address, so only ThemeSpace's own open.
+ipcMain.handle("open-page", (_, address) => {
+  if (new URL(address).origin === "https://themespace.app")
+    return shell.openExternal(address);
+});`,
+        },
+        {
+          path: "preload.cjs",
+          code: `// Name this file as webPreferences.preload in your BrowserWindow.
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("desktop", {
+  openPage: (address) => void ipcRenderer.invoke("open-page", address),
+});`,
+        },
+      ],
+      page: {
+        path: "src/Settings.jsx",
+        code: jsxDesktop("react", "window.desktop.openPage", ""),
+      },
+    },
   },
   {
     id: "tauri",
@@ -1077,6 +1176,29 @@ export class SettingsPage {
     setup: [{ path: "src/main.js", code: webMain }],
     page: { path: "index.html", code: element },
     note: "If your Tauri app uses React, Vue, Svelte, Angular or Solid, follow that one's steps instead.",
+    native: {
+      setup: [
+        {
+          path: "let it open a browser",
+          run: true,
+          code: "npx tauri add opener",
+        },
+        {
+          path: "src/main.js",
+          code: `import { openUrl } from "@tauri-apps/plugin-opener";
+${webMain}
+document.querySelector("themespace-panel").openPage = openUrl;`,
+        },
+      ],
+      page: {
+        path: "index.html",
+        code: `<themespace-panel
+  online
+  sign-in="code"
+  app-name="Notebook"
+></themespace-panel>`,
+      },
+    },
   },
   {
     id: "egui",
@@ -1091,7 +1213,7 @@ export class SettingsPage {
 
 // Save and load \`settings\` with serde.
 apply(ctx, &settings);
-let panel = AppearancePanel::default();`,
+let mut panel = AppearancePanel::default();`,
       },
       {
         path: "every frame, after your pages",
@@ -1105,6 +1227,25 @@ let panel = AppearancePanel::default();`,
       code: `if panel.show(ui, &mut settings) {
     // It's already on screen. Save \`settings\`.
 }`,
+    },
+    native: {
+      setup: [
+        {
+          path: "where your app starts",
+          code: `use themespace_egui::{AppearancePanel, apply, themespace::Settings};
+
+// Save and load \`settings\` with serde.
+apply(ctx, &settings);
+let mut panel = AppearancePanel::default();
+panel.app_name = "Notebook".into();`,
+        },
+      ],
+      page: {
+        path: "your settings page",
+        code: `if panel.show(ui, &mut settings) {
+    // It's already on screen. Save \`settings\`.
+}`,
+      },
     },
   },
   {
@@ -1139,7 +1280,81 @@ cx.subscribe(&panel, |_, _: &Changed, cx| {
       },
     ],
     page: { path: "your settings page", code: `.child(panel.clone())` },
+    native: {
+      setup: [
+        {
+          path: "where your window's view starts",
+          code: `use themespace_gpui::{AppearancePanel, Changed};
+
+let panel = cx.new(|cx| AppearancePanel::new(window, cx));
+panel.update(cx, |panel, _| panel.app_name = "Notebook".into());
+cx.subscribe(&panel, |_, _: &Changed, cx| {
+    // It's already on screen. Save it.
+    let _settings = themespace_gpui::settings(cx);
+})
+.detach();`,
+        },
+      ],
+      page: { path: "your settings page", code: `.child(panel.clone())` },
+    },
   },
 ];
 export const findFramework = (id?: string) =>
   frameworks.find((framework) => framework.id === id);
+
+export const modesOf = ({ desktop, native }: Framework): Mode[] =>
+  desktop && !native ? ["offline", "online", "desktop"] : ["offline", "online"];
+
+const turnedOn = (file: File): File => ({
+  ...file,
+  code: file.code.replace(
+    /<(AppearancePanel|themespace-appearance-panel|themespace-panel)(?=[ >])/g,
+    "<$1 online",
+  ),
+});
+/** What to add, set up and show, for one way to use the panel. */
+export function stepsFor(framework: Framework, mode: Mode) {
+  const { setup, page, desktop, native } = framework,
+    kit = packages[framework.package];
+  if (mode === "offline") return { add: kit.add, setup, page };
+  if (native) {
+    // A step it has already is changed where it is; the others come first.
+    const changed = new Map(native.setup.map((file) => [file.path, file]));
+    const own = setup.map((file) => {
+      const mine = changed.get(file.path);
+      changed.delete(file.path);
+      return mine ?? file;
+    });
+    return {
+      add: kit.online || kit.add,
+      setup: [...changed.values(), ...own],
+      page: native.page,
+    };
+  }
+  if (mode === "desktop" && desktop)
+    return {
+      add: kit.add,
+      setup: [
+        {
+          path: "let it open a browser",
+          run: true as const,
+          code: "npx tauri add opener",
+        },
+        ...setup,
+      ],
+      page: { ...page, code: desktop },
+    };
+  return { add: kit.add, setup: setup.map(turnedOn), page: turnedOn(page) };
+}
+/** The lines of a step that another mode's version of it doesn't have. */
+export const newLines = (code: string, before = "") => {
+  const had = new Set(before.split("\n").map((line) => line.trim())),
+    lines = code.split("\n").map((line) => line.trim()),
+    isNew = (line?: string) => !!line && !had.has(line);
+  // An empty line between two new ones is part of them.
+  return lines.flatMap((line, i) =>
+    isNew(line) || (!line && isNew(lines[i - 1]) && isNew(lines[i + 1]))
+      ? [i]
+      : [],
+  );
+};

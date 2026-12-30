@@ -730,6 +730,30 @@
 .dev-page .copy-code pre > span {
   display: inline;
 }
+.dev-page .app-ways strong {
+  width: 92px;
+}
+/* What a mode changes */
+.copy-code mark {
+  display: block;
+  width: max-content;
+  min-width: calc(100% + 34px);
+  margin-left: -10px;
+  padding: 0 24px 0 8px;
+  border-left: 2px solid var(--app-primary);
+  background: color-mix(in srgb, var(--app-primary) 14%, transparent);
+  color: inherit;
+}
+.app-setup > .dev-key {
+  color: var(--app-muted);
+  font-size: 13px;
+}
+.dev-key mark {
+  padding: 2px 6px;
+  border-left: 2px solid var(--app-primary);
+  background: color-mix(in srgb, var(--app-primary) 14%, transparent);
+  color: var(--app-fg);
+}
 .app-setup > .dev-head {
   display: block;
   margin-top: 2px;

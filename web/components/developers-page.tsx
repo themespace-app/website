@@ -1,13 +1,17 @@
 "use client";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Globe, Monitor, WifiOff } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { projects } from "@/lib/apps";
 import {
   core,
   findFramework,
   frameworks,
+  modesOf,
+  newLines,
   packages,
+  stepsFor,
   type Framework,
+  type Mode,
 } from "@/lib/frameworks";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
@@ -17,6 +21,25 @@ import { CopyCode } from "./copy-code";
 const groups = [...new Set(frameworks.map(({ group }) => group))];
 /** The ones drawn by their own library, not by a web page. */
 const native = ["egui", "gpui"] as const;
+
+const modes: Record<Mode, { label: string; says: string; Icon: typeof Globe }> =
+  {
+    offline: {
+      label: "Offline",
+      says: "Only the themes that come with it",
+      Icon: WifiOff,
+    },
+    online: {
+      label: "Online",
+      says: "Also themes and codes from ThemeSpace",
+      Icon: Globe,
+    },
+    desktop: {
+      label: "Desktop app",
+      says: "Online, with sign-in, inside Tauri",
+      Icon: Monitor,
+    },
+  };
 
 type Props = {
   /** The framework in the address, or none for the list. */
@@ -30,7 +53,11 @@ type Props = {
 /** The list or one framework's steps, beside the panel, which stays as it is. */
 export function DevelopersPage(props: Props) {
   const framework = findFramework(props.selected),
-    [group, setGroup] = useState("All");
+    [group, setGroup] = useState("All"),
+    // Kept while someone looks from framework to framework.
+    [wanted, setMode] = useState<Mode>("offline");
+  const mode =
+    framework && !modesOf(framework).includes(wanted) ? "online" : wanted;
   const picture = native.find((id) => id === framework?.id);
   // On a phone the whole page scrolls: steps start at the top, and the list is where it was.
   const box = useRef<HTMLDivElement>(null),
@@ -51,6 +78,8 @@ export function DevelopersPage(props: Props) {
         <Steps
           key={framework.id}
           framework={framework}
+          mode={mode}
+          onMode={setMode}
           onBack={() => props.onSelect()}
         />
       ) : (
@@ -65,6 +94,7 @@ export function DevelopersPage(props: Props) {
           {/* Kept while a picture is shown, so what someone picked in it stays. */}
           <iframe
             src="/panel"
+            data-online={!!framework && mode !== "offline"}
             title="The theme picker in a sample app, working"
             hidden={!!picture}
           />
@@ -167,15 +197,36 @@ const Place = ({ to, path }: { to: string; path: string }) =>
 
 function Steps({
   framework,
+  mode,
+  onMode,
   onBack,
 }: {
   framework: Framework;
+  mode: Mode;
+  onMode: (mode: Mode) => void;
   onBack: () => void;
 }) {
-  const { id, name, works, app, setup, page, note } = framework;
+  const { id, name, works, app, note, native } = framework;
   const kit = packages[framework.package],
     crate = !kit.get,
-    readme = `${core}/tree/main/${kit.folder}#readme`;
+    readme = `${core}/tree/main/${kit.folder}#readme`,
+    guide = crate
+      ? `${core}/tree/main/${kit.folder}#offline-and-online`
+      : `${core}/tree/main/js#going-online`;
+  const { add, setup, page } = stepsFor(framework, mode),
+    offline = stepsFor(framework, "offline"),
+    signsIn = mode === "desktop" || (mode === "online" && !!native);
+  /** What this mode changes in a step. */
+  const marked = (code: string, path?: string) =>
+    mode === "offline"
+      ? undefined
+      : newLines(
+          code,
+          path === undefined
+            ? offline.add
+            : [...offline.setup, offline.page].find((f) => f.path === path)
+                ?.code,
+        );
   return (
     <section className="app-setup" aria-label={`Add it to ${name}`}>
       <button className="app-back" onClick={onBack}>
@@ -189,6 +240,32 @@ function Steps({
           <p>Tested with {works}</p>
         </div>
       </header>
+      <div className="app-ways" role="group" aria-label="Ways to use it">
+        {modesOf(framework).map((one) => {
+          const { label, says, Icon } = modes[one];
+          return (
+            <button
+              key={one}
+              aria-pressed={mode === one}
+              onClick={() => onMode(one)}
+            >
+              <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
+              <strong>{label}</strong>
+              <small>
+                {one === "online" && native
+                  ? "Also themes and codes from ThemeSpace, with sign-in"
+                  : says}
+              </small>
+              <i aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+      {mode !== "offline" && (
+        <p className="dev-key">
+          <mark>Marked lines</mark> are what {modes[mode].label} changes
+        </p>
+      )}
       <ol className="app-steps">
         {!crate && (
           <li>
@@ -208,21 +285,33 @@ function Steps({
               "Run in your project"
             )}
           </p>
-          <CopyCode code={kit.add} label={`how to add ${kit.name}`} />
+          <CopyCode
+            code={add}
+            label={`how to add ${kit.name}`}
+            marked={marked(add)}
+          />
         </li>
-        {setup.map(({ path, code }) => (
+        {setup.map(({ path, code, run }) => (
           <li key={path}>
             <p>
               <Place to="Add to" path={path} />
             </p>
-            <CopyCode code={code} label={`the code for ${path}`} />
+            <CopyCode
+              code={code}
+              label={run ? `the command to run` : `the code for ${path}`}
+              marked={marked(code, path)}
+            />
           </li>
         ))}
         <li>
           <p>
             <Place to="Show it in" path={page.path} />
           </p>
-          <CopyCode code={page.code} label={`the code for ${page.path}`} />
+          <CopyCode
+            code={page.code}
+            label={`the code for ${page.path}`}
+            marked={marked(page.code, page.path)}
+          />
         </li>
       </ol>
       <More>
@@ -256,9 +345,50 @@ function Steps({
             </Out>
           </p>
         </Ask>
-        <Ask name="Does it need the internet?">
-          No. It contacts ThemeSpace only if you turn that on.
-        </Ask>
+        {signsIn && (
+          <Ask name="How do people sign in?">
+            <p>
+              With a code they approve in their browser. Your app can then read
+              their saved themes, fonts and name, and change nothing. Put your
+              app&apos;s name where it says Notebook.
+              {crate && " To leave signing in out, set login_file to None."}
+            </p>
+          </Ask>
+        )}
+        {mode === "desktop" && (
+          <Ask name="What about Electron?">
+            openUrl is Tauri&apos;s. In Electron, use a function of your own
+            that opens their browser: Electron&apos;s steps here have one.
+          </Ask>
+        )}
+        {mode === "online" && !signsIn && (
+          <Ask name="Do people sign in?">
+            <p>
+              Not to your site. To open a private theme, they sign in to
+              ThemeSpace in its own window, which sends you just that theme.
+            </p>
+          </Ask>
+        )}
+        {mode === "offline" ? (
+          <Ask name="Does it need the internet?">
+            No. It never contacts ThemeSpace.
+          </Ask>
+        ) : (
+          <Ask name="When does it go online?">
+            <p>
+              Only when someone opens something from ThemeSpace. The rest works
+              without it.
+              {!crate && (
+                <>
+                  {" "}
+                  If you have a Content-Security-Policy, allow{" "}
+                  <code>https://themespace.app</code> in connect-src.
+                </>
+              )}{" "}
+              <Out href={guide}>Going online</Out>
+            </p>
+          </Ask>
+        )}
       </More>
       <Facts>
         <Fact name="Package">

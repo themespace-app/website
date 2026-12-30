@@ -20,8 +20,13 @@ An app's page shows it in the Studio's theme or a starter, picked from the row u
 small likeness of its own in `web/components/app-scenes.tsx`.
 
 `web/lib/frameworks.ts` owns the list of frameworks and each one's steps. `npx tsx scripts/check-steps.ts` in `web/`
-follows the steps in the real apps of core's `frameworks/apps` and picks a theme; run it after changing a step or core's
+follows the steps in the real apps of core's `frameworks/apps`, in each mode, and picks a theme; run it after changing a step or core's
 packages, which have to be built first. There is one web panel, so every web framework shows the same one, live, from `/panel`.
+
+Each framework's steps come in modes, and the lines a mode changes are pointed out. **Offline** never contacts ThemeSpace.
+**Online** adds published themes and codes. **Desktop app** adds signing in with a code, for a page inside Tauri or Electron;
+frameworks that only make desktop apps have that in Online. It keeps a token in the page's storage, so a website's steps never
+offer it. The live panel follows the mode and asks this site, but never shows the desktop sign-in.
 
 ### How a theme is shown
 

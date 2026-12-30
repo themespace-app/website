@@ -1,6 +1,6 @@
 /**
  * Follows the Developers page's steps in the real apps of core's `frameworks/apps`, then
- * picks a theme: npx tsx scripts/check-steps.ts [id…]. Build core's packages first, or name
+ * picks a theme, in each of its modes. ThemeSpace itself is never asked: npx tsx scripts/check-steps.ts [id…]. Build core's packages first, or name
  * a built one with CORE.
  * The Rust ones are left to core, whose own guides are compiled.
  */
@@ -9,7 +9,13 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { frameworks, type Framework } from "../lib/frameworks";
+import {
+  frameworks,
+  modesOf,
+  stepsFor,
+  type Framework,
+  type Mode,
+} from "../lib/frameworks";
 
 const core = join(
   process.env.CORE ?? fileURLToPath(new URL("../../core", import.meta.url)),
@@ -169,9 +175,9 @@ bootstrapApplication(App, appConfig);`,
   qwik: { at: "settings/", remove: ["src/routes/index.tsx"] },
   ember: {
     at: "settings",
-    files: () => ({
+    files: (steps) => ({
       "app/app.js": `import EmberApp from "ember-strict-application-resolver";
-${frameworks.find(({ id }) => id === "ember")!.setup[0].code}
+${steps[0]}
 class App extends EmberApp {
   modules = import.meta.glob("./{router,templates/*}.{js,gjs}", { eager: true });
 }
@@ -226,11 +232,15 @@ const run = (command: string, cwd: string, env = {}) =>
 
 // Playwright is core's, so its types aren't here.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function check(one: Framework, browser: any) {
+async function check(one: Framework, mode: Mode, browser: any) {
   const own = readApp(one.app!),
     mine = rest[one.id],
     folder: string = await install(one.app!);
-  const steps = [...one.setup, one.page];
+  const { setup, page: last } = stepsFor(one, mode),
+    steps = [...setup, last].filter(({ run }) => !run),
+    signsIn = mode === "desktop" || (mode === "online" && !!one.native);
+  if (steps.some(({ code }) => code.includes("@tauri-apps/plugin-opener")))
+    await run("npm install --no-save @tauri-apps/plugin-opener@2", folder);
   const put = (path: string, code: string) => {
     const file = join(folder, path);
     mkdirSync(dirname(file), { recursive: true });
@@ -275,6 +285,38 @@ async function check(one: Framework, browser: any) {
       if (i > 60) throw new Error(`${url} never answered`);
       await new Promise((ready) => setTimeout(ready, 500));
     }
+    // A little of ThemeSpace, and of Tauri and Electron, which open the browser.
+    const asked: string[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await context.route("https://themespace.app/**", (route: any) => {
+      const { pathname } = new URL(route.request().url());
+      asked.push(pathname);
+      const json = pathname.endsWith("/device/code")
+        ? {
+            device_code: "a",
+            user_code: "ABCD2345",
+            verification_uri_complete: "https://themespace.app/device",
+            interval: 1,
+            expires_in: 60,
+          }
+        : pathname.endsWith("/device/token")
+          ? { access_token: "a" }
+          : { user: { displayName: "Ada" }, themes: [], items: [] };
+      return route.fulfill({
+        json,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Headers": "*",
+        },
+      });
+    });
+    // As text, since tsx adds helpers to functions that a page doesn't have.
+    await context.addInitScript(`
+      window.desktop = { openPage: (address) => { window.opened = address; } };
+      window.__TAURI_INTERNALS__ = {
+        invoke: async (_, { url }) => { window.opened = String(url); },
+      };
+    `);
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
     const said: Set<string> = listen(page, own.allow);
@@ -316,6 +358,33 @@ async function check(one: Framework, browser: any) {
       );
       if (there !== picked) throw new Error("the theme isn't there early");
     }
+    if (asked.length) throw new Error(`asked for ${asked} by itself`);
+    await page.getByRole("button", { name: "Add theme", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Collections" }).click();
+    const community = dialog.getByRole("button", { name: /^Community/ });
+    if (mode === "offline") {
+      await page.waitForTimeout(300);
+      if (await community.count()) throw new Error("it's online");
+    } else {
+      await community.first().click();
+      await page.waitForTimeout(500);
+      if (!asked.length) throw new Error("Community asked for nothing");
+    }
+    await dialog.getByRole("button", { name: "Close" }).first().click();
+    if (signsIn) {
+      await page.getByRole("button", { name: "Account" }).click();
+      await page.getByRole("menuitem", { name: /^Sign in to/ }).click();
+      await page
+        .getByRole("button", { name: "Account" })
+        .filter({ hasText: "A" })
+        .waitFor();
+      const opened = await page.evaluate(
+        () => (window as unknown as { opened?: string }).opened,
+      );
+      if (opened !== "https://themespace.app/device")
+        throw new Error(`opened ${opened}`);
+    }
     if (said.size) throw new Error([...said].join("\n"));
   } finally {
     await context.close();
@@ -342,15 +411,17 @@ const browser = await chromium.launch({
 let failed = 0;
 const worker = async () => {
   for (let one; (one = queue.shift());) {
-    const from = Date.now();
-    const wrong = await check(one, browser).then(
-      () => "",
-      (error) => String(error.message ?? error),
-    );
-    if (wrong) failed++;
-    console.log(
-      `${wrong ? "✖" : "✔"} ${one.id} (${Math.round((Date.now() - from) / 1000)}s) ${wrong}`,
-    );
+    for (const mode of modesOf(one)) {
+      const from = Date.now();
+      const wrong = await check(one, mode, browser).then(
+        () => "",
+        (error) => String(error.message ?? error),
+      );
+      if (wrong) failed++;
+      console.log(
+        `${wrong ? "✖" : "✔"} ${one.id} ${mode} (${Math.round((Date.now() - from) / 1000)}s) ${wrong}`,
+      );
+    }
   }
 };
 await Promise.all(

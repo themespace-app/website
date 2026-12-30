@@ -12,7 +12,7 @@ import {
   themeCount,
   websites,
 } from "../lib/apps";
-import { frameworks } from "../lib/frameworks";
+import { frameworks, modesOf, newLines, stepsFor } from "../lib/frameworks";
 import { logos } from "../lib/logos";
 import { navigation, readPath, viewPath } from "../lib/views";
 
@@ -72,6 +72,29 @@ test("every framework is listed once, and its steps use ThemeSpace", () => {
       [...setup, page].some(({ code }) => /theme[-_]?space/i.test(code)),
       id,
     );
+});
+
+test("a framework is online only in a mode that says so", () => {
+  const code = (steps: ReturnType<typeof stepsFor>) =>
+    [steps.add, ...[...steps.setup, steps.page].map((f) => f.code)].join("\n");
+  for (const framework of frameworks)
+    for (const mode of modesOf(framework)) {
+      const said = code(stepsFor(framework, mode)),
+        { id, native } = framework;
+      assert.equal(
+        /\bonline\b/.test(said),
+        mode !== "offline",
+        `${id} ${mode}`,
+      );
+      // A website must not keep someone's sign-in.
+      if (mode === "online" && !native)
+        assert.doesNotMatch(said, /sign-?in/i, id);
+    }
+});
+
+test("only the lines a mode changes are pointed out", () => {
+  assert.deepEqual(newLines("a\n\n  <B online />\nc", "a\n\n<B />\n  c"), [2]);
+  assert.deepEqual(newLines("a\n\nb"), [0, 1, 2]);
 });
 
 test("each page's address opens that page", () => {
