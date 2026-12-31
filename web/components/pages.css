@@ -346,7 +346,7 @@
     top: calc(var(--top) + 56px);
     left: 45%;
     width: 23%;
-    height: 220px;
+    height: 240px;
   }
   .home-desk .hub-win[data-app="vesktop"] {
     top: calc(var(--top) + 28px);
@@ -356,9 +356,9 @@
   }
   .home-desk .hub-win[data-app="btop"] {
     top: calc(var(--top) + 284px);
-    left: 66.5%;
+    left: 67.5%;
     width: 29.5%;
-    height: 220px;
+    height: 236px;
   }
 }
 .home-make {
@@ -413,30 +413,43 @@
   margin: 8px 0 0;
   padding-inline: 0;
 }
-.hub-get-picture.home-group {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+.home .hub-get-picture {
+  grid-template-columns: minmax(0, 1fr);
 }
-.home-group > span {
+.hub-get-picture > .home-group {
+  max-width: 100%;
+  align-items: center;
+  justify-self: center;
+  gap: 12px;
+  height: auto;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 16px;
+  background: var(--app-soft);
+}
+.home-group > div {
   display: grid;
-  flex: 0 1 120px;
+  flex: 0 1 96px;
   gap: 8px;
   min-width: 0;
   height: auto;
   font-size: 13px;
   font-weight: 500;
 }
-.home-group > span > span:last-child {
+@media (min-width: 1001px) and (max-width: 1240px) {
+  .home-group > div:last-child {
+    display: none;
+  }
+}
+.home-group > div > span:last-child {
   display: flex;
   align-items: center;
   gap: 6px;
   width: auto;
   height: auto;
 }
-.home-group .app-logo,
-.home-group .app-logo > * {
+.home .home-group .app-logo,
+.home .home-group .app-logo > * {
   width: 16px;
   height: 16px;
 }
@@ -456,6 +469,39 @@
 @media (max-width: 640px) {
   .home-actions {
     flex-direction: row-reverse;
+  }
+  /* To the edge, so there's more to swipe to */
+  .home-themes {
+    margin-right: -16px;
+  }
+  /* Two that can be read, not four that can't */
+  .home-desk .hub-win[data-app="neovim"] {
+    grid-column: 1 / -1;
+    height: 250px;
+  }
+  .home-desk .hub-win[data-app="btop"] {
+    grid-column: 1 / -1;
+    height: 204px;
+  }
+  .home-desk .hub-win:is([data-app="obsidian"], [data-app="ghostty"]) {
+    display: none;
+  }
+  .home .home-tools .secondary-button {
+    padding: 0 8px;
+  }
+  .hub-get-picture > .home-group {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .home-tools > div {
+    gap: 6px;
+  }
+  .home-tools svg {
+    display: none;
+  }
+  .home .hub-get-picture {
+    height: auto;
+    padding-block: 16px;
   }
   .home-make .theme-stage {
     height: 346px;

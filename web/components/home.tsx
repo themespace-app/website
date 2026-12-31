@@ -8,7 +8,7 @@ import { apps, findApp, stores } from "@/lib/apps";
 import { frameworks } from "@/lib/frameworks";
 import { desktopApps, nameOf } from "@/lib/hub-demo";
 import { nearest, ownLook } from "@/lib/hub-themes";
-import { siteAppearance, siteHalves } from "@/lib/preferences";
+import { siteAppearance } from "@/lib/preferences";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { AppRows } from "./app-rows";
@@ -23,7 +23,7 @@ type Go = (view: View, id?: string) => void;
 const starter = (id: string) => presets.find((theme) => theme.id === id)!;
 /** The site's own look first, then themes people know by name. */
 const choices = [
-  { id: "default", name: "ThemeSpace", theme: siteHalves },
+  { id: "default", name: "ThemeSpace", theme: ownLook },
   ...[
     "tokyo-night",
     "dracula",
@@ -71,12 +71,13 @@ export function HomePage({
         <div>
           <h1>Pick a theme once. Every app wears it.</h1>
           <p>
-            {count} free themes for your editor, terminal, browser and more.
+            {count} free themes. Try one here, then let the hub, a small free
+            program, put it on your own apps.
           </p>
         </div>
         <div className="home-actions">
-          <button className="secondary-button" onClick={() => go("studio")}>
-            Make your own
+          <button className="secondary-button" onClick={() => go("hub")}>
+            Get the hub
           </button>
           <button className="primary-button" onClick={() => go("explore")}>
             Explore themes
@@ -95,32 +96,31 @@ export function HomePage({
             />
           ))}
         </div>
-        <Desk
-          theme={"modes" in worn.theme ? worn.theme : ownLook}
-          siteMode={mode}
-        />
+        <Desk theme={worn.theme} siteMode={mode} />
       </div>
       <AppRows
-        name={`Works with ${apps.length} apps`}
+        name={`Themes for ${apps.length} apps`}
         apps={apps}
         onAll={() => go("apps")}
         go={go}
       />
       <Make onMake={onMake} siteMode={mode} />
       <section className="hub-get" aria-labelledby="home-more">
-        <h2 id="home-more">Take it everywhere</h2>
+        <h2 id="home-more">Three ways to use it</h2>
         <ol>
           <li>
-            <div className="hub-get-picture home-group" aria-hidden="true">
-              {["neovim", "ghostty", "obsidian"].map((id) => (
-                <span key={id}>
-                  <ThemePreview size="tile" theme={worn.theme} />
-                  <span>
-                    <AppLogo id={id} />
-                    {findApp(id)!.name}
-                  </span>
-                </span>
-              ))}
+            <div className="hub-get-picture" aria-hidden="true">
+              <div className="home-group">
+                {["neovim", "ghostty", "obsidian"].map((id) => (
+                  <div key={id}>
+                    <ThemePreview size="tile" theme={worn.theme} />
+                    <span>
+                      <AppLogo id={id} />
+                      {findApp(id)!.name}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
             <h3>All your apps at once</h3>
             <p>Group them in the hub, and they change together.</p>
@@ -142,9 +142,9 @@ export function HomePage({
                     href={address}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Add it to ${name}`}
+                    aria-label={`Install the extension in ${name}`}
                   >
-                    Add
+                    Install
                   </a>
                 </div>
               ))}
@@ -161,16 +161,16 @@ export function HomePage({
                   <strong>{name}</strong>
                   <button
                     className="secondary-button"
-                    aria-label={`Steps for ${name}`}
+                    aria-label={`Set up ${name}`}
                     onClick={() => go("developers", id)}
                   >
-                    Steps
+                    Set up
                   </button>
                 </div>
               ))}
             </div>
             <h3>The app you&rsquo;re making</h3>
-            <p>A theme picker for your settings page.</p>
+            <p>For developers: a theme picker for your settings page.</p>
             <More
               name={`See all ${frameworks.length} frameworks`}
               onClick={() => go("developers")}
