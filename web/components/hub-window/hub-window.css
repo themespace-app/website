@@ -18,6 +18,11 @@
   inherits: true;
   initial-value: #808080;
 }
+@property --hb-bar {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #808080;
+}
 @property --hb-rail {
   syntax: "<color>";
   inherits: true;
@@ -105,7 +110,7 @@
   color-scheme: dark;
   transition: 0.2s ease-out;
   transition-property:
-    --hb-board, --hb-hole, --hb-plate, --hb-side, --hb-rail, --hb-ink,
+    --hb-board, --hb-hole, --hb-plate, --hb-side, --hb-bar, --hb-rail, --hb-ink,
     --hb-quiet, --hb-line, --hb-accent, --hb-on-accent, --hb-accent-side,
     --hb-join, --hb-part, --hb-button, --hb-button-hover, --hb-float,
     --hb-border;
@@ -333,10 +338,10 @@
   position: relative;
   flex: none;
   width: 84px;
-  background: var(--hb-rail);
+  background: var(--hb-bar);
 }
 .hb .hb-tab {
-  --behind: var(--hb-rail);
+  --behind: var(--hb-bar);
   position: absolute;
   left: 8px;
   display: flex;
@@ -413,12 +418,12 @@
 }
 .hb-you-tab:is(:hover, [aria-current]) .hb-portrait {
   box-shadow:
-    0 0 0 3px var(--hb-rail),
+    0 0 0 3px var(--hb-bar),
     0 0 0 5px var(--hb-line);
 }
 .hb-you-tab[aria-current] .hb-portrait {
   box-shadow:
-    0 0 0 3.5px var(--hb-rail),
+    0 0 0 3.5px var(--hb-bar),
     0 0 0 6px var(--hb-ink);
 }
 

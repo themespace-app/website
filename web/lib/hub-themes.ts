@@ -56,6 +56,7 @@ export function lookOf(theme: Theme, wanted: Appearance) {
     hole: sunk(0.38),
     plate,
     side: sunk(0.5),
+    bar: c.surface,
     rail: sunk(0.3),
     ink: c.foreground,
     quiet: c.muted,
