@@ -3135,6 +3135,8 @@ body:has(.native-demo) > canvas {
   scrollbar-color: var(--app-border) transparent;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
+  /* There's more under it */
+  mask: linear-gradient(to top, transparent, #000 28px);
 }
 .studio-scroll > * {
   flex: none;
@@ -3292,23 +3294,19 @@ body:has(.native-demo) > canvas {
 }
 .studio-color > input {
   width: 84px;
-  /* The value ends where the rest of the column does */
-  margin-right: -9px;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid transparent;
+  border: 1px solid var(--app-border);
   border-radius: 6px;
-  background: none;
+  background: var(--app-input);
   color: var(--app-muted);
   font: 13px/1 var(--app-mono);
-  text-align: right;
 }
 .studio-color > input:hover {
-  border-color: var(--app-border);
+  color: var(--app-fg);
 }
 .studio-color > input:focus {
   border-color: var(--app-primary);
-  background: var(--app-input);
   color: var(--app-fg);
   outline: 0;
 }
@@ -3373,6 +3371,9 @@ body:has(.native-demo) > canvas {
   font-size: 14px;
   font-weight: 600;
   line-height: 24px;
+}
+.studio-tool .image-palette-assignment {
+  margin-block: 14px 8px;
 }
 .studio-part > header .text-button {
   padding: 0;
@@ -3442,7 +3443,7 @@ body:has(.native-demo) > canvas {
 }
 .studio-fields > label {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 128px minmax(0, 1fr);
   align-items: center;
   color: var(--app-muted);
   font-size: 13px;
@@ -3564,6 +3565,16 @@ body:has(.native-demo) > canvas {
   .studio[data-editing="true"] .studio-show,
   .studio[data-editing="false"] .studio-side {
     display: none;
+  }
+  /* The side being edited is the one in view */
+  .studio .theme-stage > [data-edited="true"] {
+    order: -1;
+  }
+  .studio .theme-stage > [data-edited="true"]::after {
+    display: none;
+  }
+  .studio-scroll {
+    scrollbar-gutter: auto;
   }
   .studio-side {
     flex: 1;

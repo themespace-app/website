@@ -177,12 +177,12 @@ export function ImagePalettePicker({
               ? "Finding your colors…"
               : image
                 ? image.name
-                : "Start with a picture you love"}
+                : "Drop a picture here"}
           </strong>
           <span>
             {image
-              ? "A foundation and accents, drawn from your image."
-              : "Drop an image here. PNG, JPG, WebP, AVIF or GIF · up to 12 MB"}
+              ? "Its colors, light and dark."
+              : "PNG, JPG, WebP, AVIF or GIF, up to 12 MB"}
           </span>
           <button
             type="button"
@@ -215,8 +215,8 @@ export function ImagePalettePicker({
         <>
           <div className="image-palette-editor-toolbar">
             <div>
-              <h3>Your color story</h3>
-              <p>Light and dark keep their own color combinations.</p>
+              <h3>Colors</h3>
+              <p>Light and dark each keep their own.</p>
             </div>
             <div
               className="image-palette-modes"

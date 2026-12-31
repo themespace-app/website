@@ -141,7 +141,8 @@ Studio. A theme's own page fits the window: light on the left, dark on the
 right, with each side's colors down its outer edge. Pressing a color copies it.
 Its tabs are Overview, Components, one app of each common kind (Code, Terminal,
 Chat, Browser and Music) and Versions, which lists the theme's other versions.
-**More apps** shows any other app in the same place. On a narrow window the
+**More apps** shows any other app in the same place, and **Edit** opens a copy in
+Studio. On a narrow window the
 sides stack and the page scrolls.
 
 The Credits page, linked at the bottom of the site, names the open source work
@@ -166,11 +167,12 @@ they change. Pressing a side of the preview picks it too.
 - **Generate** makes them: at random, from a picture, from words, or from another
   theme. A picture or an answer is shown in the big preview before it's used.
 - **Style** has fonts, sizes and corners, and **Details** the author, the
-  description, the license and the side it opens on.
+  description, the license and the side it shows first.
 
 The name is edited in the bar. **Get it for your apps** opens the same window as on
 a theme's page, and the menu beside it has import, the source file, and wearing the
-draft on this site or others. On a phone, **Edit** and **Preview** take turns.
+draft on this site or others. On a phone, **Edit** and **Preview** take
+turns, with the side being edited on top.
 
 **Random** creates a coordinated light and dark
 palette. **From a picture** extracts up to ten colors from a PNG, JPG, WebP, AVIF,

@@ -334,10 +334,10 @@ export function Studio(props: Props) {
           </button>
           <button
             className="secondary-button"
-            title="Keep a copy in Explore, under Mine"
+            title="Keeps it in Explore, under Mine"
             onClick={props.onSave}
           >
-            Save
+            Save a copy
           </button>
           <button className="secondary-button" onClick={props.onShare}>
             Share
@@ -639,11 +639,11 @@ function Generate({
         </div>
       </Part>
       <Part
-        name={`Change ${side}`}
+        name={`Adjust ${side}`}
         end={
           theme.modes[other] && (
             <button className="text-button" onClick={() => props.onSide(other)}>
-              Change {other} instead
+              Switch to {other}
             </button>
           )
         }
@@ -806,8 +806,9 @@ function Style({ theme, change, packs, onSaveFonts, onFonts }: Props) {
                 }}
               />
               <output>
-                {theme.style[key]}
-                {unit}
+                {key === "shadow"
+                  ? `${Math.round(theme.style.shadow * 100)}%`
+                  : `${theme.style[key]}${unit}`}
               </output>
             </label>
           ))}
@@ -820,7 +821,7 @@ function Style({ theme, change, packs, onSaveFonts, onFonts }: Props) {
 
 function Details({ theme, change }: Props) {
   return (
-    <Part name="About it">
+    <Part name="About this theme">
       <div className="studio-fields is-tall">
         <label>
           Made by
@@ -852,9 +853,9 @@ function Details({ theme, change }: Props) {
         </label>
         {theme.modes.light && theme.modes.dark && (
           <label>
-            Opens in
+            Shows first
             <ThemedSelect
-              label="Opens in"
+              label="Shows first"
               value={theme.defaultAppearance}
               onValueChange={(value) =>
                 change({ ...theme, defaultAppearance: value as Appearance })

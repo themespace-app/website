@@ -5,11 +5,11 @@ import {
   ArrowLeft,
   Download,
   FileJson2,
-  GitFork,
   Globe2,
   Link2,
   MoreHorizontal,
   Paintbrush,
+  Pencil,
   Share2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -111,7 +111,6 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
 }: Props<T>) {
   const [shown, setShown] = useState("overview");
   const more = [
-    { label: "Edit a copy in Studio", Icon: GitFork, run: onRemix },
     { label: "Put it on this site", Icon: Paintbrush, run: onWear },
     { label: "Share", Icon: Share2, run: onShare },
     { label: "Save to Companion", Icon: Globe2, run: onCompanion },
@@ -146,6 +145,14 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
         <div className="theme-actions">
           {codeButton}
           {star}
+          <button
+            className="secondary-button"
+            title="Opens a copy in Studio"
+            onClick={onRemix}
+          >
+            <Pencil size={14} />
+            Edit
+          </button>
           <button className="primary-button" onClick={onGet}>
             <Download size={14} />
             Get it for your apps
