@@ -788,28 +788,14 @@
 .dev-grid > button:hover {
   box-shadow: 0 0 0 2px var(--app-primary);
 }
-.dev-more {
-  display: grid;
-  gap: 4px;
-  padding-top: 16px;
-  border-top: 1px solid var(--app-border);
-}
-.dev-more h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 500;
-}
-.dev-more > p {
-  color: var(--app-muted);
-  font-size: 13px;
-}
-.dev-more > .dev-grid {
-  margin-block: 8px 10px;
-}
 .dev-links {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
+  color: var(--app-muted);
+  font-size: 13px;
 }
 .dev-links a {
   display: inline-flex;

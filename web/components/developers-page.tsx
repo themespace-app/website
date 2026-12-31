@@ -1,7 +1,6 @@
 "use client";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { projects } from "@/lib/apps";
 import {
   core,
   findFramework,
@@ -28,9 +27,6 @@ type Props = {
   selected?: string;
   onSelect: (id?: string) => void;
   go: (view: View) => void;
-  ready: boolean;
-  /** Gets the Studio's theme for one kind of project. */
-  onGet: (target: string) => void;
 };
 /** The list or one framework's steps, beside the panel, which stays as it is. */
 export function DevelopersPage(props: Props) {
@@ -124,8 +120,6 @@ export function DevelopersPage(props: Props) {
 function List({
   onSelect,
   go,
-  ready,
-  onGet,
   group,
   onGroup,
 }: Props & { group: string; onGroup: (group: string) => void }) {
@@ -160,31 +154,19 @@ function List({
             </button>
           ))}
       </div>
-      <div className="dev-more">
-        <h2>Just one theme, as code</h2>
-        <p>Download your Studio theme for a web project.</p>
-        <div className="dev-grid">
-          {projects.map(({ id, name }) => (
-            <button key={id} disabled={!ready} onClick={() => onGet(id)}>
-              <AppLogo id={id} />
-              {name}
-            </button>
-          ))}
-        </div>
-        <p className="dev-links">
-          <button className="text-button" onClick={() => go("components")}>
-            Components
-          </button>
-          <Out href={`${core}/blob/main/docs/theme-format.md`}>
-            Theme format
-          </Out>
-          <Out href={core}>Source</Out>
-          <span>
-            Inspired by{" "}
-            <Out href="https://github.com/pingdotgg/t3code">T3 Code</Out>
-          </span>
-        </p>
-      </div>
+      <p className="dev-links">
+        <button className="text-button" onClick={() => go("components")}>
+          Components
+        </button>
+        <Out href={`${core}/blob/main/docs/theme-format.md`}>
+          Theme format
+        </Out>
+        <Out href={core}>Source</Out>
+        <span>
+          Inspired by{" "}
+          <Out href="https://github.com/pingdotgg/t3code">T3 Code</Out>
+        </span>
+      </p>
     </section>
   );
 }
@@ -394,7 +376,7 @@ function Steps({
         {inApp && (
           <Ask name="Does it work with the hub?">
             {crate
-              ? "On Linux, yes, and offline too. People turn it on under Other apps in the panel. Then your app can share themes with their other apps and change along with a group. To leave it out, set hub to None."
+              ? "On Linux, yes, and offline too. People turn it on under ThemeSpace Hub in the panel. Then your app can share themes with their other apps and change along with a group. To leave it out, set hub to None."
               : "Not yet. The egui and GPUI panels do."}
           </Ask>
         )}

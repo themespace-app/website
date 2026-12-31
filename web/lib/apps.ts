@@ -268,7 +268,7 @@ export const apps: App[] = groups.flatMap(([group, ids]) =>
     };
   }),
 );
-/** Theme files for someone's own project. They're on the Developers page. */
+/** Theme files for someone's own project. They're in the export window. */
 export const projects = exportTargets.filter(
   (target) => target.category === "Web frameworks",
 );

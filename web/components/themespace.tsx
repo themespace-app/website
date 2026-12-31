@@ -2052,16 +2052,6 @@ export function ThemeSpace({
               selected={app}
               onSelect={(id) => go("developers", id)}
               go={go}
-              ready={loaded}
-              onGet={(target) =>
-                openExport({
-                  ...theme,
-                  targets: [
-                    target,
-                    ...theme.targets.filter((id) => id !== target),
-                  ],
-                })
-              }
             />
           )}
           {view === "apps" && (

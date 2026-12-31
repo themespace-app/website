@@ -96,7 +96,7 @@ export function Apps() {
       </div>
       <p className="hb-how">
         An app with ThemeSpace built in appears here once you turn on Share
-        themes under Other apps, in that app&apos;s own settings.
+        themes under ThemeSpace Hub, in that app&apos;s own settings.
       </p>
       <div style={{ height: 70 + covered }} />
     </Scroll>
