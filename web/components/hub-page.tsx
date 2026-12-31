@@ -1,12 +1,13 @@
 "use client";
 import { presets } from "@core/theme";
-import { ArrowRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { github, hubApps, hubReleased, type App } from "@/lib/apps";
+import { github, hubApps, hubReleased } from "@/lib/apps";
 import { siteAppearance } from "@/lib/preferences";
 import { useSystem, type System } from "@/lib/system";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
+import { AppRows } from "./app-rows";
 import { HubDesktop } from "./hub-desktop";
 import { HubDownload } from "./hub-download";
 import { useSitePreferences } from "./site-preferences";
@@ -45,7 +46,6 @@ export function HubPage({ go }: { go: (view: View, id?: string) => void }) {
     () => true,
   );
   const mode = siteAppearance(settings, dark ? "dark" : "light");
-  const half = Math.ceil(hubApps.length / 2);
   return (
     <div className="hub-page">
       <div className="hub-top">
@@ -59,23 +59,15 @@ export function HubPage({ go }: { go: (view: View, id?: string) => void }) {
         <HubDownload system={here} named />
       </div>
       <HubDesktop siteMode={mode} />
-      <section className="hub-reach" aria-labelledby="hub-apps">
-        <div>
-          <h2 id="hub-apps">Works with {hubApps.length} apps</h2>
-          <button
-            className="text-button"
-            onClick={() => {
-              go("apps");
-              history.replaceState({}, "", "/apps?with=hub");
-            }}
-          >
-            See them all
-            <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        </div>
-        <Slide apps={hubApps.slice(0, half)} go={go} />
-        <Slide apps={hubApps.slice(half)} go={go} back />
-      </section>
+      <AppRows
+        name={`Works with ${hubApps.length} apps`}
+        apps={hubApps}
+        onAll={() => {
+          go("apps");
+          history.replaceState({}, "", "/apps?with=hub");
+        }}
+        go={go}
+      />
       <section className="hub-get" aria-labelledby="hub-get">
         <h2 id="hub-get">Get the hub</h2>
         <ol>
@@ -126,38 +118,6 @@ export function HubPage({ go }: { go: (view: View, id?: string) => void }) {
           </p>
         )}
       </section>
-    </div>
-  );
-}
-
-/** A row of apps that slides by, and stops for a mouse or the keyboard. */
-function Slide({
-  apps,
-  go,
-  back,
-}: {
-  apps: App[];
-  go: (view: View, id?: string) => void;
-  back?: boolean;
-}) {
-  const row = (copy: boolean) => (
-    <ul aria-hidden={copy || undefined} inert={copy}>
-      {apps.map((app) => (
-        <li key={app.id}>
-          <button onClick={() => go("apps", app.id)}>
-            <AppLogo id={app.id} />
-            {app.name}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-  return (
-    <div className="hub-slide" data-back={back}>
-      <div>
-        {row(false)}
-        {row(true)}
-      </div>
     </div>
   );
 }

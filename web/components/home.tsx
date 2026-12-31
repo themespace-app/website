@@ -1,15 +1,26 @@
 "use client";
-import { presets } from "@core/theme";
-import { apps, pluginApps, stores } from "@/lib/apps";
+import { transformPalette } from "@core/color-tools";
+import { applyPalettes, randomPalettes } from "@core/palette-tools";
+import { presets, type Appearance, type Theme } from "@core/theme";
+import { ArrowRight, Shuffle } from "lucide-react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import { apps, findApp, stores } from "@/lib/apps";
 import { frameworks } from "@/lib/frameworks";
-import { siteHalves } from "@/lib/preferences";
+import { desktopApps, nameOf } from "@/lib/hub-demo";
+import { nearest, ownLook } from "@/lib/hub-themes";
+import { siteAppearance, siteHalves } from "@/lib/preferences";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
-import { HubBoard } from "./hub-board";
+import { AppRows } from "./app-rows";
+import { HubScene } from "./hub-scenes";
+import { SystemBar, Wallpaper, WindowKeys } from "./hub-system";
 import { useSitePreferences } from "./site-preferences";
-import { ThemeTile } from "./theme-preview";
+import { ThemePreview, ThemeTile } from "./theme-preview";
+import { sceneStyle } from "./theme-scenes";
+import { ThemeStage } from "./theme-stage";
 
 type Go = (view: View, id?: string) => void;
+const starter = (id: string) => presets.find((theme) => theme.id === id)!;
 /** The site's own look first, then themes people know by name. */
 const choices = [
   { id: "default", name: "ThemeSpace", theme: siteHalves },
@@ -25,213 +36,296 @@ const choices = [
     "comfy",
     "synthwave-84",
   ].map((id) => {
-    const theme = presets.find((t) => t.id === id)!;
+    const theme = starter(id);
     return { id, name: theme.name, theme };
   }),
 ];
 
-export function HomePage({ count, go }: { count: number; go: Go }) {
+const watchMode = (heard: () => void) => {
+  const query = matchMedia("(prefers-color-scheme: dark)");
+  query.addEventListener("change", heard);
+  return () => query.removeEventListener("change", heard);
+};
+
+export function HomePage({
+  count,
+  go,
+  onMake,
+}: {
+  count: number;
+  go: Go;
+  /** Opens a theme made here in Studio. */
+  onMake: (theme: Theme) => void;
+}) {
   const { settings, update } = useSitePreferences();
+  const dark = useSyncExternalStore(
+    watchMode,
+    () => matchMedia("(prefers-color-scheme: dark)").matches,
+    () => true,
+  );
+  const mode = siteAppearance(settings, dark ? "dark" : "light");
+  const worn = choices.find(({ id }) => id === settings.themeId) ?? choices[0];
   return (
-    <div className="home">
-      <section className="home-hero" aria-labelledby="home-title">
-        <div className="home-top">
-          <h1 id="home-title">Pick a theme once. Every app wears it.</h1>
-          <div className="home-actions">
-            <button className="primary-button" onClick={() => go("explore")}>
-              Explore {count} themes
-            </button>
-            <button className="secondary-button" onClick={() => go("studio")}>
-              Make your own
-            </button>
-          </div>
+    <div className="hub-page home">
+      <div className="hub-top">
+        <div>
+          <h1>Pick a theme once. Every app wears it.</h1>
+          <p>
+            {count} free themes for your editor, terminal, browser and more.
+          </p>
         </div>
+        <div className="home-actions">
+          <button className="secondary-button" onClick={() => go("studio")}>
+            Make your own
+          </button>
+          <button className="primary-button" onClick={() => go("explore")}>
+            Explore themes
+          </button>
+        </div>
+      </div>
+      <div className="home-try">
         <div className="home-themes" role="group" aria-label="Try a theme">
           {choices.map((choice) => (
             <ThemeTile
               key={choice.id}
               theme={choice.theme}
               name={choice.name}
-              on={settings.themeId === choice.id}
+              on={worn === choice}
               onClick={() => update({ themeId: choice.id })}
             />
           ))}
         </div>
-        <Desk />
+        <Desk
+          theme={"modes" in worn.theme ? worn.theme : ownLook}
+          siteMode={mode}
+        />
+      </div>
+      <AppRows
+        name={`Works with ${apps.length} apps`}
+        apps={apps}
+        onAll={() => go("apps")}
+        go={go}
+      />
+      <Make onMake={onMake} siteMode={mode} />
+      <section className="hub-get" aria-labelledby="home-more">
+        <h2 id="home-more">Take it everywhere</h2>
+        <ol>
+          <li>
+            <div className="hub-get-picture home-group" aria-hidden="true">
+              {["neovim", "ghostty", "obsidian"].map((id) => (
+                <span key={id}>
+                  <ThemePreview size="tile" theme={worn.theme} />
+                  <span>
+                    <AppLogo id={id} />
+                    {findApp(id)!.name}
+                  </span>
+                </span>
+              ))}
+            </div>
+            <h3>All your apps at once</h3>
+            <p>Group them in the hub, and they change together.</p>
+            <More name="See the hub" onClick={() => go("hub")} />
+          </li>
+          <li>
+            <div className="hub-get-picture">
+              {(
+                [
+                  ["chromium", "Chrome", stores.chrome],
+                  ["firefox", "Firefox", stores.firefox],
+                ] as const
+              ).map(([id, name, address]) => (
+                <div key={id}>
+                  <AppLogo id={id} />
+                  <strong>{name}</strong>
+                  <a
+                    className="secondary-button"
+                    href={address}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Add it to ${name}`}
+                  >
+                    Add
+                  </a>
+                </div>
+              ))}
+            </div>
+            <h3>Any website</h3>
+            <p>The browser extension puts your theme on the sites you visit.</p>
+            <More name="How it works" onClick={() => go("apps", "websites")} />
+          </li>
+          <li>
+            <div className="hub-get-picture">
+              {frameworks.slice(0, 3).map(({ id, name }) => (
+                <div key={id}>
+                  <AppLogo id={id} />
+                  <strong>{name}</strong>
+                  <button
+                    className="secondary-button"
+                    aria-label={`Steps for ${name}`}
+                    onClick={() => go("developers", id)}
+                  >
+                    Steps
+                  </button>
+                </div>
+              ))}
+            </div>
+            <h3>The app you&rsquo;re making</h3>
+            <p>A theme picker for your settings page.</p>
+            <More
+              name={`See all ${frameworks.length} frameworks`}
+              onClick={() => go("developers")}
+            />
+          </li>
+        </ol>
       </section>
-      <section className="home-part">
-        <div>
-          <h2>Inside the apps you use</h2>
-          <p>
-            {pluginApps.length} apps have a ThemeSpace plugin. The themes come
-            with it, and it works offline.
-          </p>
-          <button className="secondary-button" onClick={() => go("apps")}>
-            See all {apps.length} apps
-          </button>
-        </div>
-        <div className="logo-links">
-          {pluginApps.map((app) => (
+    </div>
+  );
+}
+
+function More({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <button className="text-button" onClick={onClick}>
+      {name}
+      <ArrowRight size={14} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** The hub page's desktop with only the apps on it, all in one theme. */
+function Desk({ theme, siteMode }: { theme: Theme; siteMode: Appearance }) {
+  const [chosen, setMode] = useState<Appearance>(),
+    [order, setOrder] = useState([
+      "btop",
+      "vesktop",
+      "obsidian",
+      "neovim",
+      "ghostty",
+    ]);
+  const mode = chosen ?? siteMode;
+  const raise = (id: string) =>
+    setOrder((order) => [...order.filter((other) => other !== id), id]);
+  return (
+    <div className="hub-desk home-desk" data-mode={mode}>
+      <Wallpaper />
+      <SystemBar
+        open={desktopApps}
+        front={order.at(-1)!}
+        raise={raise}
+        mode={mode}
+        flip={() => setMode(mode === "dark" ? "light" : "dark")}
+      />
+      {desktopApps.map((app) => (
+        <section
+          key={app}
+          className="hub-win"
+          data-app={app}
+          data-front={order.at(-1) === app || undefined}
+          aria-label={`${nameOf(app)}, in ${theme.name}`}
+          style={
+            {
+              ...sceneStyle(theme, nearest(theme, mode)),
+              zIndex: order.indexOf(app) + 1,
+            } as CSSProperties
+          }
+          onPointerDown={() => raise(app)}
+        >
+          <HubScene app={app} />
+          <header>
+            <AppLogo id={app} />
+            <span>{nameOf(app)}</span>
+            <WindowKeys />
+          </header>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+const mine: Theme = { ...starter("comfy"), name: "Your theme" };
+/** Themes Studio makes from one color, around the wheel. */
+const colors = [
+  ["Blue", 0.62],
+  ["Violet", 0.72],
+  ["Pink", 0.9],
+  ["Red", 0.99],
+  ["Orange", 0.07],
+  ["Teal", 0.5],
+].map(([name, hue]) => {
+  // Studio's Random, with the dice held still.
+  const rolls = [hue as number, 0.6, 0, 0.5];
+  let at = 0;
+  const theme = applyPalettes(
+    mine,
+    randomPalettes(() => rolls[Math.min(at++, 3)]),
+    "both",
+  );
+  return { name: name as string, theme };
+});
+const both = (theme: Theme, kind: Parameters<typeof transformPalette>[2]) =>
+  transformPalette(transformPalette(theme, "light", kind), "dark", kind);
+
+/** A little of Studio, with its own preview. */
+function Make({
+  onMake,
+  siteMode,
+}: {
+  onMake: (theme: Theme) => void;
+  siteMode: Appearance;
+}) {
+  const [theme, setTheme] = useState(colors[1].theme);
+  return (
+    <section
+      className="home-make"
+      data-mode={siteMode}
+      aria-labelledby="home-make"
+    >
+      <div>
+        <h2 id="home-make">Make your own</h2>
+        <More name="Keep going in Studio" onClick={() => onMake(theme)} />
+      </div>
+      <div className="home-tools">
+        <div role="group" aria-label="Start from a color">
+          {colors.map((color) => (
             <button
-              key={app.id}
-              onClick={() => go("apps", app.id)}
-              aria-label={`ThemeSpace for ${app.name}`}
+              key={color.name}
+              className="home-color"
+              title={color.name}
+              aria-label={color.name}
+              aria-pressed={theme === color.theme}
+              style={{ background: color.theme.modes.dark!.accent }}
+              onClick={() => setTheme(color.theme)}
+            />
+          ))}
+        </div>
+        <div>
+          <button
+            className="secondary-button"
+            onClick={() =>
+              setTheme(applyPalettes(mine, randomPalettes(), "both"))
+            }
+          >
+            <Shuffle size={14} aria-hidden="true" />
+            Random
+          </button>
+          {(
+            [
+              ["warmer", "Warmer"],
+              ["cooler", "Cooler"],
+              ["vivid", "More vivid"],
+              ["muted", "Softer"],
+            ] as const
+          ).map(([kind, name]) => (
+            <button
+              key={kind}
+              className="secondary-button"
+              onClick={() => setTheme(both(theme, kind))}
             >
-              <AppLogo id={app.id} />
-              <span>{app.name}</span>
+              {name}
             </button>
           ))}
         </div>
-      </section>
-      <section className="home-part">
-        <div>
-          <h2>All of them at once</h2>
-          <p>
-            In the hub, drop one app on another and they share a theme. Try it
-            here.
-          </p>
-          <button className="secondary-button" onClick={() => go("hub")}>
-            See the hub
-          </button>
-        </div>
-        <HubBoard />
-      </section>
-      <section className="home-part">
-        <div>
-          <h2>On any website</h2>
-          <p>The browser extension puts your theme on the sites you visit.</p>
-          <div className="home-actions">
-            <a
-              className="secondary-button"
-              href={stores.chrome}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Chrome
-            </a>
-            <a
-              className="secondary-button"
-              href={stores.firefox}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Firefox
-            </a>
-          </div>
-        </div>
-        <Website />
-      </section>
-      <section className="home-part">
-        <div>
-          <h2>In the app you&apos;re making</h2>
-          <p>
-            A theme picker for your settings page, for React, Vue, Svelte,
-            Angular and {frameworks.length - 4} more.
-          </p>
-          <button className="secondary-button" onClick={() => go("developers")}>
-            See the panels
-          </button>
-        </div>
-        <pre className="home-code">
-          <i>{"// In your settings page"}</i>
-          {"\n<"}
-          <b>AppearancePanel</b>
-          {" />"}
-        </pre>
-      </section>
-    </div>
-  );
-}
-
-/** Four apps in the site's theme. */
-function Desk() {
-  return (
-    <div className="desk" aria-hidden="true">
-      <div className="desk-window desk-editor">
-        <header>Neovim</header>
-        <pre>
-          <b>import</b>
-          {" { rooms } "}
-          <b>from</b> <u>&quot;./home&quot;</u>
-          {";\n\n"}
-          <i>{"// Which one feels like yours?"}</i>
-          {"\n"}
-          <b>export function</b> <em>settle</em>
-          {"(name: "}
-          <s>string</s>
-          {") {\n  "}
-          <b>const</b>
-          {" found = rooms\n    ."}
-          <em>filter</em>
-          {"((r) => r.light >= "}
-          <q>0.75</q>
-          {")\n    ."}
-          <em>sort</em>
-          {"((a, b) => b.light - a.light);\n\n  "}
-          <b>if</b>
-          {" (!found.length) {\n    "}
-          <b>throw new</b> <s>Error</s>(<u>&quot;No room left&quot;</u>
-          {");\n  }\n  "}
-          <b>return</b>
-          {" { ...found["}
-          <q>0</q>
-          {"], owner: name };\n}"}
-        </pre>
       </div>
-      <div className="desk-window">
-        <header>Ghostty</header>
-        <pre>
-          <em>~/home</em> <b>main</b>
-          {" $ git status -s\n"}
-          <u>A</u>
-          {"  rooms.ts\n"}
-          <q>M</q>
-          {"  settle.ts\n"}
-          <em>~/home</em> <b>main</b>
-          {" $ "}
-          <span className="desk-cursor" />
-        </pre>
-      </div>
-      <div className="desk-window desk-notes">
-        <header>Obsidian</header>
-        <div>
-          <strong>Moving in</strong>
-          <span>Paint the hallway</span>
-          <span>
-            Call about the <a>Lease</a>
-          </span>
-          <a>#home</a>
-        </div>
-      </div>
-      <div className="desk-window desk-music">
-        <header>Spotify</header>
-        <div>
-          <i className="desk-cover" />
-          <span>
-            <strong>Late Checkout</strong>
-            <small>The Spare Keys</small>
-          </span>
-          <small>1:24</small>
-          <i className="desk-progress" />
-          <small>3:41</small>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Website() {
-  return (
-    <div className="desk-window desk-site" aria-hidden="true">
-      <header>news.example</header>
-      <div>
-        <strong>The quiet return of the paper map</strong>
-        <span>
-          Why hikers are folding again, and what a phone still can&apos;t show
-          you.
-        </span>
-        <a>Read the story</a>
-      </div>
-    </div>
+      <ThemeStage theme={theme} shown="overview" />
+    </section>
   );
 }

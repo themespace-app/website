@@ -963,7 +963,7 @@ export function ThemeSpace({
           </div>
         )}
         <main
-          className={`main-shell${view === "studio" || view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
+          className={`main-shell${view === "studio" || view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? " main-shell-fit" : ""}`}
         >
           {draftChoice && (
             <section
@@ -1192,7 +1192,15 @@ export function ThemeSpace({
               )}
             </Explore>
           )}
-          {view === "home" && <HomePage count={themeCount} go={go} />}
+          {view === "home" && (
+            <HomePage
+              count={themeCount}
+              go={go}
+              onMake={(made) =>
+                startRemix({ id: "comfy", theme: made, version: 1 })
+              }
+            />
+          )}
           {view === "hub" && <HubPage go={go} />}
           {view === "developers" && (
             <DevelopersPage

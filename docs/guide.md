@@ -33,6 +33,13 @@ The preview is always the real panel, and nothing in it is pressed or opened for
 `web/lib/pretend-sign-in.ts` answers for ThemeSpace, and its approval page opens beside the panel, not in a tab, so no real
 sign-in is ever made there.
 
+### The front page
+
+It has the parts of the pages it leads to, not drawings of them. On top is the hub page's desktop with only apps on it:
+picking a theme puts it on all of them, and on the site. Under it are every app, sliding by as on the hub's page, then a
+little of the Studio with its own preview, where **Keep going in Studio** opens what was made, and three ways to use a
+theme: the hub, the browser extension and a panel in your own app.
+
 ### How a theme is shown
 
 A theme has four sizes, the same on every page. Each shows what the one before it does, and more. Light is
