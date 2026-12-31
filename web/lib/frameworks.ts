@@ -76,6 +76,27 @@ export default function ${name}() {
 });
 const opener = `import { openUrl } from "@tauri-apps/plugin-opener";
 `;
+/** What puts a Tauri app's panel in the hub. The panel finds it by itself. */
+const tauriHub: File[] = [
+  {
+    path: "connect it to the hub",
+    run: true,
+    code: `cd src-tauri && cargo add tauri-plugin-themespace --git ${core}`,
+  },
+  {
+    path: "src-tauri/src/lib.rs",
+    code: `tauri::Builder::default()
+    .plugin(tauri_plugin_themespace::init())`,
+  },
+  {
+    path: "src-tauri/capabilities/default.json",
+    code: `"permissions": ["core:default", "themespace:default"]`,
+  },
+];
+const electronHub = `import { connect } from "@themespace/electron";
+
+// Before you open a window.
+connect({ name: "Notebook" });`;
 /** React's and Solid's are the same but for the package. */
 const jsxDesktop = (kit: string, open = "openUrl", from = opener) =>
   `${from}import { AppearancePanel } from "@themespace/${kit}";
@@ -1134,11 +1155,24 @@ export class SettingsPage {
     works: "Electron 45 and React",
     app: "electron",
     ...reactApp("src/main.jsx"),
+    setup: [
+      ...reactApp("src/main.jsx").setup,
+      {
+        path: "connect it to the hub",
+        run: true,
+        code: `# In the core folder you cloned. This part needs Rust.
+cd frameworks/electron && npm run build && npm pack --pack-destination ~
+# In your project
+npm install ~/themespace-electron-0.1.0.tgz`,
+      },
+      { path: "main.js", code: electronHub },
+    ],
     native: {
       setup: [
         {
           path: "main.js",
           code: `import { ipcMain, shell } from "electron";
+${electronHub}
 
 // The page can ask for any address, so only ThemeSpace's own open.
 ipcMain.handle("open-page", (_, address) => {
@@ -1169,7 +1203,7 @@ contextBridge.exposeInMainWorld("desktop", {
     package: "web",
     works: "Tauri 2, without a framework",
     app: "tauri-2",
-    setup: [{ path: "src/main.js", code: webMain }],
+    setup: [{ path: "src/main.js", code: webMain }, ...tauriHub],
     page: { path: "index.html", code: element },
     note: "If your Tauri app uses React, Vue, Svelte, Angular or Solid, follow that one's steps instead.",
     native: {
@@ -1336,6 +1370,7 @@ export function stepsFor(framework: Framework, mode: Mode) {
           code: "npx tauri add opener",
         },
         ...setup,
+        ...tauriHub,
       ],
       page: { ...page, code: desktop },
     };

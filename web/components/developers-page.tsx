@@ -158,9 +158,7 @@ function List({
         <button className="text-button" onClick={() => go("components")}>
           Components
         </button>
-        <Out href={`${core}/blob/main/docs/theme-format.md`}>
-          Theme format
-        </Out>
+        <Out href={`${core}/blob/main/docs/theme-format.md`}>Theme format</Out>
         <Out href={core}>Source</Out>
         <span>
           Inspired by{" "}
@@ -375,9 +373,11 @@ function Steps({
         </Ask>
         {inApp && (
           <Ask name="Does it work with the hub?">
-            {crate
-              ? "On Linux, yes, and offline too. People turn it on under ThemeSpace Hub in the panel. Then your app can share themes with their other apps and change along with a group. To leave it out, set hub to None."
-              : "Not yet. The egui and GPUI panels do."}
+            {`On Linux, yes, and offline too. People's themes are in their other apps as well, and from the hub they can change your app's. It's on until they turn it off in the panel. ${
+              crate
+                ? "To leave it out, set hub to None."
+                : "To leave it out, skip that step."
+            }`}
           </Ask>
         )}
         {online && (
