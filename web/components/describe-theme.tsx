@@ -117,8 +117,13 @@ export function DescribeTheme({
   onApply,
   onPalettes,
   onCancel,
+  onTry,
+  onTryPalettes,
 }: {
   theme: Theme;
+  /** Shows what it made somewhere bigger. */
+  onTry?: (theme: Theme | null) => void;
+  onTryPalettes?: (palettes: GeneratedPalettes, target: PaletteTarget) => void;
   appearance: Appearance;
   onApply: (theme: Theme) => void;
   onPalettes: (
@@ -171,6 +176,7 @@ export function DescribeTheme({
     setError("");
     setMade(null);
     setPicture(null);
+    onTry?.(null);
     try {
       const client = await agentClient();
       if (mode === "image") {
@@ -197,7 +203,9 @@ export function DescribeTheme({
           },
           { signal: controller.signal },
         );
-        setMade(themeFromAnswer(result.text, theme));
+        const answer = themeFromAnswer(result.text, theme);
+        setMade(answer);
+        onTry?.(answer);
       }
     } catch (cause) {
       if (!controller.signal.aborted) setError(explain(cause));
@@ -343,7 +351,7 @@ export function DescribeTheme({
       {made && (
         <>
           <div className="describe-made">
-            <ThemePreview size="card" theme={made} />
+            {!onTry && <ThemePreview size="card" theme={made} />}
             <strong>{made.name}</strong>
             <p>{made.description}</p>
           </div>
@@ -363,6 +371,7 @@ export function DescribeTheme({
           key={picture.lastModified}
           initial={picture}
           appearance={appearance}
+          onTry={onTryPalettes}
           onApply={onPalettes}
           onCancel={onCancel}
         />

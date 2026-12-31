@@ -13,12 +13,8 @@ import {
   Share2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { looks } from "@/lib/explore";
-import { previewProfiles } from "@/lib/preview-targets";
-import { IntegrationPreview } from "./integration-preview";
 import { ThemePreview } from "./theme-preview";
-import { ComponentsScene, OverviewScene } from "./theme-scenes";
-import { ThemedSelect } from "./ui/select";
+import { StageTabs, ThemeStage } from "./theme-stage";
 
 const roles = [
   ["background", "Background"],
@@ -34,27 +30,6 @@ const roles = [
   ["syntaxFunction", "Function"],
   ["syntaxString", "String"],
 ] as const;
-
-/** What a tab shows: one of the scenes, or an app's preview. */
-const tabs = [
-  ["overview", "Overview"],
-  ["components", "Components"],
-  ["vscode", "Code"],
-  ["ghostty", "Terminal"],
-  ["vencord", "Chat"],
-  ["firefox", "Browser"],
-  ["spicetify", "Music"],
-] as const;
-/** The rest of the apps. Components has what the web frameworks would show. */
-const others = Object.entries(previewProfiles)
-  .filter(
-    ([id, { kind }]) =>
-      kind !== "framework" &&
-      kind !== "tokens" &&
-      !tabs.some(([tab]) => tab === id),
-  )
-  .map(([value, { label }]) => ({ value, label }))
-  .sort((x, y) => x.label.localeCompare(y.label, "en"));
 
 type Props<T extends { id: string; theme: Theme }> = {
   theme: Theme;
@@ -135,7 +110,6 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
   onCompanion,
 }: Props<T>) {
   const [shown, setShown] = useState("overview");
-  const sides = looks(theme).toSorted((x) => (x.mode === "light" ? -1 : 1));
   const more = [
     { label: "Edit a copy in Studio", Icon: GitFork, run: onRemix },
     { label: "Put it on this site", Icon: Paintbrush, run: onWear },
@@ -148,7 +122,6 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
     },
     { label: "Save as theme.json", Icon: FileJson2, run: onSave },
   ];
-  const isOther = others.some(({ value }) => value === shown);
   return (
     <div className="theme-page">
       <header className="theme-head">
@@ -209,35 +182,20 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
           </Menu.Root>
         </div>
       </header>
-      <div className="theme-tabs">
-        <div className="explore-tabs" role="group" aria-label="Preview">
-          {tabs.map(([id, name]) => (
-            <button
-              key={id}
-              aria-pressed={shown === id}
-              onClick={() => setShown(id)}
-            >
-              {name}
-            </button>
-          ))}
-          {versions.length > 0 && (
+      <StageTabs
+        shown={shown}
+        onShow={setShown}
+        extra={
+          versions.length > 0 && (
             <button
               aria-pressed={shown === "versions"}
               onClick={() => setShown("versions")}
             >
               Versions <small>{versions.length}</small>
             </button>
-          )}
-        </div>
-        <ThemedSelect
-          label="See it in another app"
-          className={isOther ? "is-on" : ""}
-          value={isOther ? shown : ""}
-          placeholder="More apps"
-          onValueChange={setShown}
-          options={others}
-        />
-      </div>
+          )
+        }
+      />
       {shown === "versions" ? (
         <div className="theme-versions">
           <div className="explore-grid">
@@ -252,42 +210,17 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
           </div>
         </div>
       ) : (
-        <div className="theme-stage" data-sides={sides.length}>
-          {sides.map(({ mode, colors }) => (
-            <section
-              key={mode}
-              aria-label={mode === "light" ? "Light" : "Dark"}
-              data-mode={mode}
-              style={{ background: colors.background }}
-            >
-              <Colors
-                colors={colors}
-                label={mode === "light" ? "Light colors" : "Dark colors"}
-                onCopy={onCopy}
-              />
-              <div className="theme-room">
-                <div className="theme-fit" data-shown={shown}>
-                  {shown === "overview" ? (
-                    <OverviewScene theme={theme} mode={mode} colors={colors} />
-                  ) : shown === "components" ? (
-                    <ComponentsScene
-                      theme={theme}
-                      mode={mode}
-                      colors={colors}
-                    />
-                  ) : (
-                    <IntegrationPreview
-                      key={shown}
-                      target={shown}
-                      theme={theme}
-                      mode={mode}
-                    />
-                  )}
-                </div>
-              </div>
-            </section>
-          ))}
-        </div>
+        <ThemeStage
+          theme={theme}
+          shown={shown}
+          colors={(mode, colors) => (
+            <Colors
+              colors={colors}
+              label={mode === "light" ? "Light colors" : "Dark colors"}
+              onCopy={onCopy}
+            />
+          )}
+        />
       )}
     </div>
   );

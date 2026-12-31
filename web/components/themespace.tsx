@@ -8,52 +8,25 @@ import {
   type ChangeEvent,
 } from "react";
 import {
-  ArrowDownToLine,
+  ArrowLeft,
   ArrowRight,
-  Check,
   CheckCheck,
-  ChevronDown,
   Download,
   Copy,
-  FileCode2,
-  FileJson2,
-  Globe2,
-  ImagePlus,
-  Layers3,
-  Link2,
-  LoaderCircle,
-  Moon,
-  Paintbrush,
-  Redo2,
-  RotateCcw,
-  Search,
-  Shuffle,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-  Undo2,
-  Upload,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
-  baseRoles,
-  codeSizeFor,
-  extraRoles,
-  hexPattern,
   parseTheme,
   presets,
   remixTheme,
-  resolveSource,
   slugify,
   type Appearance,
-  type BaseRole,
   type Theme,
 } from "@core/theme";
 import { exportTargets } from "@core/targets";
 import { downloadBlob } from "@/lib/bundle";
-import { PreviewWorkspace } from "./preview-workspace";
 import {
   ComponentGallery,
   type ComponentGalleryKind,
@@ -64,7 +37,6 @@ import { AccountPage } from "./account";
 import { AccountProvider } from "./account-provider";
 import { navigation, readPath, viewPath, type View } from "@/lib/views";
 import { themeCount, websites } from "@/lib/apps";
-import { AppLogo } from "./app-logo";
 import { AppsPage } from "./apps-page";
 import { DevelopersPage } from "./developers-page";
 import { HomePage } from "./home";
@@ -80,42 +52,28 @@ import {
   readPreferences,
   GUEST_DRAFT_KEY,
 } from "@/lib/preferences";
-import { ThemedSelect } from "./ui/select";
-import { ImagePalettePicker } from "./image-palette-picker";
 import {
   applyPalettes,
-  randomPalettes,
   type GeneratedPalettes,
   type PaletteTarget,
 } from "@core/palette-tools";
-import {
-  decodeThemeShare,
-  deriveCounterpartMode,
-  encodeThemeShare,
-  transformPalette,
-  type PaletteTransform,
-} from "@core/color-tools";
+import { decodeThemeShare, encodeThemeShare } from "@core/color-tools";
 import { importNativeTheme } from "@core/importers";
 import type { PublishedTheme } from "@/lib/store";
 import { canonical, readCode, showCode, type Access } from "@core/codes";
 import { shippedCode } from "@core/shipped-code";
 import {
   attachFonts,
-  fontRoleLabels,
-  fontRoles,
   starterPacks,
   type FontPack,
-  type FontRole,
   type PublishedFontPack,
 } from "@core/fonts";
 import { FontPacksPage, newPackId } from "./font-packs";
-import { FontPicker } from "./font-picker";
-import { AccessibilityReport } from "./accessibility-report";
-import { DescribeTheme } from "./describe-theme";
 import { ShareTheme, accessNames } from "./share-theme";
 import { useLibrary } from "./use-library";
 import { useFavorites } from "./use-favorites";
 import { Explore, StarButton } from "./explore";
+import { Studio } from "./studio";
 import { ThemePage } from "./theme-page";
 import { favoriteOf, isKept } from "@/lib/favorites";
 import {
@@ -191,55 +149,6 @@ const catalogEntries = async () =>
 /** A theme that names no tools gets the starters' ones. */
 const withTools = (theme: Theme): Theme =>
   theme.targets.length ? theme : { ...theme, targets: presets[0].targets };
-const roleLabel = (s: string) =>
-  s
-    .replace(/([A-Z])/g, " $1")
-    .replace(/^./, (c) => c.toUpperCase())
-    .replace(/^Ansi/, "ANSI ");
-
-function ColorField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const [input, setInput] = useState({ original: value, text: value });
-  const text = input.original === value ? input.text : value;
-  return (
-    <label className="color-row">
-      <input
-        type="color"
-        aria-label={`${label} color`}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setInput({ original: e.target.value, text: e.target.value });
-        }}
-      />
-      <span>{label}</span>
-      <input
-        className="hex-input"
-        aria-label={`${label} hex`}
-        spellCheck={false}
-        maxLength={7}
-        value={text}
-        onBlur={() => setInput({ original: value, text: value })}
-        onChange={(e) => {
-          const next = e.target.value;
-          const valid = hexPattern.test(next);
-          setInput({
-            original: valid ? next.toLowerCase() : value,
-            text: next,
-          });
-          if (valid) onChange(next.toLowerCase());
-        }}
-      />
-    </label>
-  );
-}
 /** Copies the theme's code. A starter's is worked out here, the rest arrive with it. */
 function CodeButton({
   entry,
@@ -321,15 +230,6 @@ function Modal({
   );
 }
 
-/** Choosing a family by hand makes the fonts the theme's own, not the pack's. */
-function withFont(theme: Theme, role: FontRole, value?: string): Theme {
-  const fonts = { ...theme.fonts };
-  if (!value) delete fonts[role];
-  else fonts[role] = value;
-  const next = { ...theme, fonts };
-  delete next.fontPack;
-  return next;
-}
 export function ThemeSpace({
   initialView = "studio",
   initialSearch = "",
@@ -352,14 +252,15 @@ export function ThemeSpace({
     past: [],
     future: [],
   });
-  const theme = history.present,
-    appearance = theme.defaultAppearance;
+  const theme = history.present;
+  // The side being edited. Another theme opens on its own.
+  const [picked, setPicked] = useState<{ of: string; side: Appearance }>(),
+    wanted = picked?.of === theme.id ? picked.side : theme.defaultAppearance,
+    appearance = theme.modes[wanted] ? wanted : theme.defaultAppearance,
+    setSide = (side: Appearance) => setPicked({ of: theme.id, side });
   const [view, setView] = useState<View>(initialView),
     [app, setApp] = useState(initialApp),
     [detail, setDetail] = useState<Entry | undefined>(initialEntry);
-  const [studioSection, setStudioSection] = useState("preview");
-  const [controlTab, setControlTab] = useState("palette"),
-    [advanced, setAdvanced] = useState(false);
   const [loaded, setLoaded] = useState(false),
     [draftReady, setDraftReady] = useState(false),
     [user, setUser] = useState<AccountUser | null>(null),
@@ -393,13 +294,8 @@ export function ThemeSpace({
     // "draft" follows the Studio; a theme is one picked elsewhere.
     [shareTarget, setShareTarget] = useState<Theme | "draft">();
   const [exportTheme, setExportTheme] = useState<Theme>(theme);
-  const [imagePaletteOpen, setImagePaletteOpen] = useState(false);
-  const [describeOpen, setDescribeOpen] = useState(false);
-  const [exportSearch, setExportSearch] = useState(""),
-    [toast, setToast] = useState(""),
-    [showAllTargets, setShowAllTargets] = useState(false);
-  const importRef = useRef<HTMLInputElement>(null),
-    toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null),
+  const [toast, setToast] = useState("");
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null),
     latestJSON = useRef(""),
     saveQueue = useRef(Promise.resolve());
   const notify = useCallback((message: string) => {
@@ -465,6 +361,7 @@ export function ThemeSpace({
   ) => {
     const next = applyPalettes(theme, palettes, target);
     // A dark screenshot imports as a dark-first theme, matching its source.
+    if (natural) setSide(natural);
     change(
       target === "both" && natural
         ? { ...next, defaultAppearance: natural }
@@ -927,32 +824,6 @@ export function ThemeSpace({
     navigate("studio");
     notify(`Made a personal copy of ${entry.theme.name}.`);
   }
-  function updateColor(role: BaseRole, value: string) {
-    const p = theme.modes[appearance]!;
-    change({
-      ...theme,
-      modes: { ...theme.modes, [appearance]: { ...p, [role]: value } },
-    });
-  }
-  function setOverride(role: string, value?: string) {
-    const p = theme.modes[appearance]!,
-      overrides = { ...p.overrides };
-    if (value) overrides[role] = value;
-    else delete overrides[role];
-    if (role === "accentFill") delete overrides.accentForeground;
-    change({
-      ...theme,
-      modes: { ...theme.modes, [appearance]: { ...p, overrides } },
-    });
-  }
-  function toggleTarget(id: string) {
-    change({
-      ...theme,
-      targets: theme.targets.includes(id)
-        ? theme.targets.filter((t) => t !== id)
-        : [...theme.targets, id],
-    });
-  }
   function openExport(source = theme) {
     setExportTheme(structuredClone(source));
     setExportOpen(true);
@@ -1022,18 +893,10 @@ export function ThemeSpace({
       );
     }
   }
-  // The pickers edit colours, so they show them before contrast.
-  const c = resolveSource(theme, appearance),
-    availableForExport = exportTargets.filter((t) =>
-      `${t.name} ${t.category}`
-        .toLowerCase()
-        .includes(exportSearch.toLowerCase()),
-    );
   /** The saved theme behind the page, when it's yours. */
   const ownDetail = myThemes.find(
     (i) => i.sharing && i.sharing.code === detail?.code,
   );
-  const selectedCount = theme.targets.length;
   const queryCode = readCode(filters.q);
   return (
     <AccountProvider
@@ -1042,7 +905,7 @@ export function ThemeSpace({
       onSessionTransition={setAuthTransition}
     >
       <div
-        className={`site-shell ${view === "studio" ? "studio-shell" : view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? "fit-shell" : ""}`}
+        className={`site-shell ${view === "studio" || view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? "fit-shell" : ""}`}
       >
         <header className="site-header">
           <Link
@@ -1086,71 +949,21 @@ export function ThemeSpace({
             {loaded && <AccountButton />}
           </div>
         </header>
-        {(view === "studio" || view === "fonts") && (
+        {view === "fonts" && (
           <div className="studio-bar">
-            <h1 className="sr-only">
-              {view === "studio" ? "Studio" : "Fonts"}
-            </h1>
-            <nav className="segments" aria-label="Studio">
-              {(
-                [
-                  ["studio", "Colors"],
-                  ["fonts", "Fonts"],
-                ] as const
-              ).map(([item, label]) => (
-                <a
-                  key={item}
-                  href={viewPath(item)}
-                  aria-current={view === item ? "page" : undefined}
-                  onClick={(e) => {
-                    if (!e.metaKey && !e.ctrlKey) {
-                      e.preventDefault();
-                      navigate(item);
-                    }
-                  }}
-                >
-                  {label}
-                </a>
-              ))}
-            </nav>
-            {view === "studio" && (
-              <div className="heading-actions">
-                <span
-                  className={`save-status ${saveState.startsWith("Not saved") ? "error-text" : ""}`}
-                >
-                  {saveState === "Saving…" ? (
-                    <LoaderCircle className="spin" size={13} />
-                  ) : (
-                    <span className="status-dot" />
-                  )}
-                  {saveState}
-                </span>
-                <button
-                  className="secondary-button"
-                  disabled={!loaded}
-                  onClick={() =>
-                    void attempt(
-                      () => library.save("theme", draftSnapshot(theme)),
-                      `Saved ${theme.name} to your presets.`,
-                    )
-                  }
-                >
-                  Save to presets
-                </button>
-                <button
-                  className="secondary-button"
-                  onClick={() => setShareTarget("draft")}
-                  disabled={!loaded}
-                >
-                  <Link2 size={14} />
-                  Share
-                </button>
-              </div>
-            )}
+            <button
+              className="icon-button"
+              aria-label="Back to Studio"
+              title="Back to Studio"
+              onClick={() => navigate("studio")}
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <h1>Fonts</h1>
           </div>
         )}
         <main
-          className={`main-shell${view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
+          className={`main-shell${view === "studio" || view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? " main-shell-fit" : view === "home" ? " main-shell-home" : ""}`}
         >
           {draftChoice && (
             <section
@@ -1213,721 +1026,55 @@ export function ThemeSpace({
             </>
           )}
           {view === "studio" && (
-            <>
-              <div className="studio-meta" inert={!loaded}>
-                <div className="theme-identity">
-                  <span
-                    className="theme-color-dot"
-                    style={{ background: c.accent }}
-                  />
-                  <input
-                    aria-label="Theme name"
-                    maxLength={80}
-                    value={theme.name}
-                    onChange={(e) => change({ ...theme, name: e.target.value })}
-                    onBlur={() => {
-                      if (!theme.name.trim())
-                        change({ ...theme, name: "My theme" });
-                    }}
-                  />
-                  <span className="meta-divider" />
-                  <span className="small muted">
-                    {theme.parent ? "Your personal remix" : "Starter palette"}
-                  </span>
-                </div>
-                <div className="editor-tools">
-                  <button
-                    className="icon-button"
-                    disabled={!history.past.length}
-                    onClick={() => dispatch({ type: "undo" })}
-                    aria-label="Undo"
-                    title="Undo (Ctrl/⌘ Z)"
-                  >
-                    <Undo2 size={15} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    disabled={!history.future.length}
-                    onClick={() => dispatch({ type: "redo" })}
-                    aria-label="Redo"
-                  >
-                    <Redo2 size={15} />
-                  </button>
-                  <span className="meta-divider" />
-                  <input
-                    type="file"
-                    accept=".json,.conf,.toml,.css,.Xresources,.colorscheme,.txt,application/json,text/plain"
-                    hidden
-                    ref={importRef}
-                    onChange={importTheme}
-                  />
-                  <button
-                    className="text-button"
-                    title="Import ThemeSpace, VS Code, T3 Code, Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, Konsole, Xresources, or CSS"
-                    onClick={() => importRef.current?.click()}
-                  >
-                    <Upload size={13} />
-                    Import
-                  </button>
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      downloadBlob(
-                        "theme.json",
-                        JSON.stringify(theme, null, 2),
-                        "application/json",
-                      )
-                    }
-                  >
-                    <FileJson2 size={13} />
-                    Source
-                  </button>
-                </div>
-              </div>
-              <nav className="studio-mobile-nav" aria-label="Studio sections">
-                {[
-                  { id: "controls", label: "Edit theme" },
-                  { id: "preview", label: "Live preview" },
-                  { id: "export", label: `Export · ${selectedCount}` },
-                ].map(({ id, label }) => (
-                  <button
-                    key={id}
-                    aria-pressed={studioSection === id}
-                    aria-controls={`theme-${id}`}
-                    onClick={() => setStudioSection(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </nav>
-              <div
-                className="studio-grid"
-                data-studio-section={studioSection}
-                inert={!loaded || !!draftChoice}
-              >
-                <aside className="panel controls-panel" id="theme-controls">
-                  <div
-                    className="control-tabs"
-                    role="tablist"
-                    aria-label="Theme controls"
-                  >
-                    {[
-                      { id: "palette", icon: Paintbrush, label: "Palette" },
-                      { id: "type", icon: SlidersHorizontal, label: "Style" },
-                      { id: "details", icon: FileCode2, label: "Details" },
-                    ].map((tab) => (
-                      <button
-                        key={tab.id}
-                        role="tab"
-                        aria-selected={controlTab === tab.id}
-                        onClick={() => setControlTab(tab.id)}
-                      >
-                        <tab.icon size={13} />
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="studio-controls-scroll">
-                    {controlTab === "palette" && (
-                      <>
-                        <div className="panel-heading">
-                          <h2>Your palette</h2>
-                          <span className="small muted">{appearance}</span>
-                        </div>
-                        <p className="small muted">
-                          Small changes. A whole different feeling.
-                        </p>
-                        <div className="palette-tools">
-                          <button
-                            type="button"
-                            className="secondary-button"
-                            title="Generate a new light and dark palette"
-                            onClick={() => {
-                              change(
-                                applyPalettes(theme, randomPalettes(), "both"),
-                              );
-                              notify(
-                                "New light and dark palettes. Undo to go back.",
-                              );
-                            }}
-                          >
-                            <Shuffle size={13} />
-                            Randomize
-                          </button>
-                          <button
-                            type="button"
-                            className="secondary-button"
-                            onClick={() => setImagePaletteOpen(true)}
-                          >
-                            <ImagePlus size={13} />
-                            From image
-                          </button>
-                          <button
-                            type="button"
-                            className="secondary-button"
-                            onClick={() => setDescribeOpen(true)}
-                          >
-                            <Sparkles size={13} />
-                            Describe
-                          </button>
-                        </div>
-                        <div
-                          className="palette-transforms"
-                          aria-label="Palette transforms"
-                        >
-                          <button
-                            type="button"
-                            className="transform-chip"
-                            title={`Derive a coordinated ${appearance === "dark" ? "light" : "dark"} mode from this ${appearance} palette`}
-                            onClick={() => {
-                              const other: Appearance =
-                                appearance === "dark" ? "light" : "dark";
-                              change({
-                                ...deriveCounterpartMode(theme, appearance),
-                                defaultAppearance: other,
-                              });
-                              notify(
-                                `Derived ${other} palette from ${appearance}. Undo to revert.`,
-                              );
-                            }}
-                          >
-                            <Sparkles size={11} />
-                            Derive {appearance === "dark" ? "light" : "dark"}
-                          </button>
-                          {(
-                            [
-                              ["warmer", "Warmer"],
-                              ["cooler", "Cooler"],
-                              ["vivid", "Vivid"],
-                              ["muted", "Muted"],
-                              ["hue-minus", "Hue −"],
-                              ["hue-plus", "Hue +"],
-                            ] as Array<[PaletteTransform, string]>
-                          ).map(([kind, label]) => (
-                            <button
-                              key={kind}
-                              type="button"
-                              className="transform-chip"
-                              onClick={() =>
-                                change(
-                                  transformPalette(theme, appearance, kind),
-                                )
-                              }
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                        {baseRoles.map((role) => (
-                          <ColorField
-                            key={`${appearance}-${role}`}
-                            label={roleLabel(role)}
-                            value={c[role]}
-                            onChange={(v) => updateColor(role, v)}
-                          />
-                        ))}
-                        <div className="palette-accent-fields">
-                          <span className="small muted">
-                            Buttons & supporting accents
-                          </span>
-                          {[
-                            { role: "accentFill", label: "Button fill" },
-                            { role: "accent2", label: "Accent 2" },
-                            { role: "accent3", label: "Accent 3" },
-                          ].map(({ role, label }) => (
-                            <ColorField
-                              key={`${appearance}-${role}`}
-                              label={label}
-                              value={c[role]}
-                              onChange={(value) => setOverride(role, value)}
-                            />
-                          ))}
-                        </div>
-                        <button
-                          className="advanced-toggle"
-                          onClick={() => setAdvanced(!advanced)}
-                          aria-expanded={advanced}
-                        >
-                          Syntax, charts & ANSI
-                          <ChevronDown
-                            size={13}
-                            className={advanced ? "rotate" : ""}
-                          />
-                        </button>
-                        {advanced && (
-                          <div className="advanced-colors">
-                            {extraRoles
-                              .filter(
-                                (role) =>
-                                  ![
-                                    "accentFill",
-                                    "accent2",
-                                    "accent3",
-                                  ].includes(role),
-                              )
-                              .map((role) => (
-                                <div key={role} className="override-row">
-                                  <ColorField
-                                    key={`${appearance}-${role}`}
-                                    label={roleLabel(role)}
-                                    value={c[role]}
-                                    onChange={(v) => setOverride(role, v)}
-                                  />
-                                  {theme.modes[appearance]?.overrides[role] && (
-                                    <button
-                                      className="reset-override"
-                                      aria-label={`Reset ${roleLabel(role)}`}
-                                      title="Return to derived color"
-                                      onClick={() => setOverride(role)}
-                                    >
-                                      <RotateCcw size={10} />
-                                    </button>
-                                  )}
-                                </div>
-                              ))}
-                          </div>
-                        )}
-                        <AccessibilityReport
-                          theme={theme}
-                          mode={appearance}
-                          onChange={(next, message) => {
-                            change(next);
-                            notify(message);
-                          }}
-                        />
-                        <div className="control-footer">
-                          <span className="small muted">
-                            A starting point for every mood
-                          </span>
-                          <div className="palette-strip">
-                            {presetEntries.map((entry) => (
-                              <button
-                                key={entry.id}
-                                title={`Remix ${entry.theme.name}`}
-                                aria-label={`Remix ${entry.theme.name}`}
-                                style={{
-                                  background:
-                                    entry.theme.modes[
-                                      entry.theme.defaultAppearance
-                                    ]!.accent,
-                                }}
-                                onClick={() => startRemix(entry)}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      </>
-                    )}
-                    {controlTab === "type" && (
-                      <div className="style-controls">
-                        <h2>Give it some character.</h2>
-                        <label>
-                          Font pack
-                          <ThemedSelect
-                            label="Font pack"
-                            value={
-                              !Object.keys(theme.fonts).length
-                                ? "none"
-                                : attachable.some(
-                                      (p) => p.id === theme.fontPack?.id,
-                                    )
-                                  ? theme.fontPack!.id
-                                  : "custom"
-                            }
-                            onValueChange={(id) => {
-                              if (id === "custom") return;
-                              change(
-                                attachFonts(
-                                  theme,
-                                  attachable.find((p) => p.id === id) ?? null,
-                                ),
-                              );
-                            }}
-                            options={[
-                              { value: "none", label: "No fonts" },
-                              {
-                                value: "custom",
-                                label: theme.fontPack?.name ?? "Custom",
-                                disabled: true,
-                              },
-                              ...attachable.map((p) => ({
-                                value: p.id,
-                                label: p.name,
-                              })),
-                            ]}
-                          />
-                        </label>
-                        {fontRoles.map((role) => (
-                          <label key={role}>
-                            {fontRoleLabels[role]}
-                            <FontPicker
-                              label={`${fontRoleLabels[role]} font`}
-                              none={
-                                role === "heading" || role === "ui"
-                                  ? "Same as body text"
-                                  : "No font"
-                              }
-                              category={role === "mono" ? "mono" : "all"}
-                              value={theme.fonts[role]}
-                              onValueChange={(family) =>
-                                change(withFont(theme, role, family))
-                              }
-                            />
-                          </label>
-                        ))}
-                        {Object.keys(theme.fonts).length > 0 && (
-                          <button
-                            className="secondary-button"
-                            onClick={() => void saveFontsAsPack()}
-                          >
-                            Save as font pack
-                          </button>
-                        )}
-                        <p className="small muted">
-                          Fonts are optional. Without one, apps and websites
-                          keep their own. Chosen names are exported with system
-                          fallbacks; load them in the consuming app.
-                        </p>
-                        {[
-                          {
-                            key: "size",
-                            label: "Base type size",
-                            min: 11,
-                            max: 22,
-                            unit: "px",
-                            value: theme.style.size,
-                          },
-                          {
-                            key: "codeSize",
-                            label: "Code type size",
-                            min: 10,
-                            max: 18,
-                            unit: "px",
-                            value: theme.style.codeSize,
-                          },
-                          {
-                            key: "contrast",
-                            label: "Contrast",
-                            min: 50,
-                            max: 200,
-                            step: 5,
-                            unit: "%",
-                            value: theme.style.contrast,
-                          },
-                          {
-                            key: "glass",
-                            label: "Glass opacity",
-                            min: 40,
-                            max: 100,
-                            step: 5,
-                            unit: "%",
-                            value: theme.style.glass,
-                          },
-                          {
-                            key: "radius",
-                            label: "Corner radius",
-                            min: 0,
-                            max: 24,
-                            unit: "px",
-                            value: theme.style.radius,
-                          },
-                          {
-                            key: "spacing",
-                            label: "Spacing unit",
-                            min: 2,
-                            max: 8,
-                            unit: "px",
-                            value: theme.style.spacing,
-                          },
-                          {
-                            key: "shadow",
-                            label: "Shadow strength",
-                            min: 0,
-                            max: 1,
-                            step: 0.05,
-                            unit: "",
-                            value: theme.style.shadow,
-                          },
-                          {
-                            key: "motion",
-                            label: "Transition duration",
-                            min: 0,
-                            max: 600,
-                            step: 25,
-                            unit: "ms",
-                            value: theme.style.motion,
-                          },
-                        ].map((control) => (
-                          <label key={control.key} className="range-control">
-                            <span>
-                              {control.label}
-                              <b>
-                                {control.value}
-                                {control.unit}
-                              </b>
-                            </span>
-                            <input
-                              aria-label={control.label}
-                              type="range"
-                              min={control.min}
-                              max={control.max}
-                              step={control.step ?? 1}
-                              value={control.value}
-                              onChange={(e) =>
-                                change({
-                                  ...theme,
-                                  style: {
-                                    ...theme.style,
-                                    // Code size follows the base size until it's set.
-                                    ...(control.key === "size" &&
-                                    theme.style.codeSize ===
-                                      codeSizeFor(theme.style.size)
-                                      ? {
-                                          codeSize: codeSizeFor(
-                                            +e.target.value,
-                                          ),
-                                        }
-                                      : {}),
-                                    [control.key]: +e.target.value,
-                                  },
-                                })
-                              }
-                            />
-                          </label>
-                        ))}
-                        <p className="small muted">
-                          Native apps keep any font, layout, or motion settings
-                          their theme format does not support.
-                        </p>
-                      </div>
-                    )}
-                    {controlTab === "details" && (
-                      <div className="style-controls">
-                        <h2>Make it your own.</h2>
-                        <label>
-                          Theme name
-                          <input
-                            maxLength={80}
-                            value={theme.name}
-                            onChange={(e) =>
-                              change({ ...theme, name: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          Creator name
-                          <input
-                            maxLength={80}
-                            value={theme.author}
-                            onChange={(e) =>
-                              change({ ...theme, author: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          Description
-                          <textarea
-                            maxLength={500}
-                            rows={4}
-                            value={theme.description}
-                            onChange={(e) =>
-                              change({ ...theme, description: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          Distribution terms
-                          <ThemedSelect
-                            label="Distribution terms"
-                            value={theme.license}
-                            onValueChange={(value) =>
-                              change({
-                                ...theme,
-                                license: value as Theme["license"],
-                              })
-                            }
-                            options={[
-                              "CC0-1.0",
-                              "MIT",
-                              "All rights reserved",
-                              "Unspecified",
-                            ]}
-                          />
-                        </label>
-                        {theme.parent && (
-                          <p className="small muted">
-                            Remixed from <b>{theme.parent.name}</b> by{" "}
-                            {theme.parent.author}. Attribution stays in your
-                            export.
-                          </p>
-                        )}
-                        <p className="small muted">
-                          Your draft stays private. When you share it, you
-                          choose who can open it.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </aside>
-                <section className="preview-column" id="theme-preview">
-                  <div className="preview-toolbar">
-                    <div
-                      className="appearance-toggle"
-                      role="group"
-                      aria-label="Appearance"
-                    >
-                      {(["light", "dark"] as const).map((mode) => (
-                        <button
-                          key={mode}
-                          aria-pressed={appearance === mode}
-                          disabled={!theme.modes[mode]}
-                          title={
-                            !theme.modes[mode]
-                              ? `${mode} appearance is not in this theme`
-                              : mode
-                          }
-                          onClick={() =>
-                            change({ ...theme, defaultAppearance: mode })
-                          }
-                        >
-                          {mode === "light" ? (
-                            <Sun size={13} />
-                          ) : (
-                            <Moon size={13} />
-                          )}
-                          <span>{mode}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <PreviewWorkspace theme={theme} mode={appearance} fit />
-                  <div className="studio-live-actions">
-                    <button
-                      className="text-button use-site-theme"
-                      aria-pressed={settings.themeId === "draft"}
-                      onClick={() => {
-                        followDraft(theme);
-                        notify(
-                          "ThemeSpace now follows your draft as you edit.",
-                        );
-                      }}
-                    >
-                      <Paintbrush size={13} />
-                      {settings.themeId === "draft"
-                        ? "This site wears your draft"
-                        : "Put your draft on this site"}
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button use-site-theme"
-                      aria-pressed={companionConnected}
-                      onClick={() => go("apps", websites)}
-                    >
-                      <Globe2 size={13} />
-                      {companionConnected
-                        ? "Other websites follow your draft"
-                        : "Try it on other websites"}
-                    </button>
-                  </div>
-                  <div className="studio-tip">
-                    <Layers3 size={17} />
-                    <div>
-                      <strong>One source, all your favorite tools.</strong>
-                      <span>
-                        Colors flow through every export. Fine-tune syntax and
-                        ANSI colors when you need to.
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => go("apps")}
-                      className="icon-button"
-                      aria-label="See all apps"
-                    >
-                      <ArrowRight size={16} />
-                    </button>
-                  </div>
-                </section>
-                <aside className="panel export-panel" id="theme-export">
-                  <div className="panel-heading">
-                    <h2>Take it everywhere</h2>
-                    <span className="count-pill">{selectedCount}</span>
-                  </div>
-                  <p className="small muted">
-                    Your favorite tools, speaking the same language.
-                  </p>
-                  <div className="search-field compact">
-                    <Search size={13} />
-                    <input
-                      aria-label="Search export targets"
-                      placeholder="Find your tools…"
-                      value={exportSearch}
-                      onChange={(e) => setExportSearch(e.target.value)}
-                    />
-                  </div>
-                  <div className="export-options">
-                    {(showAllTargets || exportSearch
-                      ? availableForExport
-                      : availableForExport.filter((t) =>
-                          [
-                            "css",
-                            "tailwind",
-                            "shadcn",
-                            "scss",
-                            "vscode",
-                            "t3-code",
-                            "ghostty",
-                            "spicetify",
-                            "betterdiscord",
-                            "firefox",
-                            "windows-terminal",
-                          ].includes(t.id),
-                        )
-                    ).map((target) => (
-                      <label key={target.id}>
-                        <input
-                          type="checkbox"
-                          checked={theme.targets.includes(target.id)}
-                          onChange={() => toggleTarget(target.id)}
-                        />
-                        <AppLogo id={target.id} />
-                        <span>{target.name}</span>
-                      </label>
-                    ))}
-                    {!availableForExport.length && (
-                      <p className="small muted">No matching export targets.</p>
-                    )}
-                  </div>
-                  <button
-                    className="all-targets"
-                    onClick={() => setShowAllTargets(!showAllTargets)}
-                  >
-                    {showAllTargets
-                      ? "Show favorites"
-                      : `Browse all ${exportTargets.length} exports`}
-                    <ChevronDown size={12} />
-                  </button>
-                  <button
-                    className="primary-button"
-                    disabled={
-                      !selectedCount ||
-                      !theme.name.trim() ||
-                      !theme.author.trim()
-                    }
-                    onClick={() => openExport()}
-                  >
-                    <ArrowDownToLine size={14} />
-                    Export your theme
-                  </button>
-                  <p className="small muted centered">
-                    Individual files or a complete theme repository.
-                  </p>
-                  <div className="export-note">
-                    <Check size={13} />
-                    <span>Open formats. Yours to keep.</span>
-                  </div>
-                </aside>
-              </div>
-            </>
+            <Studio
+              theme={theme}
+              change={change}
+              side={appearance}
+              onSide={setSide}
+              notify={notify}
+              saveState={saveState}
+              waiting={!loaded || !!draftChoice}
+              onUndo={
+                history.past.length
+                  ? () => dispatch({ type: "undo" })
+                  : undefined
+              }
+              onRedo={
+                history.future.length
+                  ? () => dispatch({ type: "redo" })
+                  : undefined
+              }
+              onSave={() =>
+                void attempt(
+                  () => library.save("theme", draftSnapshot(theme)),
+                  `Saved ${theme.name}. It's in Explore, under Mine.`,
+                )
+              }
+              onShare={() => setShareTarget("draft")}
+              onGet={() => openExport(withTools(theme))}
+              onImport={importTheme}
+              onSource={() =>
+                downloadBlob(
+                  "theme.json",
+                  JSON.stringify(theme, null, 2),
+                  "application/json",
+                )
+              }
+              worn={settings.themeId === "draft"}
+              onWear={() => {
+                followDraft(theme);
+                notify("ThemeSpace now follows your draft as you edit.");
+              }}
+              onSites={() => go("apps", websites)}
+              packs={attachable}
+              onSaveFonts={() => void saveFontsAsPack()}
+              onFonts={() => navigate("fonts")}
+              onImage={applyImage}
+              onStart={(picked) =>
+                startRemix(presetEntries.find((e) => e.theme === picked)!)
+              }
+              onExplore={() => go("explore")}
+            />
           )}
           {view === "fonts" && (
             <FontPacksPage
@@ -2132,48 +1279,6 @@ export function ThemeSpace({
           )}
         </main>
         <SiteFooter />
-        {imagePaletteOpen && (
-          <Modal
-            open={imagePaletteOpen}
-            onOpenChange={setImagePaletteOpen}
-            title="A palette from your picture."
-            description="Find the colors in a photo, artwork, or anything that inspires you."
-            className="image-palette-modal"
-          >
-            <ImagePalettePicker
-              appearance={appearance}
-              onCancel={() => setImagePaletteOpen(false)}
-              onApply={(palettes, target, natural) => {
-                applyImage(palettes, target, natural);
-                setImagePaletteOpen(false);
-              }}
-            />
-          </Modal>
-        )}
-        {describeOpen && (
-          <Modal
-            open={describeOpen}
-            onOpenChange={setDescribeOpen}
-            title="Describe a theme."
-            description="Say what it should feel like. Your own AI makes the colors."
-            className="image-palette-modal"
-          >
-            <DescribeTheme
-              theme={theme}
-              appearance={appearance}
-              onCancel={() => setDescribeOpen(false)}
-              onApply={(next) => {
-                change(next);
-                setDescribeOpen(false);
-                notify(`${next.name} is in the studio. Undo to go back.`);
-              }}
-              onPalettes={(palettes, target, natural) => {
-                applyImage(palettes, target, natural);
-                setDescribeOpen(false);
-              }}
-            />
-          </Modal>
-        )}
         {exportOpen && (
           <ExportWorkspace
             open={exportOpen}

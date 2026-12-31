@@ -1,0 +1,878 @@
+"use client";
+import {
+  baseRoles,
+  codeSizeFor,
+  hexPattern,
+  presets,
+  resolveSource,
+  type Appearance,
+  type Theme,
+} from "@core/theme";
+import {
+  deriveCounterpartMode,
+  transformPalette,
+  type PaletteTransform,
+} from "@core/color-tools";
+import {
+  attachFonts,
+  fontRoleLabels,
+  fontRoles,
+  type FontPack,
+  type FontRole,
+} from "@core/fonts";
+import {
+  applyPalettes,
+  randomPalettes,
+  type GeneratedPalettes,
+  type PaletteTarget,
+} from "@core/palette-tools";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import {
+  ArrowLeft,
+  ChevronDown,
+  Contrast,
+  Download,
+  FileJson2,
+  Globe2,
+  ImagePlus,
+  LoaderCircle,
+  Moon,
+  MoreHorizontal,
+  Paintbrush,
+  Redo2,
+  RotateCcw,
+  Shuffle,
+  Sparkles,
+  Sun,
+  Undo2,
+  Upload,
+} from "lucide-react";
+import {
+  useDeferredValue,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
+import { AccessibilityReport } from "./accessibility-report";
+import { DescribeTheme } from "./describe-theme";
+import { FontPicker } from "./font-picker";
+import { ImagePalettePicker } from "./image-palette-picker";
+import { ThemeTile } from "./theme-preview";
+import { StageTabs, ThemeStage, sights, type Sight } from "./theme-stage";
+import { Choice } from "./ui/choice";
+import { ThemedSelect } from "./ui/select";
+
+/** The colors a theme starts from, as a theme's page names them. */
+const starts: Record<(typeof baseRoles)[number], string> = {
+  background: "Background",
+  surface: "Surface",
+  accent: "Accent",
+  foreground: "Text",
+  muted: "Muted text",
+  success: "Success",
+  warning: "Warning",
+  error: "Error",
+};
+/** Worked out from those until someone sets them. */
+const groups: { name: string; roles: Record<string, string> }[] = [
+  {
+    name: "Buttons and accents",
+    roles: {
+      accentFill: "Button",
+      accentForeground: "Button text",
+      accent2: "Accent 2",
+      accent2Foreground: "Text on accent 2",
+      accent3: "Accent 3",
+      accent3Foreground: "Text on accent 3",
+      info: "Info",
+    },
+  },
+  {
+    name: "Surfaces",
+    roles: {
+      elevated: "Raised",
+      input: "Field",
+      border: "Border",
+      hover: "Hover",
+      focus: "Focus ring",
+      selection: "Selection",
+      selectionForeground: "Selected text",
+    },
+  },
+  {
+    name: "Code",
+    roles: {
+      syntaxKeyword: "Keyword",
+      syntaxFunction: "Function",
+      syntaxString: "String",
+      syntaxNumber: "Number",
+      syntaxType: "Type",
+      syntaxComment: "Comment",
+    },
+  },
+  {
+    name: "Charts",
+    roles: Object.fromEntries(
+      [1, 2, 3, 4, 5].map((n) => [`chart${n}`, `Chart ${n}`]),
+    ),
+  },
+  {
+    name: "Terminal",
+    roles: Object.fromEntries(
+      [
+        "Black",
+        "Red",
+        "Green",
+        "Yellow",
+        "Blue",
+        "Magenta",
+        "Cyan",
+        "White",
+      ].flatMap((name, i, all) => [
+        [`ansi${i}`, name],
+        [`ansi${i + all.length}`, `Bright ${name.toLowerCase()}`],
+      ]),
+    ),
+  },
+];
+/** Each pair pulls one way or the other. */
+const pulls: [PaletteTransform, string][] = [
+  ["warmer", "Warmer"],
+  ["cooler", "Cooler"],
+  ["vivid", "More vivid"],
+  ["muted", "Softer"],
+  ["hue-minus", "Hue −"],
+  ["hue-plus", "Hue +"],
+];
+const sliders = [
+  ["size", "Text size", 11, 22, 1, "px"],
+  ["codeSize", "Code size", 10, 18, 1, "px"],
+  ["radius", "Corners", 0, 24, 1, "px"],
+  ["spacing", "Spacing", 2, 8, 1, "px"],
+  ["contrast", "Contrast", 50, 200, 5, "%"],
+  ["glass", "Glass", 40, 100, 5, "%"],
+  ["shadow", "Shadow", 0, 1, 0.05, ""],
+  ["motion", "Motion", 0, 600, 25, "ms"],
+] as const;
+const tabs = [
+  ["colors", "Colors"],
+  ["generate", "Generate"],
+  ["style", "Style"],
+  ["details", "Details"],
+] as const;
+
+function ColorField({
+  label,
+  value,
+  onChange,
+  onReset,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** Only for one that was set by hand and can be worked out again. */
+  onReset?: () => void;
+}) {
+  const [input, setInput] = useState({ original: value, text: value });
+  const text = input.original === value ? input.text : value;
+  return (
+    <div className="studio-color">
+      <label>
+        <input
+          type="color"
+          aria-label={`${label} color`}
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setInput({ original: e.target.value, text: e.target.value });
+          }}
+        />
+        <span>{label}</span>
+      </label>
+      {onReset && (
+        <button
+          className="icon-button"
+          aria-label={`Reset ${label}`}
+          title="Work it out from the other colors again"
+          onClick={onReset}
+        >
+          <RotateCcw size={13} />
+        </button>
+      )}
+      <input
+        aria-label={`${label} hex`}
+        spellCheck={false}
+        maxLength={7}
+        value={text}
+        onBlur={() => setInput({ original: value, text: value })}
+        onChange={(e) => {
+          const next = e.target.value;
+          const valid = hexPattern.test(next);
+          setInput({
+            original: valid ? next.toLowerCase() : value,
+            text: next,
+          });
+          if (valid) onChange(next.toLowerCase());
+        }}
+      />
+    </div>
+  );
+}
+
+/** Choosing a family by hand makes the fonts the theme's own, not the pack's. */
+function withFont(theme: Theme, role: FontRole, value?: string): Theme {
+  const fonts = { ...theme.fonts };
+  if (!value) delete fonts[role];
+  else fonts[role] = value;
+  const next = { ...theme, fonts };
+  delete next.fontPack;
+  return next;
+}
+
+type Props = {
+  theme: Theme;
+  change: (next: Theme) => void;
+  /** The side being edited. */
+  side: Appearance;
+  onSide: (side: Appearance) => void;
+  notify: (message: string) => void;
+  saveState: string;
+  /** The draft is still on its way, or waits for a choice. */
+  waiting: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onSave: () => void;
+  onShare: () => void;
+  onGet: () => void;
+  onImport: (event: ChangeEvent<HTMLInputElement>) => void;
+  onSource: () => void;
+  /** This site wears the draft already. */
+  worn: boolean;
+  onWear: () => void;
+  onSites: () => void;
+  packs: FontPack[];
+  onSaveFonts: () => void;
+  onFonts: () => void;
+  onImage: (
+    palettes: GeneratedPalettes,
+    target: PaletteTarget,
+    natural: Appearance | null,
+  ) => void;
+  onStart: (theme: Theme) => void;
+  onExplore: () => void;
+};
+
+/** A theme's own page, with a column to edit it in: docs/guide.md, "Studio". */
+export function Studio(props: Props) {
+  const { theme, side, onSide, waiting, saveState } = props;
+  const [tab, setTab] = useState<(typeof tabs)[number][0]>("colors"),
+    [shown, setShown] = useState("overview"),
+    [sight, setSight] = useState<Sight>("normal"),
+    [editing, setEditing] = useState(true),
+    // What a picture or an answer would make, before it's used.
+    [trial, setTrial] = useState<Theme | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  // Typing and dragging stay quick while the previews catch up.
+  const drawn = useDeferredValue(trial ?? theme);
+  const more = [
+    { label: "Save as theme.json", Icon: FileJson2, run: props.onSource },
+    {
+      label: props.worn ? "This site wears it" : "Wear it on this site",
+      Icon: Paintbrush,
+      run: props.onWear,
+      off: props.worn,
+    },
+    { label: "Try it on other sites", Icon: Globe2, run: props.onSites },
+  ];
+  return (
+    <div
+      className="theme-page app-page studio"
+      inert={waiting}
+      data-editing={editing}
+    >
+      <h1 className="sr-only">Studio</h1>
+      <header className="theme-head">
+        <div>
+          <input
+            className="studio-name"
+            aria-label="Theme name"
+            maxLength={80}
+            value={theme.name}
+            onChange={(e) => props.change({ ...theme, name: e.target.value })}
+            onBlur={() => {
+              if (!theme.name.trim())
+                props.change({ ...theme, name: "My theme" });
+            }}
+          />
+          <p className={saveState.startsWith("Not saved") ? "error-text" : ""}>
+            {saveState === "Saving…" && (
+              <LoaderCircle className="spin" size={12} aria-hidden="true" />
+            )}
+            {saveState}
+            {theme.parent && ` · Remixed from ${theme.parent.name}`}
+          </p>
+        </div>
+        <div className="theme-actions">
+          <button
+            className="icon-button"
+            disabled={!props.onUndo}
+            onClick={props.onUndo}
+            aria-label="Undo"
+            title="Undo (Ctrl/⌘ Z)"
+          >
+            <Undo2 size={16} />
+          </button>
+          <button
+            className="icon-button"
+            disabled={!props.onRedo}
+            onClick={props.onRedo}
+            aria-label="Redo"
+            title="Redo (Ctrl/⌘ Shift Z)"
+          >
+            <Redo2 size={16} />
+          </button>
+          <button
+            className="secondary-button"
+            title="Keep a copy in Explore, under Mine"
+            onClick={props.onSave}
+          >
+            Save
+          </button>
+          <button className="secondary-button" onClick={props.onShare}>
+            Share
+          </button>
+          <button className="primary-button" onClick={props.onGet}>
+            <Download size={14} />
+            Get it for your apps
+          </button>
+          <input
+            type="file"
+            accept=".json,.conf,.toml,.css,.Xresources,.colorscheme,.txt,application/json,text/plain"
+            aria-label="Theme file"
+            hidden
+            ref={file}
+            onChange={props.onImport}
+          />
+          <Menu.Root modal={false}>
+            <Menu.Trigger
+              className="secondary-button"
+              aria-label="More"
+              title="More"
+            >
+              <MoreHorizontal size={16} />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Content
+                className="app-select-content theme-menu"
+                align="end"
+                sideOffset={6}
+              >
+                <Menu.Item
+                  className="app-select-item"
+                  onSelect={() => file.current?.click()}
+                >
+                  <Upload size={14} />
+                  Import a theme
+                </Menu.Item>
+                {more.map(({ label, Icon, run, off }) => (
+                  <Menu.Item
+                    key={label}
+                    className="app-select-item"
+                    disabled={off}
+                    onSelect={run}
+                  >
+                    <Icon size={14} />
+                    {label}
+                  </Menu.Item>
+                ))}
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu.Root>
+        </div>
+      </header>
+      <div className="studio-turns">
+        <Choice
+          label="Show"
+          value={editing ? "edit" : "preview"}
+          options={[
+            ["edit", "Edit"],
+            ["preview", "Preview"],
+          ]}
+          onChange={(next) => setEditing(next === "edit")}
+        />
+      </div>
+      <div className="studio-body">
+        <section className="studio-side" aria-label="Edit">
+          <div className="explore-tabs" role="group" aria-label="What to edit">
+            {tabs.map(([id, label]) => (
+              <button
+                key={id}
+                aria-pressed={tab === id}
+                onClick={() => {
+                  setTab(id);
+                  setTrial(null);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="studio-scroll" key={tab}>
+            {tab === "colors" ? (
+              <Colors {...props} />
+            ) : tab === "generate" ? (
+              <Generate {...props} onTry={setTrial} />
+            ) : tab === "style" ? (
+              <Style {...props} />
+            ) : (
+              <Details {...props} />
+            )}
+          </div>
+        </section>
+        <div className="studio-show">
+          <StageTabs shown={shown} onShow={setShown}>
+            <ThemedSelect
+              label="See it with another sight"
+              className={sight === "normal" ? "" : "is-on"}
+              value={sight}
+              onValueChange={(next) => setSight(next as Sight)}
+              options={sights}
+            />
+          </StageTabs>
+          <ThemeStage
+            theme={drawn}
+            shown={shown}
+            side={side}
+            onSide={onSide}
+            sight={sight}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The side what's under it changes. One the theme hasn't got is made from the other. */
+function Sides({ theme, change, side, onSide, notify }: Props) {
+  return (
+    <div className="choice studio-sides" role="group" aria-label="Side to edit">
+      {(["light", "dark"] as const).map((mode) => {
+        const has = !!theme.modes[mode],
+          Icon = mode === "light" ? Sun : Moon;
+        return (
+          <button
+            key={mode}
+            aria-pressed={side === mode}
+            onClick={() => {
+              if (!has) {
+                change(deriveCounterpartMode(theme, side));
+                notify(`Made a ${mode} side. Undo to go back.`);
+              }
+              onSide(mode);
+            }}
+          >
+            <Icon size={14} aria-hidden="true" />
+            {has ? "" : "Add "}
+            {mode === "light"
+              ? has
+                ? "Light"
+                : "light"
+              : has
+                ? "Dark"
+                : "dark"}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Colors(props: Props) {
+  const { theme, change, side, notify } = props;
+  // The pickers edit colors, so they show them before contrast.
+  const colors = resolveSource(theme, side) as Record<string, string>,
+    palette = theme.modes[side]!;
+  const put = (next: Partial<typeof palette>) =>
+    change({
+      ...theme,
+      modes: { ...theme.modes, [side]: { ...palette, ...next } },
+    });
+  const override = (role: string, value?: string) => {
+    const overrides = { ...palette.overrides };
+    if (value) overrides[role] = value;
+    else delete overrides[role];
+    // The text on a button follows it.
+    if (role === "accentFill") delete overrides.accentForeground;
+    put({ overrides });
+  };
+  return (
+    <>
+      <Sides {...props} />
+      <div className="studio-colors">
+        {baseRoles.map((role) => (
+          <ColorField
+            key={`${side}-${role}`}
+            label={starts[role]}
+            value={colors[role]}
+            onChange={(value) => put({ [role]: value })}
+          />
+        ))}
+      </div>
+      <AccessibilityReport
+        theme={theme}
+        mode={side}
+        onChange={(next, message) => {
+          change(next);
+          notify(message);
+        }}
+      />
+      {groups.map(({ name, roles }) => (
+        <details key={name} className="studio-group">
+          <summary>
+            {name}
+            <span aria-hidden="true">
+              {Object.keys(roles)
+                .slice(0, 8)
+                .map((role) => (
+                  <i key={role} style={{ background: colors[role] }} />
+                ))}
+            </span>
+            <ChevronDown size={14} aria-hidden="true" />
+          </summary>
+          <div className="studio-colors">
+            {Object.entries(roles).map(([role, label]) => (
+              <ColorField
+                key={`${side}-${role}`}
+                label={label}
+                value={colors[role]}
+                onChange={(value) => override(role, value)}
+                onReset={
+                  palette.overrides[role] ? () => override(role) : undefined
+                }
+              />
+            ))}
+          </div>
+        </details>
+      ))}
+    </>
+  );
+}
+
+function Generate({
+  onTry,
+  ...props
+}: Props & { onTry: (theme: Theme | null) => void }) {
+  const { theme, change, side, notify } = props;
+  const [tool, setTool] = useState<"picture" | "words">();
+  const close = () => {
+    setTool(undefined);
+    onTry(null);
+  };
+  const tryPalettes = (palettes: GeneratedPalettes, target: PaletteTarget) =>
+    onTry(applyPalettes(theme, palettes, target));
+  if (tool)
+    return (
+      <div className="studio-tool">
+        <button className="app-back" onClick={close}>
+          <ArrowLeft size={14} aria-hidden="true" />
+          Generate
+        </button>
+        <h2>{tool === "picture" ? "From a picture" : "From words"}</h2>
+        {tool === "picture" ? (
+          <ImagePalettePicker
+            appearance={side}
+            onTry={tryPalettes}
+            onCancel={close}
+            onApply={(...made) => {
+              props.onImage(...made);
+              close();
+            }}
+          />
+        ) : (
+          <DescribeTheme
+            theme={theme}
+            appearance={side}
+            onTry={onTry}
+            onTryPalettes={tryPalettes}
+            onCancel={close}
+            onApply={(next) => {
+              change(next);
+              close();
+              notify(`${next.name} is in the Studio. Undo to go back.`);
+            }}
+            onPalettes={(...made) => {
+              props.onImage(...made);
+              close();
+            }}
+          />
+        )}
+      </div>
+    );
+  const other: Appearance = side === "dark" ? "light" : "dark";
+  const ways: [string, string, typeof Shuffle, () => void][] = [
+    [
+      "Random",
+      "New colors, light and dark",
+      Shuffle,
+      () => change(applyPalettes(theme, randomPalettes(), "both")),
+    ],
+    [
+      "From a picture",
+      "A photo, art or a screenshot",
+      ImagePlus,
+      () => setTool("picture"),
+    ],
+    ["From words", "With your own AI", Sparkles, () => setTool("words")],
+  ];
+  return (
+    <>
+      <Part name="New colors">
+        <div className="studio-ways">
+          {ways.map(([name, text, Icon, run]) => (
+            <button key={name} onClick={run}>
+              <Icon size={16} aria-hidden="true" />
+              <strong>{name}</strong>
+              <small>{text}</small>
+            </button>
+          ))}
+        </div>
+      </Part>
+      <Part
+        name={`Change ${side}`}
+        end={
+          theme.modes[other] && (
+            <button className="text-button" onClick={() => props.onSide(other)}>
+              Change {other} instead
+            </button>
+          )
+        }
+      >
+        <div className="studio-pulls">
+          {pulls.map(([kind, label]) => (
+            <button
+              key={kind}
+              onClick={() => change(transformPalette(theme, side, kind))}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          className="secondary-button"
+          onClick={() => {
+            change(deriveCounterpartMode(theme, side));
+            notify(`Made ${other} from ${side}. Undo to go back.`);
+          }}
+        >
+          <Contrast size={14} />
+          Make {other} from {side}
+        </button>
+      </Part>
+      <Part
+        name="Start from a theme"
+        end={
+          <button className="text-button" onClick={props.onExplore}>
+            See all
+          </button>
+        }
+      >
+        <div className="studio-tiles">
+          {presets.map((one) => (
+            <ThemeTile
+              key={one.id}
+              theme={one}
+              name={one.name}
+              on={theme.parent?.id === `preset-${one.id}`}
+              onClick={() => props.onStart(one)}
+            />
+          ))}
+        </div>
+      </Part>
+    </>
+  );
+}
+
+const Part = ({
+  name,
+  end,
+  children,
+}: {
+  name: string;
+  end?: ReactNode;
+  children: ReactNode;
+}) => (
+  <section className="studio-part">
+    <header>
+      <h2>{name}</h2>
+      {end}
+    </header>
+    {children}
+  </section>
+);
+
+function Style({ theme, change, packs, onSaveFonts, onFonts }: Props) {
+  const chosen = Object.keys(theme.fonts).length > 0;
+  return (
+    <>
+      <Part
+        name="Fonts"
+        end={
+          <button className="text-button" onClick={onFonts}>
+            Font packs
+          </button>
+        }
+      >
+        <div className="studio-fields">
+          <label>
+            Pack
+            <ThemedSelect
+              label="Font pack"
+              value={
+                !chosen
+                  ? "none"
+                  : packs.some((p) => p.id === theme.fontPack?.id)
+                    ? theme.fontPack!.id
+                    : "custom"
+              }
+              onValueChange={(id) => {
+                if (id === "custom") return;
+                change(
+                  attachFonts(theme, packs.find((p) => p.id === id) ?? null),
+                );
+              }}
+              options={[
+                { value: "none", label: "The app's own" },
+                {
+                  value: "custom",
+                  label: theme.fontPack?.name ?? "Custom",
+                  disabled: true,
+                },
+                ...packs.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+          </label>
+          {fontRoles.map((role) => (
+            <label key={role}>
+              {fontRoleLabels[role]}
+              <FontPicker
+                label={`${fontRoleLabels[role]} font`}
+                none={
+                  role === "heading" || role === "ui"
+                    ? "Same as body text"
+                    : "The app's own"
+                }
+                category={role === "mono" ? "mono" : "all"}
+                value={theme.fonts[role]}
+                onValueChange={(family) =>
+                  change(withFont(theme, role, family))
+                }
+              />
+            </label>
+          ))}
+        </div>
+        {chosen && !theme.fontPack && (
+          <button className="secondary-button" onClick={onSaveFonts}>
+            Save as a font pack
+          </button>
+        )}
+      </Part>
+      <Part name="Sizes and shape">
+        <div className="studio-sliders">
+          {sliders.map(([key, label, min, max, step, unit]) => (
+            <label key={key}>
+              <span>{label}</span>
+              <input
+                aria-label={label}
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={theme.style[key]}
+                onChange={(e) => {
+                  const value = +e.target.value;
+                  change({
+                    ...theme,
+                    style: {
+                      ...theme.style,
+                      // Code size follows the text size until it's set.
+                      ...(key === "size" &&
+                      theme.style.codeSize === codeSizeFor(theme.style.size)
+                        ? { codeSize: codeSizeFor(value) }
+                        : {}),
+                      [key]: value,
+                    },
+                  });
+                }}
+              />
+              <output>
+                {theme.style[key]}
+                {unit}
+              </output>
+            </label>
+          ))}
+        </div>
+        <p>Apps that have no such setting keep their own.</p>
+      </Part>
+    </>
+  );
+}
+
+function Details({ theme, change }: Props) {
+  return (
+    <Part name="About it">
+      <div className="studio-fields is-tall">
+        <label>
+          Made by
+          <input
+            maxLength={80}
+            value={theme.author}
+            onChange={(e) => change({ ...theme, author: e.target.value })}
+          />
+        </label>
+        <label>
+          Description
+          <textarea
+            maxLength={500}
+            rows={4}
+            value={theme.description}
+            onChange={(e) => change({ ...theme, description: e.target.value })}
+          />
+        </label>
+        <label>
+          License
+          <ThemedSelect
+            label="License"
+            value={theme.license}
+            onValueChange={(value) =>
+              change({ ...theme, license: value as Theme["license"] })
+            }
+            options={["CC0-1.0", "MIT", "All rights reserved", "Unspecified"]}
+          />
+        </label>
+        {theme.modes.light && theme.modes.dark && (
+          <label>
+            Opens in
+            <ThemedSelect
+              label="Opens in"
+              value={theme.defaultAppearance}
+              onValueChange={(value) =>
+                change({ ...theme, defaultAppearance: value as Appearance })
+              }
+              options={[
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+            />
+          </label>
+        )}
+      </div>
+      {theme.parent && (
+        <p>
+          Remixed from {theme.parent.name} by {theme.parent.author}. That stays
+          in your export.
+        </p>
+      )}
+    </Part>
+  );
+}

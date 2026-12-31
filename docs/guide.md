@@ -65,9 +65,9 @@ lists its renderer, source files and limits under **About this preview**. See th
 [renderer research and coverage](preview-renderers.md).
 
 Studio also includes a multi-pair **WCAG Contrast Audit** with 1-click **Fix
-contrast**, **Derive light/dark** counterpart generation, quick tone/hue
+contrast**, light made from dark and the other way around, quick tone/hue
 transforms, a **Color vision simulator** (Protanopia, Deuteranopia, Tritanopia,
-Monochrome) in the preview toolbar, **Shareable draft URLs** (`#share=...`), and
+Monochrome) over the preview, **Shareable draft URLs** (`#share=...`), and
 a **Universal theme importer** supporting ThemeSpace JSON, VS Code, T3 Code,
 Windows Terminal, Ghostty, kitty, Alacritty, WezTerm, Konsole, Xresources, and
 CSS custom properties.
@@ -154,8 +154,26 @@ eight-letter code and is private until you open it to anyone with the code or
 publish it on Explore; you can make it private again. Published versions never
 change.
 
-In Studio's **Palette** tab, **Randomize** creates a coordinated light and dark
-palette. **From image** extracts up to ten colors from a PNG, JPG, WebP, AVIF,
+### Studio
+
+Studio is a theme's own page with a column to edit it in: the same bar on top, the
+same tabs over the same preview, light on the left and dark on the right. The
+column has four tabs, and **Light** or **Dark** over the first two picks the side
+they change. Pressing a side of the preview picks it too.
+
+- **Colors** has the ones a theme starts from, whether they can be read, and the
+  worked out ones in groups: buttons, surfaces, code, charts and terminal.
+- **Generate** makes them: at random, from a picture, from words, or from another
+  theme. A picture or an answer is shown in the big preview before it's used.
+- **Style** has fonts, sizes and corners, and **Details** the author, the
+  description, the license and the side it opens on.
+
+The name is edited in the bar. **Get it for your apps** opens the same window as on
+a theme's page, and the menu beside it has import, the source file, and wearing the
+draft on this site or others. On a phone, **Edit** and **Preview** take turns.
+
+**Random** creates a coordinated light and dark
+palette. **From a picture** extracts up to ten colors from a PNG, JPG, WebP, AVIF,
 or GIF (up to 12 MB). It suggests a dominant surface color, contrasting buttons,
 and two supporting accents. A blue-and-yellow image produces blue surfaces and
 yellow buttons, with other image colors carried into charts and syntax.
@@ -183,8 +201,8 @@ Choose **Draft** under **Theme this site** to follow Studio edits live, includin
 colors, fonts, and corner radius. The choice and last applied draft are remembered
 in local storage. The site's appearance setting selects the light or dark draft
 palette; a theme with one appearance falls back to that appearance. Starter
-palettes and fixed custom snapshots are also available. “Put your draft on
-this site” below the Studio preview enables the same setting.
+palettes and fixed custom snapshots are also available. **Wear it on this
+site** in Studio's menu enables the same setting.
 
 `/components` provides 54 searchable, interactive examples: all 20 Comfy cards,
 its seven editor/terminal surfaces, and the common foundation, control, form,

@@ -64,7 +64,6 @@ import { getTarget } from "@core/targets";
 import { previewProfiles, previewStyle } from "@/lib/preview-targets";
 import { ComponentLibrary } from "./component-library";
 import { ShadcnPreviewLoader } from "./shadcn-preview-loader";
-import { ThemedSelect } from "./ui/select";
 const Dots = () => (
   <span className="native-dots">
     <i />
@@ -2592,24 +2591,5 @@ export function IntegrationPreview({
         </a>
       </details>
     </div>
-  );
-}
-export function IntegrationPicker({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <ThemedSelect
-      label="Integration to preview"
-      value={value}
-      onValueChange={onChange}
-      options={Object.entries(previewProfiles).map(([value, p]) => ({
-        value,
-        label: p.label,
-      }))}
-    />
   );
 }
