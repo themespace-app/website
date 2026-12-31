@@ -196,7 +196,7 @@ import "@themespace/web/styles.css";
 
 createThemeSpace();`;
 
-export const frameworks: Framework[] = [
+const all: Framework[] = [
   {
     id: "react",
     name: "React",
@@ -1327,6 +1327,31 @@ cx.subscribe(&panel, |_, _: &Changed, cx| {
       page: { path: "your settings page", code: `.child(panel.clone())` },
     },
   },
+];
+/**
+ * Best known first, by how much each is used. Placed by hand: download counts are
+ * mostly other packages', and crates.io's can't be compared with npm's.
+ */
+const order = [
+  ["react", "next", "vite", "vue", "angular", "svelte", "electron", "tauri"],
+  ["nuxt", "astro", "sveltekit", "react-router", "tanstack", "solid"],
+  ["html", "egui", "gpui", "remix", "preact", "lit", "docusaurus", "webpack"],
+  ["ionic", "alpine", "htmx", "vitepress", "create-react-app", "gatsby"],
+  ["qwik", "solid-start", "ember", "eleventy", "rsbuild", "stencil", "waku"],
+  ["parcel"],
+].flat();
+export const frameworks = all.toSorted(
+  (a, b) => order.indexOf(a.id) - order.indexOf(b.id),
+);
+/** The kinds, in the same way. */
+export const groups = [
+  "React",
+  "Vue",
+  "Angular",
+  "Svelte",
+  "Solid",
+  "Any web page",
+  "Desktop",
 ];
 export const findFramework = (id?: string) =>
   frameworks.find((framework) => framework.id === id);

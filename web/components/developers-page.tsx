@@ -5,6 +5,7 @@ import {
   core,
   findFramework,
   frameworks,
+  groups,
   newLines,
   packages,
   stepsFor,
@@ -19,7 +20,6 @@ import { CopyCode } from "./copy-code";
 import { AllQuestions } from "./developers-faq";
 import { PretendBrowser } from "./pretend-browser";
 
-const groups = [...new Set(frameworks.map(({ group }) => group))];
 /** The ones drawn by their own library, not by a web page. */
 const native = ["egui", "gpui"] as const;
 

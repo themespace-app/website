@@ -12,7 +12,13 @@ import {
   themeCount,
   websites,
 } from "../lib/apps";
-import { frameworks, modesOf, newLines, stepsFor } from "../lib/frameworks";
+import {
+  frameworks,
+  groups,
+  modesOf,
+  newLines,
+  stepsFor,
+} from "../lib/frameworks";
 import { logos } from "../lib/logos";
 import { navigation, readPath, viewPath } from "../lib/views";
 
@@ -114,4 +120,16 @@ test("each page's address opens that page", () => {
     view: "theme",
     id: "abcd-efgh",
   });
+});
+
+test("frameworks are listed best known first, each in a tab", () => {
+  const at = (id: string) => frameworks.findIndex((one) => one.id === id);
+  assert.equal(at("react"), 0);
+  assert.ok(at("gpui") < at("parcel") && at("egui") < at("parcel"));
+  assert.deepEqual(
+    new Set(frameworks.map(({ group }) => group)),
+    new Set(groups),
+  );
+  // One that isn't placed would come before React.
+  assert.equal(frameworks.length, 36);
 });
