@@ -760,15 +760,14 @@
   color: var(--app-fg);
 }
 .app-setup > .dev-head {
-  align-items: flex-start;
-  justify-content: space-between;
   margin-top: 2px;
 }
 .dev-head p {
   margin-top: 2px;
 }
-.dev-head > .secondary-button {
+.dev-page header > .secondary-button {
   flex: none;
+  margin-left: auto;
   width: auto;
   min-height: 32px;
   padding: 0 12px;
@@ -810,16 +809,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--app-border);
   color: var(--app-muted);
   font-size: 13px;
-}
-.dev-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--app-primary);
 }
 .dev-links > :last-child {
   margin-left: auto;
@@ -1342,7 +1333,6 @@ body:has(.native-demo) > canvas {
 }
 /* Questions that open in place */
 .app-more {
-  margin-top: auto;
   border-top: 1px solid var(--app-border);
   color: var(--app-muted);
   font-size: 13px;
@@ -1374,22 +1364,6 @@ body:has(.native-demo) > canvas {
   gap: 10px;
   padding: 0 32px 12px 0;
 }
-/* Questions inside another */
-.app-more .app-more {
-  margin: 0;
-  border-left: 1px solid var(--app-border);
-  border-top: 0;
-  padding-left: 16px;
-}
-.app-more details:has(> div > .app-more) > div {
-  padding-right: 0;
-}
-.app-more .app-more details:last-child {
-  border-bottom: 0;
-}
-.app-more .app-more + .text-button {
-  justify-self: start;
-}
 .app-more p {
   font-size: 13px;
   line-height: 20px;
@@ -1400,22 +1374,34 @@ body:has(.native-demo) > canvas {
   color: var(--app-primary);
   font-size: inherit;
 }
-:is(.app-more, .app-facts) a {
+.app-setup p a,
+.app-facts a {
   color: var(--app-primary);
+}
+.app-setup :is(p, .app-facts) a:hover,
+.app-setup .text-button:hover {
+  text-decoration: underline;
+}
+/* A link to another site, on one line with its icon */
+.out {
+  white-space: nowrap;
+}
+.out > svg {
+  display: inline;
+  margin-left: 4px;
+  vertical-align: -1px;
+}
+/* What a column ends with is always at its foot */
+.app-setup > .app-foot {
+  margin: auto 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
 }
 .app-facts {
   display: grid;
   gap: 6px;
-  margin: auto 0 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--app-border);
   font-size: 13px;
   line-height: 20px;
-}
-.app-more + .app-facts {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
 }
 .app-facts > div {
   display: grid;
@@ -1426,14 +1412,6 @@ body:has(.native-demo) > canvas {
 }
 .app-facts dd {
   margin: 0;
-}
-.app-facts a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.app-facts a:hover {
-  text-decoration: underline;
 }
 .app-show {
   display: flex;

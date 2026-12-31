@@ -2,24 +2,18 @@ import type { ReactNode } from "react";
 import { core } from "@/lib/frameworks";
 import { Ask, More, Out } from "./app-setup";
 
-/** What someone is making. Without it, every question fits. */
-export type Making = { crate: boolean; online: boolean; inApp: boolean };
-
 const js = `${core}/tree/main/js`,
   rust = `${core}/tree/main/rust`;
 
-/** Every question about the panel. Each answer is here once, for all frameworks. */
+/** Every question about the panel, answered once for all frameworks. */
 const questions: {
   about: string;
   name: string;
-  /** Left out where it doesn't fit. */
-  fits?: (making: Making) => boolean;
   answer: ReactNode;
 }[] = [
   {
     about: "The panel",
     name: "How do my pages get the colors?",
-    fits: ({ crate }) => !crate,
     answer: (
       <p>
         Use the theme&apos;s CSS variables, such as{" "}
@@ -54,7 +48,6 @@ const questions: {
   {
     about: "The panel",
     name: "What if I use another Rust UI?",
-    fits: ({ crate }) => crate,
     answer: (
       <p>
         Use the <Out href={`${rust}/themespace#readme`}>themespace crate</Out>{" "}
@@ -80,7 +73,6 @@ const questions: {
   {
     about: "Offline and online",
     name: "How do people sign in?",
-    fits: ({ online }) => online,
     answer: (
       <>
         <p>
@@ -99,7 +91,6 @@ const questions: {
   {
     about: "Offline and online",
     name: "What if I have a Content-Security-Policy?",
-    fits: ({ crate, online }) => online && !crate,
     answer: (
       <p>
         Allow <code>https://themespace.app</code> in <code>connect-src</code>.{" "}
@@ -110,7 +101,6 @@ const questions: {
   {
     about: "Desktop apps",
     name: "Does it work with the hub?",
-    fits: ({ inApp }) => inApp,
     answer: (
       <>
         <p>
@@ -128,7 +118,6 @@ const questions: {
   {
     about: "Desktop apps",
     name: "How does signing in open a browser?",
-    fits: ({ crate, online, inApp }) => online && inApp && !crate,
     answer: (
       <p>
         In Tauri, with its own <code>openUrl</code>. In Electron, with a
@@ -138,39 +127,18 @@ const questions: {
   },
 ];
 
-const Questions = ({ of }: { of: typeof questions }) =>
-  of.map(({ name, answer }) => (
-    <Ask key={name} name={name} group="faq">
-      {answer}
-    </Ask>
-  ));
-
-/** The questions that fit one framework, folded into one row. */
-export function FrameworkFaq({
-  making,
-  onAll,
-}: {
-  making: Making;
-  onAll: () => void;
-}) {
-  return (
-    <Ask name="FAQ">
-      <More>
-        <Questions of={questions.filter(({ fits }) => !fits || fits(making))} />
-      </More>
-      <button className="text-button" onClick={onAll}>
-        All questions
-      </button>
-    </Ask>
-  );
-}
-
 export function AllQuestions() {
   return [...new Set(questions.map(({ about }) => about))].map((about) => (
     <section key={about} className="dev-faq">
       <h2>{about}</h2>
       <More>
-        <Questions of={questions.filter((one) => one.about === about)} />
+        {questions
+          .filter((one) => one.about === about)
+          .map(({ name, answer }) => (
+            <Ask key={name} name={name}>
+              {answer}
+            </Ask>
+          ))}
       </More>
     </section>
   ));

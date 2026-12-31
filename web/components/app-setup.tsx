@@ -37,8 +37,9 @@ const marked = (text: string) =>
     },
   );
 
+/** What a page ends with, at the foot of its column. */
 export function Facts({ children }: { children: ReactNode }) {
-  return <dl className="app-facts">{children}</dl>;
+  return <dl className="app-facts app-foot">{children}</dl>;
 }
 export function Fact({
   name,
@@ -58,18 +59,9 @@ export function Fact({
 export function More({ children }: { children: ReactNode }) {
   return <div className="app-more">{children}</div>;
 }
-export function Ask({
-  name,
-  group = "app-more",
-  children,
-}: {
-  name: string;
-  /** Opening one closes the others in its group. Questions inside another need their own. */
-  group?: string;
-  children: ReactNode;
-}) {
+export function Ask({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <details name={group}>
+    <details name="app-more">
       <summary>
         {name}
         <ChevronDown size={16} aria-hidden="true" />
@@ -80,7 +72,7 @@ export function Ask({
 }
 export function Out({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer">
+    <a className="out" href={href} target="_blank" rel="noopener noreferrer">
       {children}
       <ExternalLink size={12} aria-hidden="true" />
     </a>

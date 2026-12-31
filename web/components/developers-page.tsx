@@ -16,7 +16,7 @@ import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { Ask, Fact, Facts, More, Out } from "./app-setup";
 import { CopyCode } from "./copy-code";
-import { AllQuestions, FrameworkFaq } from "./developers-faq";
+import { AllQuestions } from "./developers-faq";
 import { PretendBrowser } from "./pretend-browser";
 
 const groups = [...new Set(frameworks.map(({ group }) => group))];
@@ -37,7 +37,10 @@ export function DevelopersPage(props: Props) {
     // Kept while someone looks from framework to framework.
     [online, setOnline] = useState(false),
     [desktop, setDesktop] = useState(false),
-    [asked, setAsked] = useState<SignInAsked>();
+    [asked, setAsked] = useState<SignInAsked>(),
+    // Where the questions go back to.
+    [from, setFrom] = useState(framework);
+  if (!faq && from !== framework) setFrom(framework);
   const inApp =
       !!framework && (!!framework.native || (desktop && !!framework.desktop)),
     mode: Mode = !online
@@ -88,7 +91,7 @@ export function DevelopersPage(props: Props) {
           onFaq={() => props.onSelect("faq")}
         />
       ) : faq ? (
-        <Faq onBack={() => props.onSelect()} />
+        <Faq {...props} from={from} />
       ) : (
         <List {...props} group={group} onGroup={setGroup} />
       )}
@@ -122,6 +125,25 @@ export function DevelopersPage(props: Props) {
   );
 }
 
+/** The foot of the pages that aren't about one framework. */
+const Links = ({ go }: { go: Props["go"] }) => (
+  <p className="dev-links app-foot">
+    <button className="text-button" onClick={() => go("components")}>
+      Components
+    </button>
+    <Out href={`${core}/blob/main/docs/theme-format.md`}>Theme format</Out>
+    <Out href={core}>Source</Out>
+    <span>
+      Inspired by <Out href="https://github.com/pingdotgg/t3code">T3 Code</Out>
+    </span>
+  </p>
+);
+const FaqButton = ({ onFaq }: { onFaq: () => void }) => (
+  <button className="secondary-button" onClick={onFaq}>
+    FAQ
+  </button>
+);
+
 function List({
   onSelect,
   go,
@@ -135,9 +157,7 @@ function List({
           <h1>A theme picker for your app</h1>
           <p>Put it in your settings page. The themes come with it.</p>
         </div>
-        <button className="secondary-button" onClick={() => onSelect("faq")}>
-          FAQ
-        </button>
+        <FaqButton onFaq={() => onSelect("faq")} />
       </header>
       <div
         className="explore-tabs"
@@ -164,34 +184,38 @@ function List({
             </button>
           ))}
       </div>
-      <p className="dev-links">
-        <button className="text-button" onClick={() => go("components")}>
-          Components
-        </button>
-        <Out href={`${core}/blob/main/docs/theme-format.md`}>Theme format</Out>
-        <Out href={core}>Source</Out>
-        <span>
-          Inspired by{" "}
-          <Out href="https://github.com/pingdotgg/t3code">T3 Code</Out>
-        </span>
-      </p>
+      <Links go={go} />
     </section>
   );
 }
 
-const Back = ({ onBack }: { onBack: () => void }) => (
+const Back = ({
+  to = "All frameworks",
+  onBack,
+}: {
+  to?: string;
+  onBack: () => void;
+}) => (
   <button className="app-back" onClick={onBack}>
     <ArrowLeft size={14} aria-hidden="true" />
-    All frameworks
+    {to}
   </button>
 );
 
-function Faq({ onBack }: { onBack: () => void }) {
+function Faq({
+  from,
+  onSelect,
+  go,
+}: Props & {
+  /** The framework someone came from. */
+  from?: Framework;
+}) {
   return (
     <section className="app-setup" aria-label="FAQ">
-      <Back onBack={onBack} />
+      <Back to={from?.name} onBack={() => onSelect(from?.id)} />
       <h1>FAQ</h1>
       <AllQuestions />
+      <Links go={go} />
     </section>
   );
 }
@@ -279,6 +303,7 @@ function Steps({
           <h1>{name}</h1>
           <p>Tested with {works}</p>
         </div>
+        <FaqButton onFaq={onFaq} />
       </header>
       <div className="dev-modes">
         {framework.desktop && !native && (
@@ -355,10 +380,11 @@ function Steps({
           />
         </li>
       </ol>
-      <More>
-        {note && <Ask name="Good to know">{note}</Ask>}
-        <FrameworkFaq making={{ crate, online, inApp }} onAll={onFaq} />
-      </More>
+      {note && (
+        <More>
+          <Ask name="Good to know">{note}</Ask>
+        </More>
+      )}
       <Facts>
         <Fact name="Package">
           <Out href={readme}>{kit.name}</Out>
