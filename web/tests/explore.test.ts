@@ -8,6 +8,7 @@ import {
   colorCounts,
   colorName,
   colors,
+  creditsOf,
   familyOf,
   find,
   noFilters,
@@ -188,4 +189,18 @@ test("an address keeps the filters, and ignores what it can't read", () => {
     readFilters("?tab=nope&color=beige&near=red&family=__proto__&other=1"),
     noFilters,
   );
+});
+
+test("each collection says who made it and its license", () => {
+  for (const name of collections.filter((one) => one !== "Community")) {
+    const { by, license } = creditsOf(name, items);
+    assert.ok(by && license, name);
+    assert.doesNotMatch(by, /Unknown/);
+  }
+  const tinted = creditsOf("Tinted Theming", items);
+  assert.equal(tinted.license, "MIT");
+  assert.match(tinted.licenseUrl!, /LICENSE$/);
+  assert.equal(creditsOf("Classics", items).url, undefined);
+  assert.match(creditsOf("Catppuccin", items).part!, /^ \(\d of \d\)$/);
+  assert.match(creditsOf("Community", items).note!, /its author and license/);
 });

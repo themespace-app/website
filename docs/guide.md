@@ -111,6 +111,8 @@ pages, and the tabs and filters stay on top.
 - **Collections** has named sets: the best known ones (Classics), ThemeSpace's
   own, what people published (Community), Tinted Theming, and one for each big
   family of themes. Opening one lists its themes.
+  The (i) next to an open one's count says who made it, its license and where it's
+  from. That comes from core's `data/collections.json` and the themes themselves.
 - There's no In use, since the website doesn't know what your apps wear.
 - **Light or dark**, at the end of the tabs, leaves out what's only for the other
   one, and decides which side a theme opens on. A card always shows both on a

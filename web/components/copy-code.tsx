@@ -1,10 +1,15 @@
 "use client";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { hasManagers, managers, withManager } from "@/lib/package-managers";
+import { useManager } from "./use-manager";
 
-/** Something to paste, with a button that copies it. */
+/**
+ * Something to paste, with a button that copies it. What adds a package has a tab
+ * for each package manager.
+ */
 export function CopyCode({
-  code,
+  code: written,
   label,
   marked,
 }: {
@@ -13,6 +18,9 @@ export function CopyCode({
   /** Lines to point out, counted from 0. */
   marked?: number[];
 }) {
+  const tabs = hasManagers(written),
+    [manager, pick] = useManager(),
+    code = tabs ? withManager(written, manager) : written;
   const [state, setState] = useState<"" | "copied" | "failed">("");
   useEffect(() => {
     if (!state) return;
@@ -20,7 +28,21 @@ export function CopyCode({
     return () => clearTimeout(timer);
   }, [state]);
   return (
-    <div className="copy-code">
+    <div className="copy-code" data-tabs={tabs || undefined}>
+      {tabs && (
+        <div className="copy-tabs" role="group" aria-label="Package manager">
+          {managers.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={name === manager}
+              onClick={() => pick(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       <pre tabIndex={0} aria-label={label}>
         {/* Lines break between words, not at an address's hyphens. */}
         {marked?.length

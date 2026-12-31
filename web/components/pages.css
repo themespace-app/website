@@ -722,8 +722,7 @@
 /* Code keeps its lines, and long ones go on to the side */
 .dev-page .copy-code pre {
   overflow-x: auto;
-  padding-right: 24px;
-  mask: linear-gradient(to left, transparent, #000 24px);
+  mask: linear-gradient(to left, transparent 36px, #000 56px);
   scrollbar-width: none;
   white-space: pre;
 }
@@ -1208,7 +1207,6 @@ body:has(.native-demo) > canvas {
 }
 .app-steps > li > p {
   min-height: 22px;
-  padding-right: 32px;
   font-weight: 500;
 }
 .app-steps > li > p + * {
@@ -1226,18 +1224,44 @@ body:has(.native-demo) > canvas {
   border-radius: 10px;
   background: var(--code);
 }
+.app-setup .copy-code {
+  position: relative;
+}
 .app-setup .copy-code pre {
   grid-column: 1 / -1;
-  padding: 11px 10px;
+  padding: 11px 40px 11px 10px;
   font-size: 11.5px;
   line-height: 20px;
 }
-/* On the step's own line, so the code has the whole width */
+/* In the box's corner, on the tabs' line where there are any */
 .app-setup .copy-code .icon-button {
   position: absolute;
-  top: -6px;
-  right: 0;
+  top: 5px;
+  right: 5px;
   margin: 0;
+}
+.copy-tabs {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 2px;
+  height: 42px;
+  padding-left: 6px;
+  border-bottom: 1px solid var(--app-border);
+}
+.copy-tabs button {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--app-muted);
+  font: 12px/1 var(--app-mono);
+}
+.copy-tabs button:hover {
+  color: var(--app-fg);
+}
+.copy-tabs [aria-pressed="true"] {
+  background: color-mix(in srgb, var(--app-fg) 10%, transparent);
+  color: var(--app-fg);
 }
 .app-files {
   display: flex;
@@ -1778,6 +1802,56 @@ body:has(.native-demo) > canvas {
   background: var(--app-soft);
   color: var(--app-fg);
   font-size: 12px;
+}
+.explore-said .explore-info {
+  justify-content: center;
+  width: 26px;
+  margin-left: -8px;
+  padding: 0;
+  background: none;
+  color: var(--app-muted);
+}
+.explore-said .explore-info:is(:hover, [data-state="open"]) {
+  color: var(--app-fg);
+  box-shadow: none;
+}
+.collection-info {
+  z-index: 100;
+  display: grid;
+  gap: 8px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-panel);
+  box-shadow: var(--app-shadow);
+  color: var(--app-fg);
+  font-size: 13px;
+  line-height: 20px;
+}
+.collection-info > strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.collection-info p {
+  margin: 0;
+  color: var(--app-muted);
+}
+.collection-info dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.collection-info dl > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.collection-info dt {
+  color: var(--app-muted);
+}
+.collection-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .explore-said .explore-clear {
   background: none;

@@ -36,6 +36,7 @@ import {
   type Filters,
   type Item,
 } from "@/lib/explore";
+import { CollectionInfo } from "./collection-info";
 import { Choice } from "./ui/choice";
 import { ThemedSelect } from "./ui/select";
 import { ThemePreview } from "./theme-preview";
@@ -382,6 +383,9 @@ export function Explore<T extends Shown, O extends Own>({
           <span className="explore-count" aria-hidden="true">
             {said}
           </span>
+          {tab === "collections" && collection && !waiting && (
+            <CollectionInfo key={collection} name={collection} items={items} />
+          )}
           {on.map(({ label, swatch, off }) => (
             <button
               key={label}

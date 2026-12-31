@@ -7,6 +7,8 @@ import {
   type Resolved,
   type Theme,
 } from "@core/theme";
+import sources from "../../core/data/collections.json";
+import { github } from "./apps";
 
 /*
  * How Explore sorts themes into colors, looks and families. All of it is
@@ -214,8 +216,11 @@ export const collections = [
   "Stranger Theme",
   "Tokyo Night",
   "Windows",
-  "Tinted Theming",
+  // The ones that are someone else's, each with its license.
+  ...sources.map(({ name }) => name),
 ];
+const isFrom = (source: string, theme: Item["theme"]) =>
+  theme.description.endsWith(`from the ${source} collection.`);
 /** Whether a collection has a theme. Only Community has what people publish. */
 export function isIn(collection: string, { theme, preset }: Item) {
   if (!preset) return collection === "Community";
@@ -224,11 +229,56 @@ export function isIn(collection: string, { theme, preset }: Item) {
       return classics.includes(theme.name);
     case "ThemeSpace":
       return theme.author === "ThemeSpace";
-    case "Tinted Theming":
-      return theme.description.endsWith("from the Tinted Theming collection.");
     default:
-      return familyNamed(theme.name) === collection;
+      return sources.some(({ name }) => name === collection)
+        ? isFrom(collection, theme)
+        : familyNamed(theme.name) === collection;
   }
+}
+/** "Ann, Ben, Cleo and 4 more" */
+const listed = (names: string[]) => {
+  const few = names.length > 4 ? names.slice(0, 3) : names,
+    more = names.length - few.length;
+  return more
+    ? `${few.join(", ")} and ${more} more`
+    : few.join(", ").replace(/, ([^,]*)$/, " and $1");
+};
+/** Who made a collection, its license, and where its colors are from. */
+export function creditsOf(collection: string, items: Item[]) {
+  const own = sources.find(({ name }) => name === collection);
+  if (own)
+    return {
+      by: own.by,
+      license: own.license,
+      licenseUrl: own.licenseUrl,
+      source: own.url.replace(/^https:\/\/(github\.com\/)?/, ""),
+      url: own.url,
+    };
+  if (collection === "Community")
+    return {
+      note: "Published by people on ThemeSpace. Each theme\u2019s page has its author and license.",
+    };
+  const inside = items.filter((item) => isIn(collection, item)),
+    // The rest of a family are the starters, from each theme's own project.
+    from = sources.find(({ name }) =>
+      inside.some(({ theme }) => isFrom(name, theme)),
+    ),
+    many =
+      from && inside.filter(({ theme }) => isFrom(from.name, theme)).length;
+  const all = (of: (theme: Item["theme"]) => string) => [
+    ...new Set(inside.map(({ theme }) => of(theme))),
+  ];
+  const ours = collection === "ThemeSpace";
+  return {
+    by: listed(all(({ author }) => author).filter((a) => a !== "Unknown")),
+    license: listed(all(({ license }) => license)),
+    licenseUrl: ours
+      ? "https://creativecommons.org/publicdomain/zero/1.0/"
+      : from?.licenseUrl,
+    source: ours ? "themespace-app/core" : from?.name,
+    url: ours ? `${github}core` : from?.url,
+    part: many && many < inside.length ? ` (${many} of ${inside.length})` : "",
+  };
 }
 const starters = new Set(presets.map(({ id }) => id));
 /** Classics first, then the other starters, then the rest. */
