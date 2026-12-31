@@ -1,3 +1,4 @@
+import sources from "../../../core/data/collections.json";
 import { SiteFooter } from "@/components/site-footer";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -41,13 +42,13 @@ export default function CreditsPage() {
           <section>
             <h2>Themes</h2>
             <ul>
-              <li>
-                <Out href="https://github.com/tinted-theming/schemes">
-                  Tinted Theming
-                </Out>{" "}
-                (MIT): 425 of the built-in themes come from its collection. Each
-                theme&rsquo;s page names its author.
-              </li>
+              {sources.map(({ name, url, by, license, licenseUrl }) => (
+                <li key={name}>
+                  <Out href={url}>{name}</Out> (
+                  <Out href={licenseUrl}>{license}</Out>), by {by}
+                </li>
+              ))}
+              <li>Each theme&rsquo;s page names its author.</li>
             </ul>
           </section>
           <section>

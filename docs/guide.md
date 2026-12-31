@@ -98,7 +98,7 @@ says what each one shows.
 
 Explore holds the starter palettes, what people publish, and 425 built-in
 themes from the [Tinted Theming](https://github.com/tinted-theming/schemes)
-collection: 447 built-in ones in all. A tab is one list you scroll, with no
+collection and eleven other free projects: 622 built-in ones in all. A tab is one list you scroll, with no
 pages, and the tabs and filters stay on top.
 
 - **All** starts with the best known themes. That's a list we keep. It isn't a
@@ -109,8 +109,8 @@ pages, and the tabs and filters stay on top.
   Where the browser can't store anything and nobody is signed in, both tabs and
   the stars are gone.
 - **Collections** has named sets: the best known ones (Classics), ThemeSpace's
-  own, what people published (Community), Tinted Theming, and one for each big
-  family of themes. Opening one lists its themes.
+  own, what people published (Community), one for each big family of themes, and one for
+  each free project the rest are from. Opening one lists its themes.
   The (i) next to an open one's count says who made it, its license and where it's
   from. That comes from core's `data/collections.json` and the themes themselves.
 - There's no In use, since the website doesn't know what your apps wear.
@@ -146,7 +146,7 @@ Studio. On a narrow window the
 sides stack and the page scrolls.
 
 The Credits page, linked at the bottom of the site, names the open source work
-ThemeSpace uses, including the Tinted Theming collection.
+ThemeSpace uses, including the free projects the built-in themes are from.
 
 Guest drafts persist in browser
 local storage by default; a setting limits them to the current tab. Signing in

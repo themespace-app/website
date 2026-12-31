@@ -230,7 +230,7 @@ test("the hub's lists have the same tabs, stars and collections as the real one"
     sets.slice(0, 3).map(({ name }) => name),
     ["Classics", "ThemeSpace", "Atelier"],
   );
-  assert.equal(sets.length, 17);
+  assert.equal(sets.length, 28);
   const count = (name: string) =>
     sets.find((set) => set.name === name)!.themes.length;
   assert.equal(count("Classics"), 16);
