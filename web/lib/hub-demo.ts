@@ -150,6 +150,8 @@ export const inFiles: Record<
     installs?: boolean;
     starts?: boolean;
     restarts?: boolean;
+    /** It only shows a theme the next time it runs. */
+    fresh?: boolean;
   }
 > = {
   ghostty: {
@@ -186,6 +188,7 @@ export const inFiles: Record<
   bat: {
     file: "~/.config/bat/config",
     notes: ["Shows the next time it runs."],
+    fresh: true,
   },
   tmux: {
     file: "~/.config/tmux/tmux.conf",
@@ -277,9 +280,20 @@ export const piecesInOrder = (hub: Hub) =>
 /** What it wears now, saved or not. */
 export const wears = (hub: Hub, piece: Piece) =>
   hub.waiting[piece.id] ?? piece.wears;
-/** What a window on the desktop wears: that's only ever what's saved. */
+/** What's saved for an app. */
 export const wornBy = (hub: Hub, app: string) =>
   pieceOf(hub.pieces, app)?.wears;
+/**
+ * Whether an app shows what waits, with the rest of its group. One in its own
+ * theme waits too, and so does one that nobody would see it in until later.
+ */
+const canTry = (piece: Piece, app: string) =>
+  app === "hub" || (!!piece.wears && !inFiles[app]?.fresh);
+/** What a window on the desktop wears, saved or not. */
+export function shownOn(hub: Hub, app: string) {
+  const piece = pieceOf(hub.pieces, app);
+  return piece && (canTry(piece, app) ? wears(hub, piece) : piece.wears);
+}
 /** What the hub's own window wears. */
 export function outfit(hub: Hub) {
   const itself = pieceOf(hub.pieces, "hub")!;
@@ -291,7 +305,7 @@ export function outfit(hub: Hub) {
 }
 /** Apps that only change once a theme is accepted. */
 export const later = (piece: Piece) =>
-  piece.apps.filter((app) => app !== "hub").map(nameOf);
+  piece.apps.filter((app) => !canTry(piece, app)).map(nameOf);
 /** The modes something would change in. Half of an app's own theme isn't known. */
 export function changing(hub: Hub, piece: Piece): (Appearance | undefined)[] {
   const now = hub.waiting[piece.id],

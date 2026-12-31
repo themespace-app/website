@@ -18,7 +18,7 @@ import {
   pieceOf,
   start,
   whoseOf,
-  wornBy,
+  shownOn,
   type Act,
   type Page,
 } from "@/lib/hub-demo";
@@ -292,7 +292,7 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
           flip={() => setMode(mode === "dark" ? "light" : "dark")}
         />
         {desktopApps.map((app) => {
-          const theme = themeOf(wornBy(hub, app)?.[mode] ?? own[app]),
+          const theme = themeOf(shownOn(hub, app)?.[mode] ?? own[app]),
             move = moving?.app === app ? moving : undefined,
             spot = spots[app] ?? { x: 0, y: 0 };
           return (

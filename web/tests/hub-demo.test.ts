@@ -16,6 +16,7 @@ import {
   pieceOf,
   start,
   title,
+  shownOn,
   wornBy,
   type Act,
   type Hub,
@@ -72,11 +73,15 @@ test("grouping gives an app the group's theme at once, and can be undone", () =>
   );
 });
 
-test("a theme waits: the apps only change once it's accepted", () => {
+test("a theme waits: the whole group shows it, and keeps it once accepted", () => {
   let hub = start();
   const id = group(hub);
   hub = act(hub, { do: "put on", id, theme: "dracula" });
-  assert.equal(wornBy(hub, "neovim")!.dark, "tokyo-night");
+  for (const app of ["neovim", "obsidian"]) {
+    assert.equal(shownOn(hub, app)!.dark, "dracula", app);
+    assert.equal(wornBy(hub, app)!.dark, "tokyo-night", app);
+  }
+  assert.equal(shownOn(hub, "ghostty")!.dark, "nord");
   assert.deepEqual(changing(hub, pieceOf(hub.pieces, "neovim")!), [
     "light",
     "dark",
@@ -93,10 +98,13 @@ test("a theme waits: the apps only change once it's accepted", () => {
   assert.deepEqual(changing(hub, pieceOf(hub.pieces, "neovim")!), ["light"]);
   hub = act(hub, { do: "reject", ids: [id] });
   assert.deepEqual(hub.waiting, {});
-  assert.deepEqual(later(pieceOf(hub.pieces, "neovim")!), [
-    "Neovim",
-    "Obsidian",
-  ]);
+  assert.equal(shownOn(hub, "obsidian")!.light, "tokyo-night");
+  assert.deepEqual(later(pieceOf(hub.pieces, "neovim")!), []);
+  // In its own theme, an app keeps that until someone accepts another.
+  hub = act(hub, { do: "own", app: "ghostty" });
+  hub = act(hub, { do: "put on", id: "ghostty", theme: "dracula" });
+  assert.equal(shownOn(hub, "ghostty"), undefined);
+  assert.deepEqual(later(pieceOf(hub.pieces, "ghostty")!), ["Ghostty"]);
 });
 
 test("a theme picked inside an app is for its whole group, at once", () => {
