@@ -55,7 +55,7 @@ const tour: { page: Page; inside?: string; name: string; says: string }[] = [
   {
     page: "themes",
     name: "Try before you keep",
-    says: "See it on the Board first. Accept it, and your apps change.",
+    says: "See it on the whole group first. Then accept it, or go back.",
   },
   {
     page: "board",
