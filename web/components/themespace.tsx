@@ -1070,10 +1070,20 @@ export function ThemeSpace({
               onSaveFonts={() => void saveFontsAsPack()}
               onFonts={() => navigate("fonts")}
               onImage={applyImage}
-              onStart={(picked) =>
-                startRemix(presetEntries.find((e) => e.theme === picked)!)
-              }
-              onExplore={() => go("explore")}
+              shelf={{
+                items: entries,
+                mine: myThemes.map(({ item: own, sharing }) => ({
+                  id: own.id,
+                  theme: own,
+                  code: sharing?.code,
+                })),
+                favorites,
+                canKeep,
+                loading:
+                  !catalogError && entries.length <= presetEntries.length,
+                load: () => void refreshCatalog(),
+              }}
+              onStart={(picked) => startRemix({ version: 1, ...picked })}
             />
           )}
           {view === "fonts" && (

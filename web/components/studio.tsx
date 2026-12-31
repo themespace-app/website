@@ -3,15 +3,15 @@ import {
   baseRoles,
   codeSizeFor,
   hexPattern,
-  presets,
   resolveSource,
   type Appearance,
+  type Palette,
   type Theme,
 } from "@core/theme";
 import {
+  adjustPalette,
   deriveCounterpartMode,
-  transformPalette,
-  type PaletteTransform,
+  type Adjustment,
 } from "@core/color-tools";
 import {
   attachFonts,
@@ -44,11 +44,13 @@ import {
   Shuffle,
   Sparkles,
   Sun,
+  SwatchBook,
   Undo2,
   Upload,
 } from "lucide-react";
 import {
   useDeferredValue,
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -58,7 +60,7 @@ import { AccessibilityReport } from "./accessibility-report";
 import { DescribeTheme } from "./describe-theme";
 import { FontPicker } from "./font-picker";
 import { ImagePalettePicker } from "./image-palette-picker";
-import { ThemeTile } from "./theme-preview";
+import { ThemePicker, type Shelf } from "./theme-picker";
 import { StageTabs, ThemeStage, sights, type Sight } from "./theme-stage";
 import { Choice } from "./ui/choice";
 import { ThemedSelect } from "./ui/select";
@@ -136,21 +138,34 @@ const groups: { name: string; roles: Record<string, string> }[] = [
     ),
   },
 ];
-/** Each pair pulls one way or the other. */
-const pulls: [PaletteTransform, string][] = [
-  ["warmer", "Warmer"],
-  ["cooler", "Cooler"],
-  ["vivid", "More vivid"],
-  ["muted", "Softer"],
-  ["hue-minus", "Hue −"],
-  ["hue-plus", "Hue +"],
+/** What each end of a slider does is drawn along it. */
+const moves: [keyof Adjustment, string][] = [
+  ["warmth", "Warmth"],
+  ["hue", "Hue"],
+  ["vividness", "Vividness"],
+  ["brightness", "Brightness"],
+  ["contrast", "Contrast"],
 ];
+const still: Adjustment = {
+  warmth: 0,
+  hue: 0,
+  vividness: 0,
+  brightness: 0,
+  contrast: 0,
+};
+/**
+ * What an adjusted side was made from, so its sliders are where they were
+ * after Undo or another tab, and moving one back gives the same colors again.
+ */
+const adjusted = new WeakMap<Palette, { from: Palette; by: Adjustment }>();
+const adjustmentOf = (palette: Palette) =>
+  adjusted.get(palette) ?? { from: palette, by: still };
 const sliders = [
   ["size", "Text size", 11, 22, 1, "px"],
   ["codeSize", "Code size", 10, 18, 1, "px"],
   ["radius", "Corners", 0, 24, 1, "px"],
   ["spacing", "Spacing", 2, 8, 1, "px"],
-  ["contrast", "Contrast", 50, 200, 5, "%"],
+  ["contrast", "Text contrast", 50, 200, 5, "%"],
   ["glass", "Glass", 40, 100, 5, "%"],
   ["shadow", "Shadow", 0, 1, 0.05, ""],
   ["motion", "Motion", 0, 600, 25, "ms"],
@@ -259,9 +274,11 @@ type Props = {
     target: PaletteTarget,
     natural: Appearance | null,
   ) => void;
-  onStart: (theme: Theme) => void;
-  onExplore: () => void;
+  /** Themes to start from. */
+  shelf: Shelf;
+  onStart: (item: { id: string; theme: Theme }) => void;
 };
+type Tool = "picture" | "theme" | "words";
 
 /** A theme's own page, with a column to edit it in: docs/guide.md, "Studio". */
 export function Studio(props: Props) {
@@ -271,7 +288,16 @@ export function Studio(props: Props) {
     [sight, setSight] = useState<Sight>("normal"),
     [editing, setEditing] = useState(true),
     // What a picture or an answer would make, before it's used.
-    [trial, setTrial] = useState<Theme | null>(null);
+    [trial, setTrial] = useState<Theme | null>(null),
+    [tool, setTool] = useState<Tool>(),
+    [both, setBoth] = useState(false);
+  const pickSide = (next: Appearance) => {
+    setBoth(false);
+    onSide(next);
+  };
+  // A way to start has the whole column while it's open.
+  const adjusting = tab === "generate" && !tool,
+    onBoth = adjusting && both && !!theme.modes.light && !!theme.modes.dark;
   const file = useRef<HTMLInputElement>(null);
   // Typing and dragging stay quick while the previews catch up.
   const drawn = useDeferredValue(trial ?? theme);
@@ -411,6 +437,7 @@ export function Studio(props: Props) {
                 aria-pressed={tab === id}
                 onClick={() => {
                   setTab(id);
+                  setTool(undefined);
                   setTrial(null);
                 }}
               >
@@ -418,17 +445,31 @@ export function Studio(props: Props) {
               </button>
             ))}
           </div>
-          <div className="studio-scroll" key={tab}>
+          <div className="studio-scroll" key={`${tab} ${tool}`}>
             {tab === "colors" ? (
               <Colors {...props} />
             ) : tab === "generate" ? (
-              <Generate {...props} onTry={setTrial} />
+              <Generate
+                {...props}
+                tool={tool}
+                setTool={setTool}
+                onTry={setTrial}
+              />
             ) : tab === "style" ? (
               <Style {...props} />
             ) : (
               <Details {...props} />
             )}
           </div>
+          {adjusting && (
+            <Adjust
+              {...props}
+              onSide={pickSide}
+              both={onBoth}
+              onBoth={() => setBoth(true)}
+              onTry={setTrial}
+            />
+          )}
         </section>
         <div className="studio-show">
           <StageTabs shown={shown} onShow={setShown}>
@@ -443,8 +484,8 @@ export function Studio(props: Props) {
           <ThemeStage
             theme={drawn}
             shown={shown}
-            side={side}
-            onSide={onSide}
+            side={onBoth ? "both" : side}
+            onSide={pickSide}
             sight={sight}
           />
         </div>
@@ -454,7 +495,19 @@ export function Studio(props: Props) {
 }
 
 /** The side what's under it changes. One the theme hasn't got is made from the other. */
-function Sides({ theme, change, side, onSide, notify }: Props) {
+function Sides({
+  theme,
+  change,
+  side,
+  onSide,
+  notify,
+  both = false,
+  onBoth,
+}: Props & {
+  both?: boolean;
+  /** Where the two can be changed together. */
+  onBoth?: () => void;
+}) {
   return (
     <div className="choice studio-sides" role="group" aria-label="Side to edit">
       {(["light", "dark"] as const).map((mode) => {
@@ -463,7 +516,7 @@ function Sides({ theme, change, side, onSide, notify }: Props) {
         return (
           <button
             key={mode}
-            aria-pressed={side === mode}
+            aria-pressed={!both && side === mode}
             onClick={() => {
               if (!has) {
                 change(deriveCounterpartMode(theme, side));
@@ -484,6 +537,12 @@ function Sides({ theme, change, side, onSide, notify }: Props) {
           </button>
         );
       })}
+      {onBoth && theme.modes.light && theme.modes.dark && (
+        <button aria-pressed={both} onClick={onBoth}>
+          <Contrast size={14} aria-hidden="true" />
+          Both
+        </button>
+      )}
     </div>
   );
 }
@@ -560,11 +619,16 @@ function Colors(props: Props) {
 }
 
 function Generate({
+  tool,
+  setTool,
   onTry,
   ...props
-}: Props & { onTry: (theme: Theme | null) => void }) {
+}: Props & {
+  tool?: Tool;
+  setTool: (tool?: Tool) => void;
+  onTry: (theme: Theme | null) => void;
+}) {
   const { theme, change, side, notify } = props;
-  const [tool, setTool] = useState<"picture" | "words">();
   const close = () => {
     setTool(undefined);
     onTry(null);
@@ -574,12 +638,27 @@ function Generate({
   if (tool)
     return (
       <div className="studio-tool">
-        <button className="app-back" onClick={close}>
-          <ArrowLeft size={14} aria-hidden="true" />
-          Generate
+        <button
+          className="studio-back"
+          aria-label="Back to Generate"
+          onClick={close}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          <h2>
+            {tool === "picture"
+              ? "From a picture"
+              : tool === "theme"
+                ? "From a theme"
+                : "From words"}
+          </h2>
         </button>
-        <h2>{tool === "picture" ? "From a picture" : "From words"}</h2>
-        {tool === "picture" ? (
+        {tool === "theme" ? (
+          <ThemePicker
+            shelf={props.shelf}
+            isOn={({ id }) => theme.parent?.id === id}
+            onPick={props.onStart}
+          />
+        ) : tool === "picture" ? (
           <ImagePalettePicker
             appearance={side}
             onTry={tryPalettes}
@@ -609,7 +688,6 @@ function Generate({
         )}
       </div>
     );
-  const other: Appearance = side === "dark" ? "light" : "dark";
   const ways: [string, string, typeof Shuffle, () => void][] = [
     [
       "Random",
@@ -623,73 +701,121 @@ function Generate({
       ImagePlus,
       () => setTool("picture"),
     ],
+    [
+      "From a theme",
+      "A built-in one, a favorite or yours",
+      SwatchBook,
+      () => setTool("theme"),
+    ],
     ["From words", "With your own AI", Sparkles, () => setTool("words")],
   ];
   return (
-    <>
-      <Part name="New colors">
-        <div className="studio-ways">
-          {ways.map(([name, text, Icon, run]) => (
-            <button key={name} onClick={run}>
-              <Icon size={16} aria-hidden="true" />
-              <strong>{name}</strong>
-              <small>{text}</small>
-            </button>
-          ))}
-        </div>
-      </Part>
-      <Part
-        name={`Adjust ${side}`}
-        end={
-          theme.modes[other] && (
-            <button className="text-button" onClick={() => props.onSide(other)}>
-              Switch to {other}
-            </button>
-          )
-        }
-      >
-        <div className="studio-pulls">
-          {pulls.map(([kind, label]) => (
-            <button
-              key={kind}
-              onClick={() => change(transformPalette(theme, side, kind))}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <button
-          className="secondary-button"
-          onClick={() => {
-            change(deriveCounterpartMode(theme, side));
-            notify(`Made ${other} from ${side}. Undo to go back.`);
-          }}
-        >
-          <Contrast size={14} />
-          Make {other} from {side}
-        </button>
-      </Part>
-      <Part
-        name="Start from a theme"
-        end={
-          <button className="text-button" onClick={props.onExplore}>
-            See all
+    <Part name="Starting point">
+      <div className="studio-ways">
+        {ways.map(([name, text, Icon, run]) => (
+          <button key={name} onClick={run}>
+            <Icon size={16} aria-hidden="true" />
+            <strong>{name}</strong>
+            <small>{text}</small>
           </button>
-        }
-      >
-        <div className="studio-tiles">
-          {presets.map((one) => (
-            <ThemeTile
-              key={one.id}
-              theme={one}
-              name={one.name}
-              on={theme.parent?.id === `preset-${one.id}`}
-              onClick={() => props.onStart(one)}
+        ))}
+      </div>
+    </Part>
+  );
+}
+
+/** Moves a side's colors together. It stays at the bottom of the column. */
+function Adjust({
+  both,
+  onBoth,
+  onTry,
+  ...props
+}: Props & {
+  both: boolean;
+  onBoth: () => void;
+  onTry: (theme: Theme | null) => void;
+}) {
+  const { theme, change, side, notify } = props;
+  const box = useRef<HTMLElement>(null),
+    // A drag is shown as it goes, and is one step to undo.
+    [moving, setMoving] = useState<Theme | null>(null);
+  const sides = both ? (["light", "dark"] as const) : [side],
+    other: Appearance = side === "dark" ? "light" : "dark";
+  const { by } = adjustmentOf((moving ?? theme).modes[side]!);
+  const moved = (to: Partial<Adjustment>) => {
+    const from = moving ?? theme,
+      modes = { ...from.modes };
+    for (const mode of sides) {
+      const was = adjustmentOf(modes[mode]!),
+        now = { ...was.by, ...to };
+      const next = adjustPalette(was.from, now);
+      if (next !== was.from) adjusted.set(next, { from: was.from, by: now });
+      modes[mode] = next;
+    }
+    return { ...from, modes };
+  };
+  useEffect(() => {
+    if (!moving) return;
+    const it = box.current!,
+      settle = () => {
+        change(moving);
+        setMoving(null);
+        onTry(null);
+      };
+    // The browser's own "change" is when it's let go, by any means.
+    const ends = ["change", "pointerup", "pointercancel", "focusout"];
+    ends.forEach((end) => it.addEventListener(end, settle));
+    return () => ends.forEach((end) => it.removeEventListener(end, settle));
+  }, [moving, change, onTry]);
+  return (
+    <section className="studio-adjust" aria-label="Adjust" ref={box}>
+      <header>
+        <h2>Adjust {both ? "both sides" : side}</h2>
+        <button
+          className="text-button"
+          disabled={sides.every(
+            (mode) => adjustmentOf(theme.modes[mode]!).by === still,
+          )}
+          onClick={() => change(moved(still))}
+        >
+          Reset
+        </button>
+      </header>
+      <Sides {...props} both={both} onBoth={onBoth} />
+      <div className="studio-sliders">
+        {moves.map(([key, label]) => (
+          <label key={key} data-move={key}>
+            <span>{label}</span>
+            <input
+              aria-label={label}
+              type="range"
+              min={-100}
+              max={100}
+              value={by[key]}
+              onChange={(e) => {
+                const next = moved({ [key]: +e.target.value });
+                setMoving(next);
+                onTry(next);
+              }}
             />
-          ))}
-        </div>
-      </Part>
-    </>
+            <output>
+              {by[key] > 0 && "+"}
+              {by[key]}
+            </output>
+          </label>
+        ))}
+      </div>
+      <button
+        className="secondary-button"
+        onClick={() => {
+          change(deriveCounterpartMode(theme, side));
+          notify(`Made ${other} from ${side}. Undo to go back.`);
+        }}
+      >
+        <Contrast size={14} />
+        Make {other} from {side}
+      </button>
+    </section>
   );
 }
 

@@ -165,14 +165,22 @@ change.
 ### Studio
 
 Studio is a theme's own page with a column to edit it in: the same bar on top, the
-same tabs over the same preview, light on the left and dark on the right. The
+same tabs over the same preview, light on the left and dark on the right. **Specific
+app**, the last tab, shows the app last picked under **More apps**, on every theme
+and the next time too. The
 column has four tabs, and **Light** or **Dark** over the first two picks the side
 they change. Pressing a side of the preview picks it too.
 
 - **Colors** has the ones a theme starts from, whether they can be read, and the
   worked out ones in groups: buttons, surfaces, code, charts and terminal.
-- **Generate** makes them: at random, from a picture, from words, or from another
-  theme. A picture or an answer is shown in the big preview before it's used.
+- **Generate** makes them. **Starting point** has four ways: at random, from a
+  picture, from a theme, or from words. A picture or an answer is shown in the big
+  preview before it's used. A theme is picked with Explore's tabs and search.
+  Each has the whole column while it's open. **Adjust** stays at the bottom, and moves all of a side's colors together:
+  warmth, hue, vividness, brightness and contrast. Its title says which side, and
+  **Both** moves the two at once. What's being changed has a ring in the preview.
+  Text that could be read still can, reds stay red, a drag is one step to undo, and
+  a slider moved back gives the old colors again.
 - **Style** has fonts, sizes and corners, and **Details** the author, the
   description, the license and the side it shows first.
 

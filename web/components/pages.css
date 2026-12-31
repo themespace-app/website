@@ -3005,7 +3005,8 @@ body:has(.native-demo) > canvas {
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 340px;
+  --side: 340px;
+  width: var(--side);
   border-right: 1px solid var(--app-border);
   background: var(--app-panel);
 }
@@ -3018,16 +3019,17 @@ body:has(.native-demo) > canvas {
   flex-direction: column;
   gap: 16px;
   min-height: 0;
-  padding: 16px 20px 24px;
-  overflow-y: auto;
+  padding: 16px 0 24px 20px;
+  overflow: hidden auto;
   scrollbar-color: var(--app-border) transparent;
-  scrollbar-gutter: stable;
   scrollbar-width: thin;
   /* There's more under it */
   mask: linear-gradient(to top, transparent, #000 28px);
 }
 .studio-scroll > * {
   flex: none;
+  /* As wide with a scrollbar as without */
+  width: calc(var(--side) - 41px);
 }
 .studio-scroll p {
   margin: 0;
@@ -3049,6 +3051,33 @@ body:has(.native-demo) > canvas {
 .studio-show .theme-tabs .app-select-trigger {
   width: 150px;
   min-width: 0;
+}
+@media (max-width: 1360px) {
+  .studio-show .explore-tabs {
+    gap: 16px;
+  }
+}
+/* The menus go under the tabs before a tab is out of sight */
+@media (min-width: 761px) and (max-width: 960px) {
+  .theme-tabs {
+    flex-wrap: wrap;
+    gap: 8px;
+    border: 0;
+  }
+  .theme-tabs .explore-tabs {
+    flex: 1 0 100%;
+    border-bottom: 1px solid var(--app-border);
+  }
+}
+@media (min-width: 761px) and (max-width: 1240px) {
+  .studio-show .theme-tabs {
+    flex-wrap: wrap;
+    border: 0;
+  }
+  .studio-show .theme-tabs .explore-tabs {
+    flex: 1 0 100%;
+    border-bottom: 1px solid var(--app-border);
+  }
 }
 /* The side being edited */
 .theme-stage > [data-edited="true"] {
@@ -3306,24 +3335,188 @@ body:has(.native-demo) > canvas {
   font-size: 13px;
   line-height: 18px;
 }
-.studio-pulls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.studio-back {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  color: var(--app-muted);
 }
-.studio-pulls button {
-  height: 32px;
-  border-radius: 8px;
-  background: var(--app-soft);
+.studio-back:hover {
+  color: var(--app-fg);
+}
+.studio-back h2 {
+  color: var(--app-fg);
+}
+/* A low window has the four ways and Adjust in view together */
+@media (max-height: 860px) {
+  .studio-ways {
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--app-border);
+  }
+  .studio-ways button {
+    gap: 7px;
+    padding: 9px 8px;
+    background: var(--app-panel);
+    white-space: nowrap;
+  }
+  .studio-ways button + button {
+    border: 0;
+  }
+  .studio-ways strong {
+    font-size: 13px;
+  }
+  .studio-ways small {
+    display: none;
+  }
+  .studio-ways svg {
+    grid-row: auto;
+  }
+}
+/* Stays in place under what scrolls */
+.studio-adjust {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--app-border);
+}
+.studio-adjust > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.studio-adjust h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.studio-adjust .text-button {
+  padding: 0;
   font-size: 13px;
 }
-.studio-pulls button:hover {
-  background: var(--app-hover);
+.studio-adjust .text-button:disabled {
+  opacity: 0.4;
 }
-.studio-tiles {
+.studio-adjust > .secondary-button {
+  min-height: 32px;
+  font-size: 13px;
+}
+.studio-adjust .studio-sliders {
+  gap: 0;
+}
+.studio-adjust .studio-sliders label {
+  height: 28px;
+}
+.studio-adjust .studio-sliders input {
+  height: 20px;
+  margin: 0;
+  background: none;
+  appearance: none;
+}
+.studio-adjust label {
+  --track: linear-gradient(to right, var(--app-soft), var(--app-muted));
+}
+.studio-adjust label[data-move="warmth"] {
+  --track: linear-gradient(to right, #6f9fe0, #8b8d94, #e2a35f);
+}
+.studio-adjust label[data-move="hue"] {
+  --track: linear-gradient(
+    to right,
+    #4fb3b8,
+    #5fae6b,
+    #c9a94e,
+    #cf6a6a,
+    #b66fc4,
+    #6b83d8,
+    #4fb3b8
+  );
+}
+.studio-adjust label[data-move="vividness"] {
+  --track: linear-gradient(to right, #8b8d94, var(--app-primary));
+}
+.studio-adjust label[data-move="brightness"] {
+  --track: linear-gradient(to right, #17181b, #f4f4f5);
+}
+.studio-adjust ::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  box-shadow: 0 0 0 1px var(--app-border);
+}
+.studio-adjust ::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  box-shadow: 0 0 0 1px var(--app-border);
+}
+.studio-adjust ::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 1px solid rgb(0 0 0 / 0.25);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  appearance: none;
+}
+.studio-adjust ::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgb(0 0 0 / 0.25);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+.theme-picker,
+.theme-picker-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+/* Search stays in reach */
+.theme-picker-head {
+  position: sticky;
+  z-index: 3;
+  top: -16px;
+  padding-block: 4px 8px;
+  background: var(--app-panel);
+}
+.theme-picker .explore-search {
+  background: var(--app-input);
+  box-shadow: inset 0 0 0 1px var(--app-border);
+}
+.theme-picker .app-back {
+  color: var(--app-fg);
+  font-weight: 600;
+}
+.theme-picker-tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 10px;
+  gap: 14px 10px;
+  padding: 2px;
+}
+.theme-picker-tiles > div {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 90px;
+}
+.theme-picker-tiles .theme-pick {
+  width: 100%;
+}
+.theme-picker-tiles :is(small, .text-button) {
+  padding: 0;
+  color: var(--app-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.theme-picker-tiles .text-button:hover {
+  color: var(--app-fg);
 }
 .studio-fields {
   display: grid;
@@ -3364,7 +3557,7 @@ body:has(.native-demo) > canvas {
 }
 .studio-sliders label {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) 48px;
+  grid-template-columns: 84px minmax(0, 1fr) 40px;
   align-items: center;
   gap: 8px;
   height: 32px;
@@ -3423,7 +3616,7 @@ body:has(.native-demo) > canvas {
     overflow: hidden;
   }
   .studio-side {
-    width: 300px;
+    --side: 300px;
   }
   .studio-show {
     overflow-y: auto;
@@ -3461,8 +3654,11 @@ body:has(.native-demo) > canvas {
   .studio .theme-stage > [data-edited="true"]::after {
     display: none;
   }
+  .studio-scroll > * {
+    width: auto;
+  }
   .studio-scroll {
-    scrollbar-gutter: auto;
+    padding-inline: 20px;
   }
   .studio-side {
     flex: 1;
@@ -3482,7 +3678,8 @@ body:has(.native-demo) > canvas {
   .studio-side > .explore-tabs {
     padding-inline: 16px;
   }
-  .studio-scroll {
+  .studio-scroll,
+  .studio-adjust {
     padding-inline: 16px;
   }
   .studio-show {

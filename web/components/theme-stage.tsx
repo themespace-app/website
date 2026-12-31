@@ -7,6 +7,7 @@ import { previewProfiles } from "@/lib/preview-targets";
 import { IntegrationPreview } from "./integration-preview";
 import { ComponentsScene, OverviewScene } from "./theme-scenes";
 import { ThemedSelect } from "./ui/select";
+import { useLastApp } from "./use-last-app";
 
 /** What a tab shows: one of the scenes, or an app's preview. */
 const tabs = [
@@ -43,7 +44,8 @@ export function StageTabs({
   /** More at the end of the line. */
   children?: ReactNode;
 }) {
-  const isOther = others.some(({ value }) => value === shown);
+  const isOther = others.some(({ value }) => value === shown),
+    [last, setLast] = useLastApp();
   return (
     <div className="theme-tabs">
       <div className="explore-tabs" role="group" aria-label="Preview">
@@ -56,6 +58,13 @@ export function StageTabs({
             {name}
           </button>
         ))}
+        <button
+          aria-pressed={isOther}
+          title={others.find(({ value }) => value === last)?.label}
+          onClick={() => onShow(last)}
+        >
+          Specific app
+        </button>
         {extra}
       </div>
       {children}
@@ -64,7 +73,10 @@ export function StageTabs({
         className={isOther ? "is-on" : ""}
         value={isOther ? shown : ""}
         placeholder="More apps"
-        onValueChange={onShow}
+        onValueChange={(app) => {
+          setLast(app);
+          onShow(app);
+        }}
         options={others}
       />
     </div>
@@ -113,8 +125,8 @@ export function ThemeStage({
   shown: string;
   /** Beside each side. */
   colors?: (mode: Appearance, colors: Resolved) => ReactNode;
-  /** The side being edited. */
-  side?: Appearance;
+  /** The side being edited, or both. */
+  side?: Appearance | "both";
   onSide?: (mode: Appearance) => void;
   sight?: Sight;
 }) {
@@ -131,7 +143,11 @@ export function ThemeStage({
           key={mode}
           aria-label={mode === "light" ? "Light" : "Dark"}
           data-mode={mode}
-          data-edited={side && sides.length > 1 ? side === mode : undefined}
+          data-edited={
+            side && sides.length > 1
+              ? side === "both" || side === mode
+              : undefined
+          }
           style={{ background: colors.background }}
           onPointerDown={() => onSide?.(mode)}
         >
