@@ -16,6 +16,7 @@ import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { Ask, Fact, Facts, More, Out } from "./app-setup";
 import { CopyCode } from "./copy-code";
+import { AllQuestions, FrameworkFaq } from "./developers-faq";
 import { PretendBrowser } from "./pretend-browser";
 
 const groups = [...new Set(frameworks.map(({ group }) => group))];
@@ -23,14 +24,15 @@ const groups = [...new Set(frameworks.map(({ group }) => group))];
 const native = ["egui", "gpui"] as const;
 
 type Props = {
-  /** The framework in the address, or none for the list. */
+  /** The framework in the address, "faq" for the questions, or none for the list. */
   selected?: string;
   onSelect: (id?: string) => void;
   go: (view: View) => void;
 };
-/** The list or one framework's steps, beside the panel, which stays as it is. */
+/** The list, the questions or one framework's steps, beside the panel, which stays as it is. */
 export function DevelopersPage(props: Props) {
   const framework = findFramework(props.selected),
+    faq = props.selected === "faq",
     [group, setGroup] = useState("All"),
     // Kept while someone looks from framework to framework.
     [online, setOnline] = useState(false),
@@ -54,7 +56,7 @@ export function DevelopersPage(props: Props) {
   // On a phone the whole page scrolls: steps start at the top, and the list is where it was.
   const box = useRef<HTMLDivElement>(null),
     top = useRef(0),
-    listed = !framework;
+    listed = !framework && !faq;
   useLayoutEffect(() => {
     box.current!.scrollTop = listed ? top.current : 0;
   }, [listed]);
@@ -83,7 +85,10 @@ export function DevelopersPage(props: Props) {
           onOnline={setOnline}
           onInApp={setDesktop}
           onBack={() => props.onSelect()}
+          onFaq={() => props.onSelect("faq")}
         />
+      ) : faq ? (
+        <Faq onBack={() => props.onSelect()} />
       ) : (
         <List {...props} group={group} onGroup={setGroup} />
       )}
@@ -126,8 +131,13 @@ function List({
   return (
     <section className="app-setup" aria-label="Frameworks">
       <header className="dev-head">
-        <h1>A theme picker for your app</h1>
-        <p>Put it in your settings page. The themes come with it.</p>
+        <div>
+          <h1>A theme picker for your app</h1>
+          <p>Put it in your settings page. The themes come with it.</p>
+        </div>
+        <button className="secondary-button" onClick={() => onSelect("faq")}>
+          FAQ
+        </button>
       </header>
       <div
         className="explore-tabs"
@@ -165,6 +175,23 @@ function List({
           <Out href="https://github.com/pingdotgg/t3code">T3 Code</Out>
         </span>
       </p>
+    </section>
+  );
+}
+
+const Back = ({ onBack }: { onBack: () => void }) => (
+  <button className="app-back" onClick={onBack}>
+    <ArrowLeft size={14} aria-hidden="true" />
+    All frameworks
+  </button>
+);
+
+function Faq({ onBack }: { onBack: () => void }) {
+  return (
+    <section className="app-setup" aria-label="FAQ">
+      <Back onBack={onBack} />
+      <h1>FAQ</h1>
+      <AllQuestions />
     </section>
   );
 }
@@ -213,6 +240,7 @@ function Steps({
   onOnline,
   onInApp,
   onBack,
+  onFaq,
 }: {
   framework: Framework;
   mode: Mode;
@@ -221,14 +249,12 @@ function Steps({
   onOnline: (online: boolean) => void;
   onInApp: (inApp: boolean) => void;
   onBack: () => void;
+  onFaq: () => void;
 }) {
   const { id, name, works, app, note, native } = framework;
   const kit = packages[framework.package],
     crate = !kit.get,
-    readme = `${core}/tree/main/${kit.folder}#readme`,
-    guide = crate
-      ? `${core}/tree/main/${kit.folder}#offline-and-online`
-      : `${core}/tree/main/js#going-online`;
+    readme = `${core}/tree/main/${kit.folder}#readme`;
   const { add, setup, page } = stepsFor(framework, mode),
     offline = stepsFor(framework, "offline"),
     online = mode !== "offline",
@@ -246,10 +272,7 @@ function Steps({
         );
   return (
     <section className="app-setup" aria-label={`Add it to ${name}`}>
-      <button className="app-back" onClick={onBack}>
-        <ArrowLeft size={14} aria-hidden="true" />
-        All frameworks
-      </button>
+      <Back onBack={onBack} />
       <header>
         <AppLogo id={id} />
         <div>
@@ -334,91 +357,7 @@ function Steps({
       </ol>
       <More>
         {note && <Ask name="Good to know">{note}</Ask>}
-        {crate ? (
-          <Ask name="What if I use another Rust UI?">
-            <p>
-              Use the{" "}
-              <Out href={`${core}/tree/main/rust/themespace#readme`}>
-                themespace crate
-              </Out>{" "}
-              with a menu of your own. It has the themes and their colors.
-            </p>
-          </Ask>
-        ) : (
-          <Ask name="How do my pages get the colors?">
-            <p>
-              Use the theme&apos;s CSS variables, such as{" "}
-              <code>var(--background)</code> and <code>var(--primary)</code>. An
-              app made with shadcn/ui already does.
-            </p>
-          </Ask>
-        )}
-        <Ask name="Can I choose the themes?">
-          <p>
-            Yes. Offer your own, some of ours or all of them.{" "}
-            <Out
-              href={crate ? readme : `${core}/tree/main/js#choosing-the-themes`}
-            >
-              Choosing the themes
-            </Out>
-          </p>
-        </Ask>
-        <Ask name="Can I leave parts out?">
-          <p>
-            Yes, each has a switch: <code>modes</code> for light and dark,{" "}
-            <code>themes</code> for the cards, <code>library</code> for adding
-            and making themes, and <code>sliders</code> for text size and the
-            rest.
-          </p>
-        </Ask>
-        {inApp && (
-          <Ask name="Does it work with the hub?">
-            {`On Linux, yes, and offline too. People's themes are in their other apps as well, and from the hub they can change your app's. It's on until they turn it off in the panel. ${
-              crate
-                ? "To leave it out, set hub to None."
-                : "To leave it out, skip that step."
-            }`}
-          </Ask>
-        )}
-        {online && (
-          <Ask name="How do people sign in?">
-            <p>
-              With a code they approve on ThemeSpace. Your app can then read
-              their saved themes, fonts and name, and change nothing.{" "}
-              {inApp
-                ? "Put your app's name where it says Notebook."
-                : "The sign-in stays in the page's storage, where your other scripts can read it."}
-              {crate && " To leave signing in out, set login_file to None."}
-            </p>
-          </Ask>
-        )}
-        {mode === "desktop" && (
-          <Ask name="What about Electron?">
-            openUrl is Tauri&apos;s. In Electron, use a function of your own
-            that opens their browser: Electron&apos;s steps here have one.
-          </Ask>
-        )}
-        {mode === "offline" ? (
-          <Ask name="Does it need the internet?">
-            No. It never contacts ThemeSpace. People bring in a theme as a file
-            or pasted JSON, and online with a code or link too.
-          </Ask>
-        ) : (
-          <Ask name="When does it go online?">
-            <p>
-              Only when someone opens something from ThemeSpace. The rest works
-              without it.
-              {!crate && (
-                <>
-                  {" "}
-                  If you have a Content-Security-Policy, allow{" "}
-                  <code>https://themespace.app</code> in connect-src.
-                </>
-              )}{" "}
-              <Out href={guide}>Going online</Out>
-            </p>
-          </Ask>
-        )}
+        <FrameworkFaq making={{ crate, online, inApp }} onAll={onFaq} />
       </More>
       <Facts>
         <Fact name="Package">

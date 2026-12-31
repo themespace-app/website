@@ -1136,6 +1136,7 @@ try {
     "/hub",
     "/developers",
     "/developers/next",
+    "/developers/faq",
     "/panel",
     "/logos/neovim.svg",
     "/settings",

@@ -40,7 +40,13 @@ const marked = (text: string) =>
 export function Facts({ children }: { children: ReactNode }) {
   return <dl className="app-facts">{children}</dl>;
 }
-export function Fact({ name, children }: { name: string; children: ReactNode }) {
+export function Fact({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}) {
   return (
     <div>
       <dt>{name}</dt>
@@ -52,9 +58,18 @@ export function Fact({ name, children }: { name: string; children: ReactNode }) 
 export function More({ children }: { children: ReactNode }) {
   return <div className="app-more">{children}</div>;
 }
-export function Ask({ name, children }: { name: string; children: ReactNode }) {
+export function Ask({
+  name,
+  group = "app-more",
+  children,
+}: {
+  name: string;
+  /** Opening one closes the others in its group. Questions inside another need their own. */
+  group?: string;
+  children: ReactNode;
+}) {
   return (
-    <details name="app-more">
+    <details name={group}>
       <summary>
         {name}
         <ChevronDown size={16} aria-hidden="true" />

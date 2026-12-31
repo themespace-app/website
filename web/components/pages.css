@@ -760,11 +760,29 @@
   color: var(--app-fg);
 }
 .app-setup > .dev-head {
-  display: block;
+  align-items: flex-start;
+  justify-content: space-between;
   margin-top: 2px;
 }
-.dev-head > p {
+.dev-head p {
   margin-top: 2px;
+}
+.dev-head > .secondary-button {
+  flex: none;
+  width: auto;
+  min-height: 32px;
+  padding: 0 12px;
+}
+/* The questions, by what they're about */
+.dev-faq {
+  display: grid;
+  gap: 8px;
+}
+.dev-faq > h2 {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
 }
 .dev-grid {
   display: grid;
@@ -1348,13 +1366,29 @@ body:has(.native-demo) > canvas {
 .app-more summary svg {
   color: var(--app-muted);
 }
-.app-more [open] summary svg {
+.app-more [open] > summary svg {
   transform: rotate(180deg);
 }
 .app-more details > div {
   display: grid;
   gap: 10px;
   padding: 0 32px 12px 0;
+}
+/* Questions inside another */
+.app-more .app-more {
+  margin: 0;
+  border-left: 1px solid var(--app-border);
+  border-top: 0;
+  padding-left: 16px;
+}
+.app-more details:has(> div > .app-more) > div {
+  padding-right: 0;
+}
+.app-more .app-more details:last-child {
+  border-bottom: 0;
+}
+.app-more .app-more + .text-button {
+  justify-self: start;
 }
 .app-more p {
   font-size: 13px;
