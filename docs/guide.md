@@ -186,8 +186,9 @@ they change. Pressing a side of the preview picks it too.
 
 The name is edited in the bar. **Get it for your apps** opens the same window as on
 a theme's page, and the menu beside it has import, the source file, and wearing the
-draft on this site or others. On a phone, **Edit** and **Preview** take
-turns, with the side being edited on top.
+draft on this site or others. Where the two sides are on top of
+each other, the one being edited comes first. On a phone, **Edit** and **Preview**
+take turns, and **Adjust** has a small preview of its own.
 
 **Random** creates a coordinated light and dark
 palette. **From a picture** extracts up to ten colors from a PNG, JPG, WebP, AVIF,

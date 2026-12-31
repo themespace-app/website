@@ -61,6 +61,7 @@ import { DescribeTheme } from "./describe-theme";
 import { FontPicker } from "./font-picker";
 import { ImagePalettePicker } from "./image-palette-picker";
 import { ThemePicker, type Shelf } from "./theme-picker";
+import { ThemePreview } from "./theme-preview";
 import { StageTabs, ThemeStage, sights, type Sight } from "./theme-stage";
 import { Choice } from "./ui/choice";
 import { ThemedSelect } from "./ui/select";
@@ -771,6 +772,8 @@ function Adjust({
     <section className="studio-adjust" aria-label="Adjust" ref={box}>
       <header>
         <h2>Adjust {both ? "both sides" : side}</h2>
+        {/* On a phone the big preview is out of sight */}
+        <ThemePreview size="tile" theme={moving ?? theme} />
         <button
           className="text-button"
           disabled={sides.every(

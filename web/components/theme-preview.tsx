@@ -91,7 +91,12 @@ export function ThemeTile({
   onClick: () => void;
 }) {
   return (
-    <button className="theme-pick" aria-pressed={on} onClick={onClick}>
+    <button
+      className="theme-pick"
+      title={name}
+      aria-pressed={on}
+      onClick={onClick}
+    >
       <ThemePreview size="tile" theme={theme} />
       <span>{name}</span>
     </button>

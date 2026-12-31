@@ -26,6 +26,17 @@ export type Shelf = {
   load: () => void;
 };
 
+/** Under their own name, versions are told apart by the rest of theirs. */
+const shortened = (name: string, under: string) => {
+  const rest = name.slice(under.length).replace(/^[ ,]+/, "");
+  return under &&
+    rest &&
+    /^[ ,]/.test(name.slice(under.length)) &&
+    name.startsWith(under)
+    ? rest[0].toUpperCase() + rest.slice(1)
+    : name;
+};
+
 /** Explore's tabs and search in a narrow column. */
 export function ThemePicker({
   shelf,
@@ -144,12 +155,7 @@ export function ThemePicker({
             <div key={item.id}>
               <ThemeTile
                 theme={item.theme}
-                name={
-                  // Under their own name, versions are told apart by the rest.
-                  item.theme.name.startsWith(`${inside} `)
-                    ? item.theme.name.slice(inside.length + 1)
-                    : item.theme.name
-                }
+                name={shortened(item.theme.name, inside)}
                 on={isOn(item)}
                 onClick={() => onPick(item)}
               />
