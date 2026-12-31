@@ -138,6 +138,7 @@ const Links = ({ go }: { go: Props["go"] }) => (
     </span>
   </p>
 );
+/** In the same spot on the list and on every framework. */
 const FaqButton = ({ onFaq }: { onFaq: () => void }) => (
   <button className="secondary-button" onClick={onFaq}>
     FAQ
@@ -296,14 +297,16 @@ function Steps({
         );
   return (
     <section className="app-setup" aria-label={`Add it to ${name}`}>
-      <Back onBack={onBack} />
+      <div className="dev-top">
+        <Back onBack={onBack} />
+        <FaqButton onFaq={onFaq} />
+      </div>
       <header>
         <AppLogo id={id} />
         <div>
           <h1>{name}</h1>
           <p>Tested with {works}</p>
         </div>
-        <FaqButton onFaq={onFaq} />
       </header>
       <div className="dev-modes">
         {framework.desktop && !native && (
