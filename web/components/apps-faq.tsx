@@ -40,8 +40,9 @@ const shared = (go: (view: View) => void): Question[] => [
     name: "Why isn\u2019t my theme in the plugin?",
     answer: (
       <p>
-        Plugins work offline, with the themes that come with them. For your own,
-        or one from Explore, use the hub or a theme file.
+        Plugins come with ThemeSpace&rsquo;s own themes, and work offline. In
+        Neovim, press <kbd>s</kbd> to search for any other online, or to type a
+        theme&rsquo;s code. In other apps, use the hub or a theme file.
       </p>
     ),
   },
