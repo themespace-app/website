@@ -1,7 +1,6 @@
 "use client";
 import {
   presets,
-  slugify,
   type Appearance,
   type Resolved,
   type Theme,
@@ -10,7 +9,6 @@ import {
   ArrowLeft,
   Boxes,
   Check,
-  Download,
   FileDown,
   ListChecks,
   Puzzle,
@@ -26,58 +24,37 @@ import {
 } from "react";
 import {
   apps,
+  bestWay,
   browsers,
   findApp,
   projects,
+  ways,
   webProjects,
   websites,
   type App,
+  type Way,
 } from "@/lib/apps";
-import { downloadBlob, repositoryFiles, zipFiles } from "@/lib/bundle";
-import { appFiles } from "@/lib/app-files";
 import { looks } from "@/lib/explore";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
+import { GetSeveral } from "./get-several";
 import { AppScene, hasScene } from "./app-scenes";
 import { FileSetup, HubSteps, PluginSetup, SiteSetup } from "./app-setup";
 import { IntegrationPreview } from "./integration-preview";
-import { useSitePreferences } from "./site-preferences";
 import { ThemePreview } from "./theme-preview";
 import { ComponentsScene, OverviewScene } from "./theme-scenes";
 import { ThemeStrip } from "./theme-strip";
 import { Choice } from "./ui/choice";
 
-type Way = "plugin" | "hub" | "file";
-const ways: {
-  id: Way;
-  label: string;
-  has: (a: App) => boolean;
-  Icon: typeof Puzzle;
-  /** What it's for. */
-  says: (app: string) => string;
-}[] = [
-  {
-    id: "plugin",
-    label: "Plugin",
-    has: (a) => !!a.plugin,
-    Icon: Puzzle,
-    says: (app) => `Change themes inside ${app}`,
-  },
-  {
-    id: "hub",
-    label: "Hub",
-    has: (a) => a.hub,
-    Icon: Boxes,
-    says: () => "Change all your apps at once",
-  },
-  {
-    id: "file",
-    label: "Theme file",
-    has: (a) => !!a.file,
-    Icon: FileDown,
-    says: () => "Add one theme by hand",
-  },
-];
+/** What each way is for. */
+const about: Record<
+  Way,
+  { Icon: typeof Puzzle; says: (app: string) => string }
+> = {
+  plugin: { Icon: Puzzle, says: (app) => `Change themes inside ${app}` },
+  hub: { Icon: Boxes, says: () => "Change all your apps at once" },
+  file: { Icon: FileDown, says: () => "Add one theme by hand" },
+};
 /** Any website is always first; the rest are easiest to find by name. */
 const byName = apps.toSorted((x, y) => x.name.localeCompare(y.name, "en"));
 const kinds = [...new Set(apps.map((app) => app.group))];
@@ -102,19 +79,22 @@ type Props = {
   /** The one in the Studio, or the one that's `given`. */
   theme: Theme;
   given?: Given;
+  /** Several apps someone checked, to see side by side. */
+  picked?: string[];
+  onSeveral?: (ids: string[]) => void;
   ready: boolean;
   companionConnected: boolean;
   go: (view: View) => void;
 };
 export function AppsPage(props: Props) {
-  const { selected, onSelect, given, theme, ready } = props;
-  const { settings, update } = useSitePreferences();
+  const { selected, onSelect, given, theme, ready, picked, onSeveral, go } =
+    props;
   const [query, setQuery] = useState(""),
     [kind, setKind] = useState("All"),
     [way, setWay] = useState<Way | "all">("all"),
     // Kept while someone looks from app to app.
     [worn, setWorn] = useState("studio");
-  const [several, setSeveral] = useState<string[]>();
+  const [several, setSeveral] = useState(picked);
   const top = useRef(0);
   // The hub's page asks for its own apps with /apps?with=hub.
   useEffect(() => {
@@ -128,15 +108,29 @@ export function AppsPage(props: Props) {
         key={selected}
         {...props}
         app={findApp(selected)}
+        first={way === "all" ? undefined : way}
         worn={worn}
         onWear={setWorn}
+      />
+    );
+  if (given && picked?.length)
+    return (
+      <GetSeveral
+        key={picked.join()}
+        ids={picked}
+        theme={theme}
+        builtIn={given.builtIn}
+        first={way === "all" ? undefined : way}
+        ready={ready}
+        onBack={() => onSelect()}
+        go={go}
       />
     );
   const wanted = query.trim().toLowerCase(),
     fits = (app: { name: string; group: string }) =>
       (kind === "All" || app.group === kind) &&
       `${app.name} ${app.group}`.toLowerCase().includes(wanted);
-  const only = several || kind === webProjects ? "file" : way;
+  const only = kind === webProjects ? "file" : way;
   const list = !given
     ? byName
     : kind === webProjects
@@ -152,27 +146,16 @@ export function AppsPage(props: Props) {
   );
   const site =
     only === "all" &&
+    !several &&
     (fits(anySite) ||
       (kind === "All" && "extension companion".includes(wanted)));
   const count = found.length + (site ? 1 : 0);
-  const repository = settings.exportFormat === "repository";
   const all =
     found.length > 0 && found.every(({ id }) => several?.includes(id));
   const toggle = (id: string) =>
     setSeveral((ids = []) =>
       ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id],
     );
-  function download() {
-    const name = `${slugify(theme.name)}${repository ? "-repository" : ""}`;
-    downloadBlob(
-      `${name}.zip`,
-      zipFiles(
-        name,
-        (repository ? repositoryFiles : appFiles)(theme, several!),
-      ),
-      "application/zip",
-    );
-  }
   return (
     <List topRef={top}>
       {!given && <h1 className="sr-only">Apps</h1>}
@@ -191,11 +174,9 @@ export function AppsPage(props: Props) {
             <div>
               <h1>Get {given.name} for your apps</h1>
               <p>
-                {!several
-                  ? "Pick an app to see how"
-                  : repository
-                    ? "One ZIP to put on Git, with the source and a script to rebuild it"
-                    : "One ZIP with a folder for each app"}
+                {several
+                  ? "Check the apps you want it in"
+                  : "Pick an app to see how"}
               </p>
             </div>
           </header>
@@ -238,15 +219,6 @@ export function AppsPage(props: Props) {
               >
                 {all ? "Select none" : `Select all ${found.length}`}
               </button>
-              <Choice
-                label="What to download"
-                value={settings.exportFormat}
-                options={[
-                  ["bundle", "Theme files"],
-                  ["repository", "Repository"],
-                ]}
-                onChange={(exportFormat) => update({ exportFormat })}
-              />
               <button
                 className="secondary-button"
                 onClick={() => setSeveral(undefined)}
@@ -255,11 +227,10 @@ export function AppsPage(props: Props) {
               </button>
               <button
                 className="primary-button"
-                disabled={!several.length || !ready}
-                onClick={download}
+                disabled={!several.length}
+                onClick={() => onSeveral!(several)}
               >
-                <Download size={14} />
-                Download {several.length || ""}
+                Continue{several.length ? ` with ${several.length}` : ""}
               </button>
             </div>
           ) : (
@@ -293,7 +264,6 @@ export function AppsPage(props: Props) {
       <p className="explore-said explore-count" role="status">
         {count}{" "}
         {kind === webProjects ? "formats" : count === 1 ? "app" : "apps"}
-        {several && kind !== webProjects && " with a theme file"}
       </p>
       {count ? (
         <div className="apps-grid">
@@ -379,9 +349,12 @@ function AppPage({
   ready,
   companionConnected,
   go,
+  first,
   worn,
   onWear,
 }: Props & {
+  /** The way the list was showing, which it opens on. */
+  first?: Way;
   /** None for any website. */
   app?: App;
   worn: string;
@@ -391,9 +364,12 @@ function AppPage({
   const theme = presets.find((preset) => preset.id === worn) ?? own;
   const has = app ? ways.filter((w) => w.has(app)) : [];
   const builtIn = worn !== "studio" || (given?.builtIn ?? false);
-  // A file is the quickest way to get one theme, and plugins only have their own.
   const [way, setWay] = useState<Way | undefined>(
-    given && app?.file ? "file" : given && !builtIn ? "hub" : has[0]?.id,
+    has.some(({ id }) => id === first)
+      ? first
+      : given && app
+        ? bestWay(app, builtIn)
+        : has[0]?.id,
   );
   const sides = looks(theme).toSorted((x) => (x.mode === "light" ? -1 : 1));
   return (
@@ -423,19 +399,22 @@ function AppPage({
         )}
         {has.length > 0 && (
           <div className="app-ways" role="group" aria-label="Ways to set it up">
-            {has.map(({ id, label, Icon, says }) => (
-              <button
-                key={id}
-                aria-pressed={way === id}
-                disabled={has.length === 1}
-                onClick={() => setWay(id)}
-              >
-                <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
-                <strong>{label}</strong>
-                <small>{says(name)}</small>
-                <i aria-hidden="true" />
-              </button>
-            ))}
+            {has.map(({ id, label }) => {
+              const { Icon, says } = about[id];
+              return (
+                <button
+                  key={id}
+                  aria-pressed={way === id}
+                  disabled={has.length === 1}
+                  onClick={() => setWay(id)}
+                >
+                  <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
+                  <strong>{label}</strong>
+                  <small>{says(name)}</small>
+                  <i aria-hidden="true" />
+                </button>
+              );
+            })}
           </div>
         )}
         {way === "plugin" && (

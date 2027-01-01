@@ -6,6 +6,7 @@ import { exportTargets } from "../../core/lib/targets";
 import { presets } from "../../core/lib/theme";
 import {
   apps,
+  bestWay,
   findApp,
   pluginApps,
   projects,
@@ -20,8 +21,14 @@ import {
   stepsFor,
 } from "../lib/frameworks";
 import { logos } from "../lib/logos";
-import { getPath, navigation, readPath, viewPath } from "../lib/views";
-import { appFiles } from "../lib/app-files";
+import {
+  getPath,
+  navigation,
+  readPath,
+  readPicked,
+  viewPath,
+} from "../lib/views";
+import { packFor } from "../lib/guide";
 
 test("every app is listed once, with a name and a way to theme it", () => {
   assert.equal(new Set(apps.map((app) => app.id)).size, apps.length);
@@ -130,13 +137,50 @@ test("the Apps page for one theme has the theme in its address", () => {
   assert.equal(url.searchParams.get("theme"), "preset-nord");
 });
 
-test("several apps are downloaded as a folder for each", () => {
-  const files = appFiles(presets[0], ["ghostty", "css"]).map((f) => f.path);
-  assert.deepEqual(
-    [...new Set(files.map((path) => path.split("/")[0]))],
-    ["ghostty", "css"],
-  );
-  assert.ok(files.includes("css/theme.css"));
+test("an app is added the preferred way, or the next best it has", () => {
+  const of = (id: string) => findApp(id)!;
+  assert.equal(bestWay(of("kitty"), true, "plugin"), "plugin");
+  assert.equal(bestWay(of("kitty"), true, "hub"), "hub");
+  assert.equal(bestWay(of("kitty"), true), "file");
+  assert.equal(bestWay(of("ghostty"), true, "plugin"), "file");
+  assert.equal(bestWay(of("claude"), true, "file"), "plugin");
+  // A plugin doesn't have someone's own theme.
+  assert.equal(bestWay(of("claude"), false, "plugin"), "hub");
+  for (const app of [...apps, ...projects])
+    for (const builtIn of [true, false])
+      assert.ok(bestWay(app, builtIn), app.id);
+});
+
+test("several apps are in the address, and only ones there are", () => {
+  const url = new URL(getPath("studio", ["kitty", "css"]), "https://a.test");
+  assert.deepEqual(readPicked(url.searchParams.get("apps")), ["kitty", "css"]);
+  assert.deepEqual(readPicked("kitty,nope"), ["kitty"]);
+  assert.equal(readPicked(null), undefined);
+});
+
+test("several apps are one download, with a guide for every one", () => {
+  const theme = { ...presets[0], name: "A <b> & co" };
+  const picks = (
+    [
+      ["ghostty", "file"],
+      ["kitty", "plugin"],
+      ["claude", "hub"],
+    ] as const
+  ).map(([id, way]) => ({ app: findApp(id)!, way }));
+  const pack = packFor(theme, picks, true);
+  const guide = pack[0].content;
+  assert.equal(pack[0].path, "Guide.html");
+  assert.ok(pack.slice(1).every(({ path }) => path.startsWith("ghostty/")));
+  for (const { app } of picks) assert.ok(guide.includes(`id="${app.id}"`));
+  assert.ok(guide.includes("git clone") && !guide.includes("A <b>"));
+  // Every file it links to is in the download.
+  for (const [, path] of guide.matchAll(/href="(?!https?:|#)([^"]+)"/g))
+    assert.ok(
+      pack.some((file) => file.path === path),
+      path,
+    );
+  const own = packFor(theme, picks, false);
+  assert.ok(own.some(({ path }) => path === "theme.json"));
 });
 
 test("frameworks are listed best known first, each in a tab", () => {

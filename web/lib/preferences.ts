@@ -26,7 +26,6 @@ export type Preferences = {
   density: "comfortable" | "compact";
   motion: "system" | "reduced";
   rememberDraft: boolean;
-  exportFormat: "bundle" | "repository";
 };
 export const defaultPreferences: Preferences = {
   version: 1,
@@ -36,7 +35,6 @@ export const defaultPreferences: Preferences = {
   density: "comfortable",
   motion: "system",
   rememberDraft: true,
-  exportFormat: "bundle",
 };
 export function parsePreferences(raw: unknown): Preferences {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
@@ -70,7 +68,6 @@ export function parsePreferences(raw: unknown): Preferences {
     density: p.density === "compact" ? "compact" : "comfortable",
     motion: p.motion === "reduced" ? "reduced" : "system",
     rememberDraft: p.rememberDraft !== false,
-    exportFormat: p.exportFormat === "repository" ? "repository" : "bundle",
   };
 }
 export function readPreferences(

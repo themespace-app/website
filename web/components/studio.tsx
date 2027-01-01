@@ -34,6 +34,7 @@ import {
   Contrast,
   Download,
   FileJson2,
+  FolderGit2,
   Globe2,
   ImagePlus,
   LoaderCircle,
@@ -264,6 +265,7 @@ type Props = {
   onGet: () => void;
   onImport: (event: ChangeEvent<HTMLInputElement>) => void;
   onSource: () => void;
+  onRepository: () => void;
   /** This site wears the draft already. */
   worn: boolean;
   onWear: () => void;
@@ -305,6 +307,11 @@ export function Studio(props: Props) {
   const drawn = useDeferredValue(trial ?? theme);
   const more = [
     { label: "Save as theme.json", Icon: FileJson2, run: props.onSource },
+    {
+      label: "Save as a Git repository",
+      Icon: FolderGit2,
+      run: props.onRepository,
+    },
     {
       label: props.worn ? "This site wears it" : "Wear it on this site",
       Icon: Paintbrush,

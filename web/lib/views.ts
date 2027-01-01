@@ -1,3 +1,5 @@
+import { findApp } from "./apps";
+
 /** The site's pages, and the address of each. */
 export type View =
   | "home"
@@ -28,9 +30,19 @@ export const viewPath = (view: View, id?: string) =>
       ? `/themes/${id}`
       : `/${view}${(view === "apps" || view === "developers") && id ? `/${id}` : ""}`;
 
-/** The Apps page for one theme: its ID, or "studio" for the draft. */
-export const getPath = (theme: string, app?: string) =>
-  `${viewPath("apps", app)}?theme=${encodeURIComponent(theme)}`;
+/**
+ * The Apps page for one theme: its ID, or "studio" for the draft. It can be for one
+ * app, or for several side by side.
+ */
+export const getPath = (theme: string, app?: string | string[]): string =>
+  Array.isArray(app)
+    ? `${getPath(theme)}&apps=${app.join(",")}`
+    : `${viewPath("apps", app)}?theme=${encodeURIComponent(theme)}`;
+/** The several apps in an address. */
+export const readPicked = (apps?: string | string[] | null) =>
+  typeof apps === "string" && apps
+    ? apps.split(",").filter((id) => findApp(id))
+    : undefined;
 
 const pages: View[] = [
   "studio",

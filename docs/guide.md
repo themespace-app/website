@@ -172,13 +172,20 @@ in the address, so a reload or the Back button keeps it.
 
 - **Web projects** is a tab only there, with CSS, Sass, Tailwind, shadcn/ui and
   design tokens. They aren't apps, so All leaves them out; searching finds them.
-- An app's theme file is picked first when it has one, as that's the quickest way to
+- An app opens on the way the list was showing: from **Plugin**, its plugin. From
+  **Any**, a theme file is first when it has one, as that's the quickest way to
   get one theme. The steps never say to pick a theme where it isn't: the plugins and
   the hub have the built-in ones, and anything else is imported in the hub or comes
   as a file.
-- **Select several** puts a check on each app, and downloads their files in one ZIP
-  with a folder for each. **Repository** instead adds the editable source, a
-  generator and the design system.
+- **Select several** puts a check on each app, and **Continue** shows them side by
+  side, each with its steps. **Use first** picks one way for all of them, and an app
+  without it gets the next best; each can still be changed by itself. The download
+  is one ZIP with a folder for each theme file and **Guide.html**, which has every
+  app's steps in the theme's own colors. The apps are in the address too.
+
+**Save as a Git repository**, in the menu on a theme's page and in the Studio, is for
+people who want to keep a theme on GitHub and work on it there: every app's file, the
+theme's source, the design system and a script that makes the files again.
 
 ### Studio
 
@@ -228,7 +235,7 @@ supporting accents; older theme files receive defaults automatically.
 ## Settings and component gallery
 
 `/settings` remembers appearance (light, dark, system), site theme, density,
-reduced motion, guest-draft persistence, and preferred export format locally.
+reduced motion, and guest-draft persistence locally.
 No sign-in or account memory is required. Preferences can be backed up, restored,
 and reset without resetting the draft. Storage failures keep preferences usable
 for the session and show a save warning.

@@ -35,14 +35,12 @@ test("preferences survive a new store, synchronize external writes, and recover 
       appearance: "dark",
       density: "compact",
       themeId: "matcha",
-      exportFormat: "repository",
     }),
     true,
   );
   const restored = createPreferenceStore(() => storage);
   assert.equal(restored.getSnapshot().appearance, "dark");
   assert.equal(restored.getSnapshot().themeId, "matcha");
-  assert.equal(restored.getSnapshot().exportFormat, "repository");
   storage.setItem(
     SETTINGS_KEY,
     JSON.stringify({ ...defaultPreferences, appearance: "light" }),

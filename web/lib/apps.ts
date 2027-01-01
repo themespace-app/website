@@ -279,6 +279,21 @@ export const projects: App[] = exportTargets
     hub: false,
     file: id,
   }));
+/** The ways a theme gets into an app, in the order they're shown. */
+export type Way = "plugin" | "hub" | "file";
+export const ways: { id: Way; label: string; has: (app: App) => boolean }[] = [
+  { id: "plugin", label: "Plugin", has: (app) => !!app.plugin },
+  { id: "hub", label: "Hub", has: (app) => app.hub },
+  { id: "file", label: "Theme file", has: (app) => !!app.file },
+];
+/** The ways that can give someone one theme: plugins only have the built-in ones. */
+export const waysFor = (app: App, builtIn: boolean) =>
+  ways.filter((way) => way.has(app) && (builtIn || way.id !== "plugin"));
+/** The preferred way, or the quickest one the app does have. */
+export const bestWay = (app: App, builtIn: boolean, first?: Way) =>
+  [first, "file" as const, "plugin" as const, "hub" as const].find((id) =>
+    waysFor(app, builtIn).some((way) => way.id === id),
+  )!;
 export const findApp = (id?: string) =>
   [...apps, ...projects].find((app) => app.id === id);
 export const pluginApps = apps.filter((app) => app.plugin);

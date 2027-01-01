@@ -6,6 +6,7 @@ import { Check, ChevronDown, Download, ExternalLink, File } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { github, hubReleased, stores, type App, type Plugin } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
+import { marked, where } from "@/lib/guide";
 import { useSystem } from "@/lib/system";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
@@ -27,16 +28,6 @@ function Rich({ text }: { text: string }) {
       ),
     );
 }
-/** A target's own steps are plain text: folders and addresses in it are code. */
-const marked = (text: string) =>
-  text.replace(
-    /(?:~\/|\$[({A-Z]|about:|chrome:\/\/)[^\s,]*(?:\)\/[^\s,]*)?/g,
-    (found) => {
-      const [, code, rest] = /^(.*?)([.)]*)$/.exec(found)!;
-      return `\`${code}\`${rest}`;
-    },
-  );
-
 /** What a page ends with, at the foot of its column. */
 export function Facts({ children }: { children: ReactNode }) {
   return <dl className="app-facts app-foot">{children}</dl>;
@@ -79,14 +70,6 @@ export function Out({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-/** "Terminal" is where to run it; anything else is a file to add it to. */
-const where = (text: string) =>
-  text.startsWith("Terminal")
-    ? `Run in a terminal${text.slice(8)}`
-    : text === "Claude Code"
-      ? "Run in Claude Code"
-      : `Add to ${text}`;
-
 /** The step that picks a theme, with what it looks like at its end. */
 function PickTheme({ theme }: { theme: Theme }) {
   return (
@@ -106,15 +89,18 @@ export function PluginSetup({
   builtIn,
   instead,
   onInstead,
+  brief,
 }: {
   plugin: Plugin;
+  /** Only the steps. */
+  brief?: boolean;
   /** The one someone came to get. */
   theme?: Theme;
   /** Plugins are offline: they have the themes that come with them. */
   builtIn: boolean;
   /** The way that does have it. */
-  instead: string;
-  onInstead: () => void;
+  instead?: string;
+  onInstead?: () => void;
 }) {
   return (
     <>
@@ -149,17 +135,19 @@ export function PluginSetup({
           </li>
         )}
       </ol>
-      {plugin.note && (
+      {!brief && plugin.note && (
         <More>
           <Ask name="Good to know">{plugin.note}</Ask>
         </More>
       )}
-      <Facts>
-        {plugin.needs && <Fact name="Works with">{plugin.needs}</Fact>}
-        <Fact name="Source">
-          <Out href={github + plugin.repo}>{plugin.repo}</Out>
-        </Fact>
-      </Facts>
+      {!brief && (
+        <Facts>
+          {plugin.needs && <Fact name="Works with">{plugin.needs}</Fact>}
+          <Fact name="Source">
+            <Out href={github + plugin.repo}>{plugin.repo}</Out>
+          </Fact>
+        </Facts>
+      )}
     </>
   );
 }
@@ -170,8 +158,10 @@ export function HubSteps({
   theme,
   toImport,
   go,
+  brief,
 }: {
   app: App;
+  brief?: boolean;
   theme: Theme;
   /** The hub doesn't come with it. */
   toImport: boolean;
@@ -232,26 +222,30 @@ export function HubSteps({
           </p>
         </li>
       </ol>
-      <More>
-        <Ask name="How does syncing work?">
-          Drop one app on another in the hub to make a group. Pick its light and
-          dark theme, and every app in it changes.{" "}
-          <button className="text-button" onClick={() => go("hub")}>
-            Try it
-          </button>
-        </Ask>
-        <Ask name="Can I undo it?">
-          Yes, every change. Your settings files come back as they were.
-        </Ask>
-      </More>
-      <Facts>
-        <Fact name="Works with">
-          {hubReleased ? "Linux, macOS and Windows" : "Linux"}
-        </Fact>
-        <Fact name="Source">
-          <Out href={`${github}hub`}>hub</Out>
-        </Fact>
-      </Facts>
+      {!brief && (
+        <>
+          <More>
+            <Ask name="How does syncing work?">
+              Drop one app on another in the hub to make a group. Pick its light
+              and dark theme, and every app in it changes.{" "}
+              <button className="text-button" onClick={() => go("hub")}>
+                Try it
+              </button>
+            </Ask>
+            <Ask name="Can I undo it?">
+              Yes, every change. Your settings files come back as they were.
+            </Ask>
+          </More>
+          <Facts>
+            <Fact name="Works with">
+              {hubReleased ? "Linux, macOS and Windows" : "Linux"}
+            </Fact>
+            <Fact name="Source">
+              <Out href={`${github}hub`}>hub</Out>
+            </Fact>
+          </Facts>
+        </>
+      )}
     </>
   );
 }
@@ -260,8 +254,11 @@ export function FileSetup({
   app,
   theme,
   ready,
+  brief,
 }: {
   app: App;
+  /** Only the steps, for files that come in a ZIP with others. */
+  brief?: boolean;
   theme: Theme;
   ready: boolean;
 }) {
@@ -278,36 +275,40 @@ export function FileSetup({
       <ol className="app-steps">
         <li>
           <p>
-            {files.length === 1
-              ? "Download the file"
-              : `Download the ${files.length} files`}
+            {brief
+              ? `Find ${files.length === 1 ? "this file" : "these files"} in the ZIP`
+              : files.length === 1
+                ? "Download the file"
+                : `Download the ${files.length} files`}
           </p>
           <div className="app-files">
             <ul aria-label="Files">
               {files.map(({ path }) => (
                 <li key={path}>
                   <File size={14} aria-hidden="true" />
-                  {path}
+                  {brief ? `${target.id}/${path}` : path}
                 </li>
               ))}
             </ul>
-            <button
-              className="primary-button"
-              disabled={!ready}
-              onClick={() => {
-                if (only) downloadBlob(only.path, only.content);
-                else
-                  downloadBlob(
-                    `${pack}.zip`,
-                    zipFiles(pack, all),
-                    "application/zip",
-                  );
-                setSaved(theme.name);
-              }}
-            >
-              {done ? <Check size={14} /> : <Download size={14} />}
-              {done ? "Downloaded" : `Download ${theme.name}`}
-            </button>
+            {!brief && (
+              <button
+                className="primary-button"
+                disabled={!ready}
+                onClick={() => {
+                  if (only) downloadBlob(only.path, only.content);
+                  else
+                    downloadBlob(
+                      `${pack}.zip`,
+                      zipFiles(pack, all),
+                      "application/zip",
+                    );
+                  setSaved(theme.name);
+                }}
+              >
+                {done ? <Check size={14} /> : <Download size={14} />}
+                {done ? "Downloaded" : `Download ${theme.name}`}
+              </button>
+            )}
           </div>
         </li>
         <li>
@@ -316,18 +317,22 @@ export function FileSetup({
           </p>
         </li>
       </ol>
-      {target.limitation && (
-        <More>
-          <Ask name="Good to know">{target.limitation}</Ask>
-        </More>
+      {!brief && (
+        <>
+          {target.limitation && (
+            <More>
+              <Ask name="Good to know">{target.limitation}</Ask>
+            </More>
+          )}
+          <Facts>
+            <Fact name="Guide">
+              <Out href={target.docs}>
+                {new URL(target.docs).hostname.replace(/^www\./, "")}
+              </Out>
+            </Fact>
+          </Facts>
+        </>
       )}
-      <Facts>
-        <Fact name="Guide">
-          <Out href={target.docs}>
-            {new URL(target.docs).hostname.replace(/^www\./, "")}
-          </Out>
-        </Fact>
-      </Facts>
     </>
   );
 }

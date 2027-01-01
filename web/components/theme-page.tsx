@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Download,
   FileJson2,
+  FolderGit2,
   Globe2,
   Link2,
   MoreHorizontal,
@@ -47,6 +48,7 @@ type Props<T extends { id: string; theme: Theme }> = {
   onRemix: () => void;
   onWear: () => void;
   onSave: () => void;
+  onRepository: () => void;
   /** Only for your own theme. */
   onShare?: () => void;
   /** Only when the browser extension is there. */
@@ -106,6 +108,7 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
   onRemix,
   onWear,
   onSave,
+  onRepository,
   onShare,
   onCompanion,
 }: Props<T>) {
@@ -120,6 +123,7 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
       run: () => onCopy(window.location.href),
     },
     { label: "Save as theme.json", Icon: FileJson2, run: onSave },
+    { label: "Save as a Git repository", Icon: FolderGit2, run: onRepository },
   ];
   return (
     <div className="theme-page">

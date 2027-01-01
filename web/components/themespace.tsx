@@ -27,7 +27,7 @@ import {
 } from "@core/theme";
 import { exportTargets } from "@core/targets";
 import { designSystemFiles } from "@core/exporters";
-import { downloadBlob, zipFiles } from "@/lib/bundle";
+import { downloadBlob, repositoryFiles, zipFiles } from "@/lib/bundle";
 import {
   ComponentGallery,
   type ComponentGalleryKind,
@@ -39,6 +39,7 @@ import {
   getPath,
   navigation,
   readPath,
+  readPicked,
   viewPath,
   type View,
 } from "@/lib/views";
@@ -173,6 +174,21 @@ async function entryOf(id: string, done: (entry: Entry) => void) {
   if (!found) throw new Error("Theme not found.");
   done(found);
 }
+/** Everything to keep a theme on GitHub, and work on it there. */
+function saveRepository(theme: Theme) {
+  const name = `${slugify(theme.name)}-repository`;
+  downloadBlob(
+    `${name}.zip`,
+    zipFiles(
+      name,
+      repositoryFiles(
+        theme,
+        exportTargets.map(({ id }) => id),
+      ),
+    ),
+    "application/zip",
+  );
+}
 /** Copies the theme's code. A starter's is worked out here, the rest arrive with it. */
 function CodeButton({
   entry,
@@ -261,6 +277,7 @@ export function ThemeSpace({
   initialEntry,
   initialLibrary,
   initialGiven,
+  initialPicked,
 }: {
   initialView?: View;
   /** Explore's filters, as its address has them. */
@@ -271,6 +288,8 @@ export function ThemeSpace({
   initialLibrary?: ComponentGalleryKind;
   /** The theme the Apps page is for: one of them, or the draft. */
   initialGiven?: Entry | "studio";
+  /** The apps to show side by side there. */
+  initialPicked?: string[];
 }) {
   const { settings, update, applyTheme, followDraft, syncDraft } =
     useSitePreferences();
@@ -317,7 +336,8 @@ export function ThemeSpace({
         : "pushState"
     ]({}, "", viewPath("explore") + writeFilters(next));
   }
-  const [given, setGiven] = useState(initialGiven);
+  const [given, setGiven] = useState(initialGiven),
+    [pickedApps, setPickedApps] = useState(initialPicked);
   const // "draft" follows the Studio; a theme is one picked elsewhere.
     [shareTarget, setShareTarget] = useState<Theme | "draft">();
   const givenTheme = typeof given === "object" ? given.theme : theme;
@@ -723,6 +743,9 @@ export function ThemeSpace({
       const wanted =
         next === "apps" &&
         new URLSearchParams(window.location.search).get("theme");
+      const several = readPicked(
+        new URLSearchParams(window.location.search).get("apps"),
+      );
       const failed = (error: Error) => notify(error.message);
       if (next === "theme" && id)
         entryOf(id, (entry) => {
@@ -732,11 +755,13 @@ export function ThemeSpace({
       else if (wanted && wanted !== "studio")
         entryOf(wanted, (entry) => {
           setGiven(entry);
+          setPickedApps(several);
           setApp(id);
           setView("apps");
         }).catch(failed);
       else {
         setGiven(wanted ? "studio" : undefined);
+        setPickedApps(several);
         setApp(id);
         if (next === "explore") setFilters(readFilters(window.location.search));
         setView(next);
@@ -754,11 +779,15 @@ export function ThemeSpace({
     if (
       at.view !== initialView ||
       (lists && at.id !== initialApp) ||
-      (at.view === "apps" && asked !== had)
+      (at.view === "apps" &&
+        (asked !== had ||
+          readPicked(
+            new URLSearchParams(window.location.search).get("apps"),
+          )?.join() !== initialPicked?.join()))
     )
       onPop();
     return () => window.removeEventListener("popstate", onPop);
-  }, [notify, initialView, initialApp, initialGiven]);
+  }, [notify, initialView, initialApp, initialGiven, initialPicked]);
   function navigate(next: View, entry?: Entry) {
     if (entry) setDetail(entry);
     go(next, next === "theme" ? (entry?.id ?? detail?.id) : undefined);
@@ -771,6 +800,7 @@ export function ThemeSpace({
       exploreTop.current = 0;
     }
     setGiven(undefined);
+    setPickedApps(undefined);
     setApp(id);
     setView(next);
     window.history.pushState(
@@ -780,10 +810,11 @@ export function ThemeSpace({
     );
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  /** Opens the Apps page for one theme, or one app there. */
-  function get(wanted: Entry | "studio", id?: string) {
+  /** Opens the Apps page for one theme, or one app or several there. */
+  function get(wanted: Entry | "studio", id?: string | string[]) {
     setGiven(wanted);
-    setApp(id);
+    setPickedApps(Array.isArray(id) ? id : undefined);
+    setApp(Array.isArray(id) ? undefined : id);
     setView("apps");
     window.history.pushState(
       {},
@@ -1103,6 +1134,7 @@ export function ThemeSpace({
               onShare={() => setShareTarget("draft")}
               onGet={() => get("studio")}
               onImport={importTheme}
+              onRepository={() => saveRepository(theme)}
               onSource={() =>
                 downloadBlob(
                   "theme.json",
@@ -1293,6 +1325,8 @@ export function ThemeSpace({
                     : undefined,
                 }
               }
+              picked={pickedApps}
+              onSeveral={given && ((ids) => get(given, ids))}
               ready={loaded || typeof given === "object"}
               companionConnected={companionConnected}
               go={go}
@@ -1345,6 +1379,7 @@ export function ThemeSpace({
                 applyTheme(detail.theme);
                 notify(`${detail.theme.name} applied to ThemeSpace.`);
               }}
+              onRepository={() => saveRepository(detail.theme)}
               onSave={() =>
                 downloadBlob(
                   "theme.json",
