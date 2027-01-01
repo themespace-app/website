@@ -1,6 +1,6 @@
 "use client";
 import { presets, type Appearance } from "@core/theme";
-import { Palette } from "lucide-react";
+import { Moon, Palette, Sun } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -22,7 +22,7 @@ import {
   type Act,
   type Page,
 } from "@/lib/hub-demo";
-import { nearest, themeOf } from "@/lib/hub-themes";
+import { nearest, only, themeOf } from "@/lib/hub-themes";
 import { AppLogo } from "./app-logo";
 import { HubScene } from "./hub-scenes";
 import { SystemBar, Wallpaper, WindowKeys } from "./hub-system";
@@ -292,7 +292,13 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
           flip={() => setMode(mode === "dark" ? "light" : "dark")}
         />
         {desktopApps.map((app) => {
-          const theme = themeOf(shownOn(hub, app)?.[mode] ?? own[app]),
+          const pair = shownOn(hub, app),
+            wanted = (pair && hub.modes[app]) ?? mode,
+            theme = themeOf(pair?.[wanted] ?? own[app]),
+            shows = nearest(theme, wanted),
+            other = shows === "dark" ? "light" : "dark",
+            // A theme with one mode has no other to show.
+            stuck = pair && only(themeOf(pair[other])) === shows,
             move = moving?.app === app ? moving : undefined,
             spot = spots[app] ?? { x: 0, y: 0 };
           return (
@@ -302,12 +308,13 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
               data-app={app}
               data-front={front.at(-1) === app || undefined}
               data-theme-id={theme.id}
+              data-shows={shows}
               data-moving={!!move || undefined}
               data-aiming={move?.over || undefined}
               aria-label={`${nameOf(app)}, in ${theme.name}`}
               style={
                 {
-                  ...sceneStyle(theme, nearest(theme, mode)),
+                  ...sceneStyle(theme, shows),
                   zIndex: move ? 20 : front.indexOf(app) + 1,
                   "--x": `${spot.x + (move?.x ?? 0)}px`,
                   "--y": `${spot.y + (move?.y ?? 0)}px`,
@@ -322,6 +329,27 @@ export function HubDesktop({ siteMode }: { siteMode: Appearance }) {
               <header>
                 <AppLogo id={app} />
                 <span>{nameOf(app)}</span>
+                {pair && (
+                  <button
+                    data-still
+                    disabled={stuck}
+                    aria-label={`Make ${nameOf(app)} ${other}`}
+                    title={
+                      stuck
+                        ? `${theme.name} is ${shows} only`
+                        : `Make ${nameOf(app)} ${other}`
+                    }
+                    onClick={() =>
+                      act({
+                        do: "shows",
+                        app,
+                        mode: other === mode ? undefined : other,
+                      })
+                    }
+                  >
+                    {shows === "dark" ? <Moon size={14} /> : <Sun size={14} />}
+                  </button>
+                )}
                 {findApp(app)!.plugin && pieceOf(hub.pieces, app) && (
                   <button
                     data-still

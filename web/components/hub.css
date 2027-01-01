@@ -464,7 +464,11 @@
   color: inherit;
   cursor: pointer;
 }
-.hub-win > header button:is(:hover, [aria-expanded="true"]) {
+.hub-win > header button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.hub-win > header button:not(:disabled):is(:hover, [aria-expanded="true"]) {
   background: color-mix(in srgb, currentcolor 14%, transparent);
 }
 

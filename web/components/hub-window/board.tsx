@@ -22,7 +22,7 @@ import {
 } from "@/lib/hub-demo";
 import { across, rows, settle, size, wide, type Area } from "@/lib/hub-places";
 import { Icon, type IconName } from "./icons";
-import { Badge, Popup, Row, Tile, useRoom, Scroll } from "./parts";
+import { Badge, Popup, Row, Segment, Tile, useRoom, Scroll } from "./parts";
 import { QuickPopup } from "./quick";
 
 const PEG = 22;
@@ -252,7 +252,12 @@ export function Board({
               onKeyDown={(e) => !group && moveBy(e, piece.id)}
               {...handles({ app })}
             >
-              <Tile wears={wears(hub, piece)} width={102} height={74} />
+              <Tile
+                wears={wears(hub, piece)}
+                mode={hub.modes[app]}
+                width={102}
+                height={74}
+              />
               <span>
                 <Badge app={app} size={26} />
                 <span>
@@ -490,6 +495,29 @@ function AppMenu({ app, close, change }: Menu & { app: string }) {
         </>
       )}
       <ThemeRows piece={piece} close={close} change={change} />
+      {app !== "hub" && wears(hub, piece) && (
+        // The menu stays, to see it.
+        <Segment
+          options={["Auto", "Light", "Dark"]}
+          now={
+            ({ light: "Light", dark: "Dark" } as const)[hub.modes[app]] ??
+            "Auto"
+          }
+          pick={(name) =>
+            act({
+              do: "shows",
+              app,
+              mode:
+                name === "Auto"
+                  ? undefined
+                  : name === "Light"
+                    ? "light"
+                    : "dark",
+            })
+          }
+          style={{ margin: "4px 0" }}
+        />
+      )}
       <hr />
       {isGroup(piece) &&
         row("sign out", "Take out of its group", () => act({ do: "out", app }))}

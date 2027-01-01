@@ -253,3 +253,17 @@ test("the hub's lists have the same tabs, stars and collections as the real one"
   assert.ok(light.length > 50 && light.every(({ modes }) => modes.light));
   assert.match(nothing({ ...noFilters, tab: "Mine" }, undefined), /you make/);
 });
+
+test("an app can always be light, whatever its group and its theme are", () => {
+  const light = all({ do: "shows", app: "neovim", mode: "light" });
+  assert.deepEqual(light.modes, { neovim: "light" });
+  // It changes at once: there's nothing to accept, and nothing in the history.
+  assert.deepEqual(light.waiting, {});
+  assert.equal(light.past.entries.length, all().past.entries.length);
+  const later = act(
+    act(light, { do: "inside", app: "obsidian", theme: "nord" }),
+    { do: "out", app: "neovim" },
+  );
+  assert.deepEqual(later.modes, { neovim: "light" });
+  assert.deepEqual(act(later, { do: "shows", app: "neovim" }).modes, {});
+});

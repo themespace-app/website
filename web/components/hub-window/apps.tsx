@@ -135,7 +135,7 @@ function OnBoard({ app, narrow }: { app: string; narrow: boolean }) {
       </span>
       {!narrow && (
         <>
-          <Tile wears={pair} width={70} height={40} />
+          <Tile wears={pair} mode={hub.modes[app]} width={70} height={40} />
           {change(`Change ${name}'s theme`)}
         </>
       )}

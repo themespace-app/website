@@ -81,6 +81,8 @@ export type Hub = {
   /** The group whose name is being typed. */
   naming?: string;
   mode: Appearance | "system";
+  /** The apps that are always light or always dark. */
+  modes: Record<string, Appearance>;
   page: Page;
   library: Library;
   /** The themes with a star, in the order they got it. */
@@ -133,6 +135,8 @@ export type Act =
   | { do: "side"; side: Side }
   | { do: "open details"; app?: string }
   | { do: "mode"; mode: Hub["mode"] }
+  /** Without a mode, the app goes with the computer again. */
+  | { do: "shows"; app: string; mode?: Appearance }
   | { do: "columns"; columns: number };
 
 /** The apps on the desktop. */
@@ -1271,6 +1275,13 @@ export function act(hub: Hub, what: Act, when = Date.now()): Hub {
       return { ...hub, opened: what.app };
     case "mode":
       return { ...hub, mode: what.mode };
+    case "shows": {
+      const modes = drop(hub.modes, [what.app]);
+      return {
+        ...hub,
+        modes: what.mode ? { ...modes, [what.app]: what.mode } : modes,
+      };
+    }
     case "columns": {
       if (what.columns === hub.columns) return hub;
       const now = { ...hub, columns: what.columns };
@@ -1341,6 +1352,7 @@ export function start(when = Date.now()): Hub {
     columns: 27,
     waiting: {},
     steps: [],
+    modes: {},
     looks: [
       look(
         "Work",

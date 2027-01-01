@@ -165,7 +165,7 @@ export function Tile({
         {
           "--bar": `${Math.max(2.5, 5 * much)}px`,
           "--big": `${Math.max(2.5, 13 * much)}px`,
-          "--round": height < 44.4 || mode ? "6px" : undefined,
+          "--round": height < 44.4 ? "6px" : undefined,
           height,
           width,
           ...style,
