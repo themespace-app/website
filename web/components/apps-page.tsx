@@ -190,7 +190,13 @@ export function AppsPage(props: Props) {
             <ThemePreview size="chip" theme={theme} />
             <div>
               <h1>Get {given.name} for your apps</h1>
-              <p>Pick an app to see how</p>
+              <p>
+                {!several
+                  ? "Pick an app to see how"
+                  : repository
+                    ? "One ZIP to put on Git, with the source and a script to rebuild it"
+                    : "One ZIP with a folder for each app"}
+              </p>
             </div>
           </header>
         )}
@@ -287,6 +293,7 @@ export function AppsPage(props: Props) {
       <p className="explore-said explore-count" role="status">
         {count}{" "}
         {kind === webProjects ? "formats" : count === 1 ? "app" : "apps"}
+        {several && kind !== webProjects && " with a theme file"}
       </p>
       {count ? (
         <div className="apps-grid">

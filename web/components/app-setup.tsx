@@ -118,6 +118,15 @@ export function PluginSetup({
 }) {
   return (
     <>
+      {theme && !builtIn && (
+        <p>
+          {theme.name} isn&apos;t in this plugin. To get it, use the{" "}
+          <button className="text-button" onClick={onInstead}>
+            {instead}
+          </button>
+          .
+        </p>
+      )}
       <ol className="app-steps">
         {plugin.steps.map(({ text = "Terminal", code }) => (
           <li key={code}>
@@ -140,15 +149,6 @@ export function PluginSetup({
           </li>
         )}
       </ol>
-      {theme && !builtIn && (
-        <p>
-          {theme.name} isn&apos;t one of them. To get it, use the{" "}
-          <button className="text-button" onClick={onInstead}>
-            {instead}
-          </button>
-          .
-        </p>
-      )}
       {plugin.note && (
         <More>
           <Ask name="Good to know">{plugin.note}</Ask>
