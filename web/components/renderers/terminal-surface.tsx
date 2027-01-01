@@ -122,16 +122,22 @@ export function TerminalSurface({
         instance.dispose();
         element!.replaceChildren();
       };
-      const previousFocus = document.activeElement;
       // Ghostty adds contenteditable and DOM listeners to its host. Give each
       // instance a fresh element so switching engines/palettes removes them all.
       const renderHost = document.createElement("div");
       renderHost.className = "engine-terminal-host";
-      // Ghostty focuses it as it opens, which mustn't scroll the page to it.
-      renderHost.focus = () =>
-        HTMLElement.prototype.focus.call(renderHost, { preventScroll: true });
+      // Ghostty focuses it as it opens and once more right after. That would close
+      // an open menu, take over what someone is typing in, and scroll the page.
+      let opening = !restoreTerminalFocus.current;
+      renderHost.focus = () => {
+        if (!opening)
+          HTMLElement.prototype.focus.call(renderHost, { preventScroll: true });
+      };
       element!.appendChild(renderHost);
       instance.open(renderHost);
+      setTimeout(() => {
+        opening = false;
+      }, 50);
       if ("renderer" in instance) {
         // Ghostty's drawing blanks the last columns for a scrollbar, even with
         // nothing to scroll, which cut long lines short.
@@ -143,18 +149,8 @@ export function TerminalSurface({
           if (history > 0) draw(at, history, ...rest);
         };
       }
-      // Ghostty's open() focuses its textarea automatically. Preserve the draft
-      // field being edited, including during a live palette change.
+      // After a live palette change, someone typing in it can go on.
       if (restoreTerminalFocus.current) instance.focus();
-      else if (engine === "ghostty-web") {
-        if (
-          previousFocus instanceof HTMLElement &&
-          previousFocus !== document.body &&
-          previousFocus.isConnected
-        )
-          previousFocus.focus({ preventScroll: true });
-        else instance.textarea?.blur();
-      }
       terminal.current = instance;
       let subscription: { dispose(): void } = { dispose() {} };
       if (latest.current.renderAnsi) {
