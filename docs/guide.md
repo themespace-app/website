@@ -197,7 +197,7 @@ in the address, so a reload or the Back button keeps it.
   built-in ones, and anything else is imported in the hub or comes as a file.
   Neovim's plugin also searches online, which it asks `GET /api/plugins/neovim/themes?q=`
   for: the plugin's own file of themes, with the ones found in it. So a shared theme's steps
-  there say to type its code, and only a draft or a private theme isn't in that plugin.
+  there say to import its code, and only a draft or a private theme isn't in that plugin.
   The others come next.
 - **FAQ**, in the top right corner of the list, of every app and of every step, opens
   `/apps/faq`. It's the one place for questions and for what's good to know, as on

@@ -12,7 +12,7 @@ export type Plugin = {
   /** How someone opens it once it's installed, marked as core's install steps are. */
   open: string[];
   steps: Step[];
-  /** It finds themes online too: what to do before typing a theme's code. */
+  /** It finds themes online too: what to do before a theme's code. */
   online?: string;
   /** The app's version or system it works with. */
   needs?: string;
@@ -70,7 +70,7 @@ const plugins: Record<string, Plugin> = {
         code: '{ "themespace-app/themespace.nvim", lazy = false }',
       },
     ],
-    online: "Press [s] and type",
+    online: "Press [i] and paste",
     needs: "Neovim 0.10 or newer",
   },
   vim: {

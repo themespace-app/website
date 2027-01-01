@@ -172,7 +172,7 @@ test("an app is added the preferred way, or the next best it has", () => {
 test("the plugins' guide says how to find a shared theme online", () => {
   const shared = { builtIn: false, code: "BCDFGHJK" };
   const made = packFor(presets[0], "plugin", [findApp("neovim")!], [], shared);
-  assert.match(String(made[0].content), /type <code>BCDF-GHJK<\/code>/);
+  assert.match(String(made[0].content), /paste <code>BCDF-GHJK<\/code>/);
 });
 
 test("several apps are in the address, and only ones there are", () => {

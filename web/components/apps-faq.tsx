@@ -41,8 +41,8 @@ const shared = (go: (view: View) => void): Question[] => [
     answer: (
       <p>
         Plugins come with ThemeSpace&rsquo;s own themes, and work offline. In
-        Neovim, press <kbd>s</kbd> to search for any other online, or to type a
-        theme&rsquo;s code. In other apps, use the hub or a theme file.
+        Neovim, press <kbd>i</kbd> and paste its code, or look in Community. In
+        other apps, use the hub or a theme file.
       </p>
     ),
   },
