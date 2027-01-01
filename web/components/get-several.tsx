@@ -3,7 +3,6 @@ import { slugify, type Theme } from "@core/theme";
 import {
   ArrowLeft,
   Check,
-  ChevronRight,
   Download,
   File,
   FileDown,
@@ -25,6 +24,8 @@ import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { FileSetup, HubSteps, PluginSetup } from "./app-setup";
 import { AppStage } from "./app-stage";
+import { AppsFaq } from "./apps-faq";
+import { FaqButton } from "./faq";
 import { ThemePreview } from "./theme-preview";
 import { Choice } from "./ui/choice";
 import { useWayOrder } from "./use-way-order";
@@ -153,9 +154,12 @@ export function GetSeveral({
     ...stage("plugin"),
     ...stage("file"),
   ];
+  // The questions are a step of their own in the address, and go back to this one.
+  const [from, setFrom] = useState<string>();
+  const asking = at === "faq";
   const here = Math.max(
     0,
-    pages.findIndex(({ key }) => key === at),
+    pages.findIndex(({ key }) => key === (asking ? from : at)),
   );
   const page = pages[here],
     after = pages[here + 1],
@@ -208,13 +212,48 @@ export function GetSeveral({
     window.scrollTo(0, 0);
   }, [page.key]);
 
+  // The tab that's on is in view, however many there are.
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = tabs.current?.querySelector<HTMLElement>(
+      '[aria-pressed="true"]',
+    );
+    if (on)
+      tabs.current!.scrollLeft =
+        on.offsetLeft -
+        tabs.current!.offsetLeft -
+        tabs.current!.clientWidth / 3;
+  }, [page.key, asking]);
+
+  if (asking)
+    return (
+      <div className="theme-page app-page">
+        <AppsFaq
+          from={page.apps}
+          back={page.key === choose ? "Choose" : page.name}
+          onBack={() => goTo(page.key)}
+          go={go}
+        />
+        <div className="app-show">
+          <AppStage id={shown.id} theme={theme} />
+        </div>
+      </div>
+    );
   return (
     <div className="theme-page app-page">
       <section className="app-setup" aria-label={page.name}>
-        <button className="app-back" onClick={onBack}>
-          <ArrowLeft size={14} aria-hidden="true" />
-          All apps
-        </button>
+        <div className="app-top">
+          <button className="app-back" onClick={onBack}>
+            <ArrowLeft size={14} aria-hidden="true" />
+            All apps
+          </button>
+          <FaqButton
+            onFaq={() => {
+              setFrom(page.key);
+              goTo("faq");
+            }}
+          />
+        </div>
         {steps.length > 1 && (
           <ol className="get-steps" aria-label="Steps">
             {steps.map(({ id, name }) => {
@@ -236,6 +275,26 @@ export function GetSeveral({
               );
             })}
           </ol>
+        )}
+        {alike.length > 1 && (
+          <div
+            ref={tabs}
+            className="explore-tabs get-inner"
+            role="group"
+            aria-label={page.way && titles[page.way]}
+          >
+            {pages
+              .filter(({ way }) => way === page.way)
+              .map(({ key, name, all }) => (
+                <button
+                  key={key}
+                  aria-pressed={key === page.key}
+                  onClick={() => goTo(key)}
+                >
+                  {all ? "All" : name}
+                </button>
+              ))}
+          </div>
         )}
         <header>
           {page.key === choose ? (
@@ -270,11 +329,9 @@ export function GetSeveral({
                   ? "Get them together, or go app by app"
                   : page.way === "hub"
                     ? `${theme.name} for ${inHub.length === 1 ? inHub[0].name : `${inHub.length} apps`}`
-                    : `${page.way === "plugin" ? "Plugin" : "Theme file"}${
-                        alike.length > 1
-                          ? ` ${alike.indexOf(page) + 1} of ${alike.length}`
-                          : ""
-                      }`}
+                    : page.way === "plugin"
+                      ? "Plugin"
+                      : "Theme file"}
             </p>
           </div>
         </header>
@@ -355,7 +412,6 @@ export function GetSeveral({
             onSee={setSeen}
             theme={theme}
             toImport={!builtIn}
-            go={go}
           />
         )}
         {page.all && (
@@ -392,17 +448,14 @@ export function GetSeveral({
             <ul className="get-list">
               {page.apps.map((app) => (
                 <li key={app.id}>
-                  <button onClick={() => goTo(app.id)}>
-                    <AppLogo id={app.id} />
-                    <span>{app.name}</span>
-                    <small>
-                      {page.all === "file" ||
-                      app.plugin!.steps.some(({ copy }) => copy)
-                        ? "Files and steps"
-                        : "Steps"}
-                    </small>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
+                  <AppLogo id={app.id} />
+                  <span>{app.name}</span>
+                  <small>
+                    {page.all === "file" ||
+                    app.plugin!.steps.some(({ copy }) => copy)
+                      ? "Files and steps"
+                      : "Steps"}
+                  </small>
                 </li>
               ))}
             </ul>

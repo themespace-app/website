@@ -15,9 +15,10 @@ import {
 import { signInAsked, type SignInAsked } from "@/lib/pretend-sign-in";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
-import { Ask, Fact, Facts, More, Out } from "./app-setup";
+import { Fact, Facts, Out } from "./app-setup";
 import { CopyCode } from "./copy-code";
-import { AllQuestions } from "./developers-faq";
+import { questions } from "./developers-faq";
+import { FaqButton, Questions } from "./faq";
 import { PretendBrowser } from "./pretend-browser";
 
 /** The ones drawn by their own library, not by a web page. */
@@ -138,12 +139,6 @@ const Links = ({ go }: { go: Props["go"] }) => (
     </span>
   </p>
 );
-/** In the same spot on the list and on every framework. */
-const FaqButton = ({ onFaq }: { onFaq: () => void }) => (
-  <button className="secondary-button" onClick={onFaq}>
-    FAQ
-  </button>
-);
 
 function List({
   onSelect,
@@ -215,7 +210,21 @@ function Faq({
     <section className="app-setup" aria-label="FAQ">
       <Back to={from?.name} onBack={() => onSelect(from?.id)} />
       <h1>FAQ</h1>
-      <AllQuestions />
+      <Questions
+        questions={[
+          ...(from?.note
+            ? [
+                {
+                  about: from.name,
+                  name: "What should I know first?",
+                  answer: <p>{from.note}</p>,
+                },
+              ]
+            : []),
+          ...questions,
+        ]}
+        first={from?.note && from.name}
+      />
       <Links go={go} />
     </section>
   );
@@ -276,7 +285,7 @@ function Steps({
   onBack: () => void;
   onFaq: () => void;
 }) {
-  const { id, name, works, app, note, native } = framework;
+  const { id, name, works, app, native } = framework;
   const kit = packages[framework.package],
     crate = !kit.get,
     readme = `${core}/tree/main/${kit.folder}#readme`;
@@ -297,7 +306,7 @@ function Steps({
         );
   return (
     <section className="app-setup" aria-label={`Add it to ${name}`}>
-      <div className="dev-top">
+      <div className="app-top">
         <Back onBack={onBack} />
         <FaqButton onFaq={onFaq} />
       </div>
@@ -383,11 +392,6 @@ function Steps({
           />
         </li>
       </ol>
-      {note && (
-        <More>
-          <Ask name="Good to know">{note}</Ask>
-        </More>
-      )}
       <Facts>
         <Fact name="Package">
           <Out href={readme}>{kit.name}</Out>

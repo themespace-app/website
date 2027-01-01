@@ -176,6 +176,10 @@ in the address, so a reload or the Back button keeps it.
   on the way the list was showing, and from **Any** on the first one it has. The
   steps never say to pick a theme where it isn't: the plugins and the hub have the
   built-in ones, and anything else is imported in the hub or comes as a file.
+- **FAQ**, in the top right corner of the list, of every app and of every step, opens
+  `/apps/faq`. It's the one place for questions and for what's good to know, as on
+  Developers: no page has notes of its own that fold out. From an app, what's about
+  that app comes first, already open, and Back returns to it.
 - **Select several** puts a check on each app, and **Continue** goes through them in
   steps, which look like one app's page: what to do on the left, the app in the theme
   on the right.
@@ -189,7 +193,8 @@ in the address, so a reload or the Back button keeps it.
   3. **Plugins**, then 4. **Theme files**. With several apps, each starts with a page
      for all of them: **Download all** is one ZIP, and from there it's **App by app**
      or straight to what's next. Once it's downloaded, an app's steps say which files
-     in the ZIP to use, instead of a command or a download of its own.
+     in the ZIP to use, instead of a command or a download of its own. The stage's
+     apps are tabs under the steps, after **All**, the page they share.
 
   The ZIP has **Guide.html**, with every app's steps in the theme's own colors, and a
   folder for each app. A plugin that is copied into place is in there whole. One that

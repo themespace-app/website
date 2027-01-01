@@ -11,7 +11,14 @@ type Props = {
 const nameOf = (id: string) =>
   id === websites ? "any website" : findApp(id)?.name;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const name = nameOf((await params).app);
+  const { app } = await params;
+  if (app === "faq")
+    return {
+      title: "Apps FAQ — ThemeSpace",
+      description:
+        "Questions about getting a theme into your apps: the hub, plugins, theme files and the browser extension.",
+    };
+  const name = nameOf(app);
   return name
     ? {
         title: `Themes for ${name} — ThemeSpace`,
@@ -21,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function Page({ params, searchParams }: Props) {
   const { app } = await params;
-  if (!nameOf(app)) notFound();
+  if (app !== "faq" && !nameOf(app)) notFound();
   const given = await findGiven((await searchParams).theme);
   return (
     <ThemeSpace initialView="apps" initialApp={app} initialGiven={given} />

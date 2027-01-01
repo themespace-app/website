@@ -1,16 +1,12 @@
-import type { ReactNode } from "react";
 import { core } from "@/lib/frameworks";
-import { Ask, More, Out } from "./app-setup";
+import { Out } from "./app-setup";
+import type { Question } from "./faq";
 
 const js = `${core}/tree/main/js`,
   rust = `${core}/tree/main/rust`;
 
 /** Every question about the panel, answered once for all frameworks. */
-const questions: {
-  about: string;
-  name: string;
-  answer: ReactNode;
-}[] = [
+export const questions: Question[] = [
   {
     about: "The panel",
     name: "How do my pages get the colors?",
@@ -126,20 +122,3 @@ const questions: {
     ),
   },
 ];
-
-export function AllQuestions() {
-  return [...new Set(questions.map(({ about }) => about))].map((about) => (
-    <section key={about} className="dev-faq">
-      <h2>{about}</h2>
-      <More>
-        {questions
-          .filter((one) => one.about === about)
-          .map(({ name, answer }) => (
-            <Ask key={name} name={name}>
-              {answer}
-            </Ask>
-          ))}
-      </More>
-    </section>
-  ));
-}

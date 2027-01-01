@@ -33,6 +33,8 @@ import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { GetSeveral } from "./get-several";
 import { AppStage } from "./app-stage";
+import { AppsFaq } from "./apps-faq";
+import { FaqButton } from "./faq";
 import { FileSetup, HubSteps, PluginSetup, SiteSetup } from "./app-setup";
 import { ThemePreview } from "./theme-preview";
 import { ThemeStrip } from "./theme-strip";
@@ -66,7 +68,7 @@ export type Given = {
 };
 
 type Props = {
-  /** The app in the address, or none for the list. */
+  /** The app in the address, "faq" for the questions, or none for the list. */
   selected?: string;
   onSelect: (id?: string) => void;
   /** The one in the Studio, or the one that's `given`. */
@@ -95,13 +97,40 @@ export function AppsPage(props: Props) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (ways.some(({ id }) => id === asked)) setWay(asked as Way);
   }, []);
+  // The app the questions go back to, and the way that was on there.
+  const [asked, setAsked] = useState<{ id: string; way?: Way }>();
+  if (selected === "faq") {
+    const app = findApp(asked?.id);
+    return (
+      <div className="theme-page app-page">
+        <AppsFaq
+          from={app ? [app] : asked ? websites : []}
+          back={app?.name ?? (asked ? anySite.name : "All apps")}
+          onBack={() => onSelect(asked?.id)}
+          go={go}
+        />
+        <div className="app-show">
+          <AppStage
+            id={asked?.id ?? websites}
+            theme={presets.find(({ id }) => id === worn) ?? theme}
+          />
+        </div>
+      </div>
+    );
+  }
   if (selected)
     return (
       <AppPage
         key={selected}
         {...props}
         app={findApp(selected)}
-        first={way === "all" ? undefined : way}
+        first={
+          asked?.id === selected ? asked.way : way === "all" ? undefined : way
+        }
+        onFaq={(way) => {
+          setAsked({ id: selected, way });
+          onSelect("faq");
+        }}
         worn={worn}
         onWear={setWorn}
       />
@@ -175,16 +204,24 @@ export function AppsPage(props: Props) {
             </div>
           </header>
         )}
-        <div className="explore-tabs" role="group" aria-label="Kinds of apps">
-          {["All", ...kinds, ...(given ? [webProjects] : [])].map((name) => (
-            <button
-              key={name}
-              aria-pressed={kind === name}
-              onClick={() => setKind(name)}
-            >
-              {name}
-            </button>
-          ))}
+        <div className="explore-bar apps-bar">
+          <div className="explore-tabs" role="group" aria-label="Kinds of apps">
+            {["All", ...kinds, ...(given ? [webProjects] : [])].map((name) => (
+              <button
+                key={name}
+                aria-pressed={kind === name}
+                onClick={() => setKind(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <FaqButton
+            onFaq={() => {
+              setAsked(undefined);
+              onSelect("faq");
+            }}
+          />
         </div>
         <div className="explore-find">
           <label className="explore-search">
@@ -239,7 +276,10 @@ export function AppsPage(props: Props) {
                     ["all", "Any"],
                     ...ways.map(({ id, label }): [Way, string] => [id, label]),
                   ]}
-                  onChange={setWay}
+                  onChange={(next) => {
+                    setWay(next);
+                    setAsked(undefined);
+                  }}
                 />
               </span>
               {given && (
@@ -344,9 +384,11 @@ function AppPage({
   companionConnected,
   go,
   first,
+  onFaq,
   worn,
   onWear,
 }: Props & {
+  onFaq: (way?: Way) => void;
   /** The way the list was showing, which it opens on. */
   first?: Way;
   /** None for any website. */
@@ -369,10 +411,13 @@ function AppPage({
   return (
     <div className="theme-page app-page">
       <section className="app-setup" aria-label={`Set up ${name}`}>
-        <button className="app-back" onClick={() => onSelect()}>
-          <ArrowLeft size={14} aria-hidden="true" />
-          All apps
-        </button>
+        <div className="app-top">
+          <button className="app-back" onClick={() => onSelect()}>
+            <ArrowLeft size={14} aria-hidden="true" />
+            All apps
+          </button>
+          <FaqButton onFaq={() => onFaq(way)} />
+        </div>
         <header>
           <AppLogo id={id} />
           <div>
@@ -425,7 +470,6 @@ function AppPage({
             apps={[app!]}
             theme={theme}
             toImport={!!given && !builtIn}
-            go={go}
           />
         )}
         {way === "file" && <FileSetup app={app!} theme={theme} ready={ready} />}

@@ -2,7 +2,7 @@
 import { generateTarget } from "@core/exporters";
 import { getTarget } from "@core/targets";
 import { slugify, type Theme } from "@core/theme";
-import { Check, ChevronDown, Download, ExternalLink, File } from "lucide-react";
+import { Check, Download, ExternalLink, File } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { github, hubReleased, stores, type App } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
@@ -44,21 +44,6 @@ export function Fact({
       <dt>{name}</dt>
       <dd>{children}</dd>
     </div>
-  );
-}
-/** Questions that open in place, one at a time. */
-export function More({ children }: { children: ReactNode }) {
-  return <div className="app-more">{children}</div>;
-}
-export function Ask({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <details name="app-more">
-      <summary>
-        {name}
-        <ChevronDown size={16} aria-hidden="true" />
-      </summary>
-      <div>{children}</div>
-    </details>
   );
 }
 export function Out({ href, children }: { href: string; children: ReactNode }) {
@@ -146,11 +131,6 @@ export function PluginSetup({
           </li>
         )}
       </ol>
-      {plugin.note && (
-        <More>
-          <Ask name="Good to know">{plugin.note}</Ask>
-        </More>
-      )}
       <Facts>
         {plugin.needs && <Fact name="Works with">{plugin.needs}</Fact>}
         <Fact name="Source">
@@ -168,7 +148,6 @@ export function HubSteps({
   onSee,
   theme,
   toImport,
-  go,
 }: {
   apps: App[];
   /** The one in the preview, when there are several. */
@@ -177,7 +156,6 @@ export function HubSteps({
   theme: Theme;
   /** The hub doesn't come with it. */
   toImport: boolean;
-  go: (view: View) => void;
 }) {
   const here = useSystem(),
     several = apps.length > 1;
@@ -254,18 +232,6 @@ export function HubSteps({
           </p>
         </li>
       </ol>
-      <More>
-        <Ask name="How does syncing work?">
-          Drop one app on another in the hub to make a group. Pick its light and
-          dark theme, and every app in it changes.{" "}
-          <button className="text-button" onClick={() => go("hub")}>
-            Try it
-          </button>
-        </Ask>
-        <Ask name="Can I undo it?">
-          Yes, every change. Your settings files come back as they were.
-        </Ask>
-      </More>
       <Facts>
         <Fact name="Works with">
           {hubReleased ? "Linux, macOS and Windows" : "Linux"}
@@ -345,11 +311,6 @@ export function FileSetup({
           </p>
         </li>
       </ol>
-      {target.limitation && (
-        <More>
-          <Ask name="Good to know">{target.limitation}</Ask>
-        </More>
-      )}
       <Facts>
         <Fact name="Guide">
           <Out href={target.docs}>
@@ -405,31 +366,6 @@ export function SiteSetup({
           </button>
         </p>
       )}
-      <More>
-        <Ask name="Install it from a file">
-          <p>
-            <a
-              href="/downloads/themespace-companion-chrome.zip"
-              download="themespace-companion-chrome.zip"
-            >
-              Chromium ZIP
-            </a>
-            : unzip it, open <code>chrome://extensions</code>, turn on Developer
-            mode and choose Load unpacked.
-          </p>
-          <p>
-            <a
-              href="/downloads/themespace-companion-firefox.zip"
-              download="themespace-companion-firefox.zip"
-            >
-              Firefox ZIP
-            </a>
-            : unzip it, open <code>about:debugging#/runtime/this-firefox</code>,
-            choose Load Temporary Add-on and pick <code>manifest.json</code>.
-            Then press Enable ThemeSpace sync in the popup.
-          </p>
-        </Ask>
-      </More>
       <Facts>
         <Fact name="Source">
           <Out href={`${github}browser-extension`}>browser-extension</Out>

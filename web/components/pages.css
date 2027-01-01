@@ -661,7 +661,7 @@
   align-items: flex-start;
   margin-top: 0;
 }
-.dev-top {
+.app-top {
   display: flex;
   align-items: center;
   height: 24px;
@@ -669,15 +669,18 @@
 .dev-head p {
   margin-top: 2px;
 }
-.dev-page :is(header, .dev-top) > .secondary-button {
+.faq-button {
   flex: none;
   margin: -4px 0 0 auto;
   width: auto;
   min-height: 32px;
   padding: 0 12px;
 }
-.dev-page .dev-top > .secondary-button {
+.app-top > .faq-button {
   margin-block: -4px;
+}
+.apps-bar > .faq-button {
+  margin: 0;
 }
 /* The questions, by what they're about */
 .dev-faq {
@@ -948,6 +951,16 @@ body:has(.native-demo) > canvas {
   min-width: 128px;
 }
 /* Several apps, a step at a time */
+/* It's read out as a step opens, and nothing to press */
+.app-setup h1:focus {
+  outline: none;
+}
+.get-inner {
+  gap: 20px;
+  margin-top: -6px;
+  padding-right: 24px;
+  mask: linear-gradient(to left, transparent, #000 32px);
+}
 .get-steps {
   display: flex;
   gap: 4px;
@@ -1043,8 +1056,10 @@ body:has(.native-demo) > canvas {
   height: 28px;
   background: none;
 }
-.get-list > li > button > svg {
-  flex: none;
+.get-list > li > span:nth-child(2) {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
 }
 .app-setup > .get-said {
   margin-top: -8px;
@@ -3153,6 +3168,10 @@ body:has(.native-demo) > canvas {
     gap: 20px;
     padding: 0;
     mask: none;
+  }
+  .apps-bar .explore-tabs {
+    padding-right: 24px;
+    mask: linear-gradient(to left, transparent, #000 32px);
   }
   .app-setup {
     padding-inline: 16px;
