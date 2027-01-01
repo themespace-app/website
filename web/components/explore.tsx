@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -107,7 +108,8 @@ export function Explore<T extends Shown, O extends Own>({
         onClick={() => onStar(favoriteOf(item))}
       />
     );
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null),
+    row = useRef<HTMLDivElement>(null);
   const shown = JSON.stringify(filters),
     last = useRef(shown);
   useLayoutEffect(() => {
@@ -125,6 +127,19 @@ export function Explore<T extends Shown, O extends Own>({
     isStarred = tab === "favorites",
     { collection } = filters,
     listing = tab === "collections" && !collection;
+  // On a phone the open one can be past the edge.
+  useEffect(() => {
+    const show = () => {
+      const it = row.current;
+      const on = it?.querySelector<HTMLElement>("[aria-pressed=true]");
+      if (!it || !on) return;
+      const spare = it.clientWidth - on.offsetWidth;
+      it.scrollLeft = on.offsetLeft - it.offsetLeft - spare / 2;
+    };
+    show();
+    // The names get wider once their font is here.
+    void document.fonts.ready.then(show);
+  }, [tab]);
   // One that loses its star stays until the tab is opened again.
   const [stay, setStay] = useState<string[]>([]);
   const added = isStarred ? favorites.filter((one) => !stay.includes(one)) : [];
@@ -199,7 +214,7 @@ export function Explore<T extends Shown, O extends Own>({
   const best =
     tab === "favorites"
       ? "Last starred"
-      : collection === "Community"
+      : tab === "community"
         ? "Newest first"
         : "Best known";
   const modes = [
@@ -230,6 +245,7 @@ export function Explore<T extends Shown, O extends Own>({
         <div className="explore-bar">
           <div
             className="explore-tabs"
+            ref={row}
             role="group"
             aria-label="Themes to show"
           >
@@ -545,7 +561,9 @@ export function Explore<T extends Shown, O extends Own>({
                   ? "Star a theme, and it's here next time."
                   : readCode(typed)
                     ? "No theme is called that, but it could be a code."
-                    : "Nothing here fits that."}
+                    : tab === "community" && !filtered
+                      ? "Nobody has published a theme yet."
+                      : "Nothing here fits that."}
             </p>
             {tab !== "all" && (filtered || isStarred) && (
               <button

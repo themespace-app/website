@@ -14,6 +14,7 @@ import {
 import { createPortal } from "react-dom";
 import type { Act, Hub, Pair } from "@/lib/hub-demo";
 import { colorsOf, themeOf } from "@/lib/hub-themes";
+import type { Community } from "@/lib/hub-shelf";
 import { logos } from "@/lib/logos";
 import { Icon, type IconName } from "./icons";
 
@@ -36,6 +37,10 @@ export type Room = {
   open: (app: string) => void;
   /** Gets the rest of the themes. */
   load: () => Promise<void>;
+  /** What people published, once its tab asked for it. */
+  community: Community;
+  /** Asks for it, also again. */
+  ask: () => void;
 };
 const RoomContext = createContext<Room | null>(null);
 export const RoomProvider = RoomContext.Provider;

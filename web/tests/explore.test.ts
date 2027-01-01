@@ -71,8 +71,7 @@ test("each color finds the number of themes it says, and nothing is empty", () =
   for (const { value } of styles)
     assert.ok(find(items, { ...all, style: value }).cards.length >= 4, value);
   for (const name of collections)
-    if (name !== "Community")
-      assert.ok(find(items, open(name)).count >= 3, name);
+    assert.ok(find(items, open(name)).count >= 3, name);
 });
 
 test("a card counts its whole family, however little of it matches", () => {
@@ -99,13 +98,19 @@ test("All starts with what's known, and the starters stay where they are", () =>
   assert.deepEqual(early.slice(0, classics.length), classics);
 });
 
-test("an open collection shows every version, and what people publish has its own", () => {
+test("an open collection shows every version, and what people publish has its own tab", () => {
   const gruvbox = find(items, open("Gruvbox"));
   assert.equal(gruvbox.cards.length, gruvbox.count);
   const theme = { ...presets[0], name: "Gruvbox mine", author: "ThemeSpace" };
   const own = [{ id: "x", theme }];
   for (const name of collections)
-    assert.equal(find(own, open(name)).count, +(name === "Community"), name);
+    assert.equal(find(own, open(name)).count, 0, name);
+  const both = [...items, ...own];
+  assert.deepEqual(
+    find(both, { ...all, tab: "community" }).cards.map(({ item }) => item),
+    own,
+  );
+  assert.equal(find(both, { ...all, tab: "official" }).count, items.length);
 });
 
 test("favorites stay in the order they were starred", () => {
@@ -182,7 +187,8 @@ test("an address keeps the filters, and ignores what it can't read", () => {
   );
   // The tabs there used to be.
   assert.deepEqual(readFilters("?tab=classics"), open("Classics"));
-  assert.deepEqual(readFilters("?tab=people"), open("Community"));
+  for (const old of ["?tab=people", "?tab=collections&collection=Community"])
+    assert.deepEqual(readFilters(old), { ...noFilters, tab: "community" });
   assert.deepEqual(readFilters("?tab=vivid&color=purple"), {
     ...all,
     style: "vivid",
@@ -195,7 +201,7 @@ test("an address keeps the filters, and ignores what it can't read", () => {
 });
 
 test("each collection says who made it and its license", () => {
-  for (const name of collections.filter((one) => one !== "Community")) {
+  for (const name of collections) {
     const { by, license } = creditsOf(name, items);
     assert.ok(by && license, name);
     assert.doesNotMatch(by, /Unknown/);
@@ -205,7 +211,6 @@ test("each collection says who made it and its license", () => {
   assert.match(tinted.licenseUrl!, /LICENSE$/);
   assert.equal(creditsOf("Classics", items).url, undefined);
   assert.match(creditsOf("Catppuccin", items).part!, /^ \(\d of \d\)$/);
-  assert.match(creditsOf("Community", items).note!, /its author and license/);
 });
 
 test("Mine is there with a reason for it, and stays while it's open", () => {
@@ -213,9 +218,15 @@ test("Mine is there with a reason for it, and stays while it's open", () => {
     tabsFor({ canKeep, hasMine }, open)
       .map(({ id }) => id)
       .join();
-  assert.equal(ids(true, false), "all,favorites,collections");
-  assert.equal(ids(true, true), "all,favorites,mine,collections");
-  assert.equal(ids(false, true), "all,collections");
+  assert.equal(
+    ids(true, false),
+    "all,favorites,official,community,collections",
+  );
+  assert.equal(
+    ids(true, true),
+    "all,favorites,mine,official,community,collections",
+  );
+  assert.equal(ids(false, true), "all,official,community,collections");
   assert.equal(
     tabsFor({ canKeep: true, hasMine: false }, "mine")[2].id,
     "mine",

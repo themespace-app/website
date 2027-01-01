@@ -7,7 +7,7 @@ import {
   type ColorId,
 } from "./explore";
 import { wears, type Hub } from "./hub-demo";
-import { fits, has, modes, themeOf } from "./hub-themes";
+import { fits, has, isOfficial, modes, themeOf } from "./hub-themes";
 
 /*
  * Which themes a list in the hub shows: a port of src/window/filters.rs in
@@ -18,6 +18,8 @@ export const tabs = [
   "Favorites",
   "Mine",
   "In use",
+  "Official",
+  "Community",
   "Collections",
 ] as const;
 export type Tab = (typeof tabs)[number];
@@ -42,25 +44,26 @@ export const widened = (filters: Filters): Filters =>
     ? { ...filters, tab: "All" }
     : filters;
 
-/** Every theme there is, once, with any other that's worn. */
+/** Every theme there is, once, with any other that's worn or starred. */
 export function every(hub: Hub, themes: Theme[]) {
-  const worn = [
+  const kept = [
+    ...hub.favorites.map((id) => ({ light: id, dark: id })),
     ...hub.pieces.flatMap((piece) => wears(hub, piece) ?? []),
     ...hub.pieces.flatMap((piece) => piece.wears ?? []),
   ].flatMap(({ light, dark }) => [light, dark]);
   const known = new Set(themes.map(({ id }) => id));
   return [
     ...themes,
-    ...[...new Set(worn)].filter((id) => !known.has(id)).map(themeOf),
+    ...[...new Set(kept)].filter((id) => !known.has(id)).map(themeOf),
   ];
 }
 
-/** The hub has no Community: it's never in a list that works offline. */
 const inside = (collection: string, theme: Theme) =>
   isIn(collection, { id: theme.id, theme, preset: true });
 /**
  * The themes of a tab that fit the rest. A search puts the best first, and a
  * collection has its own order. Nobody has made any here, so Mine is empty.
+ * For Community, `all` is what people published.
  */
 export function filtered(
   all: Theme[],
@@ -71,6 +74,7 @@ export function filtered(
   const { tab, collection, color, query, starred } = filters;
   const found = all.filter((theme) => {
     if (tab === "Mine") return false;
+    if (tab === "Official" && !isOfficial(theme)) return false;
     if (tab === "Favorites" && !starred.includes(theme.id)) return false;
     if (tab === "In use" && !isWorn(theme)) return false;
     if (tab === "Collections" && collection && !inside(collection, theme))
@@ -105,13 +109,17 @@ export const filled = (all: Theme[], filters: Filters, side: Side) =>
         () => false,
       ),
     }))
-    .filter(({ name, themes }) => name !== "Community" && themes.length);
+    .filter(({ themes }) => themes.length);
 
 /** Why a list is empty. */
 export function nothing(filters: Filters, side: Side) {
   const { tab, color, starred } = filters;
-  if (isTyping(filters))
-    return `No theme matches "${filters.query.trim()}". Try a color, like blue.`;
+  const words = filters.query.trim();
+  if (tab === "Community" && !color && !side)
+    return words
+      ? `Nobody has published a theme called "${words}".`
+      : "Nobody has published a theme yet.";
+  if (words) return `No theme matches "${words}". Try a color, like blue.`;
   if (color) return "None in that color here.";
   if (tab === "Favorites" && !starred.length)
     return "Star a theme, and it's here next time.";
@@ -120,5 +128,10 @@ export function nothing(filters: Filters, side: Side) {
   if (tab === "In use") return "No app is wearing a theme yet.";
   return "None in that color here.";
 }
+/** What people published, as far as it's here. */
+export type Community = { themes: Theme[]; says?: string; isStuck?: boolean };
+/** Why a list is empty, also when that isn't up to the filters. */
+export const emptyIn = (community: Community, filters: Filters, side: Side) =>
+  (filters.tab === "Community" && community.says) || nothing(filters, side);
 export const starName = (theme: Theme, on: boolean) =>
   on ? `Take ${theme.name} out of favorites` : `Add ${theme.name} to favorites`;

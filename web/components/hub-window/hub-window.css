@@ -890,10 +890,14 @@
   gap: 4px;
 }
 .hb-tabs[data-split] {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
-.hb-tabs[data-split] > .hb-segment:first-child {
-  flex: 1 0 100%;
+.hb .hb-tabs[data-split] > .hb-segment button {
+  padding-inline: 4px;
+}
+.hb-tabs[data-split] > .hb-segment:last-child {
+  grid-column: 1 / -1;
 }
 .hb-themes-top[data-narrow] .hb-segment,
 .hb-quick-list .hb-segment,

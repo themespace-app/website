@@ -172,7 +172,9 @@ export function ThemePicker({
               ? `No theme matches "${q.trim()}".`
               : tab === "favorites"
                 ? "Star a theme in Explore, and it's here."
-                : "Themes you save are here."}
+                : tab === "community"
+                  ? "Nobody has published a theme yet."
+                  : "Themes you save are here."}
           </p>
         )
       )}

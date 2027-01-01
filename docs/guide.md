@@ -108,7 +108,8 @@ panel: [`core`](https://github.com/themespace-app/core) has them for every big w
 ### The tabs
 
 Wherever themes are listed, the tabs are the same and in the same order: **All**,
-**Favorites**, **Mine**, **In use** and **Collections**, with light or dark at the
+**Favorites**, **Mine**, **In use**, **Official**, **Community** and
+**Collections**, with light or dark at the
 end. A tab is left out where it can't work, such as Mine and Favorites where
 nothing can be saved, and never only because it's empty. The website's **Mine** is
 the exception: signed out, it's there once a theme of theirs is kept in this browser.
@@ -131,8 +132,11 @@ pages, and the tabs and filters stay on top.
   aren't signed in. Favorites made in the browser move to the account at sign-in.
   Where the browser can't store anything and nobody is signed in, both tabs and
   the stars are gone.
+- **Official** has what comes with ThemeSpace: the starters and the built-in
+  themes, whoever made them. **Community** has what people publish, the newest
+  first. Old addresses of the Community collection open it.
 - **Collections** has named sets: the best known ones (Classics), ThemeSpace's
-  own, what people published (Community), one for each big family of themes, and one for
+  own, one for each big family of themes, and one for
   each free project the rest are from. Opening one lists its themes.
   The (i) next to an open one's count says who made it, its license and where it's
   from. That comes from core's `data/collections.json` and the themes themselves.

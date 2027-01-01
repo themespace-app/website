@@ -17,6 +17,8 @@ const sides = [undefined, "light", "dark"] as const;
 const names = { light: "Light", dark: "Dark" };
 const signs = { light: "sun", dark: "moon" } as const;
 
+/** The person's own, which are the first row where they don't all fit in one. */
+const OWN = 4;
 /** The tabs, with light or dark at their end. Two rows where they don't fit. */
 export function Tabs({
   filters,
@@ -29,6 +31,11 @@ export function Tabs({
   open: (tab: Tab) => void;
 }) {
   useMeasured();
+  const { ask } = useRoom(),
+    isOnline = filters.tab === "Community";
+  useEffect(() => {
+    if (isOnline) ask();
+  }, [isOnline, ask]);
   const wide = tabs.reduce(
     (sum, name) => sum + widthOf(name, 13.5, true) + 22,
     52,
@@ -36,15 +43,15 @@ export function Tabs({
   const split = room !== undefined && wide > room;
   return (
     <div className="hb-tabs" data-split={split || undefined}>
-      {split && (
-        <Segment options={tabs.slice(0, 3)} now={filters.tab} pick={open} />
-      )}
       <Segment
-        options={split ? tabs.slice(3) : tabs}
+        options={split ? tabs.slice(0, OWN) : tabs}
         now={filters.tab}
         pick={open}
       />
       <SideChoice />
+      {split && (
+        <Segment options={tabs.slice(OWN)} now={filters.tab} pick={open} />
+      )}
     </div>
   );
 }

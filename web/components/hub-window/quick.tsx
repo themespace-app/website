@@ -15,13 +15,13 @@ import {
   type Piece,
 } from "@/lib/hub-demo";
 import {
+  emptyIn,
   every,
   filled,
   filtered,
   isListing,
   isTyping,
   noFilters,
-  nothing,
   tabs,
   widened,
   type Filters,
@@ -30,12 +30,14 @@ import {
 import { has, modes, only } from "@/lib/hub-themes";
 import { Dots, opened, Star, Tabs } from "./filters";
 import { Icon } from "./icons";
-import { Half, Popup, Row, Scroll, useRoom } from "./parts";
+import { Half, Key, Popup, Row, Scroll, useRoom } from "./parts";
 
 const ROW = 38;
 /** What's over and under the rows. */
 const REST = 170;
 const EDGE = 8;
+/** The room for its tabs, which never fit in one row. */
+const QUICK = 340;
 
 /** How tall what isn't saved is, with this one in it. */
 function changesWith(hub: Hub, id: string, window: number) {
@@ -75,7 +77,7 @@ export function QuickPopup({
 
 /** A short list of themes, so changing one doesn't mean leaving the page. */
 export function Quick({ piece, close }: { piece: Piece; close: () => void }) {
-  const { hub, act, themes, load, height: window } = useRoom();
+  const { hub, act, themes, load, community, ask, height: window } = useRoom();
   const [filters, setFilters] = useState<Filters>({
     ...noFilters,
     starred: hub.favorites,
@@ -104,8 +106,15 @@ export function Quick({ piece, close }: { piece: Piece; close: () => void }) {
   const sets = listing ? filled(all, filters, side) : [];
   let found = listing
     ? []
-    : filtered(all, filters, side, ({ id }) => first.includes(id));
-  if (!isTyping(filters) && filters.tab !== "Collections") {
+    : filtered(
+        filters.tab === "Community" ? community.themes : all,
+        filters,
+        side,
+        ({ id }) => first.includes(id),
+      );
+  // These have an order of their own.
+  const hasOrder = ["Collections", "Community"].includes(filters.tab);
+  if (!isTyping(filters) && !hasOrder) {
     const place = ({ id }: Theme) =>
       first.includes(id)
         ? first.indexOf(id)
@@ -200,7 +209,7 @@ export function Quick({ piece, close }: { piece: Piece; close: () => void }) {
           setFilters(widened({ ...filters, query: e.target.value }))
         }
       />
-      <Tabs filters={filters} open={open} />
+      <Tabs filters={filters} room={QUICK} open={open} />
       <Dots filters={filters} change={setFilters} />
       {inside && (
         <Row
@@ -218,7 +227,12 @@ export function Quick({ piece, close }: { piece: Piece; close: () => void }) {
             style={{ height: count * ROW, paddingTop: from * ROW }}
           >
             {!count && (
-              <p className="hb-quick-none">{nothing(filters, side)}</p>
+              <div className="hb-quick-none">
+                <p>{emptyIn(community, filters, side)}</p>
+                {filters.tab === "Community" && community.isStuck && (
+                  <Key text="Try again" onClick={ask} />
+                )}
+              </div>
             )}
             {sets.slice(from, to).map(({ name, themes }, i) => (
               <button

@@ -361,8 +361,7 @@ async function check(one: Framework, mode: Mode, browser: any) {
     if (asked.length) throw new Error(`asked for ${asked} by itself`);
     await page.getByRole("button", { name: "Add theme", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "Collections" }).click();
-    const community = dialog.getByRole("button", { name: /^Community/ });
+    const community = dialog.getByRole("button", { name: "Community" });
     if (mode === "offline") {
       await page.waitForTimeout(300);
       if (await community.count()) throw new Error("it's online");

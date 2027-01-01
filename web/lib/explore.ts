@@ -71,6 +71,8 @@ export const tabs = [
   { id: "all", label: "All" },
   { id: "favorites", label: "Favorites" },
   { id: "mine", label: "Mine" },
+  { id: "official", label: "Official" },
+  { id: "community", label: "Community" },
   { id: "collections", label: "Collections" },
 ] as const;
 export type TabId = (typeof tabs)[number]["id"];
@@ -220,11 +222,10 @@ const familyNamed = (name: string) =>
 export const familyOf = (item: Item) =>
   (item.preset && familyNamed(item.theme.name)) || item.theme.name;
 
-/** Themes that belong together. The hub has the same ones, but Community. */
+/** Themes that belong together. The hub has the same ones. */
 export const collections = [
   "Classics",
   "ThemeSpace",
-  "Community",
   "Atelier",
   "Black Metal",
   "Catppuccin",
@@ -244,9 +245,9 @@ export const collections = [
 ];
 const isFrom = (source: string, theme: Item["theme"]) =>
   theme.description.endsWith(`from the ${source} collection.`);
-/** Whether a collection has a theme. Only Community has what people publish. */
+/** Whether a collection has a theme. What people publish is never in one. */
 export function isIn(collection: string, { theme, preset }: Item) {
-  if (!preset) return collection === "Community";
+  if (!preset) return false;
   switch (collection) {
     case "Classics":
       return classics.includes(theme.name);
@@ -276,10 +277,6 @@ export function creditsOf(collection: string, items: Item[]) {
       licenseUrl: own.licenseUrl,
       source: own.url.replace(/^https:\/\/(github\.com\/)?/, ""),
       url: own.url,
-    };
-  if (collection === "Community")
-    return {
-      note: "Published by people on ThemeSpace. Each theme\u2019s page has its author and license.",
     };
   const inside = items.filter((item) => isIn(collection, item)),
     // The rest of a family are the starters, from each theme's own project.
@@ -400,6 +397,8 @@ export function find<T extends Item>(
     if (item.preset) sizes.set(family, (sizes.get(family) ?? 0) + 1);
     if (filters.family && family !== filters.family) return [];
     if (inside && !isIn(inside, item)) return [];
+    if (filters.tab === "official" && !item.preset) return [];
+    if (filters.tab === "community" && item.preset) return [];
     if (filters.license && item.theme.license !== filters.license) return [];
     const { name, author, description } = item.theme;
     const said = `${name} ${author} ${description}`.toLowerCase();
@@ -438,7 +437,7 @@ export function find<T extends Item>(
     if (filters.sort === "best") {
       // The last ones starred come first already.
       if (filters.tab === "favorites") return 0;
-      if (inside === "Community")
+      if (filters.tab === "community")
         return (y.item.publishedAt ?? "").localeCompare(
           x.item.publishedAt ?? "",
         );
@@ -450,7 +449,9 @@ export function find<T extends Item>(
   const isLong =
     !words &&
     !filters.family &&
-    (filters.tab === "all" || inside === "Tinted Theming");
+    (filters.tab === "all" ||
+      filters.tab === "official" ||
+      inside === "Tinted Theming");
   const cards = new Map<string, Card<T>>();
   for (const { item, look, family } of matches) {
     const key = isLong && item.preset ? family : item.id;
@@ -511,7 +512,7 @@ const allowed: { [K in keyof Filters]?: readonly string[] } = {
 const moved: Record<string, Partial<Filters> | undefined> = {
   classics: { tab: "collections", collection: "Classics" },
   themespace: { tab: "collections", collection: "ThemeSpace" },
-  people: { tab: "collections", collection: "Community" },
+  people: { tab: "community" },
   ...Object.fromEntries(styles.map(({ value }) => [value, { style: value }])),
 };
 /** The filters an address names. Anything it gets wrong is left out. */
@@ -519,6 +520,11 @@ export function readFilters(search: string): Filters {
   const params = new URLSearchParams(search),
     old = params.get("tab") ?? "",
     filters = { ...noFilters, ...(Object.hasOwn(moved, old) && moved[old]) };
+  // It was a collection before it was a tab.
+  if (params.get("collection") === "Community") {
+    params.delete("collection");
+    params.set("tab", "community");
+  }
   for (const key of Object.keys(noFilters) as (keyof Filters)[]) {
     const value = params.get(key);
     if (!value) continue;

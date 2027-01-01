@@ -10,7 +10,15 @@ import {
   type KeyboardEvent,
 } from "react";
 import { outfit, wears, type Act, type Hub, type Page } from "@/lib/hub-demo";
-import { know, lookOf, nearest, themeOf } from "@/lib/hub-themes";
+import type { Community } from "@/lib/hub-shelf";
+import {
+  know,
+  knowPublished,
+  lookOf,
+  nearest,
+  themeOf,
+} from "@/lib/hub-themes";
+import type { PublishedTheme } from "@/lib/store";
 import { Apps } from "./apps";
 import { Board, type Drag, type Handles } from "./board";
 import { Dock } from "./dock";
@@ -108,6 +116,28 @@ export function HubWindow({
     know(all);
     setThemes([...presets, ...all]);
   }, []);
+  const [community, setCommunity] = useState<Community>({
+    themes: [],
+    says: "Looking on ThemeSpace\u2026",
+  });
+  const looking = useRef(false);
+  const ask = useCallback(async () => {
+    if (looking.current) return;
+    looking.current = true;
+    try {
+      const answer = await fetch("/api/themes");
+      if (!answer.ok) throw new Error();
+      const { themes } = (await answer.json()) as { themes: PublishedTheme[] };
+      setCommunity({ themes: knowPublished(themes) });
+    } catch {
+      looking.current = false;
+      setCommunity({
+        themes: [],
+        says: "Couldn't reach ThemeSpace. Check your connection and try again.",
+        isStuck: true,
+      });
+    }
+  }, []);
   const needs = page === "themes";
   useEffect(() => {
     if (needs) void load();
@@ -146,6 +176,8 @@ export function HubWindow({
     themes,
     open,
     load,
+    community,
+    ask,
   };
   const tab = (id: Page, name: string, style: CSSProperties) => (
     <button

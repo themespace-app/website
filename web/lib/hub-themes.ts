@@ -21,6 +21,19 @@ const known = new Map([ownLook, ...presets].map((theme) => [theme.id, theme]));
 /** Takes in the rest of the themes, once they're here. */
 export const know = (themes: Theme[]) =>
   themes.forEach((theme) => known.set(theme.id, theme));
+const published = new Set<string>();
+/** Takes in what people published. Each goes by its code, as anyone can use any name. */
+export const knowPublished = (themes: { code: string; theme: Theme }[]) => {
+  const all = themes.map(({ code, theme }) => ({
+    ...theme,
+    id: code.toLowerCase(),
+  }));
+  know(all);
+  all.forEach(({ id }) => published.add(id));
+  return all;
+};
+export const isOfficial = ({ id }: Theme) =>
+  id !== ownLook.id && !published.has(id);
 export const themeOf = (id: string) => known.get(id) ?? ownLook;
 
 export const modes = ["light", "dark"] as const;

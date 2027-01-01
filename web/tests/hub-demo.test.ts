@@ -28,7 +28,9 @@ import {
   noFilters,
   nothing,
   widened,
+  emptyIn,
 } from "../lib/hub-shelf";
+import { knowPublished } from "../lib/hub-themes";
 import { rows, settle } from "../lib/hub-places";
 import { fits, lookOf, ownLook, themeOf } from "../lib/hub-themes";
 
@@ -252,6 +254,22 @@ test("the hub's lists have the same tabs, stars and collections as the real one"
   const light = filtered(every, noFilters, "light", none);
   assert.ok(light.length > 50 && light.every(({ modes }) => modes.light));
   assert.match(nothing({ ...noFilters, tab: "Mine" }, undefined), /you make/);
+
+  // What people publish goes by its code, whatever they called it.
+  const [published] = knowPublished([{ code: "KQMXHTZR", theme: presets[0] }]);
+  assert.equal(published.id, "kqmxhtzr");
+  const official = { ...noFilters, tab: "Official" as const };
+  const both = filtered([...every, published], official, undefined, none);
+  assert.equal(both.length, every.length);
+  assert.ok(!both.includes(published));
+  const community = { ...noFilters, tab: "Community" as const };
+  assert.deepEqual(filtered([published], community, undefined, none), [
+    published,
+  ]);
+  const problem = { themes: [], says: "No connection" };
+  assert.equal(emptyIn(problem, community, undefined), "No connection");
+  assert.match(emptyIn({ themes: [] }, community, undefined), /^Nobody has/);
+  assert.match(emptyIn(problem, official, "light"), /^No light ones/);
 });
 
 test("an app can always be light, whatever its group and its theme are", () => {

@@ -21,13 +21,13 @@ import {
 } from "@/lib/hub-demo";
 import { apart, colorsOf, has, modes, only, themeOf } from "@/lib/hub-themes";
 import {
+  emptyIn,
   every,
   filled,
   filtered,
   isListing,
   isTyping,
   noFilters,
-  nothing,
   widened,
   type Filters,
   type Tab,
@@ -84,7 +84,7 @@ function sections(hub: Hub, all: Theme[]): Section[] {
 }
 
 export function Themes() {
-  const { hub, act, width, covered, themes } = useRoom();
+  const { hub, act, width, covered, themes, community, ask } = useRoom();
   const { library } = hub,
     narrow = width < 640,
     whose = whoseOf(hub);
@@ -103,7 +103,10 @@ export function Themes() {
   const all = every(hub, themes),
     listing = isListing(library),
     sets = listing ? filled(all, library, hub.side) : [],
-    shown = listing ? [] : sections(hub, all);
+    shown = listing
+      ? []
+      : sections(hub, library.tab === "Community" ? community.themes : all),
+    isStuck = library.tab === "Community" && community.isStuck;
   const change = (set: Filters) => act({ do: "library", set });
   const open = (tab: Tab, collection?: string) =>
     act({ do: "library", set: { tab, collection } });
@@ -187,10 +190,11 @@ export function Themes() {
               />
             )}
             <div className="hb-nothing">
-              <p>{nothing(library, hub.side)}</p>
+              <p>{emptyIn(community, library, hub.side)}</p>
               <Key
-                text="Show all themes"
+                text={isStuck ? "Try again" : "Show all themes"}
                 onClick={() => {
+                  if (isStuck) return ask();
                   act({ do: "side", side: undefined });
                   change({
                     ...noFilters,

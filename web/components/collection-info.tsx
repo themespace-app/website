@@ -30,10 +30,7 @@ export function CollectionInfo({
       timer.current = setTimeout(() => setOpen(false), 200);
     },
   };
-  const { by, license, licenseUrl, source, url, note, part } = creditsOf(
-    name,
-    items,
-  );
+  const { by, license, licenseUrl, source, url, part } = creditsOf(name, items);
   return (
     <Popover.Root
       open={open}
@@ -72,7 +69,6 @@ export function CollectionInfo({
           {...over}
         >
           <strong>{name}</strong>
-          {note && <p>{note}</p>}
           <dl>
             {by && (
               <div>
