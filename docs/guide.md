@@ -105,7 +105,7 @@ says what each one shows.
 
 Explore holds the starter palettes, what people publish, and 425 built-in
 themes from the [Tinted Theming](https://github.com/tinted-theming/schemes)
-collection and eleven other free projects: 622 built-in ones in all. A tab is one list you scroll, with no
+collection and thirteen other free projects: 661 built-in ones in all. A tab is one list you scroll, with no
 pages, and the tabs and filters stay on top.
 
 - **All** starts with the best known themes. That's a list we keep. It isn't a

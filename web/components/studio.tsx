@@ -4,6 +4,7 @@ import {
   codeSizeFor,
   hexPattern,
   resolveSource,
+  licenses,
   type Appearance,
   type Palette,
   type Theme,
@@ -977,7 +978,7 @@ function Details({ theme, change }: Props) {
             onValueChange={(value) =>
               change({ ...theme, license: value as Theme["license"] })
             }
-            options={["CC0-1.0", "MIT", "All rights reserved", "Unspecified"]}
+            options={[...licenses]}
           />
         </label>
         {theme.modes.light && theme.modes.dark && (

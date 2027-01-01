@@ -276,4 +276,4 @@ export const findApp = (id?: string) => apps.find((app) => app.id === id);
 export const pluginApps = apps.filter((app) => app.plugin);
 export const hubApps = apps.filter((app) => app.hub);
 /** ThemeSpace's own themes and the built-in collection; a test counts them. */
-export const themeCount = 622;
+export const themeCount = 661;
