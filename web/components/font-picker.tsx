@@ -314,9 +314,12 @@ export function FontPicker({
   value,
   none,
   category = "all",
+  row = false,
   onValueChange,
 }: {
   label: string;
+  /** Drawn as a line of a list, with what it's for on it. */
+  row?: boolean;
   value?: string;
   none: string;
   category?: FontCategory | "all";
@@ -326,10 +329,14 @@ export function FontPicker({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        className="app-select-trigger font-trigger"
-        aria-label={label}
+        className={row ? "font-row" : "app-select-trigger font-trigger"}
+        aria-label={row ? `${label} font` : label}
       >
-        <span style={value ? { fontFamily: fontVariable(value) } : undefined}>
+        {row && <small>{label}</small>}
+        <span
+          data-none={!value || undefined}
+          style={value ? { fontFamily: fontVariable(value) } : undefined}
+        >
           {value ? fontLabel(value) : none}
         </span>
         <ChevronDown size={14} />

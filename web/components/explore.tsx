@@ -25,14 +25,16 @@ import {
 } from "react";
 import { favoriteOf } from "@/lib/favorites";
 import {
-  collections,
   colorCounts,
   colors,
   find,
+  findSets,
+  licensesOf,
   noFilters,
+  setSorts,
   sorts,
   styles,
-  tabs,
+  tabsFor,
   type Filters,
   type Item,
 } from "@/lib/explore";
@@ -57,6 +59,8 @@ type Props<T extends Shown, O extends Own> = {
   onOpen: (item: T) => void;
   mine: O[];
   signedIn: boolean;
+  /** Whether there's a reason for Mine: an account, or a theme kept here. */
+  hasMine: boolean;
   /** The starred ones, the last first. */
   favorites: string[];
   /** Whether a star or a theme of your own can be kept here. */
@@ -82,6 +86,7 @@ export function Explore<T extends Shown, O extends Own>({
   onOpen,
   mine,
   signedIn,
+  hasMine,
   favorites,
   canKeep,
   onStar,
@@ -140,21 +145,20 @@ export function Explore<T extends Shown, O extends Own>({
   const { cards, count } = found;
   const own = new Set<T | O>(mine);
   const sets = useMemo(
-    () =>
-      listing
-        ? collections
-            .map((name) => ({
-              name,
-              ...find(items, { ...filters, collection: name }),
-            }))
-            .filter((set) => set.count > 0)
-        : [],
+    () => (listing ? findSets(items, filters) : []),
     [listing, items, filters],
   );
   const counts = useMemo(
     () => (open ? colorCounts(pool, { ...filters, tab }) : undefined),
     [open, pool, filters, tab],
   );
+  // Every license there is here, and the one that's on.
+  const had = useMemo(() => {
+    const found = licensesOf([...mine, ...items]);
+    return filters.license && !found.includes(filters.license)
+      ? [...found, filters.license]
+      : found;
+  }, [mine, items, filters.license]);
   const typed = filters.q.trim(),
     near = /^#[0-9a-f]{6}$/i.test(typed) ? typed : filters.near;
   const cleared = { ...noFilters, tab, collection };
@@ -181,6 +185,10 @@ export function Explore<T extends Shown, O extends Own>({
     filters.style && {
       label: styles.find(({ value }) => value === filters.style)!.label,
       off: { style: "" as const },
+    },
+    filters.license && {
+      label: filters.license,
+      off: { license: "" as const },
     },
   ].filter((chip) => !!chip);
   const said = waiting
@@ -225,22 +233,18 @@ export function Explore<T extends Shown, O extends Own>({
             role="group"
             aria-label="Themes to show"
           >
-            {tabs
-              .filter(
-                ({ id }) => canKeep || (id !== "favorites" && id !== "mine"),
-              )
-              .map(({ id, label }) => (
-                <button
-                  key={id}
-                  aria-pressed={tab === id}
-                  onClick={() => {
-                    box.current!.scrollTop = 0;
-                    set({ tab: id, family: "", collection: "" });
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+            {tabsFor({ canKeep, hasMine }, tab).map(({ id, label }) => (
+              <button
+                key={id}
+                aria-pressed={tab === id}
+                onClick={() => {
+                  box.current!.scrollTop = 0;
+                  set({ tab: id, family: "", collection: "" });
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
           <ThemedSelect
             label="Light or dark"
@@ -280,23 +284,33 @@ export function Explore<T extends Shown, O extends Own>({
             <ThemedSelect
               label="Sort by"
               value={
-                near
-                  ? "near"
-                  : isMine && filters.sort === "best"
-                    ? "name"
-                    : filters.sort
+                listing
+                  ? filters.sets
+                  : near
+                    ? "near"
+                    : isMine && filters.sort === "best"
+                      ? "name"
+                      : filters.sort
               }
-              disabled={!!near || listing}
-              onValueChange={(sort) => set({ sort: sort as Filters["sort"] })}
+              disabled={!!near && !listing}
+              onValueChange={(sort) =>
+                set(
+                  listing
+                    ? { sets: sort as Filters["sets"] }
+                    : { sort: sort as Filters["sort"] },
+                )
+              }
               options={
-                near
-                  ? [{ value: "near", label: "Closest first" }]
-                  : sorts
-                      .filter(({ value }) => !isMine || value !== "best")
-                      .map(({ value, label }) => ({
-                        value,
-                        label: value === "best" ? best : label,
-                      }))
+                listing
+                  ? [...setSorts]
+                  : near
+                    ? [{ value: "near", label: "Closest first" }]
+                    : sorts
+                        .filter(({ value }) => !isMine || value !== "best")
+                        .map(({ value, label }) => ({
+                          value,
+                          label: value === "best" ? best : label,
+                        }))
               }
             />
           </span>
@@ -361,6 +375,22 @@ export function Explore<T extends Shown, O extends Own>({
               }
               options={[{ value: "any", label: "Any look" }, ...styles]}
             />
+            <ThemedSelect
+              label="License"
+              className="explore-style"
+              value={filters.license || "any"}
+              onValueChange={(license) =>
+                set({
+                  license: (license === "any"
+                    ? ""
+                    : license) as Filters["license"],
+                })
+              }
+              options={[
+                { value: "any", label: "Any license" },
+                ...had.map((value) => ({ value, label: value })),
+              ]}
+            />
           </div>
         )}
       </div>
@@ -405,6 +435,7 @@ export function Explore<T extends Shown, O extends Own>({
                   ...cleared,
                   q: filters.q,
                   sort: filters.sort,
+                  sets: filters.sets,
                   mode: filters.mode,
                 })
               }
@@ -416,7 +447,7 @@ export function Explore<T extends Shown, O extends Own>({
         {children}
         {listing && !waiting && sets.length > 0 ? (
           <div className="explore-sets">
-            {sets.map(({ name, cards: some, count: many }) => (
+            {sets.map(({ name, cards: some, count: many, licenses }) => (
               <button
                 key={name}
                 onClick={() => {
@@ -435,7 +466,10 @@ export function Explore<T extends Shown, O extends Own>({
                 </span>
                 <strong>{name}</strong>
                 <small>
-                  {many} {many === 1 ? "theme" : "themes"}
+                  {many} {many === 1 ? "theme" : "themes"} ·{" "}
+                  {licenses.length > 2
+                    ? `${licenses.length} licenses`
+                    : licenses.join(", ")}
                 </small>
               </button>
             ))}

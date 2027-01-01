@@ -1,12 +1,13 @@
 "use client";
 import { generateTarget } from "@core/exporters";
+import { installSteps } from "@core/install";
 import { getTarget } from "@core/targets";
 import { slugify, type Theme } from "@core/theme";
 import { Check, Download, ExternalLink, File } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { github, hubReleased, stores, type App } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
-import { copyStep, marked, where } from "@/lib/guide";
+import { copyStep, where } from "@/lib/guide";
 import { useSystem } from "@/lib/system";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
@@ -14,19 +15,43 @@ import { CopyCode } from "./copy-code";
 import { HubDownload } from "./hub-download";
 import { ThemePreview } from "./theme-preview";
 
-/** Draws `code` and [Key] as those. */
+/** Draws `code`, **a menu** and [Key] as those. */
 function Rich({ text }: { text: string }) {
   return text
-    .split(/(`[^`]+`|\[[^\]]+\])/)
+    .split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\])/)
     .map((part, i) =>
       part[0] === "`" ? (
         <code key={i}>{part.slice(1, -1)}</code>
+      ) : part.startsWith("**") ? (
+        <b key={i}>{part.slice(2, -2)}</b>
       ) : part[0] === "[" ? (
         <kbd key={i}>{part.slice(1, -1)}</kbd>
       ) : (
         part
       ),
     );
+}
+/** Files to get, and under them what gets them. */
+export function Files({
+  names,
+  children,
+}: {
+  names: string[];
+  children?: ReactNode;
+}) {
+  return (
+    <div className="app-files">
+      <ul aria-label="Files">
+        {names.map((name) => (
+          <li key={name}>
+            <File size={14} aria-hidden="true" />
+            {name}
+          </li>
+        ))}
+      </ul>
+      {children}
+    </div>
+  );
 }
 /** What a page ends with, at the foot of its column. */
 export function Facts({ children }: { children: ReactNode }) {
@@ -116,11 +141,13 @@ export function PluginSetup({
             </li>
           ),
         )}
-        <li>
-          <p>
-            <Rich text={plugin.open} />
-          </p>
-        </li>
+        {plugin.open.map((text) => (
+          <li key={text}>
+            <p>
+              <Rich text={text} />
+            </p>
+          </li>
+        ))}
         {theme && (
           <li>
             {builtIn ? (
@@ -199,13 +226,7 @@ export function HubSteps({
             <p>
               Import {theme.name} <small>Under Account in the hub</small>
             </p>
-            <div className="app-files">
-              <ul aria-label="Files">
-                <li>
-                  <File size={14} aria-hidden="true" />
-                  {slugify(theme.name)}.json
-                </li>
-              </ul>
+            <Files names={[`${slugify(theme.name)}.json`]}>
               <button
                 className="primary-button"
                 onClick={() =>
@@ -219,7 +240,7 @@ export function HubSteps({
                 <Download size={14} />
                 Download
               </button>
-            </div>
+            </Files>
           </li>
         )}
         <li>
@@ -280,15 +301,11 @@ export function FileSetup({
                 ? "Download the file"
                 : `Download the ${files.length} files`}
           </p>
-          <div className="app-files">
-            <ul aria-label="Files">
-              {files.map(({ path }) => (
-                <li key={path}>
-                  <File size={14} aria-hidden="true" />
-                  {packed ? `${target.id}/${path}` : path}
-                </li>
-              ))}
-            </ul>
+          <Files
+            names={files.map(({ path }) =>
+              packed ? `${target.id}/${path}` : path,
+            )}
+          >
             {!packed && (
               <button
                 className="primary-button"
@@ -308,13 +325,18 @@ export function FileSetup({
                 {done ? "Downloaded" : `Download ${theme.name}`}
               </button>
             )}
-          </div>
+          </Files>
         </li>
-        <li>
-          <p>
-            <Rich text={marked(target.install)} />
-          </p>
-        </li>
+        {installSteps(target.id, theme).map(({ text, code }) => (
+          <li key={text}>
+            <p>
+              <Rich text={text} />
+            </p>
+            {code && (
+              <CopyCode code={code} label={text.replace(/[`*:]/g, "")} />
+            )}
+          </li>
+        ))}
       </ol>
       <Facts>
         <Fact name="Guide">

@@ -110,7 +110,9 @@ panel: [`core`](https://github.com/themespace-app/core) has them for every big w
 Wherever themes are listed, the tabs are the same and in the same order: **All**,
 **Favorites**, **Mine**, **In use** and **Collections**, with light or dark at the
 end. A tab is left out where it can't work, such as Mine and Favorites where
-nothing can be saved, and never only because it's empty. This holds for Explore,
+nothing can be saved, and never only because it's empty. The website's **Mine** is
+the exception: signed out, it's there once a theme of theirs is kept in this browser.
+Favorites always work in this browser, so that one stays. This holds for Explore,
 the hub and the panels in apps; the hub's
 [specification](https://github.com/themespace-app/hub/blob/main/specs/themespace-everywhere/slices/14-hub.md)
 says what each one shows.
@@ -149,8 +151,11 @@ theme's own colors, never stored in it:
   is the other choice; most of the collection's accents are blue. Any color
   can also be picked, or typed as `#7aa2f7`, to put the closest themes first.
 - **Look** is vivid, muted, high contrast or low contrast.
+- **License** lists every license the themes have.
+- **Sort by** sorts the list of collections too: best known, A to Z or most themes.
+  Each collection says how many themes it has and under which license.
 - Typing, or picking a color or a look, searches the tab that's open. In the list
-  of collections it goes to All.
+  of collections it goes to All. A license keeps the collections that have it.
 
 Versions of one theme, such as the Gruvbox ones, share a card until someone
 searches or opens the versions. The address keeps the tab and filters, so a
@@ -211,6 +216,10 @@ in the address, so a reload or the Back button keeps it.
      in the ZIP to use, instead of a command or a download of its own. The stage's
      apps are tabs under the steps, after **All**, the page they share.
 
+  The steps of a theme file are core's `lib/install.ts`: one thing at a time, in a
+  few words, with the theme's real file names. Lines to paste have a copy button, and a
+  download's button is under its files.
+
   The ZIP has **Guide.html**, with every app's steps in the theme's own colors, and a
   folder for each app. A plugin that is copied into place is in there whole. One that
   its app installs from a line, like Neovim's, is only in the guide. The plugins come
@@ -233,8 +242,10 @@ and the next time too. The
 column has four tabs, and **Light** or **Dark** over the first two picks the side
 they change. Pressing a side of the preview picks it too.
 
-- **Colors** has the ones a theme starts from, whether they can be read, and the
-  worked out ones in groups: buttons, surfaces, code, charts and terminal.
+- **Colors** has the ones a theme starts from, and whether they can be read.
+  **Advanced** opens the ones made from those, in groups: buttons, surfaces, code,
+  charts and terminal. Setting one keeps it as it is; Reset makes it from the others
+  again. The button says how many are set by hand.
 - **Generate** makes them. **Starting point** has four ways: at random, from a
   picture, from a theme, or from words. A picture or an answer is shown in the big
   preview before it's used. A theme is picked with Explore's tabs and search.
@@ -243,8 +254,10 @@ they change. Pressing a side of the preview picks it too.
   **Both** moves the two at once. What's being changed has a ring in the preview.
   Text that could be read still can, reds stay red, a drag is one step to undo, and
   a slider moved back gives the old colors again.
-- **Style** has fonts, sizes and corners, and **Details** the author, the
-  description, the license and the side it shows first.
+- **Style** has fonts, sizes and corners. The pack that's on is shown in its own
+  fonts and opens the list of packs, and under it is a font for each kind of text.
+  **Details** has the author, the description, the license, with what it lets others
+  do, and the side it shows first.
 
 The name is edited in the bar. **Get it for your apps** does the same as on
 a theme's page, and the menu beside it has import, the source file, and wearing the
@@ -271,7 +284,8 @@ supporting accents; older theme files receive defaults automatically.
 
 ## Settings and component gallery
 
-`/settings` has its pages in a list on the left and a line for each setting. It
+`/settings` is one page: how the site looks on the left, and fonts, general things and
+the backup beside it. On a narrow window they follow each other. It
 remembers the mode (system, light, dark), site theme, fonts, density,
 reduced motion, and guest-draft persistence locally.
 No sign-in or account memory is required. Preferences can be backed up, restored,

@@ -11,9 +11,12 @@ import {
   creditsOf,
   familyOf,
   find,
+  findSets,
+  licensesOf,
   noFilters,
   readFilters,
   styles,
+  tabsFor,
   writeFilters,
   type Item,
 } from "../lib/explore";
@@ -203,4 +206,53 @@ test("each collection says who made it and its license", () => {
   assert.equal(creditsOf("Classics", items).url, undefined);
   assert.match(creditsOf("Catppuccin", items).part!, /^ \(\d of \d\)$/);
   assert.match(creditsOf("Community", items).note!, /its author and license/);
+});
+
+test("Mine is there with a reason for it, and stays while it's open", () => {
+  const ids = (canKeep: boolean, hasMine: boolean, open = "all" as const) =>
+    tabsFor({ canKeep, hasMine }, open)
+      .map(({ id }) => id)
+      .join();
+  assert.equal(ids(true, false), "all,favorites,collections");
+  assert.equal(ids(true, true), "all,favorites,mine,collections");
+  assert.equal(ids(false, true), "all,collections");
+  assert.equal(
+    tabsFor({ canKeep: true, hasMine: false }, "mine")[2].id,
+    "mine",
+  );
+});
+
+test("collections can be sorted, and only have themes with the license", () => {
+  const listed = { ...all, tab: "collections" as const };
+  const names = findSets(items, { ...listed, sets: "name" }).map((s) => s.name);
+  assert.deepEqual(
+    names,
+    [...names].sort((x, y) => x.localeCompare(y, "en")),
+  );
+  const sizes = findSets(items, { ...listed, sets: "size" }).map(
+    (s) => s.count,
+  );
+  assert.deepEqual(
+    sizes,
+    [...sizes].sort((x, y) => y - x),
+  );
+  const apache = findSets(items, { ...listed, license: "Apache-2.0" });
+  assert.ok(apache.length > 0 && apache.length < names.length);
+  for (const { cards, licenses } of apache) {
+    assert.ok(licenses.includes("Apache-2.0"));
+    for (const { item } of cards)
+      assert.equal(item.theme.license, "Apache-2.0");
+  }
+  assert.ok(licensesOf(items).includes("MIT"));
+});
+
+test("the address keeps the license and how collections are sorted", () => {
+  const kept = {
+    ...all,
+    tab: "collections" as const,
+    license: "CC0-1.0" as const,
+    sets: "size" as const,
+  };
+  assert.deepEqual(readFilters(writeFilters(kept)), kept);
+  assert.equal(readFilters("?license=GPL").license, "");
 });

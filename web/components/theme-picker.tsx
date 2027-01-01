@@ -3,10 +3,10 @@ import type { Theme } from "@core/theme";
 import { ChevronLeft, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  collections,
   find,
+  findSets,
   noFilters,
-  tabs,
+  tabsFor,
   type Filters,
   type Item,
 } from "@/lib/explore";
@@ -21,6 +21,8 @@ export type Shelf = {
   favorites: string[];
   /** Whether a star or a theme of your own can be kept here. */
   canKeep: boolean;
+  /** Whether there's a reason for Mine: an account, or a theme kept here. */
+  hasMine: boolean;
   /** The built-in collection is still on its way. */
   loading: boolean;
   load: () => void;
@@ -47,7 +49,7 @@ export function ThemePicker({
   isOn: (item: Listed) => boolean;
   onPick: (item: { id: string; theme: Theme }) => void;
 }) {
-  const { items, mine, favorites, canKeep, loading, load } = shelf;
+  const { items, mine, favorites, canKeep, hasMine, loading, load } = shelf;
   const [filters, setFilters] = useState<Filters>(noFilters);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -76,34 +78,22 @@ export function ThemePicker({
     return find(pool, filters).cards;
   }, [listing, tab, items, mine, favorites, filters]);
   const sets = useMemo(
-    () =>
-      listing
-        ? collections
-            .map((name) => ({
-              name,
-              ...find(items, { ...filters, collection: name }),
-            }))
-            .filter(({ count }) => count > 0)
-        : [],
+    () => (listing ? findSets(items, filters) : []),
     [listing, items, filters],
   );
   return (
     <div className="theme-picker" ref={top}>
       <div className="theme-picker-head">
         <div className="explore-tabs" role="group" aria-label="Themes to show">
-          {tabs
-            .filter(
-              ({ id }) => canKeep || (id !== "favorites" && id !== "mine"),
-            )
-            .map(({ id, label }) => (
-              <button
-                key={id}
-                aria-pressed={tab === id}
-                onClick={() => open({ tab: id })}
-              >
-                {label}
-              </button>
-            ))}
+          {tabsFor({ canKeep, hasMine }, tab).map(({ id, label }) => (
+            <button
+              key={id}
+              aria-pressed={tab === id}
+              onClick={() => open({ tab: id })}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         <label className="explore-search">
           <Search size={14} aria-hidden="true" />

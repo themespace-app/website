@@ -1,4 +1,5 @@
 import { resolve, type Theme } from "@core/theme";
+import { installSteps } from "@core/install";
 import { getTarget } from "@core/targets";
 import { appFiles } from "./app-files";
 import { github, type App, type Step } from "./apps";
@@ -11,16 +12,6 @@ export const where = (text: string) =>
     : text === "Claude Code"
       ? "Run in Claude Code"
       : `Add to ${text}`;
-/** A target's own steps are plain text: folders and addresses in it are code. */
-export const marked = (text: string) =>
-  text.replace(
-    /(?:~\/|\$[({A-Z]|about:|chrome:\/\/)[^\s,]*(?:\)\/[^\s,]*)?/g,
-    (found) => {
-      const [, code, rest] = /^(.*?)([.)]*)$/.exec(found)!;
-      return `\`${code}\`${rest}`;
-    },
-  );
-
 const escaped = (text: string) =>
   text.replace(
     /[&<>"]/g,
@@ -29,6 +20,7 @@ const escaped = (text: string) =>
 const rich = (text: string) =>
   escaped(text)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
     .replace(/\[([^\]]+)\]/g, "<kbd>$1</kbd>");
 const link = (href: string, text: string) =>
   `<a href="${escaped(href)}">${escaped(text)}</a>`;
@@ -54,14 +46,17 @@ function steps(app: App, way: Stage, theme: Theme, paths: string[]) {
           ? rich(copyStep(app, copy))
           : `${escaped(where(text))}:<pre>${escaped(code)}</pre>`,
       ),
-      rich(app.plugin!.open),
+      ...app.plugin!.open.map(rich),
       `Pick <b>${escaped(theme.name)}</b>.`,
     ];
   return [
     `Find the ${mine.length === 1 ? "file" : "files"} next to this guide:<ul>${mine
       .map((path) => `<li>${link(path, path)}</li>`)
       .join("")}</ul>`,
-    rich(marked(getTarget(app.file!).install)),
+    ...installSteps(app.file!, theme).map(
+      ({ text, code }) =>
+        rich(text) + (code ? `<pre>${escaped(code)}</pre>` : ""),
+    ),
   ];
 }
 

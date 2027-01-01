@@ -21,6 +21,8 @@ import {
 } from "@core/fonts";
 const siteFont = { value: "none", label: "Site default" };
 type Page = "Appearance" | "Fonts" | "General" | "Backup";
+/** What's on the left of a wide page, and what's in the column beside it. */
+const columns: Page[][] = [["Appearance"], ["Fonts", "General", "Backup"]];
 
 export function SettingsPage({
   draft,
@@ -32,8 +34,7 @@ export function SettingsPage({
   const { settings, update, applyTheme, followDraft, reset, storageError } =
       useSitePreferences(),
     input = useRef<HTMLInputElement>(null),
-    [importError, setImportError] = useState(""),
-    [page, setPage] = useState<Page>("Appearance");
+    [importError, setImportError] = useState("");
 
   // The chosen pack may be someone's own, so list it even when it isn't a starter.
   const packChoices = [
@@ -135,10 +136,7 @@ export function SettingsPage({
         <label className="setting-row">
           <span>
             <strong>Font source</strong>
-            <small>
-              Sync uses the selected theme&apos;s fonts, or the site&apos;s own
-              when it has none.
-            </small>
+            <small>From your theme, when it has any.</small>
           </span>
           <ThemedSelect
             label="Font source"
@@ -152,7 +150,7 @@ export function SettingsPage({
               })
             }
             options={[
-              { value: "sync", label: "Sync with selected theme" },
+              { value: "sync", label: "Same as the theme" },
               { value: "pack", label: "Font pack" },
               { value: "single", label: "Single font" },
               { value: "multi", label: "Multi-font" },
@@ -227,7 +225,7 @@ export function SettingsPage({
         <label className="setting-row">
           <span>
             <strong>Interface density</strong>
-            <small>Adjust the spacing around controls and panels.</small>
+            <small>How much room things have.</small>
           </span>
           <ThemedSelect
             label="Interface density"
@@ -244,7 +242,7 @@ export function SettingsPage({
         <label className="setting-row">
           <span>
             <strong>Motion</strong>
-            <small>The system option follows reduced-motion preferences.</small>
+            <small>System follows your computer.</small>
           </span>
           <ThemedSelect
             label="Motion preference"
@@ -261,9 +259,7 @@ export function SettingsPage({
         <label className="setting-row">
           <span>
             <strong>Remember guest draft</strong>
-            <small>
-              Restore your theme after closing and reopening the browser.
-            </small>
+            <small>It&apos;s here the next time you open the browser.</small>
           </span>
           <input
             className="app-switch"
@@ -281,7 +277,7 @@ export function SettingsPage({
         <div className="setting-row">
           <span>
             <strong>Back up settings</strong>
-            <small>One file with everything on these pages.</small>
+            <small>One file with everything on this page.</small>
           </span>
           <button
             className="secondary-button"
@@ -383,18 +379,16 @@ export function SettingsPage({
         </p>
       )}
       <div className="settings-layout">
-        <div className="settings-pages" role="group" aria-label="Settings">
-          {(Object.keys(pages) as Page[]).map((name) => (
-            <button
-              key={name}
-              aria-pressed={page === name}
-              onClick={() => setPage(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        <section aria-label={page}>{pages[page]}</section>
+        {columns.map((names) => (
+          <div key={names[0]}>
+            {names.map((name) => (
+              <section key={name} aria-label={name}>
+                <h2>{name}</h2>
+                {pages[name]}
+              </section>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );

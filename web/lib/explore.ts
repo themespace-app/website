@@ -1,5 +1,6 @@
 import {
   contrast,
+  licenses,
   presets,
   resolve,
   rgb,
@@ -73,6 +74,16 @@ export const tabs = [
   { id: "collections", label: "Collections" },
 ] as const;
 export type TabId = (typeof tabs)[number]["id"];
+/** The tabs for who's here. One that's open stays, whatever happens to it. */
+export const tabsFor = (
+  { canKeep, hasMine }: { canKeep: boolean; hasMine: boolean },
+  open: TabId,
+) =>
+  tabs.filter(
+    ({ id }) =>
+      (id !== "favorites" && id !== "mine") ||
+      (canKeep && (id === "favorites" || hasMine || open === id)),
+  );
 
 /** How a theme's colors look, whichever they are. */
 export const styles = [
@@ -111,6 +122,13 @@ export const sorts = [
   { value: "light", label: "Lightest first" },
 ] as const;
 type SortId = (typeof sorts)[number]["value"];
+/** The same for a list of collections. */
+export const setSorts = [
+  { value: "best", label: "Best known" },
+  { value: "name", label: "A to Z" },
+  { value: "size", label: "Most themes" },
+] as const;
+type SetSortId = (typeof setSorts)[number]["value"];
 
 export type Item = {
   id: string;
@@ -131,7 +149,10 @@ export type Filters = {
   near: string;
   family: string;
   style: "" | StyleId;
+  license: "" | Theme["license"];
   sort: SortId;
+  /** How the list of collections is sorted. */
+  sets: SetSortId;
 };
 export const noFilters: Filters = {
   tab: "all",
@@ -143,7 +164,9 @@ export const noFilters: Filters = {
   near: "",
   family: "",
   style: "",
+  license: "",
   sort: "best",
+  sets: "best",
 };
 
 const families: [name: string, match: RegExp][] = [
@@ -377,6 +400,7 @@ export function find<T extends Item>(
     if (item.preset) sizes.set(family, (sizes.get(family) ?? 0) + 1);
     if (filters.family && family !== filters.family) return [];
     if (inside && !isIn(inside, item)) return [];
+    if (filters.license && item.theme.license !== filters.license) return [];
     const { name, author, description } = item.theme;
     const said = `${name} ${author} ${description}`.toLowerCase();
     const fits = looks(item.theme).filter(
@@ -441,6 +465,27 @@ export function find<T extends Item>(
   }
   return { cards: [...cards.values()], count: matches.length };
 }
+/** The collections with something that matches, and what licenses they're under. */
+export const findSets = <T extends Item>(items: T[], filters: Filters) => {
+  const sets = collections
+    .map((name) => ({
+      name,
+      ...find(items, { ...filters, tab: "collections", collection: name }),
+      licenses: licensesOf(items.filter((item) => isIn(name, item))),
+    }))
+    .filter(({ count }) => count > 0);
+  if (filters.sets === "name")
+    sets.sort((x, y) => x.name.localeCompare(y.name, "en"));
+  if (filters.sets === "size") sets.sort((x, y) => y.count - x.count);
+  return sets;
+};
+/** The licenses some themes have, the most used first. */
+export function licensesOf(items: Item[]) {
+  const counts = new Map<Theme["license"], number>();
+  for (const { theme } of items)
+    counts.set(theme.license, (counts.get(theme.license) ?? 0) + 1);
+  return [...counts].sort((x, y) => y[1] - x[1]).map(([license]) => license);
+}
 /** How many themes each color would find, with the other filters as they are. */
 export const colorCounts = (items: Item[], filters: Filters) =>
   new Map(
@@ -457,7 +502,9 @@ const allowed: { [K in keyof Filters]?: readonly string[] } = {
   mode: ["light", "dark"],
   by: ["background", "accent"],
   color: colors.map((c) => c.id),
+  license: licenses,
   sort: sorts.map((s) => s.value),
+  sets: setSorts.map((s) => s.value),
   family: families.map(([name]) => name),
 };
 /** Tabs there used to be. Addresses with them still open what they did. */

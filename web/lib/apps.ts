@@ -9,8 +9,8 @@ export type Step = {
 };
 export type Plugin = {
   repo: string;
-  /** How someone opens it once it's installed: `code` and [Key] are drawn as those. */
-  open: string;
+  /** How someone opens it once it's installed, marked as core's install steps are. */
+  open: string[];
   steps: Step[];
   /** The app's version or system it works with. */
   needs?: string;
@@ -51,7 +51,7 @@ const clone = (repo: string, to: string, where?: string): Step => {
 const plugins: Record<string, Plugin> = {
   vscode: {
     repo: "vscode",
-    open: "Click the palette in the side bar.",
+    open: ["Click the palette in the side bar"],
     steps: [
       {
         code: `git clone --recurse-submodules ${github}vscode\ncd vscode && npm ci && npm run pack\ncode --install-extension themespace.vsix`,
@@ -61,7 +61,7 @@ const plugins: Record<string, Plugin> = {
   },
   neovim: {
     repo: "themespace.nvim",
-    open: "Run `:ThemeSpace`.",
+    open: ["Run `:ThemeSpace`"],
     steps: [
       {
         text: "lazy.nvim",
@@ -72,13 +72,13 @@ const plugins: Record<string, Plugin> = {
   },
   vim: {
     repo: "vim-themespace",
-    open: "Run `:ThemeSpace`.",
+    open: ["Run `:ThemeSpace`"],
     steps: [clone("vim-themespace", "~/.vim/pack/themes/start/vim-themespace")],
     needs: "Vim 9 or newer",
   },
   tmux: {
     repo: "tmux-themespace",
-    open: "Run `:themespace` in tmux.",
+    open: ["Run `:themespace` in tmux"],
     steps: [
       {
         text: "tmux.conf, with TPM",
@@ -88,7 +88,7 @@ const plugins: Record<string, Plugin> = {
   },
   kitty: {
     repo: "kitty-themespace",
-    open: "Press [Ctrl] [Shift] [P], then [T].",
+    open: ["Press [Ctrl] [Shift] [P], then [T]"],
     steps: [
       clone("kitty-themespace", "~/.config/kitty/kitty-themespace"),
       {
@@ -100,7 +100,7 @@ const plugins: Record<string, Plugin> = {
   },
   wezterm: {
     repo: "themespace.wezterm",
-    open: "Press [Ctrl] [Shift] [P] and choose ThemeSpace: Themes.",
+    open: ["Press [Ctrl] [Shift] [P] and choose **ThemeSpace: Themes**"],
     steps: [
       {
         text: "wezterm.lua, just before return config",
@@ -111,7 +111,7 @@ const plugins: Record<string, Plugin> = {
   },
   zellij: {
     repo: "zellij-themespace",
-    open: "Press [Alt] [T].",
+    open: ["Press [Alt] [T]"],
     steps: [
       {
         code: `curl -fsSLo ~/.config/zellij/themespace.wasm ${github}zellij-themespace/raw/main/themespace.wasm`,
@@ -133,7 +133,7 @@ const plugins: Record<string, Plugin> = {
   },
   sublime: {
     repo: "sublime-themespace",
-    open: "Press [Ctrl] [Shift] [P] and choose ThemeSpace: Themes.",
+    open: ["Press [Ctrl] [Shift] [P] and choose **ThemeSpace: Themes**"],
     steps: [
       {
         text: "Terminal, on Linux",
@@ -147,7 +147,10 @@ const plugins: Record<string, Plugin> = {
   },
   obsidian: {
     repo: "obsidian-themespace",
-    open: "Turn on ThemeSpace in Settings, under Community plugins. Then click the palette in the left ribbon.",
+    open: [
+      "Open **Settings → Community plugins** and turn on ThemeSpace",
+      "Click the palette in the left ribbon",
+    ],
     steps: [
       {
         text: "Terminal, in your vault's folder",
@@ -161,7 +164,7 @@ const plugins: Record<string, Plugin> = {
   },
   yazi: {
     repo: "themespace.yazi",
-    open: "Press [T].",
+    open: ["Press [T]"],
     steps: [
       { code: "ya pkg add themespace-app/themespace" },
       {
@@ -172,7 +175,7 @@ const plugins: Record<string, Plugin> = {
   },
   rofi: {
     repo: "rofi-themespace",
-    open: "Run `rofi -show themespace`.",
+    open: ["Run `rofi -show themespace`"],
     steps: [
       {
         ...clone("rofi-themespace", "~/.local/share/rofi-themespace"),
@@ -185,7 +188,7 @@ const plugins: Record<string, Plugin> = {
   },
   lazygit: {
     repo: "lazygit-themespace",
-    open: "Press [Alt] [T].",
+    open: ["Press [Alt] [T]"],
     steps: [
       clone("lazygit-themespace", "~/.local/share/lazygit-themespace"),
       {
@@ -196,12 +199,12 @@ const plugins: Record<string, Plugin> = {
   },
   micro: {
     repo: "micro-themespace",
-    open: "Press [Ctrl] [E] and type `themespace`.",
+    open: ["Press [Ctrl] [E] and type `themespace`"],
     steps: [clone("micro-themespace", "~/.config/micro/plug/themespace")],
   },
   opencode: {
     repo: "opencode-themespace",
-    open: "Type `/themespace`.",
+    open: ["Type `/themespace`"],
     steps: [
       { code: "opencode plugin add github:themespace-app/opencode-themespace" },
     ],
@@ -209,7 +212,7 @@ const plugins: Record<string, Plugin> = {
   },
   claude: {
     repo: "claude-code-themespace",
-    open: "Type `/themespace`.",
+    open: ["Type `/themespace`"],
     steps: [
       {
         text: "Claude Code",

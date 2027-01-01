@@ -1,6 +1,6 @@
 "use client";
 import { slugify, type Theme } from "@core/theme";
-import { Check, Download, File, FileDown, Puzzle } from "lucide-react";
+import { Check, Download, FileDown, Puzzle } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   bestWay,
@@ -16,7 +16,7 @@ import { pluginFiles } from "@/lib/plugin-pack";
 import type { View } from "@/lib/views";
 import { BackLink } from "./back-link";
 import { AppLogo } from "./app-logo";
-import { FileSetup, HubSteps, PluginSetup } from "./app-setup";
+import { Files, FileSetup, HubSteps, PluginSetup } from "./app-setup";
 import { AppStage } from "./app-stage";
 import { AppsFaq } from "./apps-faq";
 import { FaqButton } from "./faq";
@@ -407,13 +407,7 @@ export function GetSeveral({
         )}
         {page.all && (
           <>
-            <div className="app-files">
-              <ul aria-label="Files">
-                <li>
-                  <File size={14} aria-hidden="true" />
-                  {pack}.zip
-                </li>
-              </ul>
+            <Files names={[`${pack}.zip`]}>
               <button
                 className="primary-button"
                 disabled={!ready || getting === "now"}
@@ -426,7 +420,7 @@ export function GetSeveral({
                     ? "Downloaded"
                     : "Download all"}
               </button>
-            </div>
+            </Files>
             <p
               className="get-said"
               role="status"

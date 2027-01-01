@@ -66,6 +66,7 @@ import {
 } from "@core/fonts";
 import { FontPacksPage, newPackId } from "./font-packs";
 import { ShareTheme, accessNames } from "./share-theme";
+import { useHasMine } from "./use-has-mine";
 import { useLibrary } from "./use-library";
 import { useFavorites } from "./use-favorites";
 import { Explore, StarButton } from "./explore";
@@ -361,6 +362,7 @@ export function ThemeSpace({
       i.kind === "fonts" ? [i.item] : [],
     ),
     myThemes = library.items.flatMap((i) => (i.kind === "theme" ? [i] : [])),
+    hasMine = useHasMine(!!user || myThemes.length > 0, loaded),
     attachable: FontPack[] = [
       ...myPacks,
       ...starterPacks,
@@ -1081,6 +1083,7 @@ export function ThemeSpace({
                 })),
                 favorites,
                 canKeep,
+                hasMine,
                 loading:
                   !catalogError && entries.length <= presetEntries.length,
                 load: () => void refreshCatalog(),
@@ -1169,6 +1172,7 @@ export function ThemeSpace({
               signedIn={!!user}
               favorites={favorites}
               canKeep={canKeep}
+              hasMine={hasMine}
               onStar={star}
               onEdit={({ theme: own }) => {
                 dispatch({ type: "edit", theme: own });

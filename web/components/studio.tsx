@@ -18,6 +18,7 @@ import {
   attachFonts,
   fontRoleLabels,
   fontRoles,
+  packFamilies,
   type FontPack,
   type FontRole,
 } from "@core/fonts";
@@ -31,6 +32,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   ArrowLeft,
   ChevronDown,
+  ChevronRight,
   Contrast,
   Download,
   FileJson2,
@@ -44,6 +46,7 @@ import {
   Redo2,
   RotateCcw,
   Shuffle,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   SwatchBook,
@@ -58,7 +61,10 @@ import {
   type ChangeEvent,
   type ReactNode,
 } from "react";
+import { licenseSays, licenseUrl } from "@/lib/licenses";
+import { fontVariable } from "@/lib/preferences";
 import { AccessibilityReport } from "./accessibility-report";
+import { Out } from "./app-setup";
 import { DescribeTheme } from "./describe-theme";
 import { FontPicker } from "./font-picker";
 import { ImagePalettePicker } from "./image-palette-picker";
@@ -282,7 +288,28 @@ type Props = {
   shelf: Shelf;
   onStart: (item: { id: string; theme: Theme }) => void;
 };
-type Tool = "picture" | "theme" | "words";
+/** What has the whole column while it's open. */
+type Tool = "picture" | "theme" | "words" | "advanced" | "packs";
+
+/** The top of a tool: what it is, and the way back to the tab it's in. */
+const Back = ({
+  to,
+  onClick,
+  children,
+}: {
+  to: string;
+  onClick: () => void;
+  children: ReactNode;
+}) => (
+  <button
+    className="studio-back"
+    aria-label={`Back to ${to}`}
+    onClick={onClick}
+  >
+    <ArrowLeft size={16} aria-hidden="true" />
+    <h2>{children}</h2>
+  </button>
+);
 
 /** A theme's own page, with a column to edit it in: docs/guide.md, "Studio". */
 export function Studio(props: Props) {
@@ -456,7 +483,7 @@ export function Studio(props: Props) {
           </div>
           <div className="studio-scroll" key={`${tab} ${tool}`}>
             {tab === "colors" ? (
-              <Colors {...props} />
+              <Colors {...props} tool={tool} setTool={setTool} />
             ) : tab === "generate" ? (
               <Generate
                 {...props}
@@ -465,7 +492,7 @@ export function Studio(props: Props) {
                 onTry={setTrial}
               />
             ) : tab === "style" ? (
-              <Style {...props} />
+              <Style {...props} tool={tool} setTool={setTool} />
             ) : (
               <Details {...props} />
             )}
@@ -556,7 +583,9 @@ function Sides({
   );
 }
 
-function Colors(props: Props) {
+type Tooled = Props & { tool?: Tool; setTool: (tool?: Tool) => void };
+
+function Colors({ tool, setTool, ...props }: Tooled) {
   const { theme, change, side, notify } = props;
   // The pickers edit colors, so they show them before contrast.
   const colors = resolveSource(theme, side) as Record<string, string>,
@@ -574,6 +603,56 @@ function Colors(props: Props) {
     if (role === "accentFill") delete overrides.accentForeground;
     put({ overrides });
   };
+  const set = Object.keys(palette.overrides).length;
+  if (tool === "advanced")
+    return (
+      <div className="studio-tool">
+        <Back to="Colors" onClick={() => setTool(undefined)}>
+          Advanced
+        </Back>
+        <Sides {...props} />
+        <div className="studio-note">
+          <p>Made from your colors</p>
+          <button
+            className="text-button"
+            disabled={!set}
+            onClick={() => put({ overrides: {} })}
+          >
+            Reset all
+          </button>
+        </div>
+        <div>
+          {groups.map(({ name, roles }) => (
+            <details key={name} className="studio-group">
+              <summary>
+                {name}
+                <span aria-hidden="true">
+                  {Object.keys(roles)
+                    .slice(0, 8)
+                    .map((role) => (
+                      <i key={role} style={{ background: colors[role] }} />
+                    ))}
+                </span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </summary>
+              <div className="studio-colors">
+                {Object.entries(roles).map(([role, label]) => (
+                  <ColorField
+                    key={`${side}-${role}`}
+                    label={label}
+                    value={colors[role]}
+                    onChange={(value) => override(role, value)}
+                    onReset={
+                      palette.overrides[role] ? () => override(role) : undefined
+                    }
+                  />
+                ))}
+              </div>
+            </details>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <>
       <Sides {...props} />
@@ -587,6 +666,18 @@ function Colors(props: Props) {
           />
         ))}
       </div>
+      <div className="studio-ways">
+        <button onClick={() => setTool("advanced")}>
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          <strong>Advanced</strong>
+          <small>
+            {set
+              ? `${set} ${set === 1 ? "color" : "colors"} set by hand`
+              : "Every other color, made from these"}
+          </small>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
       <AccessibilityReport
         theme={theme}
         mode={side}
@@ -595,34 +686,6 @@ function Colors(props: Props) {
           notify(message);
         }}
       />
-      {groups.map(({ name, roles }) => (
-        <details key={name} className="studio-group">
-          <summary>
-            {name}
-            <span aria-hidden="true">
-              {Object.keys(roles)
-                .slice(0, 8)
-                .map((role) => (
-                  <i key={role} style={{ background: colors[role] }} />
-                ))}
-            </span>
-            <ChevronDown size={14} aria-hidden="true" />
-          </summary>
-          <div className="studio-colors">
-            {Object.entries(roles).map(([role, label]) => (
-              <ColorField
-                key={`${side}-${role}`}
-                label={label}
-                value={colors[role]}
-                onChange={(value) => override(role, value)}
-                onReset={
-                  palette.overrides[role] ? () => override(role) : undefined
-                }
-              />
-            ))}
-          </div>
-        </details>
-      ))}
     </>
   );
 }
@@ -647,20 +710,13 @@ function Generate({
   if (tool)
     return (
       <div className="studio-tool">
-        <button
-          className="studio-back"
-          aria-label="Back to Generate"
-          onClick={close}
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          <h2>
-            {tool === "picture"
-              ? "From a picture"
-              : tool === "theme"
-                ? "From a theme"
-                : "From words"}
-          </h2>
-        </button>
+        <Back to="Generate" onClick={close}>
+          {tool === "picture"
+            ? "From a picture"
+            : tool === "theme"
+              ? "From a theme"
+              : "From words"}
+        </Back>
         {tool === "theme" ? (
           <ThemePicker
             shelf={props.shelf}
@@ -848,56 +904,120 @@ const Part = ({
   </section>
 );
 
-function Style({ theme, change, packs, onSaveFonts, onFonts }: Props) {
-  const chosen = Object.keys(theme.fonts).length > 0;
+/** What someone sees of a pack before picking it: its name and text, worn. */
+function PackFace({
+  name,
+  text,
+  fonts,
+}: {
+  name: string;
+  text: string;
+  fonts: Theme["fonts"];
+}) {
+  const { heading, body } = packFamilies(fonts);
+  const face = (family?: string) =>
+    family ? { fontFamily: fontVariable(family) } : undefined;
+  return (
+    <>
+      <b style={face(heading)}>{name}</b>
+      <span style={face(body)}>{text}</span>
+    </>
+  );
+}
+
+function Style({
+  theme,
+  change,
+  packs,
+  onSaveFonts,
+  onFonts,
+  tool,
+  setTool,
+}: Tooled) {
+  const chosen = Object.keys(theme.fonts).length > 0,
+    none = "Each app keeps the fonts it has.";
+  if (tool === "packs")
+    return (
+      <div className="studio-tool">
+        <Back to="Style" onClick={() => setTool(undefined)}>
+          Font packs
+        </Back>
+        <ul className="studio-packs">
+          <li>
+            <button
+              className="fit-pack"
+              aria-current={!chosen || undefined}
+              onClick={() => change(attachFonts(theme, null))}
+            >
+              <PackFace name="The app’s own" text={none} fonts={{}} />
+            </button>
+          </li>
+          {packs.map((pack) => (
+            <li key={pack.id}>
+              <button
+                className="fit-pack"
+                aria-current={theme.fontPack?.id === pack.id || undefined}
+                onClick={() => change(attachFonts(theme, pack))}
+              >
+                <PackFace
+                  name={pack.name}
+                  text={pack.description || `By ${pack.author}`}
+                  fonts={pack.fonts}
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button className="secondary-button" onClick={onFonts}>
+          Make your own
+        </button>
+      </div>
+    );
   return (
     <>
       <Part
         name="Fonts"
         end={
-          <button className="text-button" onClick={onFonts}>
-            Font packs
-          </button>
+          chosen &&
+          !theme.fontPack && (
+            <button className="text-button" onClick={onSaveFonts}>
+              Save as a pack
+            </button>
+          )
         }
       >
-        <div className="studio-fields">
-          <label>
-            Pack
-            <ThemedSelect
-              label="Font pack"
-              value={
-                !chosen
-                  ? "none"
-                  : packs.some((p) => p.id === theme.fontPack?.id)
-                    ? theme.fontPack!.id
-                    : "custom"
+        <div className="studio-ways studio-worn">
+          <button
+            aria-label={`Font pack: ${theme.fontPack?.name ?? (chosen ? "Your own mix" : "The app’s own")}`}
+            onClick={() => setTool("packs")}
+          >
+            <PackFace
+              name={
+                theme.fontPack?.name ??
+                (chosen ? "Your own mix" : "The app’s own")
               }
-              onValueChange={(id) => {
-                if (id === "custom") return;
-                change(
-                  attachFonts(theme, packs.find((p) => p.id === id) ?? null),
-                );
-              }}
-              options={[
-                { value: "none", label: "The app's own" },
-                {
-                  value: "custom",
-                  label: theme.fontPack?.name ?? "Custom",
-                  disabled: true,
-                },
-                ...packs.map((p) => ({ value: p.id, label: p.name })),
-              ]}
+              text={
+                packs.find((pack) => pack.id === theme.fontPack?.id)
+                  ?.description ||
+                (chosen
+                  ? "Pick a pack to start over."
+                  : "Pick a pack, or a font for each.")
+              }
+              fonts={theme.fonts}
             />
-          </label>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="studio-faces">
           {fontRoles.map((role) => (
-            <label key={role}>
-              {fontRoleLabels[role]}
+            <div key={role}>
               <FontPicker
-                label={`${fontRoleLabels[role]} font`}
+                row
+                label={fontRoleLabels[role]}
                 none={
                   role === "heading" || role === "ui"
                     ? "Same as body text"
-                    : "The app's own"
+                    : "The app’s own"
                 }
                 category={role === "mono" ? "mono" : "all"}
                 value={theme.fonts[role]}
@@ -905,14 +1025,9 @@ function Style({ theme, change, packs, onSaveFonts, onFonts }: Props) {
                   change(withFont(theme, role, family))
                 }
               />
-            </label>
+            </div>
           ))}
         </div>
-        {chosen && !theme.fontPack && (
-          <button className="secondary-button" onClick={onSaveFonts}>
-            Save as a font pack
-          </button>
-        )}
       </Part>
       <Part name="Sizes and shape">
         <div className="studio-sliders">
@@ -987,6 +1102,15 @@ function Details({ theme, change }: Props) {
             }
             options={[...licenses]}
           />
+          <small>
+            {licenseSays[theme.license]}
+            {licenseUrl(theme.license) && (
+              <>
+                {" "}
+                <Out href={licenseUrl(theme.license)!}>Read it</Out>
+              </>
+            )}
+          </small>
         </label>
         {theme.modes.light && theme.modes.dark && (
           <label>
