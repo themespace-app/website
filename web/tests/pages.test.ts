@@ -139,13 +139,13 @@ test("the Apps page for one theme has the theme in its address", () => {
 
 test("an app is added the preferred way, or the next best it has", () => {
   const of = (id: string) => findApp(id)!;
-  assert.equal(bestWay(of("kitty"), true, "plugin"), "plugin");
-  assert.equal(bestWay(of("kitty"), true, "hub"), "hub");
+  assert.equal(bestWay(of("kitty"), true, ["plugin", "file", "hub"]), "plugin");
+  assert.equal(bestWay(of("kitty"), true, ["hub", "file", "plugin"]), "hub");
   assert.equal(bestWay(of("kitty"), true), "file");
-  assert.equal(bestWay(of("ghostty"), true, "plugin"), "file");
-  assert.equal(bestWay(of("claude"), true, "file"), "plugin");
+  assert.equal(bestWay(of("ghostty"), true, ["plugin", "hub", "file"]), "hub");
+  assert.equal(bestWay(of("claude"), true), "plugin");
   // A plugin doesn't have someone's own theme.
-  assert.equal(bestWay(of("claude"), false, "plugin"), "hub");
+  assert.equal(bestWay(of("claude"), false, ["plugin", "file", "hub"]), "hub");
   for (const app of [...apps, ...projects])
     for (const builtIn of [true, false])
       assert.ok(bestWay(app, builtIn), app.id);

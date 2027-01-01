@@ -289,11 +289,11 @@ export const ways: { id: Way; label: string; has: (app: App) => boolean }[] = [
 /** The ways that can give someone one theme: plugins only have the built-in ones. */
 export const waysFor = (app: App, builtIn: boolean) =>
   ways.filter((way) => way.has(app) && (builtIn || way.id !== "plugin"));
-/** The preferred way, or the quickest one the app does have. */
-export const bestWay = (app: App, builtIn: boolean, first?: Way) =>
-  [first, "file" as const, "plugin" as const, "hub" as const].find((id) =>
-    waysFor(app, builtIn).some((way) => way.id === id),
-  )!;
+/** The order until someone has their own: the least to do for one theme. */
+export const quickest: Way[] = ["file", "plugin", "hub"];
+/** The first of these ways that the app has. */
+export const bestWay = (app: App, builtIn: boolean, order = quickest) =>
+  order.find((id) => waysFor(app, builtIn).some((way) => way.id === id))!;
 export const findApp = (id?: string) =>
   [...apps, ...projects].find((app) => app.id === id);
 export const pluginApps = apps.filter((app) => app.plugin);

@@ -45,6 +45,7 @@ import { ThemePreview } from "./theme-preview";
 import { ComponentsScene, OverviewScene } from "./theme-scenes";
 import { ThemeStrip } from "./theme-strip";
 import { Choice } from "./ui/choice";
+import { useWayOrder } from "./use-way-order";
 
 /** What each way is for. */
 const about: Record<
@@ -364,11 +365,12 @@ function AppPage({
   const theme = presets.find((preset) => preset.id === worn) ?? own;
   const has = app ? ways.filter((w) => w.has(app)) : [];
   const builtIn = worn !== "studio" || (given?.builtIn ?? false);
+  const [order] = useWayOrder();
   const [way, setWay] = useState<Way | undefined>(
     has.some(({ id }) => id === first)
       ? first
       : given && app
-        ? bestWay(app, builtIn)
+        ? bestWay(app, builtIn, order)
         : has[0]?.id,
   );
   const sides = looks(theme).toSorted((x) => (x.mode === "light" ? -1 : 1));

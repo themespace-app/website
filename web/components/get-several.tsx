@@ -10,6 +10,8 @@ import { AppLogo } from "./app-logo";
 import { FileSetup, HubSteps, PluginSetup } from "./app-setup";
 import { ThemePreview } from "./theme-preview";
 import { Choice } from "./ui/choice";
+import { useWayOrder } from "./use-way-order";
+import { WayOrder } from "./way-order";
 
 /** One theme for several apps: how to add it to each, and one download. */
 export function GetSeveral({
@@ -34,18 +36,15 @@ export function GetSeveral({
   const offered = ways.filter(({ id }) =>
     apps.some((app) => waysFor(app, builtIn).some((way) => way.id === id)),
   );
-  const [prefer, setPrefer] = useState<Way>(
-      offered.some(({ id }) => id === first)
-        ? first!
-        : offered.some(({ id }) => id === "file")
-          ? "file"
-          : offered[0].id,
-    ),
+  const [kept, keep] = useWayOrder(),
+    [front, setFront] = useState(first),
     // The ones changed by themselves
     [own, setOwn] = useState<Record<string, Way>>({});
+  const order = front ? [front, ...kept.filter((id) => id !== front)] : kept;
+  const changed = Object.keys(own).length;
   const picks = apps.map((app) => ({
     app,
-    way: own[app.id] ?? bestWay(app, builtIn, prefer),
+    way: own[app.id] ?? bestWay(app, builtIn, order),
   }));
   const files = picks.filter(({ way }) => way === "file").length;
   const name = slugify(theme.name);
@@ -79,20 +78,28 @@ export function GetSeveral({
         <div className="explore-find get-prefer">
           {offered.length > 1 && (
             <>
-              <span>Use first</span>
-              <Choice
-                label="Use first"
-                value={prefer}
-                options={offered.map(({ id, label }): [Way, string] => [
-                  id,
-                  label,
-                ])}
-                onChange={(way) => {
-                  setPrefer(way);
-                  setOwn({});
+              <span>Preference</span>
+              <WayOrder
+                order={order.filter((id) => offered.some((w) => w.id === id))}
+                onChange={(next) => {
+                  // One that isn't offered here keeps its place.
+                  const rest = [...next];
+                  setFront(undefined);
+                  keep(
+                    order.map((id) => (next.includes(id) ? rest.shift()! : id)),
+                  );
                 }}
               />
-              <small>Or choose for each app</small>
+              {changed ? (
+                <small>
+                  {changed} changed by hand
+                  <button className="text-button" onClick={() => setOwn({})}>
+                    Reset
+                  </button>
+                </small>
+              ) : (
+                <small>Or choose for each app</small>
+              )}
             </>
           )}
           <button
@@ -131,7 +138,16 @@ export function GetSeveral({
                       id,
                       label,
                     ])}
-                    onChange={(next) => setOwn({ ...own, [app.id]: next })}
+                    onChange={(next) => {
+                      const others = { ...own };
+                      delete others[app.id];
+                      // Back on its preferred way, it isn't changed any more.
+                      setOwn(
+                        next === bestWay(app, builtIn, order)
+                          ? others
+                          : { ...own, [app.id]: next },
+                      );
+                    }}
                   />
                 ) : (
                   <small>{can[0].label}</small>

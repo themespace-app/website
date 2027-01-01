@@ -178,8 +178,10 @@ in the address, so a reload or the Back button keeps it.
   the hub have the built-in ones, and anything else is imported in the hub or comes
   as a file.
 - **Select several** puts a check on each app, and **Continue** shows them side by
-  side, each with its steps. **Use first** picks one way for all of them, and an app
-  without it gets the next best; each can still be changed by itself. The download
+  side, each with its steps. **Preference** is a menu with the
+  ways in order, to drag or move with the arrow keys. Each app gets the first one it
+  has. An app changed by itself stays that way until **Reset**. The order is kept in
+  this browser, and the way the list was showing goes first. The download
   is one ZIP with a folder for each theme file and **Guide.html**, which has every
   app's steps in the theme's own colors. The apps are in the address too.
 
