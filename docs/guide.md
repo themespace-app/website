@@ -6,10 +6,10 @@ What the studio, settings, gallery and exports do, how to run and check them, an
 
 | Page                              | What it's for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                               | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme this site** in Settings does                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/`                               | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme for this site** in Settings does                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `/explore`, `/themes/<id>`        | Finding a theme, and one theme up close                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `/studio`, `/fonts`               | Making a theme: its colors and style, and its fonts                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `/apps`, `/apps/<app>`            | Every app by kind, and one app up close: how to theme it (a plugin, the hub or a theme file) beside what it looks like in a theme. With `?theme=<id>` (or `studio`) they are for that one theme                                                                                                                                                                                                                                                                                                                                                                                      |
+| `/apps`, `/apps/<app>`            | Every app by kind, and one app up close: how to theme it (a plugin, the hub or a theme file) beside what it looks like in a theme. With `?theme=<id>` (or `studio`) they are for that one theme                                                                                                                                                                                                                                                                                                                        |
 | `/hub`                            | The hub on a small desktop to try, which looks like the visitor's own system: Linux, Windows or macOS, each with its bar, window buttons and a drawing of its classic wallpaper. `web/lib/system.ts` finds the system before the first paint, and an unknown one is Linux. The window in it is a copy of the real hub's, view by view (`web/components/hub-window/`), taken from hub commit `694a142`: when the hub's look changes, change this one too. `web/lib/hub-demo.ts` has its rules, which are the real hub's |
 | `/developers`, `/developers/<id>` | The theme panel for every framework it's been tried in, and one framework's steps beside the working panel; also one theme as code, and the component gallery                                                                                                                                                                                                                                                                                                                                                          |
 | `/settings`, `/account`           | In the account menu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -39,6 +39,20 @@ It has the parts of the pages it leads to, not drawings of them. On top is the h
 picking a theme puts it on all of them, and on the site. Under it are every app, sliding by as on the hub's page, then a
 little of the Studio with its own preview, where **Keep going in Studio** opens what was made, and three ways to use a
 theme: the hub, the browser extension and a panel in your own app.
+
+### What every page shares
+
+- **Bars.** The same one on top, with light or dark and the account menu, and the same
+  footer. Both stay in view; on a phone the footer is at the end of a page that scrolls,
+  and pages that are one screen leave it out. `SiteHeader` and `SiteFooter` are the only
+  ones. Signing in a device has just the logo and light or dark.
+- **Titles.** Two sizes, `--title` for a page and `--title-welcome` for home, the hub and
+  signing in.
+- **Edge.** Words start at `--gutter`, under the logo, until a window is wider than 1768.
+- **Back.** `BackLink` at the top left, above the title, names the page it opens.
+- **Buttons.** 36 high, and 32 inside a list or a step. What a page is for goes at its top
+  right, filled in.
+- **Editing.** What changes is on the left, and how it looks is on the right.
 
 ### How a theme is shown
 
@@ -257,13 +271,14 @@ supporting accents; older theme files receive defaults automatically.
 
 ## Settings and component gallery
 
-`/settings` remembers appearance (light, dark, system), site theme, density,
+`/settings` has its pages in a list on the left and a line for each setting. It
+remembers the mode (system, light, dark), site theme, fonts, density,
 reduced motion, and guest-draft persistence locally.
 No sign-in or account memory is required. Preferences can be backed up, restored,
 and reset without resetting the draft. Storage failures keep preferences usable
 for the session and show a save warning.
 
-Choose **Draft** under **Theme this site** to follow Studio edits live, including
+Choose **Your draft** under **Theme for this site** to follow Studio edits live, including
 colors, fonts, and corner radius. The choice and last applied draft are remembered
 in local storage. The site's appearance setting selects the light or dark draft
 palette; a theme with one appearance falls back to that appearance. Starter

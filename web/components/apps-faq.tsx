@@ -1,8 +1,8 @@
 "use client";
 import { getTarget } from "@core/targets";
-import { ArrowLeft } from "lucide-react";
 import { github, hubReleased, websites, type App } from "@/lib/apps";
 import type { View } from "@/lib/views";
+import { BackLink } from "./back-link";
 import { Out } from "./app-setup";
 import { Questions, type Question } from "./faq";
 
@@ -122,10 +122,7 @@ export function AppsFaq({
   const own = from === websites ? [] : from.flatMap(notes);
   return (
     <section className="app-setup" aria-label="FAQ">
-      <button className="app-back" onClick={onBack}>
-        <ArrowLeft size={14} aria-hidden="true" />
-        {back}
-      </button>
+      <BackLink to={back} onClick={onBack} />
       <h1>FAQ</h1>
       <Questions
         questions={[...own, ...shared(go)]}

@@ -1,13 +1,6 @@
 "use client";
 import { slugify, type Theme } from "@core/theme";
-import {
-  ArrowLeft,
-  Check,
-  Download,
-  File,
-  FileDown,
-  Puzzle,
-} from "lucide-react";
+import { Check, Download, File, FileDown, Puzzle } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   bestWay,
@@ -21,6 +14,7 @@ import { downloadBlob, zipFiles } from "@/lib/bundle";
 import { packFor, type Stage } from "@/lib/guide";
 import { pluginFiles } from "@/lib/plugin-pack";
 import type { View } from "@/lib/views";
+import { BackLink } from "./back-link";
 import { AppLogo } from "./app-logo";
 import { FileSetup, HubSteps, PluginSetup } from "./app-setup";
 import { AppStage } from "./app-stage";
@@ -243,10 +237,7 @@ export function GetSeveral({
     <div className="theme-page app-page">
       <section className="app-setup" aria-label={page.name}>
         <div className="app-top">
-          <button className="app-back" onClick={onBack}>
-            <ArrowLeft size={14} aria-hidden="true" />
-            All apps
-          </button>
+          <BackLink to="All apps" onClick={onBack} />
           <FaqButton
             onFaq={() => {
               setFrom(page.key);

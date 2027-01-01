@@ -60,7 +60,7 @@ function AccountContent({ user, onUserChange }: AccountPageProps) {
     return (
       <div className="account-entry">
         <div className="account-intro">
-          <h1>A home for your themes.</h1>
+          <h1>A home for your themes</h1>
           <p className="subheading">
             Save your draft across devices and share your favorite palettes with
             the community.
@@ -95,12 +95,12 @@ function AccountContent({ user, onUserChange }: AccountPageProps) {
 
   return (
     <>
-      <div className="studio-heading">
+      <header className="theme-head">
         <div>
-          <h1>Make yourself at home, {user.displayName}.</h1>
-          <p className="subheading account-email">{user.email}</p>
+          <h1>Account</h1>
+          <p className="account-email">{user.email}</p>
         </div>
-      </div>
+      </header>
       <div className="account-settings">
         <UserProfile />
         <ChangePassword />

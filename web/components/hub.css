@@ -4,9 +4,8 @@
   flex-direction: column;
   gap: 72px;
   width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 0 0 48px;
+  margin: 0;
+  padding: 0;
 }
 :where(.hub-page) :is(h1, h2, h3, p, ul, ol) {
   margin: 0;
@@ -28,10 +27,8 @@
   margin-bottom: -48px;
 }
 .hub-top h1 {
-  font-size: 32px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  font: var(--title-welcome);
+  letter-spacing: -0.03em;
 }
 .hub-top p {
   margin-top: 6px;
@@ -42,9 +39,11 @@
 .hub-page .secondary-button {
   flex: none;
   width: auto;
-  min-height: 32px;
   padding: 0 12px;
   font-size: 13px;
+}
+.hub-get :is(.primary-button, .secondary-button) {
+  min-height: 32px;
 }
 .hub-page .secondary-button {
   color: var(--app-fg);
@@ -56,11 +55,6 @@
 }
 .hub-get .primary-button:hover {
   background: var(--app-hover);
-}
-.hub-top .primary-button {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 14px;
 }
 .hub-download-soon {
   flex: none;
@@ -956,7 +950,6 @@
 @media (max-width: 1000px) {
   .hub-page {
     gap: 56px;
-    padding-bottom: 32px;
   }
   .hub-top {
     flex-direction: column;
@@ -1039,9 +1032,6 @@
   .hub-inside {
     left: 0;
     width: 100%;
-  }
-  .hub-top h1 {
-    font-size: 28px;
   }
   .hub-app,
   .hub-app pre {

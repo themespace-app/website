@@ -227,7 +227,10 @@ export function HubSteps({
             {several
               ? "Drag one onto another to sync them"
               : `Drag ${apps[0].name} onto another app to sync them`}{" "}
-            <small>Optional. Synced apps change theme together.</small>
+            <small>Optional</small>
+            <small className="app-why">
+              Synced apps change theme together.
+            </small>
           </p>
         </li>
         <li>

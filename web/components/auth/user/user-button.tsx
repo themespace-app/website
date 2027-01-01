@@ -60,6 +60,8 @@ export type UserButtonProps = {
   /** Save the local workspace before ending its session. */
   onSignOut?: () => void;
   signingOut?: boolean;
+  /** It looks the same, and opens once this is over. */
+  waiting?: boolean;
 };
 
 function renderUserLink(
@@ -109,11 +111,12 @@ export function UserButton({
   hideSettings = false,
   onSignOut,
   signingOut = false,
+  waiting = false,
 }: UserButtonProps) {
   const { authClient, basePaths, viewPaths, localization, plugins, navigate } =
     useAuth();
 
-  const { data: session, isPending: sessionPending } = useSession(authClient);
+  const { data: session } = useSession(authClient);
 
   const userLinks = links?.flatMap((link, index) => {
     if (!isValidElement(link)) {
@@ -138,7 +141,8 @@ export function UserButton({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={localization.auth.account}
-        disabled={signingOut}
+        disabled={signingOut || waiting}
+        data-waiting={waiting || undefined}
         className={
           size === "icon"
             ? cn("rounded-full", className)
@@ -153,17 +157,12 @@ export function UserButton({
           <UserAvatar />
         ) : (
           <>
-            {session || sessionPending ? (
-              <UserView />
-            ) : (
-              <>
-                <UserAvatar />
+            {/* As wide signed in or out, so the bar never moves. Who it is opens with it. */}
+            <UserAvatar />
 
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  {localization.auth.account}
-                </div>
-              </>
-            )}
+            <div className="grid flex-1 text-left text-sm leading-tight">
+              {localization.auth.account}
+            </div>
 
             <ChevronsUpDown className="ml-auto size-4" />
           </>

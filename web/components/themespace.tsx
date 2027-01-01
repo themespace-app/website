@@ -7,15 +7,7 @@ import {
   useState,
   type ChangeEvent,
 } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCheck,
-  Download,
-  Copy,
-  X,
-} from "lucide-react";
-import Link from "next/link";
+import { ArrowRight, CheckCheck, Copy, X } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   parseTheme,
@@ -26,7 +18,6 @@ import {
   type Theme,
 } from "@core/theme";
 import { exportTargets } from "@core/targets";
-import { designSystemFiles } from "@core/exporters";
 import { downloadBlob, repositoryFiles, zipFiles } from "@/lib/bundle";
 import {
   ComponentGallery,
@@ -37,7 +28,6 @@ import { AccountPage } from "./account";
 import { AccountProvider } from "./account-provider";
 import {
   getPath,
-  navigation,
   readPath,
   readPicked,
   viewPath,
@@ -48,8 +38,7 @@ import { AppsPage } from "./apps-page";
 import { DevelopersPage } from "./developers-page";
 import { HomePage } from "./home";
 import { HubPage } from "./hub-page";
-import { ModeButton } from "./mode-button";
-import { AccountButton } from "./account-button";
+import { SiteHeader } from "./site-header";
 import { authClient } from "@/lib/auth-client";
 import type { AccountUser } from "@/lib/account";
 import { useSitePreferences } from "./site-preferences";
@@ -141,6 +130,16 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new Error(data.error || "Something went wrong. Please try again.");
   return data as T;
 }
+/** The pages that are one screen: what's long scrolls inside them. */
+const fits: View[] = [
+  "studio",
+  "fonts",
+  "apps",
+  "developers",
+  "explore",
+  "theme",
+  "components",
+];
 const shippedEntry = (theme: Theme): Entry => ({
   id: `preset-${theme.id}`,
   theme,
@@ -978,66 +977,10 @@ export function ThemeSpace({
       beforeSignOut={beforeSignOut}
       onSessionTransition={setAuthTransition}
     >
-      <div
-        className={`site-shell ${view === "studio" || view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? "fit-shell" : ""}`}
-      >
-        <header className="site-header">
-          <Link
-            className="brand"
-            href="/"
-            prefetch={false}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey) return;
-              e.preventDefault();
-              navigate("home");
-            }}
-          >
-            <span className="brand-mark" />
-            themespace
-          </Link>
-          <nav aria-label="Main navigation">
-            {navigation.map(({ view: item, label, also }) => (
-              <a
-                key={item}
-                href={viewPath(item)}
-                aria-current={
-                  view === item
-                    ? "page"
-                    : also?.includes(view)
-                      ? "true"
-                      : undefined
-                }
-                onClick={(e) => {
-                  if (!e.metaKey && !e.ctrlKey) {
-                    e.preventDefault();
-                    navigate(item);
-                  }
-                }}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
-          <div className="header-right">
-            <ModeButton />
-            {loaded && <AccountButton />}
-          </div>
-        </header>
-        {view === "fonts" && (
-          <div className="studio-bar">
-            <button
-              className="icon-button"
-              aria-label="Back to Studio"
-              title="Back to Studio"
-              onClick={() => navigate("studio")}
-            >
-              <ArrowLeft size={16} />
-            </button>
-            <h1>Fonts</h1>
-          </div>
-        )}
+      <div className={`site-shell ${fits.includes(view) ? "fit-shell" : ""}`}>
+        <SiteHeader view={view} onGo={navigate} ready={loaded} />
         <main
-          className={`main-shell${view === "studio" || view === "fonts" || view === "apps" || view === "developers" || view === "explore" || view === "theme" ? " main-shell-fit" : ""}`}
+          className={`main-shell${fits.includes(view) ? " main-shell-fit" : ""}`}
         >
           {draftChoice && (
             <section
@@ -1076,35 +1019,12 @@ export function ThemeSpace({
             <SettingsPage draft={theme} notify={notify} />
           )}
           {view === "components" && (
-            <>
-              <div className="studio-heading">
-                <div>
-                  <h1>Components</h1>
-                  <p className="subheading">
-                    Explore foundations, controls, layouts, and app surfaces in{" "}
-                    {theme.name}.
-                  </p>
-                </div>
-                <button
-                  className="secondary-button"
-                  onClick={() => {
-                    const name = `${slugify(theme.name)}-design-system`;
-                    downloadBlob(
-                      `${name}.zip`,
-                      zipFiles(name, designSystemFiles(theme)),
-                      "application/zip",
-                    );
-                  }}
-                >
-                  Export design system <Download size={14} />
-                </button>
-              </div>
-              <ComponentGallery
-                theme={theme}
-                mode={appearance}
-                initialLibrary={initialLibrary}
-              />
-            </>
+            <ComponentGallery
+              theme={theme}
+              mode={appearance}
+              initialLibrary={initialLibrary}
+              onBack={() => navigate("developers")}
+            />
           )}
           {view === "studio" && (
             <Studio
@@ -1170,6 +1090,7 @@ export function ThemeSpace({
           )}
           {view === "fonts" && (
             <FontPacksPage
+              onBack={() => navigate("studio")}
               mine={myPacks}
               community={communityPacks}
               error={library.error || packsError}

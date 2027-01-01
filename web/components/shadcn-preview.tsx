@@ -21,17 +21,16 @@ import {
   Info,
   Italic,
   Mail,
-  Moon,
   MoreHorizontal,
   Plus,
   Search,
   Settings,
-  Sun,
   Trash2,
   Underline,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
 import { type Appearance, type Theme } from "@core/theme";
+import { LibraryBar } from "./library-bar";
 import { useSitePreferences } from "./site-preferences";
 import { ShadcnThemeScope } from "./shadcn/preview-theme";
 import { Button } from "./ui/button";
@@ -1640,61 +1639,35 @@ export function ShadcnPreview({
       aria-label="shadcn/ui component previews"
       data-preview-renderer="shadcn-react"
     >
-      <div className="library-toolbar">
-        <label className="search-field">
-          <Search size={15} />
-          <input
-            aria-label="Search shadcn components"
-            placeholder="Find a shadcn component…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <div className="appearance-toggle">
-          {(["light", "dark"] as const).map((m) => (
-            <button
-              key={m}
-              disabled={!theme.modes[m]}
-              aria-label={`${m} shadcn preview`}
-              aria-pressed={appearance === m}
-              onClick={() => setChosenMode(m)}
-            >
-              {m === "light" ? <Sun size={14} /> : <Moon size={14} />}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div
-        className="library-categories"
-        aria-label="shadcn component categories"
-      >
-        {[
+      <LibraryBar
+        query={query}
+        onQuery={setQuery}
+        kinds={[
           "All",
           "Controls",
           "Forms",
           "Data display",
           "Navigation",
           "Overlays",
-        ].map((name) => (
-          <button
-            key={name}
-            aria-pressed={category === name}
-            onClick={() => setCategory(name)}
+        ]}
+        kind={category}
+        onKind={setCategory}
+        theme={theme}
+        side={appearance}
+        onSide={setChosenMode}
+        count={examples.length}
+      >
+        <span>
+          From{" "}
+          <a
+            href="https://ui.shadcn.com/docs/components"
+            target="_blank"
+            rel="noreferrer"
           >
-            {name}
-          </button>
-        ))}
-      </div>
-      <div className="shadcn-gallery-info">
-        <span>{examples.length} examples · shadcn/ui React components</span>
-        <a
-          href="https://ui.shadcn.com/docs/components"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Component docs <ArrowUpRight size={13} />
-        </a>
-      </div>
+            shadcn/ui
+          </a>
+        </span>
+      </LibraryBar>
       <div
         className="shadcn-gallery-scroll"
         data-reduced-motion={settings.motion === "reduced" || undefined}
@@ -1748,10 +1721,6 @@ export function ShadcnPreview({
           </TooltipProvider>
         </ShadcnThemeScope>
       </div>
-      <p className="integration-preview-note">
-        Real shadcn/ui components (Radix, New York style), using your exported
-        CSS tokens. Demo data and actions stay in this preview.
-      </p>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DeviceSignIn } from "@/components/device-sign-in";
+import { ModeButton } from "@/components/mode-button";
 import { getAccountUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,10 @@ export default async function Page({
           <span className="brand-mark" />
           themespace
         </Link>
+        {/* Only what signing in needs: no other pages to wander off to. */}
+        <div className="header-right">
+          <ModeButton />
+        </div>
       </header>
       <main className="main-shell device-page account-ui">
         <DeviceSignIn

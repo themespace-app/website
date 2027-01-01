@@ -2,7 +2,6 @@
 import { contrast, type Resolved, type Theme } from "@core/theme";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
-  ArrowLeft,
   Download,
   FileJson2,
   FolderGit2,
@@ -14,6 +13,7 @@ import {
   Share2,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { BackLink } from "./back-link";
 import { ThemePreview } from "./theme-preview";
 import { StageTabs, ThemeStage } from "./theme-stage";
 
@@ -128,14 +128,9 @@ export function ThemePage<T extends { id: string; theme: Theme }>({
   return (
     <div className="theme-page">
       <header className="theme-head">
-        <button
-          className="icon-button"
-          aria-label="Back to Explore"
-          title="Back to Explore"
-          onClick={onBack}
-        >
-          <ArrowLeft size={16} />
-        </button>
+        <div className="theme-back">
+          <BackLink to="Explore" onClick={onBack} />
+        </div>
         <div>
           <h1>{theme.name}</h1>
           <p>

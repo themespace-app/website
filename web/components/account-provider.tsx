@@ -128,7 +128,12 @@ export function AccountProvider({
           forgotPassword: false,
         }}
         localization={{
-          auth: { name: "Display name", signUp: "Create account" },
+          auth: {
+            name: "Display name",
+            signIn: "Sign in",
+            signOut: "Sign out",
+            signUp: "Create account",
+          },
         }}
       >
         <TooltipProvider>

@@ -1,5 +1,4 @@
 "use client";
-import { ArrowLeft } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   core,
@@ -16,6 +15,7 @@ import { signInAsked, type SignInAsked } from "@/lib/pretend-sign-in";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { Fact, Facts, Out } from "./app-setup";
+import { BackLink } from "./back-link";
 import { CopyCode } from "./copy-code";
 import { questions } from "./developers-faq";
 import { FaqButton, Questions } from "./faq";
@@ -191,12 +191,7 @@ const Back = ({
 }: {
   to?: string;
   onBack: () => void;
-}) => (
-  <button className="app-back" onClick={onBack}>
-    <ArrowLeft size={14} aria-hidden="true" />
-    {to}
-  </button>
-);
+}) => <BackLink to={to} onClick={onBack} />;
 
 function Faq({
   from,

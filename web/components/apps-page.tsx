@@ -1,7 +1,6 @@
 "use client";
 import { presets, type Theme } from "@core/theme";
 import {
-  ArrowLeft,
   Boxes,
   Check,
   FileDown,
@@ -30,6 +29,7 @@ import {
   type Way,
 } from "@/lib/apps";
 import type { View } from "@/lib/views";
+import { BackLink } from "./back-link";
 import { AppLogo } from "./app-logo";
 import { GetSeveral } from "./get-several";
 import { AppStage } from "./app-stage";
@@ -185,14 +185,9 @@ export function AppsPage(props: Props) {
       <div className="explore-head">
         {given && (
           <header className="theme-head get-head">
-            <button
-              className="icon-button"
-              aria-label={`Back to ${given.backTo}`}
-              title={`Back to ${given.backTo}`}
-              onClick={given.onBack}
-            >
-              <ArrowLeft size={16} />
-            </button>
+            <div className="theme-back">
+              <BackLink to={given.backTo} onClick={given.onBack} />
+            </div>
             <ThemePreview size="chip" theme={theme} />
             <div>
               <h1>Get {given.name} for your apps</h1>
@@ -412,10 +407,7 @@ function AppPage({
     <div className="theme-page app-page">
       <section className="app-setup" aria-label={`Set up ${name}`}>
         <div className="app-top">
-          <button className="app-back" onClick={() => onSelect()}>
-            <ArrowLeft size={14} aria-hidden="true" />
-            All apps
-          </button>
+          <BackLink to="All apps" onClick={() => onSelect()} />
           <FaqButton onFaq={() => onFaq(way)} />
         </div>
         <header>
