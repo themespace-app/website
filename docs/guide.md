@@ -172,18 +172,25 @@ in the address, so a reload or the Back button keeps it.
 
 - **Web projects** is a tab only there, with CSS, Sass, Tailwind, shadcn/ui and
   design tokens. They aren't apps, so All leaves them out; searching finds them.
-- An app opens on the way the list was showing: from **Plugin**, its plugin. From
-  **Any**, a theme file is first when it has one, as that's the quickest way to
-  get one theme. The steps never say to pick a theme where it isn't: the plugins and
-  the hub have the built-in ones, and anything else is imported in the hub or comes
-  as a file.
-- **Select several** puts a check on each app, and **Continue** shows them side by
-  side, each with its steps. **Preference** is a menu with the
-  ways in order, to drag or move with the arrow keys. Each app gets the first one it
-  has. An app changed by itself stays that way until **Reset**. The order is kept in
-  this browser, and the way the list was showing goes first. The download
-  is one ZIP with a folder for each theme file and **Guide.html**, which has every
-  app's steps in the theme's own colors. The apps are in the address too.
+- The ways are always in one order: **Hub**, **Plugin**, **Theme file**. An app opens
+  on the way the list was showing, and from **Any** on the first one it has. The
+  steps never say to pick a theme where it isn't: the plugins and the hub have the
+  built-in ones, and anything else is imported in the hub or comes as a file.
+- **Select several** puts a check on each app, and **Continue** goes through them in
+  steps, which look like one app's page: what to do on the left, the app in the theme
+  on the right.
+  1. **Choose** has the way for each app. **Preference** is a menu with the ways in
+     order, to drag or move with the arrow keys; each app gets the first one it has.
+     An app changed by itself stays that way until **Reset**. The order is kept in
+     this browser, and the way the list was showing goes first. With nothing to
+     choose there is no such step.
+  2. **Hub** has one list for all its apps: get it once, add them, pick the theme and,
+     if wanted, sync them.
+  3. **Plugins**, one app at a time.
+  4. **Theme files**, one app at a time, each with its download.
+
+  A step without apps is dimmed and **Next** passes it. The apps, the step and the
+  ways changed by hand are in the address, for the Back button and a reload.
 
 **Save as a Git repository**, in the menu on a theme's page and in the Studio, is for
 people who want to keep a theme on GitHub and work on it there: every app's file, the

@@ -32,7 +32,7 @@ export const viewPath = (view: View, id?: string) =>
 
 /**
  * The Apps page for one theme: its ID, or "studio" for the draft. It can be for one
- * app, or for several side by side.
+ * app, or for several, a step at a time.
  */
 export const getPath = (theme: string, app?: string | string[]): string =>
   Array.isArray(app)

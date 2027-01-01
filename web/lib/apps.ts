@@ -279,20 +279,20 @@ export const projects: App[] = exportTargets
     hub: false,
     file: id,
   }));
-/** The ways a theme gets into an app, in the order they're shown. */
-export type Way = "plugin" | "hub" | "file";
+/** The ways a theme gets into an app, best first. They're in this order everywhere. */
+export type Way = "hub" | "plugin" | "file";
 export const ways: { id: Way; label: string; has: (app: App) => boolean }[] = [
-  { id: "plugin", label: "Plugin", has: (app) => !!app.plugin },
   { id: "hub", label: "Hub", has: (app) => app.hub },
+  { id: "plugin", label: "Plugin", has: (app) => !!app.plugin },
   { id: "file", label: "Theme file", has: (app) => !!app.file },
 ];
 /** The ways that can give someone one theme: plugins only have the built-in ones. */
 export const waysFor = (app: App, builtIn: boolean) =>
   ways.filter((way) => way.has(app) && (builtIn || way.id !== "plugin"));
-/** The order until someone has their own: the least to do for one theme. */
-export const quickest: Way[] = ["file", "plugin", "hub"];
+/** The order until someone has their own. */
+export const usual = ways.map(({ id }) => id);
 /** The first of these ways that the app has. */
-export const bestWay = (app: App, builtIn: boolean, order = quickest) =>
+export const bestWay = (app: App, builtIn: boolean, order = usual) =>
   order.find((id) => waysFor(app, builtIn).some((way) => way.id === id))!;
 export const findApp = (id?: string) =>
   [...apps, ...projects].find((app) => app.id === id);

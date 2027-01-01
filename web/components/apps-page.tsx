@@ -1,10 +1,5 @@
 "use client";
-import {
-  presets,
-  type Appearance,
-  type Resolved,
-  type Theme,
-} from "@core/theme";
+import { presets, type Theme } from "@core/theme";
 import {
   ArrowLeft,
   Boxes,
@@ -34,15 +29,12 @@ import {
   type App,
   type Way,
 } from "@/lib/apps";
-import { looks } from "@/lib/explore";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
 import { GetSeveral } from "./get-several";
-import { AppScene, hasScene } from "./app-scenes";
+import { AppStage } from "./app-stage";
 import { FileSetup, HubSteps, PluginSetup, SiteSetup } from "./app-setup";
-import { IntegrationPreview } from "./integration-preview";
 import { ThemePreview } from "./theme-preview";
-import { ComponentsScene, OverviewScene } from "./theme-scenes";
 import { ThemeStrip } from "./theme-strip";
 import { Choice } from "./ui/choice";
 import { useWayOrder } from "./use-way-order";
@@ -52,8 +44,8 @@ const about: Record<
   Way,
   { Icon: typeof Puzzle; says: (app: string) => string }
 > = {
-  plugin: { Icon: Puzzle, says: (app) => `Change themes inside ${app}` },
   hub: { Icon: Boxes, says: () => "Change all your apps at once" },
+  plugin: { Icon: Puzzle, says: (app) => `Change themes inside ${app}` },
   file: { Icon: FileDown, says: () => "Add one theme by hand" },
 };
 /** Any website is always first; the rest are easiest to find by name. */
@@ -80,7 +72,7 @@ type Props = {
   /** The one in the Studio, or the one that's `given`. */
   theme: Theme;
   given?: Given;
-  /** Several apps someone checked, to see side by side. */
+  /** Several apps someone checked, to go through. */
   picked?: string[];
   onSeveral?: (ids: string[]) => void;
   ready: boolean;
@@ -124,6 +116,7 @@ export function AppsPage(props: Props) {
         first={way === "all" ? undefined : way}
         ready={ready}
         onBack={() => onSelect()}
+        onDone={given.onBack}
         go={go}
       />
     );
@@ -373,7 +366,6 @@ function AppPage({
         ? bestWay(app, builtIn, order)
         : has[0]?.id,
   );
-  const sides = looks(theme).toSorted((x) => (x.mode === "light" ? -1 : 1));
   return (
     <div className="theme-page app-page">
       <section className="app-setup" aria-label={`Set up ${name}`}>
@@ -424,13 +416,13 @@ function AppPage({
             plugin={app!.plugin!}
             theme={given && theme}
             builtIn={builtIn}
-            instead={app!.file ? "Theme file" : "Hub"}
-            onInstead={() => setWay(app!.file ? "file" : "hub")}
+            instead={app!.hub ? "Hub" : "Theme file"}
+            onInstead={() => setWay(app!.hub ? "hub" : "file")}
           />
         )}
         {way === "hub" && (
           <HubSteps
-            app={app!}
+            apps={[app!]}
             theme={theme}
             toImport={!!given && !builtIn}
             go={go}
@@ -439,22 +431,7 @@ function AppPage({
         {way === "file" && <FileSetup app={app!} theme={theme} ready={ready} />}
       </section>
       <div className="app-show">
-        <div className="theme-stage">
-          {sides.map(({ mode, colors }) => (
-            <section
-              key={mode}
-              aria-label={mode === "light" ? "Light" : "Dark"}
-              data-mode={mode}
-              style={{ background: colors.background }}
-            >
-              <div className="theme-room">
-                <div className="theme-fit">
-                  <Look id={id} theme={theme} mode={mode} colors={colors} />
-                </div>
-              </div>
-            </section>
-          ))}
-        </div>
+        <AppStage id={id} theme={theme} />
         <ThemeStrip
           own={own}
           name={given?.name ?? "Your Studio"}
@@ -463,32 +440,5 @@ function AppPage({
         />
       </div>
     </div>
-  );
-}
-
-/** Apps that look like another one, which has a preview. */
-const alike: Record<string, string> = {
-  vscodium: "vscode",
-  cursor: "vscode",
-  vesktop: "vencord",
-};
-function Look(props: {
-  id: string;
-  theme: Theme;
-  mode: Appearance;
-  colors: Resolved;
-}) {
-  const { id, theme, mode } = props,
-    app = findApp(id);
-  if (!app) return <OverviewScene {...props} />;
-  if (app.group === webProjects) return <ComponentsScene {...props} />;
-  if (hasScene(id)) return <AppScene {...props} />;
-  return (
-    <IntegrationPreview
-      target={alike[id] ?? id}
-      name={alike[id] && app.name}
-      theme={theme}
-      mode={mode}
-    />
   );
 }

@@ -947,13 +947,44 @@ body:has(.native-demo) > canvas {
 .get-several > .primary-button {
   min-width: 128px;
 }
-/* Several apps side by side */
-.get-prefer > span {
-  font-size: 13px;
-  font-weight: 500;
+/* Several apps, a step at a time */
+.get-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.get-prefer > small {
+.get-steps > li {
+  flex: 1;
+}
+.get-steps button {
+  width: 100%;
+  padding: 10px 0 0;
+  border-top: 3px solid var(--app-border);
   color: var(--app-muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  white-space: nowrap;
+}
+.get-steps button:is([data-past], [aria-current]) {
+  border-color: var(--app-primary);
+}
+.get-steps button:is([aria-current], :hover:enabled) {
+  color: var(--app-fg);
+}
+.get-steps button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.app-setup > header .app-logo > .theme-thumb {
+  flex: none;
+}
+.get-prefer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 13px;
 }
 .get-prefer .app-select-trigger {
@@ -964,10 +995,111 @@ body:has(.native-demo) > canvas {
 }
 .get-prefer .text-button {
   min-height: 0;
-  margin-left: 8px;
+  margin-left: auto;
   padding: 0;
   color: var(--app-primary);
   font-size: inherit;
+  white-space: nowrap;
+}
+.get-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.get-list > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+}
+.get-list > li + li {
+  border-top: 1px solid var(--app-border);
+}
+.get-list > li > button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 40px;
+  color: var(--app-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+.get-list > li > button > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.get-list > li > button:is(:hover, [aria-pressed="true"]) {
+  color: var(--app-fg);
+}
+.get-list .app-logo,
+.get-list .app-logo > img {
+  width: 28px;
+  height: 28px;
+  background: none;
+}
+.get-list small {
+  padding-right: 12px;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+.get-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.get-chips button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px 0 8px;
+  border-radius: 9px;
+  background: var(--code);
+  color: var(--app-fg);
+  font-size: 13px;
+}
+.get-chips button:is(:hover, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--app-fg) 16%, transparent);
+}
+.get-chips .app-logo,
+.get-chips .app-logo > img {
+  width: 22px;
+  height: 22px;
+  background: none;
+}
+/* Always in the same place, however long the step is */
+.app-setup:has(> .get-nav) {
+  padding-bottom: 0;
+}
+.app-setup > .get-nav {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: auto -24px 0;
+  padding: 12px 24px;
+  border-top: 1px solid var(--app-border);
+  background: var(--app-panel);
+}
+.app-setup > .app-foot + .get-nav {
+  margin-top: 0;
+}
+.app-setup > .get-nav > button {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 13px;
+}
+.app-setup > .get-nav > .primary-button {
+  margin-left: auto;
 }
 .way-order {
   width: 240px;
@@ -1032,58 +1164,6 @@ body:has(.native-demo) > canvas {
 .way-order button > svg {
   margin-left: auto;
   color: var(--app-muted);
-}
-.get-prefer > .primary-button {
-  width: auto;
-  min-height: 36px;
-  margin: 0 0 0 auto;
-  padding: 0 14px;
-  font-size: 13px;
-}
-.get-apps {
-  --code: var(--app-soft);
-  display: grid;
-  flex: none;
-  grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr));
-  align-items: start;
-  gap: 12px;
-  padding-bottom: 24px;
-}
-.get-app.app-setup {
-  width: auto;
-  min-width: 0;
-  padding: 16px;
-  overflow: visible;
-  border: 0;
-  border-radius: 12px;
-}
-.get-app.app-setup > header {
-  gap: 12px;
-  margin: 0;
-}
-.get-app.app-setup > header .app-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-}
-.get-app.app-setup > header .app-logo > img {
-  width: 28px;
-  height: 28px;
-  border-radius: 5px;
-}
-.get-app h2 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.get-app header > small {
-  color: var(--app-muted);
-  font-size: 13px;
 }
 .app-card[aria-pressed] {
   grid-template-columns: auto minmax(0, 1fr) 20px;
@@ -1410,7 +1490,6 @@ body:has(.native-demo) > canvas {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-right: 12px;
 }
 .app-line > span {
   display: flex;
@@ -3035,12 +3114,6 @@ body:has(.native-demo) > canvas {
   .explore-search {
     order: -1;
   }
-  .get-prefer > small {
-    display: none;
-  }
-  .get-prefer > .primary-button {
-    flex: 1 1 100%;
-  }
   .get-several {
     flex-wrap: wrap;
     width: 100%;
@@ -3066,6 +3139,13 @@ body:has(.native-demo) > canvas {
   }
   .app-setup {
     padding-inline: 16px;
+  }
+  .app-setup > .get-nav {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .app-setup > .get-nav > button {
+    min-height: 44px;
   }
   .app-show {
     padding-inline: 16px;

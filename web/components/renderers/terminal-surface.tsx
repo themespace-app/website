@@ -127,6 +127,9 @@ export function TerminalSurface({
       // instance a fresh element so switching engines/palettes removes them all.
       const renderHost = document.createElement("div");
       renderHost.className = "engine-terminal-host";
+      // Ghostty focuses it as it opens, which mustn't scroll the page to it.
+      renderHost.focus = () =>
+        HTMLElement.prototype.focus.call(renderHost, { preventScroll: true });
       element!.appendChild(renderHost);
       instance.open(renderHost);
       if ("renderer" in instance) {

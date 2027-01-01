@@ -28,7 +28,6 @@ import {
   readPicked,
   viewPath,
 } from "../lib/views";
-import { packFor } from "../lib/guide";
 
 test("every app is listed once, with a name and a way to theme it", () => {
   assert.equal(new Set(apps.map((app) => app.id)).size, apps.length);
@@ -141,9 +140,10 @@ test("an app is added the preferred way, or the next best it has", () => {
   const of = (id: string) => findApp(id)!;
   assert.equal(bestWay(of("kitty"), true, ["plugin", "file", "hub"]), "plugin");
   assert.equal(bestWay(of("kitty"), true, ["hub", "file", "plugin"]), "hub");
-  assert.equal(bestWay(of("kitty"), true), "file");
+  assert.equal(bestWay(of("kitty"), true), "hub");
   assert.equal(bestWay(of("ghostty"), true, ["plugin", "hub", "file"]), "hub");
-  assert.equal(bestWay(of("claude"), true), "plugin");
+  assert.equal(bestWay(of("claude"), true), "hub");
+  assert.equal(bestWay(of("css"), true), "file");
   // A plugin doesn't have someone's own theme.
   assert.equal(bestWay(of("claude"), false, ["plugin", "file", "hub"]), "hub");
   for (const app of [...apps, ...projects])
@@ -156,31 +156,6 @@ test("several apps are in the address, and only ones there are", () => {
   assert.deepEqual(readPicked(url.searchParams.get("apps")), ["kitty", "css"]);
   assert.deepEqual(readPicked("kitty,nope"), ["kitty"]);
   assert.equal(readPicked(null), undefined);
-});
-
-test("several apps are one download, with a guide for every one", () => {
-  const theme = { ...presets[0], name: "A <b> & co" };
-  const picks = (
-    [
-      ["ghostty", "file"],
-      ["kitty", "plugin"],
-      ["claude", "hub"],
-    ] as const
-  ).map(([id, way]) => ({ app: findApp(id)!, way }));
-  const pack = packFor(theme, picks, true);
-  const guide = pack[0].content;
-  assert.equal(pack[0].path, "Guide.html");
-  assert.ok(pack.slice(1).every(({ path }) => path.startsWith("ghostty/")));
-  for (const { app } of picks) assert.ok(guide.includes(`id="${app.id}"`));
-  assert.ok(guide.includes("git clone") && !guide.includes("A <b>"));
-  // Every file it links to is in the download.
-  for (const [, path] of guide.matchAll(/href="(?!https?:|#)([^"]+)"/g))
-    assert.ok(
-      pack.some((file) => file.path === path),
-      path,
-    );
-  const own = packFor(theme, picks, false);
-  assert.ok(own.some(({ path }) => path === "theme.json"));
 });
 
 test("frameworks are listed best known first, each in a tab", () => {

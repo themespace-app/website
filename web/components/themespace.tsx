@@ -288,7 +288,7 @@ export function ThemeSpace({
   initialLibrary?: ComponentGalleryKind;
   /** The theme the Apps page is for: one of them, or the draft. */
   initialGiven?: Entry | "studio";
-  /** The apps to show side by side there. */
+  /** The apps to go through there. */
   initialPicked?: string[];
 }) {
   const { settings, update, applyTheme, followDraft, syncDraft } =

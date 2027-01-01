@@ -1,8 +1,8 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { quickest, type Way } from "@/lib/apps";
+import { usual, type Way } from "@/lib/apps";
 
-const KEY = "themespace:way-order",
+const KEY = "themespace:ways",
   heard = new Set<() => void>();
 let order: Way[] | undefined;
 
@@ -10,13 +10,10 @@ function read(): Way[] {
   if (order) return order;
   try {
     const kept = (localStorage.getItem(KEY) ?? "").split(",") as Way[];
-    if (
-      kept.length === quickest.length &&
-      quickest.every((id) => kept.includes(id))
-    )
+    if (kept.length === usual.length && usual.every((id) => kept.includes(id)))
       order = kept;
   } catch {}
-  return (order ??= quickest);
+  return (order ??= usual);
 }
 function keep(next: Way[]) {
   order = next;
@@ -31,4 +28,4 @@ const listen = (tell: () => void) => {
 };
 /** The ways someone likes to add a theme, best first, here and the next time. */
 export const useWayOrder = () =>
-  [useSyncExternalStore(listen, read, () => quickest), keep] as const;
+  [useSyncExternalStore(listen, read, () => usual), keep] as const;

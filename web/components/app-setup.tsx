@@ -71,10 +71,10 @@ export function Out({ href, children }: { href: string; children: ReactNode }) {
 }
 
 /** The step that picks a theme, with what it looks like at its end. */
-function PickTheme({ theme }: { theme: Theme }) {
+function PickTheme({ theme, each }: { theme: Theme; each?: boolean }) {
   return (
     <p className="app-line">
-      Pick a theme
+      Pick a theme{each && " for each"}
       <span>
         {theme.name}
         <ThemePreview size="chip" theme={theme} />
@@ -89,11 +89,8 @@ export function PluginSetup({
   builtIn,
   instead,
   onInstead,
-  brief,
 }: {
   plugin: Plugin;
-  /** Only the steps. */
-  brief?: boolean;
   /** The one someone came to get. */
   theme?: Theme;
   /** Plugins are offline: they have the themes that come with them. */
@@ -135,39 +132,41 @@ export function PluginSetup({
           </li>
         )}
       </ol>
-      {!brief && plugin.note && (
+      {plugin.note && (
         <More>
           <Ask name="Good to know">{plugin.note}</Ask>
         </More>
       )}
-      {!brief && (
-        <Facts>
-          {plugin.needs && <Fact name="Works with">{plugin.needs}</Fact>}
-          <Fact name="Source">
-            <Out href={github + plugin.repo}>{plugin.repo}</Out>
-          </Fact>
-        </Facts>
-      )}
+      <Facts>
+        {plugin.needs && <Fact name="Works with">{plugin.needs}</Fact>}
+        <Fact name="Source">
+          <Out href={github + plugin.repo}>{plugin.repo}</Out>
+        </Fact>
+      </Facts>
     </>
   );
 }
 
-/** What to do with the hub, step by step. */
+/** What to do with the hub, step by step: once, however many apps it's for. */
 export function HubSteps({
-  app,
+  apps,
+  seen,
+  onSee,
   theme,
   toImport,
   go,
-  brief,
 }: {
-  app: App;
-  brief?: boolean;
+  apps: App[];
+  /** The one in the preview, when there are several. */
+  seen?: string;
+  onSee?: (id: string) => void;
   theme: Theme;
   /** The hub doesn't come with it. */
   toImport: boolean;
   go: (view: View) => void;
 }) {
-  const here = useSystem();
+  const here = useSystem(),
+    several = apps.length > 1;
   return (
     <>
       <ol className="app-steps">
@@ -180,10 +179,28 @@ export function HubSteps({
           </div>
         </li>
         <li>
-          <p className="app-line">
-            Add {app.name}
-            <AppLogo id={app.id} />
-          </p>
+          {several ? (
+            <>
+              <p>Click Add apps and add these</p>
+              <div className="get-chips" role="group" aria-label="Preview">
+                {apps.map(({ id, name }) => (
+                  <button
+                    key={id}
+                    aria-pressed={seen === id}
+                    onClick={() => onSee?.(id)}
+                  >
+                    <AppLogo id={id} />
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="app-line">
+              Add {apps[0].name}
+              <AppLogo id={apps[0].id} />
+            </p>
+          )}
         </li>
         {toImport && (
           <li>
@@ -214,38 +231,35 @@ export function HubSteps({
           </li>
         )}
         <li>
-          <PickTheme theme={theme} />
+          <PickTheme theme={theme} each={several} />
         </li>
         <li>
           <p>
-            Sync it with another app <small>Optional</small>
+            {several ? "Sync them" : "Sync it with another app"}{" "}
+            <small>Optional</small>
           </p>
         </li>
       </ol>
-      {!brief && (
-        <>
-          <More>
-            <Ask name="How does syncing work?">
-              Drop one app on another in the hub to make a group. Pick its light
-              and dark theme, and every app in it changes.{" "}
-              <button className="text-button" onClick={() => go("hub")}>
-                Try it
-              </button>
-            </Ask>
-            <Ask name="Can I undo it?">
-              Yes, every change. Your settings files come back as they were.
-            </Ask>
-          </More>
-          <Facts>
-            <Fact name="Works with">
-              {hubReleased ? "Linux, macOS and Windows" : "Linux"}
-            </Fact>
-            <Fact name="Source">
-              <Out href={`${github}hub`}>hub</Out>
-            </Fact>
-          </Facts>
-        </>
-      )}
+      <More>
+        <Ask name="How does syncing work?">
+          Drop one app on another in the hub to make a group. Pick its light and
+          dark theme, and every app in it changes.{" "}
+          <button className="text-button" onClick={() => go("hub")}>
+            Try it
+          </button>
+        </Ask>
+        <Ask name="Can I undo it?">
+          Yes, every change. Your settings files come back as they were.
+        </Ask>
+      </More>
+      <Facts>
+        <Fact name="Works with">
+          {hubReleased ? "Linux, macOS and Windows" : "Linux"}
+        </Fact>
+        <Fact name="Source">
+          <Out href={`${github}hub`}>hub</Out>
+        </Fact>
+      </Facts>
     </>
   );
 }
@@ -254,11 +268,8 @@ export function FileSetup({
   app,
   theme,
   ready,
-  brief,
 }: {
   app: App;
-  /** Only the steps, for files that come in a ZIP with others. */
-  brief?: boolean;
   theme: Theme;
   ready: boolean;
 }) {
@@ -275,40 +286,36 @@ export function FileSetup({
       <ol className="app-steps">
         <li>
           <p>
-            {brief
-              ? `Find ${files.length === 1 ? "this file" : "these files"} in the ZIP`
-              : files.length === 1
-                ? "Download the file"
-                : `Download the ${files.length} files`}
+            {files.length === 1
+              ? "Download the file"
+              : `Download the ${files.length} files`}
           </p>
           <div className="app-files">
             <ul aria-label="Files">
               {files.map(({ path }) => (
                 <li key={path}>
                   <File size={14} aria-hidden="true" />
-                  {brief ? `${target.id}/${path}` : path}
+                  {path}
                 </li>
               ))}
             </ul>
-            {!brief && (
-              <button
-                className="primary-button"
-                disabled={!ready}
-                onClick={() => {
-                  if (only) downloadBlob(only.path, only.content);
-                  else
-                    downloadBlob(
-                      `${pack}.zip`,
-                      zipFiles(pack, all),
-                      "application/zip",
-                    );
-                  setSaved(theme.name);
-                }}
-              >
-                {done ? <Check size={14} /> : <Download size={14} />}
-                {done ? "Downloaded" : `Download ${theme.name}`}
-              </button>
-            )}
+            <button
+              className="primary-button"
+              disabled={!ready}
+              onClick={() => {
+                if (only) downloadBlob(only.path, only.content);
+                else
+                  downloadBlob(
+                    `${pack}.zip`,
+                    zipFiles(pack, all),
+                    "application/zip",
+                  );
+                setSaved(theme.name);
+              }}
+            >
+              {done ? <Check size={14} /> : <Download size={14} />}
+              {done ? "Downloaded" : `Download ${theme.name}`}
+            </button>
           </div>
         </li>
         <li>
@@ -317,22 +324,18 @@ export function FileSetup({
           </p>
         </li>
       </ol>
-      {!brief && (
-        <>
-          {target.limitation && (
-            <More>
-              <Ask name="Good to know">{target.limitation}</Ask>
-            </More>
-          )}
-          <Facts>
-            <Fact name="Guide">
-              <Out href={target.docs}>
-                {new URL(target.docs).hostname.replace(/^www\./, "")}
-              </Out>
-            </Fact>
-          </Facts>
-        </>
+      {target.limitation && (
+        <More>
+          <Ask name="Good to know">{target.limitation}</Ask>
+        </More>
       )}
+      <Facts>
+        <Fact name="Guide">
+          <Out href={target.docs}>
+            {new URL(target.docs).hostname.replace(/^www\./, "")}
+          </Out>
+        </Fact>
+      </Facts>
     </>
   );
 }
