@@ -1,3 +1,5 @@
+import { packFor } from "../lib/guide";
+import { readTar } from "../lib/plugin-source";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import test from "node:test";
@@ -156,6 +158,66 @@ test("several apps are in the address, and only ones there are", () => {
   assert.deepEqual(readPicked(url.searchParams.get("apps")), ["kitty", "css"]);
   assert.deepEqual(readPicked("kitty,nope"), ["kitty"]);
   assert.equal(readPicked(null), undefined);
+});
+
+test("a stage's download has a guide for every app, and only real links", () => {
+  const theme = { ...presets[0], name: "A <b> & co" },
+    of = (...ids: string[]) => ids.map((id) => findApp(id)!);
+  const files = packFor(theme, "file", of("ghostty", "kitty"));
+  const plugins = packFor(theme, "plugin", of("kitty", "claude"), [
+    { path: "kitty/kitty-themespace/themespace.py", content: "" },
+  ]);
+  for (const pack of [files, plugins]) {
+    const guide = String(pack[0].content);
+    assert.equal(pack[0].path, "Guide.html");
+    assert.ok(!guide.includes("A <b>"));
+    for (const [, path] of guide.matchAll(/href="(?!https?:|#)([^"]+)"/g))
+      assert.ok(
+        pack.some((file) => file.path === path),
+        path,
+      );
+  }
+  assert.match(String(files[0].content), /id="ghostty"[^]*id="kitty"/);
+  const guide = String(plugins[0].content);
+  // What's in the ZIP is copied; the rest is installed from its line.
+  assert.ok(guide.includes("<code>kitty/kitty-themespace</code>"));
+  assert.ok(!guide.includes("git clone") && guide.includes("/plugin install"));
+});
+
+test("a plugin that is cloned can also be copied to the same place", () => {
+  for (const { id, plugin } of apps)
+    for (const { code, copy } of plugin?.steps ?? [])
+      if (/^(git clone (?!--recurse)|curl)/.test(code))
+        assert.ok(copy && code.includes(copy.to + copy.name), id);
+});
+
+test("a plugin's files are read from GitHub's archive, and stay programs", () => {
+  const entry = (name: string, text: string, mode: string, type = "0") => {
+    const head = Buffer.alloc(512),
+      body = Buffer.alloc(Math.ceil(text.length / 512) * 512);
+    head.write(name, 0);
+    head.write(mode, 100);
+    head.write(text.length.toString(8).padStart(11, "0"), 124);
+    head.write(type, 156);
+    body.write(text);
+    return Buffer.concat([head, body]);
+  };
+  const tar = Buffer.concat([
+    entry("pax_global_header", "52 comment=x\n", "0000666", "g"),
+    entry("rofi-main/", "", "0000775", "5"),
+    entry("rofi-main/.github/check.yml", "no", "0000664"),
+    entry("rofi-main/themespace", "#!/bin/sh\n", "0000775"),
+    entry("rofi-main/README.md", "Hi", "0000664"),
+    Buffer.alloc(1024),
+  ]);
+  assert.deepEqual(readTar(tar), [
+    {
+      path: "themespace",
+      base64: Buffer.from("#!/bin/sh\n").toString("base64"),
+      run: true,
+    },
+    { path: "README.md", base64: "SGk=", run: false },
+  ]);
 });
 
 test("frameworks are listed best known first, each in a tab", () => {

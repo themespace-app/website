@@ -1028,7 +1028,8 @@ body:has(.native-demo) > canvas {
   font-weight: 500;
   text-align: left;
 }
-.get-list > li > button > span:last-child {
+.get-list > li > button > span:nth-child(2) {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1042,8 +1043,18 @@ body:has(.native-demo) > canvas {
   height: 28px;
   background: none;
 }
+.get-list > li > button > svg {
+  flex: none;
+}
+.app-setup > .get-said {
+  margin-top: -8px;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+.app-setup > .get-said[data-bad] {
+  color: var(--app-error);
+}
 .get-list small {
-  padding-right: 12px;
   color: var(--app-muted);
   font-size: 13px;
 }
@@ -1098,8 +1109,14 @@ body:has(.native-demo) > canvas {
   padding: 0 16px;
   font-size: 13px;
 }
-.app-setup > .get-nav > .primary-button {
+.app-setup > .get-nav > button:last-child {
   margin-left: auto;
+}
+.app-setup > .get-nav > button:nth-last-child(2):not(:first-child) {
+  margin-left: auto;
+}
+.app-setup > .get-nav > button:nth-last-child(2):not(:first-child) + button {
+  margin-left: 0;
 }
 .way-order {
   width: 240px;

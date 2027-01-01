@@ -413,7 +413,7 @@ function AppPage({
         )}
         {way === "plugin" && (
           <PluginSetup
-            plugin={app!.plugin!}
+            app={app!}
             theme={given && theme}
             builtIn={builtIn}
             instead={app!.hub ? "Hub" : "Theme file"}

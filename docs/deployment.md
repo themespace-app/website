@@ -26,6 +26,9 @@ configuration and database access. Confirm the public route after a release:
 curl --fail https://themespace.app/api/health
 ```
 
+The server reads the app plugins from `codeload.github.com` when someone downloads
+several at once, and keeps each for an hour. Without that, only that download fails.
+
 The `production` GitHub environment permits only `main`. Its dedicated SSH key
 is restricted to `themespace-deploy` and `themespace-status`. A root-owned copy
 of `ssh_entry.py`, `remote.py`, `target.json`, and `compose.json` lives under

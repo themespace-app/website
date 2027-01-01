@@ -186,8 +186,16 @@ in the address, so a reload or the Back button keeps it.
      choose there is no such step.
   2. **Hub** has one list for all its apps: get it once, add them, pick the theme and,
      if wanted, sync them.
-  3. **Plugins**, one app at a time.
-  4. **Theme files**, one app at a time, each with its download.
+  3. **Plugins**, then 4. **Theme files**. With several apps, each starts with a page
+     for all of them: **Download all** is one ZIP, and from there it's **App by app**
+     or straight to what's next. Once it's downloaded, an app's steps say which files
+     in the ZIP to use, instead of a command or a download of its own.
+
+  The ZIP has **Guide.html**, with every app's steps in the theme's own colors, and a
+  folder for each app. A plugin that is copied into place is in there whole. One that
+  its app installs from a line, like Neovim's, is only in the guide. The plugins come
+  from their repositories on GitHub through `/api/plugins/<app>`, as a page can't read
+  those itself.
 
   A step without apps is dimmed and **Next** passes it. The apps, the step and the
   ways changed by hand are in the address, for the Back button and a reload.

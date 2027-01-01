@@ -4,9 +4,9 @@ import { getTarget } from "@core/targets";
 import { slugify, type Theme } from "@core/theme";
 import { Check, ChevronDown, Download, ExternalLink, File } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { github, hubReleased, stores, type App, type Plugin } from "@/lib/apps";
+import { github, hubReleased, stores, type App } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
-import { marked, where } from "@/lib/guide";
+import { copyStep, marked, where } from "@/lib/guide";
 import { useSystem } from "@/lib/system";
 import type { View } from "@/lib/views";
 import { AppLogo } from "./app-logo";
@@ -84,13 +84,16 @@ function PickTheme({ theme, each }: { theme: Theme; each?: boolean }) {
 }
 
 export function PluginSetup({
-  plugin,
+  app,
+  packed,
   theme,
   builtIn,
   instead,
   onInstead,
 }: {
-  plugin: Plugin;
+  app: App;
+  /** It was downloaded with others, in a ZIP. */
+  packed?: boolean;
   /** The one someone came to get. */
   theme?: Theme;
   /** Plugins are offline: they have the themes that come with them. */
@@ -99,6 +102,7 @@ export function PluginSetup({
   instead?: string;
   onInstead?: () => void;
 }) {
+  const plugin = app.plugin!;
   return (
     <>
       {theme && !builtIn && (
@@ -111,12 +115,22 @@ export function PluginSetup({
         </p>
       )}
       <ol className="app-steps">
-        {plugin.steps.map(({ text = "Terminal", code }) => (
-          <li key={code}>
-            <p>{where(text)}</p>
-            <CopyCode code={code} label={text} />
-          </li>
-        ))}
+        {plugin.steps.map(({ text = "Terminal", code, copy }) =>
+          packed && copy ? (
+            <li key={code}>
+              <p>
+                <Rich
+                  text={copyStep(app, copy).replace(/^C/, "From the ZIP, c")}
+                />
+              </p>
+            </li>
+          ) : (
+            <li key={code}>
+              <p>{where(text)}</p>
+              <CopyCode code={code} label={text} />
+            </li>
+          ),
+        )}
         <li>
           <p>
             <Rich text={plugin.open} />
@@ -266,10 +280,13 @@ export function HubSteps({
 
 export function FileSetup({
   app,
+  packed,
   theme,
   ready,
 }: {
   app: App;
+  /** They were downloaded with others, in a ZIP. */
+  packed?: boolean;
   theme: Theme;
   ready: boolean;
 }) {
@@ -286,36 +303,40 @@ export function FileSetup({
       <ol className="app-steps">
         <li>
           <p>
-            {files.length === 1
-              ? "Download the file"
-              : `Download the ${files.length} files`}
+            {packed
+              ? `Find ${files.length === 1 ? "this file" : "these files"} in the ZIP`
+              : files.length === 1
+                ? "Download the file"
+                : `Download the ${files.length} files`}
           </p>
           <div className="app-files">
             <ul aria-label="Files">
               {files.map(({ path }) => (
                 <li key={path}>
                   <File size={14} aria-hidden="true" />
-                  {path}
+                  {packed ? `${target.id}/${path}` : path}
                 </li>
               ))}
             </ul>
-            <button
-              className="primary-button"
-              disabled={!ready}
-              onClick={() => {
-                if (only) downloadBlob(only.path, only.content);
-                else
-                  downloadBlob(
-                    `${pack}.zip`,
-                    zipFiles(pack, all),
-                    "application/zip",
-                  );
-                setSaved(theme.name);
-              }}
-            >
-              {done ? <Check size={14} /> : <Download size={14} />}
-              {done ? "Downloaded" : `Download ${theme.name}`}
-            </button>
+            {!packed && (
+              <button
+                className="primary-button"
+                disabled={!ready}
+                onClick={() => {
+                  if (only) downloadBlob(only.path, only.content);
+                  else
+                    downloadBlob(
+                      `${pack}.zip`,
+                      zipFiles(pack, all),
+                      "application/zip",
+                    );
+                  setSaved(theme.name);
+                }}
+              >
+                {done ? <Check size={14} /> : <Download size={14} />}
+                {done ? "Downloaded" : `Download ${theme.name}`}
+              </button>
+            )}
           </div>
         </li>
         <li>
