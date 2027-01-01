@@ -1160,7 +1160,7 @@ body:has(.native-demo) > canvas {
   flex-direction: column;
   gap: 16px;
   width: 464px;
-  padding: 18px 24px 12px;
+  padding: 20px 24px 12px;
   overflow-y: auto;
   border-right: 1px solid var(--app-border);
   background: var(--app-panel);
@@ -1342,7 +1342,7 @@ body:has(.native-demo) > canvas {
   margin: 0;
 }
 .app-steps > li > p > small {
-  margin-left: 6px;
+  margin-left: 0;
   color: var(--app-muted);
   font-size: 13px;
   font-weight: 400;
@@ -2299,6 +2299,9 @@ body:has(.native-demo) > canvas {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
+}
+.explore-head:has(.theme-back) {
+  padding-top: 20px;
 }
 /* A row of its own, and only its words can be pressed. */
 .theme-back {
@@ -4236,19 +4239,20 @@ body:has(.native-demo) > canvas {
   .component-page .theme-actions > button:first-child {
     flex: none;
   }
+  /* Two rows: what to try, then what to keep. */
   .fit .theme-actions > .primary-button {
-    flex: 1;
-    order: -1;
+    flex: 1 1 40%;
+    order: 0;
     width: auto;
   }
-  .fit .theme-actions > .secondary-button:nth-last-child(-n + 3) {
+  .fit .theme-actions > .secondary-button:nth-last-child(2) {
     flex: 1 1 40%;
   }
-  .fit .theme-actions > .icon-button {
-    order: -3;
+  .explore-sort {
+    margin-left: 0;
   }
-  .fit .theme-actions > .icon-button + .secondary-button {
-    order: -2;
+  .explore-head:has(.theme-back) {
+    padding-top: 12px;
   }
 }
 /* A phone needs the height more: it's at the end of a page that scrolls. */

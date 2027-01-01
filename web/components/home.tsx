@@ -99,7 +99,8 @@ export function HomePage({
         <Desk theme={worn.theme} siteMode={mode} />
       </div>
       <AppRows
-        name={`Themes for ${apps.length} apps`}
+        // The Apps page counts any website as one too.
+        name={`Themes for ${apps.length + 1} apps`}
         apps={apps}
         onAll={() => go("apps")}
         go={go}
