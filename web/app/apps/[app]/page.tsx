@@ -2,8 +2,12 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ThemeSpace } from "@/components/themespace";
 import { findApp, websites } from "@/lib/apps";
+import { findGiven } from "@/lib/find-entry";
 
-type Props = { params: Promise<{ app: string }> };
+type Props = {
+  params: Promise<{ app: string }>;
+  searchParams: Promise<{ theme?: string | string[] }>;
+};
 const nameOf = (id: string) =>
   id === websites ? "any website" : findApp(id)?.name;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -15,8 +19,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       }
     : {};
 }
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { app } = await params;
   if (!nameOf(app)) notFound();
-  return <ThemeSpace initialView="apps" initialApp={app} />;
+  const given = await findGiven((await searchParams).theme);
+  return (
+    <ThemeSpace initialView="apps" initialApp={app} initialGiven={given} />
+  );
 }

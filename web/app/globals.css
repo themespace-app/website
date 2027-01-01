@@ -778,14 +778,6 @@ input[type="color"]::-webkit-color-swatch {
   color: var(--app-muted);
   margin: 9px 0 0;
 }
-.export-modal-layout {
-  display: grid;
-  grid-template-columns: 245px minmax(0, 1fr);
-  height: 440px;
-  border: 1px solid var(--app-border);
-  border-radius: 8px;
-  overflow: hidden;
-}
 .file-list {
   background: var(--app-soft);
   overflow: auto;
@@ -847,22 +839,6 @@ input[type="color"]::-webkit-color-swatch {
   color: var(--app-muted);
   tab-size: 2;
   scrollbar-width: thin;
-}
-.export-modal-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 20px;
-}
-.export-modal-actions > div {
-  display: flex;
-  gap: 10px;
-}
-.export-modal-actions .primary-button {
-  width: auto;
-  white-space: nowrap;
-  padding: 11px 15px;
 }
 .modal-content > p.small {
   margin: 18px 0 0;
@@ -958,19 +934,6 @@ input[type="color"]::-webkit-color-swatch {
   .detail-actions {
     flex-direction: column;
   }
-  .export-modal-layout {
-    grid-template-columns: 190px minmax(0, 1fr);
-  }
-  .export-modal-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .export-modal-actions > div {
-    justify-content: flex-end;
-  }
-  .export-modal-actions > .text-button {
-    align-self: flex-start;
-  }
 }
 @media (max-width: 700px) {
   .header-right {
@@ -1061,11 +1024,6 @@ input[type="color"]::-webkit-color-swatch {
   .modal-header p {
     font-size: 9px;
   }
-  .export-modal-layout {
-    grid-template-columns: 1fr;
-    height: 430px;
-    grid-template-rows: 115px minmax(0, 1fr);
-  }
   .file-list {
     border-right: 0;
     border-bottom: 1px solid var(--app-border);
@@ -1078,15 +1036,6 @@ input[type="color"]::-webkit-color-swatch {
   .file-preview pre {
     padding: 15px;
     font-size: 9px;
-  }
-  .export-modal-actions > div {
-    justify-content: stretch;
-  }
-  .export-modal-actions .secondary-button,
-  .export-modal-actions .primary-button {
-    flex: 1;
-    font-size: 10px;
-    padding: 10px 8px;
   }
   .toast {
     bottom: 15px;
@@ -3013,408 +2962,6 @@ body {
   margin-left: auto;
 }
 /* Export workspace */
-.export-workspace {
-  position: fixed;
-  z-index: 81;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: calc(100vw - 48px);
-  height: calc(100dvh - 48px);
-  max-width: 1440px;
-  max-height: 1050px;
-  background: var(--app-bg);
-  color: var(--app-fg);
-  border: 1px solid var(--app-border);
-  border-radius: 16px;
-  box-shadow: 0 30px 100px rgb(0 0 0 / 0.3);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  outline: none;
-}
-.export-workspace-header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 23px 28px;
-  background: var(--app-panel);
-  border-bottom: 1px solid var(--app-border);
-  flex-shrink: 0;
-}
-.export-header-icon {
-  background: var(--app-soft);
-  color: var(--app-primary);
-  width: 49px;
-  height: 49px;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-}
-.export-workspace-header h2 {
-  font-size: 24px;
-  font-weight: 550;
-  letter-spacing: -0.7px;
-  margin: 0 0 7px;
-  line-height: 1.15;
-}
-.export-workspace-header p:last-child {
-  font-size: 11px;
-  color: var(--app-muted);
-  margin: 0;
-}
-.export-workspace-header > .icon-button {
-  margin-left: auto;
-  align-self: flex-start;
-}
-.export-workspace-body {
-  display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
-  flex: 1;
-  min-height: 0;
-}
-.export-destinations {
-  background: var(--app-panel);
-  border-right: 1px solid var(--app-border);
-  padding: 22px 17px 0;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.export-destination-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 4px 17px;
-  font-size: 12px;
-}
-.export-destination-heading strong {
-  font-weight: 500;
-}
-.export-destination-heading > span {
-  font: 10px var(--app-mono);
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
-  padding: 2px 5px;
-  color: var(--app-muted);
-}
-.export-destinations > .search-field {
-  min-height: 37px;
-  flex-shrink: 0;
-  padding: 8px 10px;
-  margin: 0 0 17px;
-}
-.export-destinations > .search-field input {
-  font-size: 10px;
-  min-width: 0;
-}
-.export-design-system {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 10px;
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius);
-  background: var(--app-bg);
-  color: var(--app-fg);
-  text-align: left;
-  flex-shrink: 0;
-}
-.export-design-system.selected {
-  background: var(--app-soft);
-  border-color: var(--app-primary);
-}
-.export-design-system b {
-  font-size: 10px;
-  font-weight: 500;
-  display: block;
-}
-.export-design-system small {
-  font-size: 8px;
-  color: var(--app-muted);
-  display: block;
-  margin-top: 4px;
-}
-.export-design-system > svg {
-  color: var(--app-primary);
-  flex-shrink: 0;
-}
-.export-design-system > svg:last-child {
-  margin-left: auto;
-}
-.export-select-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 3px 9px;
-  font-size: 9px;
-  color: var(--app-muted);
-}
-.export-select-actions > button {
-  font-size: 9px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.export-select-actions > span {
-  margin-left: auto;
-  font-size: 8px;
-}
-.export-destination-list {
-  overflow: auto;
-  padding: 0 3px 18px;
-  min-height: 0;
-}
-.export-destination-list h3 {
-  font-size: 8px;
-  font-weight: 500;
-  color: var(--app-muted);
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  margin: 17px 7px 9px;
-}
-.export-destination {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 0 7px;
-  margin-bottom: 3px;
-}
-.export-destination.selected {
-  background: var(--app-soft);
-  border-color: var(--app-border);
-}
-.export-destination > input {
-  appearance: auto;
-  accent-color: var(--app-primary);
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-}
-.export-destination > button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 3px;
-  min-width: 0;
-  flex: 1;
-  background: transparent;
-  border: 0;
-  color: var(--app-fg);
-  text-align: left;
-  font-size: 10px;
-}
-.export-destination > button > svg {
-  margin-left: auto;
-  color: var(--app-muted);
-}
-.export-target-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-.export-inspector {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.export-inspector-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24px 28px 18px;
-  gap: 20px;
-  flex-shrink: 0;
-}
-.export-inspector-heading h3 {
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.5px;
-  margin: 0 0 7px;
-}
-.export-inspector-heading p {
-  font-size: 10px;
-  color: var(--app-muted);
-  margin: 0;
-}
-.export-inspector-tabs {
-  display: flex;
-  align-items: center;
-  gap: 25px;
-  padding: 0 28px;
-  border-bottom: 1px solid var(--app-border);
-  flex-shrink: 0;
-}
-.export-inspector-tabs > button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0 13px;
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  font-size: 11px;
-  color: var(--app-muted);
-}
-.export-inspector-tabs > button[aria-selected="true"] {
-  border-bottom-color: var(--app-primary);
-  color: var(--app-fg);
-}
-.export-inspector-tabs small {
-  font-size: 8px;
-  border-radius: 3px;
-  background: var(--app-soft);
-  padding: 1px 4px;
-}
-.export-inspector-content {
-  padding: 24px 28px;
-  overflow: auto;
-  flex: 1;
-  min-height: 0;
-  overscroll-behavior: contain;
-}
-.export-inspector-content
-  .component-library.compact
-  .fixture-frame-shell
-  iframe {
-  max-height: min(70dvh, 600px);
-}
-.export-inspector-content .native-window {
-  min-height: 480px;
-}
-.export-single-action {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-  padding: 15px 28px;
-  border-top: 1px solid var(--app-border);
-  flex-shrink: 0;
-  font-size: 9px;
-  color: var(--app-muted);
-  background: var(--app-panel);
-}
-.export-single-action > button {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 10px;
-  white-space: nowrap;
-}
-.export-workspace-footer {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 18px 27px;
-  border-top: 1px solid var(--app-border);
-  background: var(--app-panel);
-  flex-shrink: 0;
-}
-.export-workspace-footer > div {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.export-workspace-footer > div > span {
-  font-size: 8px;
-  color: var(--app-muted);
-}
-.export-workspace-footer > p {
-  font-size: 10px;
-  color: var(--app-muted);
-  line-height: 1.6;
-  max-width: 240px;
-}
-.export-workspace-footer > .primary-button {
-  width: auto;
-  min-width: 185px;
-  white-space: nowrap;
-  margin-left: auto;
-  min-height: 42px;
-  font-size: 11px;
-}
-.export-error {
-  font-size: 11px;
-  color: var(--app-error);
-  background: var(--app-panel);
-  margin: 0;
-  padding: 10px 27px;
-  border-top: 1px solid var(--app-border);
-}
-.export-file-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.export-file-toolbar > .app-select-trigger {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--app-mono);
-  font-size: 10px;
-}
-.export-file-toolbar > .secondary-button {
-  font-size: 10px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.export-code {
-  font: 11px/1.8 var(--app-mono);
-  color: var(--app-fg);
-  background: var(--app-panel);
-  padding: 24px;
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius);
-  overflow: auto;
-  min-height: 400px;
-  margin: 0;
-  tab-size: 2;
-}
-.export-install {
-  max-width: 650px;
-  padding: 12px 0;
-}
-.export-install h2 {
-  font-size: 25px;
-  letter-spacing: -0.6px;
-  font-weight: 500;
-  margin: 14px 0 18px;
-}
-.export-install h3 {
-  font-size: 16px;
-  font-weight: 500;
-  margin: 24px 0 10px;
-}
-.export-install p {
-  font-size: 12px;
-  color: var(--app-muted);
-  line-height: 1.9;
-}
-.export-install > .secondary-button {
-  display: inline-flex;
-  margin-top: 16px;
-}
-.export-install > .notice {
-  font-size: 11px;
-  padding: 15px;
-}
-.export-install pre {
-  padding: 20px;
-  background: var(--app-panel);
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius);
-  font: 12px/1.9 var(--app-mono);
-}
-.export-install hr {
-  margin: 30px 0;
-  border: 0;
-  border-top: 1px solid var(--app-border);
-}
 :root[data-density="compact"] .main-shell {
   padding-top: 24px;
 }
@@ -3472,15 +3019,6 @@ body {
   .native-playlist-hero {
     gap: 15px;
   }
-  .export-workspace-body {
-    grid-template-columns: 230px minmax(0, 1fr);
-  }
-  .export-inspector-content {
-    padding: 20px;
-  }
-  .export-inspector-heading {
-    padding: 22px 20px 16px;
-  }
   .native-code {
     font-size: 9px;
   }
@@ -3522,31 +3060,6 @@ body {
   }
   .settings-sidebar .settings-data-actions > .text-button {
     margin-top: 0;
-  }
-  .export-workspace {
-    width: calc(100vw - 20px);
-    height: calc(100dvh - 20px);
-  }
-  .export-workspace-header {
-    padding: 20px;
-  }
-  .export-workspace-header h2 {
-    font-size: 21px;
-  }
-  .export-workspace-body {
-    grid-template-columns: 200px minmax(0, 1fr);
-  }
-  .export-destinations {
-    padding: 18px 10px 0;
-  }
-  .export-inspector-content {
-    padding: 16px;
-  }
-  .export-workspace-footer {
-    padding: 14px 20px;
-  }
-  .export-workspace-footer > p {
-    display: none;
   }
   .native-activity {
     width: 35px;
@@ -3949,210 +3462,6 @@ body {
   .native-token-grid {
     grid-template-columns: 1fr;
   }
-  .export-workspace {
-    width: 100vw;
-    height: 100dvh;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-  }
-  .export-workspace-header {
-    padding: 18px 16px;
-    gap: 11px;
-  }
-  .export-header-icon {
-    width: 37px;
-    height: 37px;
-    border-radius: 9px;
-  }
-  .export-header-icon svg {
-    width: 19px;
-  }
-  .export-workspace-header h2 {
-    font-size: 19px;
-  }
-  .export-workspace-header p:last-child {
-    font-size: 8px;
-  }
-  .export-workspace-header > .icon-button {
-    padding: 3px;
-  }
-  .export-workspace-body {
-    display: flex;
-    flex-direction: column;
-    overflow: auto;
-  }
-  .export-destinations {
-    border-right: 0;
-    border-bottom: 1px solid var(--app-border);
-    padding: 15px 16px 0;
-    min-height: 200px;
-    max-height: 235px;
-    flex-shrink: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    gap: 8px 12px;
-  }
-  .export-destination-heading {
-    margin: 0;
-    font-size: 10px;
-  }
-  .export-destinations > .search-field {
-    grid-column: 2;
-    grid-row: 1;
-    min-height: 30px;
-    margin: 0;
-  }
-  .export-design-system {
-    grid-column: 1;
-    grid-row: 2;
-    padding: 8px;
-    gap: 7px;
-  }
-  .export-design-system b {
-    font-size: 8px;
-  }
-  .export-design-system small {
-    font-size: 7px;
-  }
-  .export-design-system > svg {
-    width: 13px;
-  }
-  .export-select-actions {
-    grid-column: 2;
-    grid-row: 2;
-    padding: 0;
-    gap: 10px;
-  }
-  .export-select-actions > span {
-    font-size: 7px;
-  }
-  .export-destination-list {
-    grid-column: 1/-1;
-    display: flex;
-    gap: 15px;
-    overflow: auto;
-    padding-bottom: 12px;
-  }
-  .export-destination-list > section {
-    flex-shrink: 0;
-    min-width: 145px;
-  }
-  .export-destination-list h3 {
-    font-size: 7px;
-    margin: 8px 5px 5px;
-  }
-  .export-destination > button {
-    font-size: 9px;
-    padding: 5px 2px;
-  }
-  .export-inspector {
-    flex: 1;
-    min-height: 490px;
-    overflow: visible;
-  }
-  .export-inspector-heading {
-    padding: 18px 16px 13px;
-    gap: 12px;
-  }
-  .export-inspector-heading h3 {
-    font-size: 16px;
-  }
-  .export-inspector-heading p {
-    font-size: 8px;
-  }
-  .export-inspector-tabs {
-    padding: 0 16px;
-    gap: 24px;
-  }
-  .export-inspector-tabs > button {
-    font-size: 10px;
-    padding: 8px 0 11px;
-  }
-  .export-inspector-content {
-    padding: 16px;
-    overflow: visible;
-    flex: 1;
-    min-height: 300px;
-  }
-  .export-inspector-content .native-window {
-    min-height: 430px;
-  }
-  .export-single-action {
-    padding: 13px 16px;
-    gap: 12px;
-  }
-  .export-single-action > span {
-    font-size: 7px;
-  }
-  .export-single-action > button {
-    font-size: 8px;
-  }
-  .export-workspace-footer {
-    padding: 13px 16px;
-    gap: 12px;
-  }
-  .export-workspace-footer .app-select-trigger {
-    min-width: 125px;
-    font-size: 10px;
-    min-height: 37px;
-    padding: 9px;
-  }
-  .export-workspace-footer > .primary-button {
-    font-size: 10px;
-    min-width: 0;
-    min-height: 38px;
-    padding: 11px 13px;
-  }
-  .export-workspace-footer > div > span {
-    font-size: 7px;
-  }
-  .export-file-toolbar {
-    flex-wrap: wrap;
-  }
-  .export-file-toolbar > .app-select-trigger {
-    flex-basis: 75%;
-    font-size: 8px;
-  }
-  .export-file-toolbar > .secondary-button {
-    font-size: 9px;
-    margin-left: auto;
-  }
-  .export-code {
-    font-size: 9px;
-    padding: 16px;
-    min-height: 350px;
-    max-height: 600px;
-  }
-  .export-install h2 {
-    font-size: 21px;
-  }
-  .export-install p {
-    font-size: 11px;
-  }
-  .export-error {
-    font-size: 10px;
-    padding: 10px 16px;
-  }
-}
-.export-file-scope {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 15px;
-}
-.export-file-scope button {
-  font-size: 10px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--app-muted);
-  padding: 7px 10px;
-}
-.export-file-scope button[aria-pressed="true"] {
-  background: var(--app-panel);
-  border-color: var(--app-border);
-  color: var(--app-fg);
 }
 .live-theme-label {
   color: var(--app-primary);
@@ -4478,8 +3787,7 @@ body {
 
 /* Shared shell and responsive controls. Previews keep their own theme tokens. */
 .studio-heading > div:first-child,
-.theme-identity,
-.export-workspace-header > div:nth-child(2) {
+.theme-identity {
   min-width: 0;
 }
 .studio-heading h1,
@@ -4491,13 +3799,9 @@ body {
 }
 .studio-heading > .secondary-button,
 .detail-actions,
-.export-header-icon,
 .icon-button,
 .appearance-toggle {
   flex-shrink: 0;
-}
-.export-destinations-toggle {
-  display: none;
 }
 #theme-controls,
 #theme-preview,
@@ -4529,24 +3833,6 @@ body {
 }
 .fixture-frame-shell[aria-busy="true"] iframe {
   visibility: hidden;
-}
-.export-workspace-header > .icon-button {
-  width: 36px;
-  height: 36px;
-}
-.export-destination > button {
-  min-height: 36px;
-  font-size: 11px;
-}
-.export-destination > input {
-  width: 16px;
-  height: 16px;
-}
-.export-destination > button > span:nth-child(2) {
-  overflow-wrap: anywhere;
-}
-.export-destination > button > svg {
-  flex-shrink: 0;
 }
 .page-state {
   min-height: 100dvh;
@@ -4696,149 +3982,6 @@ body {
   .setting-row small {
     max-width: none;
     font-size: 11px;
-  }
-}
-@media (max-width: 600px) {
-  .export-workspace-header {
-    padding: 16px;
-    align-items: flex-start;
-  }
-  .export-header-icon {
-    display: none;
-  }
-  .export-workspace-header h2 {
-    font-size: 22px;
-  }
-  .export-workspace-header p:last-child {
-    font-size: 11px;
-    line-height: 1.6;
-  }
-  .export-workspace-body {
-    overflow: hidden;
-  }
-  .export-destinations-toggle {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 16px;
-    border: 0;
-    border-bottom: 1px solid var(--app-border);
-    background: var(--app-panel);
-    color: var(--app-fg);
-    text-align: left;
-    font-size: 12px;
-    flex-shrink: 0;
-  }
-  .export-destinations-toggle > span {
-    flex: 1;
-  }
-  .export-destinations-toggle small {
-    margin-left: 8px;
-    color: var(--app-muted);
-    font-size: 10px;
-  }
-  .export-destinations-toggle[aria-expanded="true"] > svg:last-child {
-    transform: rotate(180deg);
-  }
-  .export-destinations {
-    display: none;
-    max-height: none;
-  }
-  .export-destinations.expanded {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    padding: 16px 16px 0;
-    gap: 12px;
-  }
-  .export-destinations.expanded + .export-inspector {
-    display: none;
-  }
-  .export-destinations > .search-field {
-    min-height: 40px;
-  }
-  .export-design-system {
-    padding: 12px;
-  }
-  .export-design-system b {
-    font-size: 12px;
-  }
-  .export-design-system small {
-    font-size: 10px;
-  }
-  .export-select-actions {
-    padding: 0;
-  }
-  .export-select-actions > button {
-    font-size: 12px;
-    min-height: 32px;
-  }
-  .export-select-actions > span {
-    font-size: 10px;
-  }
-  .export-destination-list {
-    display: block;
-    flex: 1;
-    overflow-x: hidden;
-  }
-  .export-destination-list h3 {
-    margin: 16px 7px 8px;
-    font-size: 10px;
-  }
-  .export-destination > button {
-    min-height: 42px;
-    font-size: 12px;
-    padding: 10px 4px;
-  }
-  .export-inspector {
-    min-height: 0;
-    overflow: hidden;
-  }
-  .export-inspector-content {
-    min-height: 0;
-    overflow: auto;
-  }
-  .export-inspector-content .fixture-frame-shell {
-    max-height: none !important;
-    overflow: hidden;
-  }
-  .export-inspector-heading p {
-    font-size: 10px;
-  }
-  .export-inspector-tabs > button {
-    font-size: 12px;
-    min-height: 42px;
-  }
-  .export-single-action {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .export-single-action > span {
-    font-size: 10px;
-  }
-  .export-single-action > button {
-    font-size: 11px;
-    min-height: 32px;
-  }
-  .export-workspace-footer {
-    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
-  }
-  .export-workspace-footer > div {
-    flex: 1;
-    min-width: 0;
-  }
-  .export-workspace-footer > div > span {
-    font-size: 9px;
-  }
-  .export-workspace-footer .app-select-trigger {
-    min-width: 0;
-    width: 100%;
-    min-height: 42px;
-    font-size: 11px;
-  }
-  .export-workspace-footer > .primary-button {
-    min-height: 42px;
-    padding: 10px;
   }
 }
 @container overviewPreview (max-width: 520px) {
@@ -5153,14 +4296,6 @@ body {
 }
 
 /* Studio is a viewport workspace. Long lists scroll inside their own panels. */
-:where(
-  .studio-controls-scroll,
-  .studio-shell .export-options,
-  .component-content
-) {
-  scrollbar-width: thin;
-  scrollbar-color: var(--app-border) transparent;
-}
 /* Leave the main workspace readable when vertical space is limited. */
 
 /* Palette creation stays in the editor; image exploration lives in its dialog. */
@@ -5497,25 +4632,6 @@ body {
   .image-palette-section-heading {
     gap: 8px;
   }
-}
-.export-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 10px;
-}
-.export-presets button {
-  border: 1px solid var(--app-border);
-  background: var(--app-soft);
-  color: var(--app-muted);
-  border-radius: 5px;
-  padding: 3px 7px;
-  font-size: 9.5px;
-  cursor: pointer;
-}
-.export-presets button:hover {
-  color: var(--app-primary);
-  border-color: var(--app-primary);
 }
 
 /* Fonts: a specimen to dress, and the library beside it */

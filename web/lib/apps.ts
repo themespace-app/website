@@ -268,11 +268,19 @@ export const apps: App[] = groups.flatMap(([group, ids]) =>
     };
   }),
 );
-/** Theme files for someone's own project. They're in the export window. */
-export const projects = exportTargets.filter(
-  (target) => target.category === "Web frameworks",
-);
-export const findApp = (id?: string) => apps.find((app) => app.id === id);
+/** Theme files for someone's own project. Only a theme's own Apps page has them. */
+export const webProjects = "Web projects";
+export const projects: App[] = exportTargets
+  .filter((target) => target.category === "Web frameworks")
+  .map(({ id, name }) => ({
+    id,
+    name,
+    group: webProjects,
+    hub: false,
+    file: id,
+  }));
+export const findApp = (id?: string) =>
+  [...apps, ...projects].find((app) => app.id === id);
 export const pluginApps = apps.filter((app) => app.plugin);
 export const hubApps = apps.filter((app) => app.hub);
 /** ThemeSpace's own themes and the built-in collection; a test counts them. */

@@ -20,7 +20,8 @@ import {
   stepsFor,
 } from "../lib/frameworks";
 import { logos } from "../lib/logos";
-import { navigation, readPath, viewPath } from "../lib/views";
+import { getPath, navigation, readPath, viewPath } from "../lib/views";
+import { appFiles } from "../lib/app-files";
 
 test("every app is listed once, with a name and a way to theme it", () => {
   assert.equal(new Set(apps.map((app) => app.id)).size, apps.length);
@@ -120,6 +121,22 @@ test("each page's address opens that page", () => {
     view: "theme",
     id: "abcd-efgh",
   });
+});
+
+test("the Apps page for one theme has the theme in its address", () => {
+  assert.equal(getPath("studio"), "/apps?theme=studio");
+  const url = new URL(getPath("preset-nord", "ghostty"), "https://a.test");
+  assert.deepEqual(readPath(url.pathname), { view: "apps", id: "ghostty" });
+  assert.equal(url.searchParams.get("theme"), "preset-nord");
+});
+
+test("several apps are downloaded as a folder for each", () => {
+  const files = appFiles(presets[0], ["ghostty", "css"]).map((f) => f.path);
+  assert.deepEqual(
+    [...new Set(files.map((path) => path.split("/")[0]))],
+    ["ghostty", "css"],
+  );
+  assert.ok(files.includes("css/theme.css"));
 });
 
 test("frameworks are listed best known first, each in a tab", () => {

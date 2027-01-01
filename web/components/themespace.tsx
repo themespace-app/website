@@ -26,16 +26,22 @@ import {
   type Theme,
 } from "@core/theme";
 import { exportTargets } from "@core/targets";
-import { downloadBlob } from "@/lib/bundle";
+import { designSystemFiles } from "@core/exporters";
+import { downloadBlob, zipFiles } from "@/lib/bundle";
 import {
   ComponentGallery,
   type ComponentGalleryKind,
 } from "./component-gallery";
-import { ExportWorkspace } from "./export-workspace";
 import { SettingsPage } from "./settings";
 import { AccountPage } from "./account";
 import { AccountProvider } from "./account-provider";
-import { navigation, readPath, viewPath, type View } from "@/lib/views";
+import {
+  getPath,
+  navigation,
+  readPath,
+  viewPath,
+  type View,
+} from "@/lib/views";
 import { themeCount, websites } from "@/lib/apps";
 import { AppsPage } from "./apps-page";
 import { DevelopersPage } from "./developers-page";
@@ -149,6 +155,24 @@ const catalogEntries = async () =>
 /** A theme that names no tools gets the starters' ones. */
 const withTools = (theme: Theme): Theme =>
   theme.targets.length ? theme : { ...theme, targets: presets[0].targets };
+const sameLook = (a: Theme, b: Theme) =>
+  a.name === b.name && JSON.stringify(a.modes) === JSON.stringify(b.modes);
+/** Finds a theme by the ID in an address. One that's here is there at once. */
+async function entryOf(id: string, done: (entry: Entry) => void) {
+  const preset = presetEntries.find((e) => e.id === id);
+  if (preset) return done(preset);
+  if (readCode(id))
+    return done({
+      ...(await request<Omit<Entry, "id" | "version">>(`/api/codes/${id}`)),
+      id,
+      version: 1,
+    });
+  if (!id.startsWith("preset-"))
+    return done(await request<Entry>(`/api/themes/${encodeURIComponent(id)}`));
+  const found = (await catalogEntries()).find((e) => e.id === id);
+  if (!found) throw new Error("Theme not found.");
+  done(found);
+}
 /** Copies the theme's code. A starter's is worked out here, the rest arrive with it. */
 function CodeButton({
   entry,
@@ -236,6 +260,7 @@ export function ThemeSpace({
   initialApp,
   initialEntry,
   initialLibrary,
+  initialGiven,
 }: {
   initialView?: View;
   /** Explore's filters, as its address has them. */
@@ -244,6 +269,8 @@ export function ThemeSpace({
   initialApp?: string;
   initialEntry?: Entry;
   initialLibrary?: ComponentGalleryKind;
+  /** The theme the Apps page is for: one of them, or the draft. */
+  initialGiven?: Entry | "studio";
 }) {
   const { settings, update, applyTheme, followDraft, syncDraft } =
     useSitePreferences();
@@ -290,10 +317,10 @@ export function ThemeSpace({
         : "pushState"
     ]({}, "", viewPath("explore") + writeFilters(next));
   }
-  const [exportOpen, setExportOpen] = useState(false),
-    // "draft" follows the Studio; a theme is one picked elsewhere.
+  const [given, setGiven] = useState(initialGiven);
+  const // "draft" follows the Studio; a theme is one picked elsewhere.
     [shareTarget, setShareTarget] = useState<Theme | "draft">();
-  const [exportTheme, setExportTheme] = useState<Theme>(theme);
+  const givenTheme = typeof given === "object" ? given.theme : theme;
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null),
     latestJSON = useRef(""),
@@ -693,38 +720,45 @@ export function ThemeSpace({
   useEffect(() => {
     const onPop = () => {
       const { view: next, id } = readPath(window.location.pathname);
-      if (next === "theme" && id) {
-        const preset = presetEntries.find((e) => e.id === id);
-        if (preset) {
-          setDetail(preset);
+      const wanted =
+        next === "apps" &&
+        new URLSearchParams(window.location.search).get("theme");
+      const failed = (error: Error) => notify(error.message);
+      if (next === "theme" && id)
+        entryOf(id, (entry) => {
+          setDetail(entry);
           setView("theme");
-        } else
-          (readCode(id)
-            ? request<Omit<Entry, "id" | "version">>(`/api/codes/${id}`).then(
-                (found): Entry => ({ ...found, id, version: 1 }),
-              )
-            : id.startsWith("preset-")
-              ? catalogEntries().then((all) => {
-                  const found = all.find((e) => e.id === id);
-                  if (!found) throw new Error("Theme not found.");
-                  return found;
-                })
-              : request<Entry>(`/api/themes/${encodeURIComponent(id)}`)
-          )
-            .then((entry) => {
-              setDetail(entry);
-              setView("theme");
-            })
-            .catch((error) => notify(error.message));
-      } else {
+        }).catch(failed);
+      else if (wanted && wanted !== "studio")
+        entryOf(wanted, (entry) => {
+          setGiven(entry);
+          setApp(id);
+          setView("apps");
+        }).catch(failed);
+      else {
+        setGiven(wanted ? "studio" : undefined);
         setApp(id);
         if (next === "explore") setFilters(readFilters(window.location.search));
         setView(next);
       }
     };
     window.addEventListener("popstate", onPop);
+    // After a reload, Back makes Next put up the page it had then, which may
+    // not be the address's: going from page to page here doesn't ask Next.
+    const at = readPath(window.location.pathname);
+    const lists = at.view === "apps" || at.view === "developers";
+    const asked =
+      new URLSearchParams(window.location.search).get("theme") ?? undefined;
+    const had =
+      typeof initialGiven === "object" ? initialGiven.id : initialGiven;
+    if (
+      at.view !== initialView ||
+      (lists && at.id !== initialApp) ||
+      (at.view === "apps" && asked !== had)
+    )
+      onPop();
     return () => window.removeEventListener("popstate", onPop);
-  }, [notify]);
+  }, [notify, initialView, initialApp, initialGiven]);
   function navigate(next: View, entry?: Entry) {
     if (entry) setDetail(entry);
     go(next, next === "theme" ? (entry?.id ?? detail?.id) : undefined);
@@ -736,12 +770,25 @@ export function ThemeSpace({
       setFilters(noFilters);
       exploreTop.current = 0;
     }
+    setGiven(undefined);
     setApp(id);
     setView(next);
     window.history.pushState(
       {},
       "",
       viewPath(next, id) + (back ? writeFilters(filters) : ""),
+    );
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  /** Opens the Apps page for one theme, or one app there. */
+  function get(wanted: Entry | "studio", id?: string) {
+    setGiven(wanted);
+    setApp(id);
+    setView("apps");
+    window.history.pushState(
+      {},
+      "",
+      getPath(wanted === "studio" ? wanted : wanted.id, id),
     );
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -823,10 +870,6 @@ export function ThemeSpace({
     dispatch({ type: "edit", theme: next });
     navigate("studio");
     notify(`Made a personal copy of ${entry.theme.name}.`);
-  }
-  function openExport(source = theme) {
-    setExportTheme(structuredClone(source));
-    setExportOpen(true);
   }
   async function copy(text: string) {
     try {
@@ -1013,7 +1056,14 @@ export function ThemeSpace({
                 </div>
                 <button
                   className="secondary-button"
-                  onClick={() => openExport()}
+                  onClick={() => {
+                    const name = `${slugify(theme.name)}-design-system`;
+                    downloadBlob(
+                      `${name}.zip`,
+                      zipFiles(name, designSystemFiles(theme)),
+                      "application/zip",
+                    );
+                  }}
                 >
                   Export design system <Download size={14} />
                 </button>
@@ -1051,7 +1101,7 @@ export function ThemeSpace({
                 )
               }
               onShare={() => setShareTarget("draft")}
-              onGet={() => openExport(withTools(theme))}
+              onGet={() => get("studio")}
               onImport={importTheme}
               onSource={() =>
                 downloadBlob(
@@ -1221,10 +1271,29 @@ export function ThemeSpace({
           )}
           {view === "apps" && (
             <AppsPage
+              // Another theme starts over; going from app to app doesn't.
+              key={typeof given === "object" ? given.id : given}
               selected={app}
-              onSelect={(id) => go("apps", id)}
-              theme={theme}
-              ready={loaded}
+              onSelect={(id) => (given ? get(given, id) : go("apps", id))}
+              theme={typeof given === "object" ? given.theme : theme}
+              given={
+                given && {
+                  name: givenTheme.name,
+                  builtIn:
+                    typeof given === "object"
+                      ? !!given.preset
+                      : presets.some((preset) => sameLook(preset, theme)),
+                  onBack: () =>
+                    given === "studio"
+                      ? navigate("studio")
+                      : navigate("theme", given),
+                  backTo: given === "studio" ? "Studio" : givenTheme.name,
+                  onCompanion: companionConnected
+                    ? () => sendToCompanion(givenTheme)
+                    : undefined,
+                }
+              }
+              ready={loaded || typeof given === "object"}
               companionConnected={companionConnected}
               go={go}
             />
@@ -1270,7 +1339,7 @@ export function ThemeSpace({
                 )
               }
               onCopy={(text) => void copy(text)}
-              onGet={() => openExport(withTools(detail.theme))}
+              onGet={() => get(detail)}
               onRemix={() => startRemix(detail)}
               onWear={() => {
                 applyTheme(detail.theme);
@@ -1297,14 +1366,6 @@ export function ThemeSpace({
           )}
         </main>
         <SiteFooter />
-        {exportOpen && (
-          <ExportWorkspace
-            open={exportOpen}
-            onOpenChange={setExportOpen}
-            theme={exportTheme}
-            notify={notify}
-          />
-        )}
         <Modal
           open={!!shareTheme}
           onOpenChange={(open) => !open && setShareTarget(undefined)}

@@ -920,6 +920,54 @@ body:has(.native-demo) > canvas {
   font-size: 12px;
   line-height: 18px;
 }
+/* The list for one theme: its name on top, and apps to check for one download */
+.explore-sort[hidden] {
+  display: none;
+}
+.explore-sort[hidden] + .secondary-button {
+  margin-left: auto;
+}
+.get-several {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.explore-find > .secondary-button,
+.get-several > :is(.primary-button, .secondary-button) {
+  flex: none;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.get-several > .primary-button {
+  min-width: 128px;
+}
+.app-card[aria-pressed] {
+  grid-template-columns: auto minmax(0, 1fr) 20px;
+}
+.app-card > i {
+  display: grid;
+  grid-row: 1 / 3;
+  grid-column: 3;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--app-muted);
+  border-radius: 5px;
+}
+.app-card[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--app-primary);
+}
+.app-card[aria-pressed="true"] > i {
+  border-color: var(--app-primary);
+  background: var(--app-primary-fill);
+  color: var(--app-primary-fg);
+}
 /* A side bar with how to set it up, and what it looks like beside it */
 .theme-page.app-page {
   --code: var(--app-soft);
@@ -2848,6 +2896,16 @@ body:has(.native-demo) > canvas {
   }
   .explore-search {
     order: -1;
+  }
+  .get-several {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .get-several > .text-button {
+    margin-right: auto;
+  }
+  .get-several > :is(.primary-button, .secondary-button) {
+    flex: 1;
   }
   /* More tabs to the side */
   .explore-tabs {

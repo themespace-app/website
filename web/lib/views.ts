@@ -28,6 +28,10 @@ export const viewPath = (view: View, id?: string) =>
       ? `/themes/${id}`
       : `/${view}${(view === "apps" || view === "developers") && id ? `/${id}` : ""}`;
 
+/** The Apps page for one theme: its ID, or "studio" for the draft. */
+export const getPath = (theme: string, app?: string) =>
+  `${viewPath("apps", app)}?theme=${encodeURIComponent(theme)}`;
+
 const pages: View[] = [
   "studio",
   "explore",

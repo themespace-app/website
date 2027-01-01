@@ -87,7 +87,35 @@ const where = (text: string) =>
       ? "Run in Claude Code"
       : `Add to ${text}`;
 
-export function PluginSetup({ plugin }: { plugin: Plugin }) {
+/** The step that picks a theme, with what it looks like at its end. */
+function PickTheme({ theme }: { theme: Theme }) {
+  return (
+    <p className="app-line">
+      Pick a theme
+      <span>
+        {theme.name}
+        <ThemePreview size="chip" theme={theme} />
+      </span>
+    </p>
+  );
+}
+
+export function PluginSetup({
+  plugin,
+  theme,
+  builtIn,
+  instead,
+  onInstead,
+}: {
+  plugin: Plugin;
+  /** The one someone came to get. */
+  theme?: Theme;
+  /** Plugins are offline: they have the themes that come with them. */
+  builtIn: boolean;
+  /** The way that does have it. */
+  instead: string;
+  onInstead: () => void;
+}) {
   return (
     <>
       <ol className="app-steps">
@@ -102,7 +130,25 @@ export function PluginSetup({ plugin }: { plugin: Plugin }) {
             <Rich text={plugin.open} />
           </p>
         </li>
+        {theme && (
+          <li>
+            {builtIn ? (
+              <PickTheme theme={theme} />
+            ) : (
+              <p>Pick any of its themes</p>
+            )}
+          </li>
+        )}
       </ol>
+      {theme && !builtIn && (
+        <p>
+          {theme.name} isn&apos;t one of them. To get it, use the{" "}
+          <button className="text-button" onClick={onInstead}>
+            {instead}
+          </button>
+          .
+        </p>
+      )}
       {plugin.note && (
         <More>
           <Ask name="Good to know">{plugin.note}</Ask>
@@ -122,10 +168,13 @@ export function PluginSetup({ plugin }: { plugin: Plugin }) {
 export function HubSteps({
   app,
   theme,
+  toImport,
   go,
 }: {
   app: App;
   theme: Theme;
+  /** The hub doesn't come with it. */
+  toImport: boolean;
   go: (view: View) => void;
 }) {
   const here = useSystem();
@@ -146,14 +195,36 @@ export function HubSteps({
             <AppLogo id={app.id} />
           </p>
         </li>
+        {toImport && (
+          <li>
+            <p>
+              Import {theme.name} <small>Under Account in the hub</small>
+            </p>
+            <div className="app-files">
+              <ul aria-label="Files">
+                <li>
+                  <File size={14} aria-hidden="true" />
+                  {slugify(theme.name)}.json
+                </li>
+              </ul>
+              <button
+                className="primary-button"
+                onClick={() =>
+                  downloadBlob(
+                    `${slugify(theme.name)}.json`,
+                    JSON.stringify(theme, null, 2),
+                    "application/json",
+                  )
+                }
+              >
+                <Download size={14} />
+                Download
+              </button>
+            </div>
+          </li>
+        )}
         <li>
-          <p className="app-line">
-            Pick a theme
-            <span>
-              {theme.name}
-              <ThemePreview size="chip" theme={theme} />
-            </span>
-          </p>
+          <PickTheme theme={theme} />
         </li>
         <li>
           <p>
@@ -264,8 +335,11 @@ export function FileSetup({
 export function SiteSetup({
   connected,
   go,
+  give,
 }: {
   connected: boolean;
+  /** Keeps the theme someone came for in the extension. */
+  give?: { name: string; run: () => void };
   go: (view: View) => void;
 }) {
   return (
@@ -286,7 +360,15 @@ export function SiteSetup({
           <ExternalLink size={14} aria-hidden="true" />
         </a>
       </div>
-      {connected && (
+      {give && (
+        <p>
+          It&apos;s connected.{" "}
+          <button className="text-button" onClick={give.run}>
+            Save {give.name} to it
+          </button>
+        </p>
+      )}
+      {connected && !give && (
         <p>
           It&apos;s connected: sites you visit follow your Studio as you edit.{" "}
           <button className="text-button" onClick={() => go("studio")}>

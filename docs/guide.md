@@ -9,7 +9,7 @@ What the studio, settings, gallery and exports do, how to run and check them, an
 | `/`                               | What ThemeSpace does. Picking a theme there puts it on the whole site, as **Theme this site** in Settings does                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `/explore`, `/themes/<id>`        | Finding a theme, and one theme up close                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `/studio`, `/fonts`               | Making a theme: its colors and style, and its fonts                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `/apps`, `/apps/<app>`            | Every app by kind, and one app up close: how to theme it (a plugin, the hub or a theme file) beside what it looks like in a theme                                                                                                                                                                                                                                                                                                                                                                                      |
+| `/apps`, `/apps/<app>`            | Every app by kind, and one app up close: how to theme it (a plugin, the hub or a theme file) beside what it looks like in a theme. With `?theme=<id>` (or `studio`) they are for that one theme                                                                                                                                                                                                                                                                                                                                                                                      |
 | `/hub`                            | The hub on a small desktop to try, which looks like the visitor's own system: Linux, Windows or macOS, each with its bar, window buttons and a drawing of its classic wallpaper. `web/lib/system.ts` finds the system before the first paint, and an unknown one is Linux. The window in it is a copy of the real hub's, view by view (`web/components/hub-window/`), taken from hub commit `694a142`: when the hub's look changes, change this one too. `web/lib/hub-demo.ts` has its rules, which are the real hub's |
 | `/developers`, `/developers/<id>` | The theme panel for every framework it's been tried in, and one framework's steps beside the working panel; also one theme as code, and the component gallery                                                                                                                                                                                                                                                                                                                                                          |
 | `/settings`, `/account`           | In the account menu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -149,7 +149,8 @@ right, with each side's colors down its outer edge. Pressing a color copies it.
 Its tabs are Overview, Components, one app of each common kind (Code, Terminal,
 Chat, Browser and Music) and Versions, which lists the theme's other versions.
 **More apps** shows any other app in the same place, and **Edit** opens a copy in
-Studio. On a narrow window the
+Studio. **Get it for your apps** opens the Apps page for that theme, described
+under [Getting a theme](#getting-a-theme). On a narrow window the
 sides stack and the page scrolls.
 
 The Credits page, linked at the bottom of the site, names the open source work
@@ -161,6 +162,23 @@ enables a private saved draft, saved themes and sharing. A saved theme has an
 eight-letter code and is private until you open it to anyone with the code or
 publish it on Explore; you can make it private again. Published versions never
 change.
+
+### Getting a theme
+
+There is one way to put a theme in an app, and it's the Apps page. Opened from a
+theme, the page has that theme's name on top, and an app's own page opens with that
+theme on it: in the preview, in the steps and in the file to download. The theme is
+in the address, so a reload or the Back button keeps it.
+
+- **Web projects** is a tab only there, with CSS, Sass, Tailwind, shadcn/ui and
+  design tokens. They aren't apps, so All leaves them out; searching finds them.
+- An app's theme file is picked first when it has one, as that's the quickest way to
+  get one theme. The steps never say to pick a theme where it isn't: the plugins and
+  the hub have the built-in ones, and anything else is imported in the hub or comes
+  as a file.
+- **Select several** puts a check on each app, and downloads their files in one ZIP
+  with a folder for each. **Repository** instead adds the editable source, a
+  generator and the design system.
 
 ### Studio
 
@@ -184,7 +202,7 @@ they change. Pressing a side of the preview picks it too.
 - **Style** has fonts, sizes and corners, and **Details** the author, the
   description, the license and the side it shows first.
 
-The name is edited in the bar. **Get it for your apps** opens the same window as on
+The name is edited in the bar. **Get it for your apps** does the same as on
 a theme's page, and the menu beside it has import, the source file, and wearing the
 draft on this site or others. Where the two sides are on top of
 each other, the one being edited comes first. On a phone, **Edit** and **Preview**
@@ -252,11 +270,9 @@ reconstructed application shells; they do not run complete desktop applications.
 | Notes           | Obsidian                                                                                                                                            |
 | Desktop         | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi                                                                                                   |
 
-The large export dialog combines integration selection with Preview, Files,
-and Install tabs. Inspect a target or the full package, then download one file,
-a complete integration ZIP, just the design system, a theme bundle, or a repository
-ZIP. Each bundle includes `theme.json`, installation guides, a version record,
-and a reusable design-system package with `DESIGN.md`, CSS/JSON tokens, a
+An app's page downloads one file or a ZIP of that app's files. Several apps at once
+make one ZIP with a folder for each, as [Getting a theme](#getting-a-theme) says.
+The Components page downloads just the design system: `DESIGN.md`, CSS/JSON tokens, a
 manifest, and the standalone interactive component gallery. Repository exports include the
 TypeScript generator and npm lockfile: run `npm ci`, then `npm run build` to
 regenerate them without ThemeSpace. Run `git init` to initialize the folder;

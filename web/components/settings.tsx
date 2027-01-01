@@ -359,27 +359,6 @@ export function SettingsPage({
             </label>
             <label className="setting-row">
               <span>
-                <strong>Default download</strong>
-                <small>
-                  Start the export workspace with your preferred package.
-                </small>
-              </span>
-              <ThemedSelect
-                label="Default download"
-                value={settings.exportFormat}
-                onValueChange={(exportFormat) =>
-                  update({
-                    exportFormat: exportFormat as typeof settings.exportFormat,
-                  })
-                }
-                options={[
-                  { value: "bundle", label: "Theme bundle" },
-                  { value: "repository", label: "Repository ZIP" },
-                ]}
-              />
-            </label>
-            <label className="setting-row">
-              <span>
                 <strong>Remember guest draft</strong>
                 <small>
                   Restore your theme after closing and reopening the browser.

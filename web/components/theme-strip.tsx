@@ -11,10 +11,13 @@ const size = 6;
 /** Themes to try, a page at a time. */
 export function ThemeStrip({
   own,
+  name: ownName,
   worn,
   onWear,
 }: {
   own: Theme;
+  /** What the first one is called. */
+  name: string;
   worn: string;
   onWear: (id: string) => void;
 }) {
@@ -49,7 +52,7 @@ export function ThemeStrip({
           <ThemeTile
             key={id}
             theme={theme}
-            name={id === "studio" ? "Your Studio" : theme.name}
+            name={id === "studio" ? ownName : theme.name}
             on={worn === id}
             onClick={() => onWear(id)}
           />
