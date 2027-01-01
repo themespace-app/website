@@ -19,6 +19,7 @@ import {
 import {
   apps,
   bestWay,
+  type Found,
   browsers,
   findApp,
   projects,
@@ -59,8 +60,7 @@ const anySite = { id: websites, name: "Any website", group: browsers };
 export type Given = {
   /** What its page and the plugins call it. */
   name: string;
-  /** Plugins and the hub have it already. */
-  builtIn: boolean;
+  found: Found;
   onBack: () => void;
   backTo: string;
   /** Only when the browser extension is there. */
@@ -141,7 +141,7 @@ export function AppsPage(props: Props) {
         key={picked.join()}
         ids={picked}
         theme={theme}
-        builtIn={given.builtIn}
+        found={given.found}
         first={way === "all" ? undefined : way}
         ready={ready}
         onBack={() => onSelect()}
@@ -394,13 +394,14 @@ function AppPage({
   const { id, name, group } = app ?? anySite;
   const theme = presets.find((preset) => preset.id === worn) ?? own;
   const has = app ? ways.filter((w) => w.has(app)) : [];
-  const builtIn = worn !== "studio" || (given?.builtIn ?? false);
+  const found =
+    worn === "studio" && given ? given.found : { builtIn: worn !== "studio" };
   const [order] = useWayOrder();
   const [way, setWay] = useState<Way | undefined>(
     has.some(({ id }) => id === first)
       ? first
       : given && app
-        ? bestWay(app, builtIn, order)
+        ? bestWay(app, found, order)
         : has[0]?.id,
   );
   return (
@@ -452,7 +453,7 @@ function AppPage({
           <PluginSetup
             app={app!}
             theme={given && theme}
-            builtIn={builtIn}
+            found={found}
             instead={app!.hub ? "Hub" : "Theme file"}
             onInstead={() => setWay(app!.hub ? "hub" : "file")}
           />
@@ -461,7 +462,7 @@ function AppPage({
           <HubSteps
             apps={[app!]}
             theme={theme}
-            toImport={!!given && !builtIn}
+            toImport={!!given && !found.builtIn}
           />
         )}
         {way === "file" && <FileSetup app={app!} theme={theme} ready={ready} />}

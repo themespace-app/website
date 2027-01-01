@@ -2050,6 +2050,7 @@ body:has(.native-demo) > canvas {
 .choice button[aria-pressed="true"] {
   background: var(--app-bg);
   color: var(--app-fg);
+  box-shadow: 0 0 0 1px var(--app-border);
 }
 .explore-colors {
   display: flex;
@@ -3620,6 +3621,9 @@ body:has(.native-demo) > canvas {
   }
   .studio-ways button + button {
     border: 0;
+  }
+  .studio-ways button:only-child {
+    grid-column: 1 / -1;
   }
   .studio-ways strong {
     font-size: 13px;

@@ -259,18 +259,23 @@ export async function publicThemes(query?: string) {
 export async function themesForPlugins(query: string): Promise<Theme[]> {
   // Words can look like a code too, so a wrong one only means there's none.
   const coded = query && (await themeByCode(query).catch(() => null));
-  const word = query.toLowerCase();
+  const word = query.toLowerCase(),
+    shipped = await shippedCodes();
   const found = [
     ...(coded ? [coded] : []),
     ...(await publicThemes(query)),
-    ...[...(await shippedCodes())]
+    // Without words it's what people shared: the plugin has most of these.
+    ...(word ? [...shipped] : [])
       .map(([code, theme]) => ({ code, theme }))
       .filter(({ theme: { name, author } }) =>
         `${name}\n${author}`.toLowerCase().includes(word),
       ),
   ];
   const themes = new Map(
-    found.map(({ code, theme }) => [code, { ...theme, id: code }]),
+    found.map(({ code, theme }) => [
+      code,
+      shipped.get(code) ?? { ...theme, id: code },
+    ]),
   );
   return [...themes.values()].slice(0, 100);
 }

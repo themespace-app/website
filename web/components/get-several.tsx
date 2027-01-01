@@ -4,6 +4,7 @@ import { Check, Download, FileDown, Puzzle } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   bestWay,
+  type Found,
   findApp,
   ways,
   waysFor,
@@ -96,7 +97,7 @@ type Page = {
 export function GetSeveral({
   ids,
   theme,
-  builtIn,
+  found,
   first,
   ready,
   onBack,
@@ -105,7 +106,7 @@ export function GetSeveral({
 }: {
   ids: string[];
   theme: Theme;
-  builtIn: boolean;
+  found: Found;
   /** The way the list was showing. */
   first?: Way;
   ready: boolean;
@@ -115,7 +116,7 @@ export function GetSeveral({
 }) {
   const apps = ids.map((id) => findApp(id)!);
   const offered = ways.filter(({ id }) =>
-    apps.some((app) => waysFor(app, builtIn).some((way) => way.id === id)),
+    apps.some((app) => waysFor(app, found).some((way) => way.id === id)),
   );
   const { at, own, goTo, setOwn } = useSteps();
   const [kept, keep] = useWayOrder(),
@@ -123,8 +124,8 @@ export function GetSeveral({
     [seen, setSeen] = useState<string>();
   const order = front ? [front, ...kept.filter((id) => id !== front)] : kept;
   const wayOf = (app: App) =>
-    waysFor(app, builtIn).find(({ id }) => id === own[app.id])?.id ??
-    bestWay(app, builtIn, order);
+    waysFor(app, found).find(({ id }) => id === own[app.id])?.id ??
+    bestWay(app, found, order);
   const by = (way: Way) => apps.filter((app) => wayOf(app) === way);
   const stage = (way: Stage): Page[] => {
     const apps = by(way);
@@ -139,7 +140,7 @@ export function GetSeveral({
   const inHub = by("hub");
   const pages: Page[] = [
     // Nothing to choose when every app has one way.
-    ...(apps.some((app) => waysFor(app, builtIn).length > 1)
+    ...(apps.some((app) => waysFor(app, found).length > 1)
       ? [{ key: choose, name: "Choose", apps }]
       : []),
     ...(inHub.length
@@ -179,7 +180,7 @@ export function GetSeveral({
       const plugins = way === "plugin" ? await pluginFiles(page.apps) : [];
       downloadBlob(
         `${pack}.zip`,
-        zipFiles(pack!, packFor(theme, way, page.apps, plugins)),
+        zipFiles(pack!, packFor(theme, way, page.apps, plugins, found)),
         "application/zip",
       );
       setPacked([...packed, ...page.apps.map(({ id }) => `${way}.${id}`)]);
@@ -357,7 +358,7 @@ export function GetSeveral({
             )}
             <ul className="get-list">
               {apps.map((app) => {
-                const can = waysFor(app, builtIn);
+                const can = waysFor(app, found);
                 return (
                   <li key={app.id}>
                     <button
@@ -380,7 +381,7 @@ export function GetSeveral({
                           delete others[app.id];
                           // Back on its preferred way, it isn't changed any more.
                           setOwn(
-                            next === bestWay(app, builtIn, order)
+                            next === bestWay(app, found, order)
                               ? others
                               : { ...others, [app.id]: next },
                           );
@@ -402,7 +403,7 @@ export function GetSeveral({
             seen={shown.id}
             onSee={setSeen}
             theme={theme}
-            toImport={!builtIn}
+            toImport={!found.builtIn}
           />
         )}
         {page.all && (
@@ -452,7 +453,7 @@ export function GetSeveral({
             app={shown}
             packed={has}
             theme={theme}
-            builtIn
+            found={found}
           />
         )}
         {page.way === "file" && !page.all && (

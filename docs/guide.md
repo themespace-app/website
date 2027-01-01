@@ -196,7 +196,9 @@ in the address, so a reload or the Back button keeps it.
   steps never say to pick a theme where it isn't: the plugins and the hub have the
   built-in ones, and anything else is imported in the hub or comes as a file.
   Neovim's plugin also searches online, which it asks `GET /api/plugins/neovim/themes?q=`
-  for: the plugin's own file of themes, with the ones found in it. The others come next.
+  for: the plugin's own file of themes, with the ones found in it. So a shared theme's steps
+  there say to type its code, and only a draft or a private theme isn't in that plugin.
+  The others come next.
 - **FAQ**, in the top right corner of the list, of every app and of every step, opens
   `/apps/faq`. It's the one place for questions and for what's good to know, as on
   Developers: no page has notes of its own that fold out. From an app, what's about

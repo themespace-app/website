@@ -12,6 +12,8 @@ export type Plugin = {
   /** How someone opens it once it's installed, marked as core's install steps are. */
   open: string[];
   steps: Step[];
+  /** It finds themes online too: what to do before typing a theme's code. */
+  online?: string;
   /** The app's version or system it works with. */
   needs?: string;
   note?: string;
@@ -68,6 +70,7 @@ const plugins: Record<string, Plugin> = {
         code: '{ "themespace-app/themespace.nvim", lazy = false }',
       },
     ],
+    online: "Press [s] and type",
     needs: "Neovim 0.10 or newer",
   },
   vim: {
@@ -297,14 +300,20 @@ export const ways: { id: Way; label: string; has: (app: App) => boolean }[] = [
   { id: "plugin", label: "Plugin", has: (app) => !!app.plugin },
   { id: "file", label: "Theme file", has: (app) => !!app.file },
 ];
-/** The ways that can give someone one theme: plugins only have the built-in ones. */
-export const waysFor = (app: App, builtIn: boolean) =>
-  ways.filter((way) => way.has(app) && (builtIn || way.id !== "plugin"));
+/** What the plugins and the hub have of a theme: all of it, or a code to find it online by. */
+export type Found = { builtIn: boolean; code?: string };
+/** The ways that can give someone one theme. Few plugins have more than the built-in ones. */
+export const waysFor = (app: App, { builtIn, code }: Found) =>
+  ways.filter(
+    (way) =>
+      way.has(app) &&
+      (builtIn || way.id !== "plugin" || (!!code && !!app.plugin!.online)),
+  );
 /** The order until someone has their own. */
 export const usual = ways.map(({ id }) => id);
 /** The first of these ways that the app has. */
-export const bestWay = (app: App, builtIn: boolean, order = usual) =>
-  order.find((id) => waysFor(app, builtIn).some((way) => way.id === id))!;
+export const bestWay = (app: App, found: Found, order = usual) =>
+  order.find((id) => waysFor(app, found).some((way) => way.id === id))!;
 export const findApp = (id?: string) =>
   [...apps, ...projects].find((app) => app.id === id);
 export const pluginApps = apps.filter((app) => app.plugin);

@@ -1,8 +1,9 @@
 import { resolve, type Theme } from "@core/theme";
 import { installSteps } from "@core/install";
+import { showCode } from "@core/codes";
 import { getTarget } from "@core/targets";
 import { appFiles } from "./app-files";
-import { github, type App, type Step } from "./apps";
+import { github, type App, type Found, type Step } from "./apps";
 import type { ZipFile } from "./archive";
 
 /** "Terminal" is where to run it; anything else is a file to add it to. */
@@ -35,7 +36,13 @@ export const copyStep = (
 export type Stage = "plugin" | "file";
 
 /** What to do in one app, each step as HTML. */
-function steps(app: App, way: Stage, theme: Theme, paths: string[]) {
+function steps(
+  app: App,
+  way: Stage,
+  theme: Theme,
+  paths: string[],
+  { builtIn, code }: Found,
+) {
   const mine = paths.filter(
     (path) => path.startsWith(`${app.id}/`) && !path.endsWith("/README.md"),
   );
@@ -47,6 +54,9 @@ function steps(app: App, way: Stage, theme: Theme, paths: string[]) {
           : `${escaped(where(text))}:<pre>${escaped(code)}</pre>`,
       ),
       ...app.plugin!.open.map(rich),
+      ...(!builtIn && code && app.plugin!.online
+        ? [rich(`${app.plugin!.online} \`${showCode(code)}\``)]
+        : []),
       `Pick <b>${escaped(theme.name)}</b>.`,
     ];
   return [
@@ -61,7 +71,13 @@ function steps(app: App, way: Stage, theme: Theme, paths: string[]) {
 }
 
 /** One page with the steps for every app, in the theme's own colors. */
-function guide(theme: Theme, way: Stage, apps: App[], paths: string[]) {
+function guide(
+  theme: Theme,
+  way: Stage,
+  apps: App[],
+  paths: string[],
+  found: Found,
+) {
   const colors = (mode: "light" | "dark") => {
     const c = resolve(
       theme,
@@ -103,7 +119,7 @@ ${apps
   .map(
     (app) => `<section id="${app.id}">
 <h2>${escaped(app.name)}<small>${plugin ? "Plugin" : "Theme file"}</small></h2>
-<ol>${steps(app, way, theme, paths)
+<ol>${steps(app, way, theme, paths, found)
       .map((step) => `<li>${step}</li>`)
       .join("\n")}</ol>
 ${[escaped(note(app)), more(app)]
@@ -124,6 +140,7 @@ export function packFor(
   apps: App[],
   /** What the plugins are made of, in those folders. */
   plugins: ZipFile[] = [],
+  found: Found = { builtIn: true },
 ): ZipFile[] {
   const files =
     way === "plugin"
@@ -140,6 +157,7 @@ export function packFor(
         way,
         apps,
         files.map(({ path }) => path),
+        found,
       ),
     },
     ...files,

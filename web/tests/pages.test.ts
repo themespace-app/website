@@ -140,17 +140,39 @@ test("the Apps page for one theme has the theme in its address", () => {
 
 test("an app is added the preferred way, or the next best it has", () => {
   const of = (id: string) => findApp(id)!;
-  assert.equal(bestWay(of("kitty"), true, ["plugin", "file", "hub"]), "plugin");
-  assert.equal(bestWay(of("kitty"), true, ["hub", "file", "plugin"]), "hub");
-  assert.equal(bestWay(of("kitty"), true), "hub");
-  assert.equal(bestWay(of("ghostty"), true, ["plugin", "hub", "file"]), "hub");
-  assert.equal(bestWay(of("claude"), true), "hub");
-  assert.equal(bestWay(of("css"), true), "file");
+  assert.equal(
+    bestWay(of("kitty"), { builtIn: true }, ["plugin", "file", "hub"]),
+    "plugin",
+  );
+  assert.equal(
+    bestWay(of("kitty"), { builtIn: true }, ["hub", "file", "plugin"]),
+    "hub",
+  );
+  assert.equal(bestWay(of("kitty"), { builtIn: true }), "hub");
+  assert.equal(
+    bestWay(of("ghostty"), { builtIn: true }, ["plugin", "hub", "file"]),
+    "hub",
+  );
+  assert.equal(bestWay(of("claude"), { builtIn: true }), "hub");
+  assert.equal(bestWay(of("css"), { builtIn: true }), "file");
   // A plugin doesn't have someone's own theme.
-  assert.equal(bestWay(of("claude"), false, ["plugin", "file", "hub"]), "hub");
+  assert.equal(
+    bestWay(of("claude"), { builtIn: false }, ["plugin", "file", "hub"]),
+    "hub",
+  );
+  // Neovim's finds the ones with a code online.
+  const shared = { builtIn: false, code: "BCDFGHJK" };
+  assert.equal(bestWay(of("neovim"), shared, ["plugin", "hub"]), "plugin");
+  assert.equal(bestWay(of("kitty"), shared, ["plugin", "hub"]), "hub");
   for (const app of [...apps, ...projects])
     for (const builtIn of [true, false])
-      assert.ok(bestWay(app, builtIn), app.id);
+      assert.ok(bestWay(app, { builtIn }), app.id);
+});
+
+test("the plugins' guide says how to find a shared theme online", () => {
+  const shared = { builtIn: false, code: "BCDFGHJK" };
+  const made = packFor(presets[0], "plugin", [findApp("neovim")!], [], shared);
+  assert.match(String(made[0].content), /type <code>BCDF-GHJK<\/code>/);
 });
 
 test("several apps are in the address, and only ones there are", () => {

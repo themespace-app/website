@@ -1236,10 +1236,19 @@ export function ThemeSpace({
               given={
                 given && {
                   name: givenTheme.name,
-                  builtIn:
+                  found:
                     typeof given === "object"
-                      ? !!given.preset
-                      : presets.some((preset) => sameLook(preset, theme)),
+                      ? {
+                          builtIn: !!given.preset,
+                          // Plugins open only what anyone can.
+                          code:
+                            given.access === "private" ? undefined : given.code,
+                        }
+                      : {
+                          builtIn: presets.some((preset) =>
+                            sameLook(preset, theme),
+                          ),
+                        },
                   onBack: () =>
                     given === "studio"
                       ? navigate("studio")

@@ -1,11 +1,12 @@
 "use client";
+import { showCode } from "@core/codes";
 import { generateTarget } from "@core/exporters";
 import { installSteps } from "@core/install";
 import { getTarget } from "@core/targets";
 import { slugify, type Theme } from "@core/theme";
 import { Check, Download, ExternalLink, File } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { github, hubReleased, stores, type App } from "@/lib/apps";
+import { github, hubReleased, stores, type App, type Found } from "@/lib/apps";
 import { downloadBlob, zipFiles } from "@/lib/bundle";
 import { copyStep, where } from "@/lib/guide";
 import { useSystem } from "@/lib/system";
@@ -97,7 +98,7 @@ export function PluginSetup({
   app,
   packed,
   theme,
-  builtIn,
+  found: { builtIn, code },
   instead,
   onInstead,
 }: {
@@ -106,16 +107,16 @@ export function PluginSetup({
   packed?: boolean;
   /** The one someone came to get. */
   theme?: Theme;
-  /** Plugins are offline: they have the themes that come with them. */
-  builtIn: boolean;
+  found: Found;
   /** The way that does have it. */
   instead?: string;
   onInstead?: () => void;
 }) {
-  const plugin = app.plugin!;
+  const plugin = app.plugin!,
+    online = !builtIn && code && plugin.online;
   return (
     <>
-      {theme && !builtIn && (
+      {theme && !builtIn && !online && (
         <p>
           {theme.name} isn&apos;t in this plugin. To get it, use the{" "}
           <button className="text-button" onClick={onInstead}>
@@ -148,9 +149,16 @@ export function PluginSetup({
             </p>
           </li>
         ))}
+        {theme && online && (
+          <li>
+            <p>
+              <Rich text={`${online} \`${showCode(code)}\``} />
+            </p>
+          </li>
+        )}
         {theme && (
           <li>
-            {builtIn ? (
+            {builtIn || online ? (
               <PickTheme theme={theme} />
             ) : (
               <p>Pick any of its themes</p>
