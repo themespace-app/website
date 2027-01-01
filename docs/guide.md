@@ -188,8 +188,9 @@ in the address, so a reload or the Back button keeps it.
      An app changed by itself stays that way until **Reset**. The order is kept in
      this browser, and the way the list was showing goes first. With nothing to
      choose there is no such step.
-  2. **Hub** has one list for all its apps: get it once, add them, pick the theme and,
-     if wanted, sync them.
+  2. **Hub** has one list for all its apps: get it once, add them, if wanted
+     drag one onto another so they change together, and pick the theme. Syncing comes
+     before the theme, as synced apps need only one pick.
   3. **Plugins**, then 4. **Theme files**. With several apps, each starts with a page
      for all of them: **Download all** is one ZIP, and from there it's **App by app**
      or straight to what's next. Once it's downloaded, an app's steps say which files

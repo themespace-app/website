@@ -56,10 +56,10 @@ export function Out({ href, children }: { href: string; children: ReactNode }) {
 }
 
 /** The step that picks a theme, with what it looks like at its end. */
-function PickTheme({ theme, each }: { theme: Theme; each?: boolean }) {
+function PickTheme({ theme }: { theme: Theme }) {
   return (
     <p className="app-line">
-      Pick a theme{each && " for each"}
+      Pick a theme
       <span>
         {theme.name}
         <ThemePreview size="chip" theme={theme} />
@@ -223,13 +223,15 @@ export function HubSteps({
           </li>
         )}
         <li>
-          <PickTheme theme={theme} each={several} />
+          <p>
+            {several
+              ? "Drag one onto another to sync them"
+              : `Drag ${apps[0].name} onto another app to sync them`}{" "}
+            <small>Optional. Synced apps change theme together.</small>
+          </p>
         </li>
         <li>
-          <p>
-            {several ? "Sync them" : "Sync it with another app"}{" "}
-            <small>Optional</small>
-          </p>
+          <PickTheme theme={theme} />
         </li>
       </ol>
       <Facts>
