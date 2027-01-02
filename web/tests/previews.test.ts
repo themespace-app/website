@@ -13,6 +13,7 @@ import { presets, resolve, slugify } from "@core/theme";
 import { exportTargets } from "@core/targets";
 import { previewProfiles, nativePreviewColors } from "../lib/preview-targets";
 import { IntegrationPreview } from "../components/integration-preview";
+import { AppStage, isDrawnFromColors } from "../components/app-stage";
 
 const theme = structuredClone(presets[0]);
 test("component library and downloaded fixture cover all Comfy cards and application surfaces", () => {
@@ -167,11 +168,19 @@ test("exported component controls work offline without submitting forms or runni
   dom.window.close();
 });
 test("every working integration has a renderable preview in both appearances", async () => {
+  for (const { id } of exportTargets.filter((t) => isDrawnFromColors(t.id))) {
+    const html = renderToStaticMarkup(createElement(AppStage, { id, theme }));
+    assert.ok(html.includes('data-mode="light"'), id);
+    assert.ok(html.includes('data-mode="dark"'), id);
+    assert.ok(!html.includes("No preview is available"), id);
+    assert.ok(html.length > 1000, id);
+  }
+  const drawn = exportTargets.filter((t) => !isDrawnFromColors(t.id));
   assert.deepEqual(
     Object.keys(previewProfiles).sort(),
-    exportTargets.map((t) => t.id).sort(),
+    drawn.map((t) => t.id).sort(),
   );
-  for (const target of exportTargets)
+  for (const target of drawn)
     for (const mode of ["dark", "light"] as const) {
       const element = createElement(IntegrationPreview, {
         theme,

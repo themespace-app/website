@@ -35,6 +35,8 @@ const alike: Record<string, string> = {
   cursor: "vscode",
   vesktop: "vencord",
 };
+/** It has no renderer that reads its own theme file. */
+export const isDrawnFromColors = (id: string) => hasScene(id) || id in alike;
 function Look(props: {
   id: string;
   theme: Theme;

@@ -1,4 +1,4 @@
-import { exportTargets } from "@core/targets";
+import { exportTargets, getTarget } from "@core/targets";
 
 /** One thing to paste, and where it goes when that isn't just a terminal. */
 export type Step = {
@@ -247,25 +247,6 @@ const hub = new Set(
   ),
 );
 
-/** Names for the apps that have no theme file; the rest take the export's. */
-const names: Record<string, string> = {
-  vscodium: "VSCodium",
-  cursor: "Cursor",
-  vim: "Vim",
-  micro: "micro",
-  "gnome-text-editor": "GNOME Text Editor",
-  gedit: "gedit",
-  claude: "Claude Code",
-  opencode: "OpenCode",
-  yazi: "Yazi",
-  gitui: "GitUI",
-  lazydocker: "lazydocker",
-  k9s: "k9s",
-  cava: "cava",
-  eza: "eza",
-  vesktop: "Vesktop",
-};
-
 const groups: [name: string, ids: string][] = [
   [
     "Code",
@@ -284,17 +265,14 @@ const groups: [name: string, ids: string][] = [
 ];
 
 export const apps: App[] = groups.flatMap(([group, ids]) =>
-  ids.split(" ").map((id) => {
-    const target = exportTargets.find((t) => t.id === id);
-    return {
-      id,
-      name: target?.name ?? names[id],
-      group,
-      plugin: plugins[id],
-      hub: hub.has(id),
-      file: target?.id,
-    };
-  }),
+  ids.split(" ").map((id) => ({
+    id,
+    name: getTarget(id).name,
+    group,
+    plugin: plugins[id],
+    hub: hub.has(id),
+    file: id,
+  })),
 );
 /** Theme files for someone's own project. Only a theme's own Apps page has them. */
 export const webProjects = "Web projects";

@@ -158,7 +158,7 @@ test("an app is added the preferred way, or the next best it has", () => {
   // A plugin doesn't have someone's own theme.
   assert.equal(
     bestWay(of("claude"), { builtIn: false }, ["plugin", "file", "hub"]),
-    "hub",
+    "file",
   );
   // Every plugin finds the ones with a code online, but VS Code's.
   const shared = { builtIn: false, code: "BCDFGHJK" };
