@@ -160,10 +160,14 @@ test("an app is added the preferred way, or the next best it has", () => {
     bestWay(of("claude"), { builtIn: false }, ["plugin", "file", "hub"]),
     "hub",
   );
-  // Neovim's finds the ones with a code online.
+  // Every plugin finds the ones with a code online, but VS Code's.
   const shared = { builtIn: false, code: "BCDFGHJK" };
-  assert.equal(bestWay(of("neovim"), shared, ["plugin", "hub"]), "plugin");
-  assert.equal(bestWay(of("kitty"), shared, ["plugin", "hub"]), "hub");
+  for (const app of apps.filter((one) => one.plugin))
+    assert.equal(
+      bestWay(app, shared, ["plugin", "hub"]),
+      app.id === "vscode" ? "hub" : "plugin",
+      app.id,
+    );
   for (const app of [...apps, ...projects])
     for (const builtIn of [true, false])
       assert.ok(bestWay(app, { builtIn }), app.id);

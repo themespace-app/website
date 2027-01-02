@@ -3846,7 +3846,7 @@ body:has(.native-demo) > canvas {
 /* Too narrow for one row, and nothing says there's more to the side. */
 .theme-picker .explore-tabs {
   flex-wrap: wrap;
-  column-gap: 18px;
+  gap: 0 18px;
   padding-right: 0;
   mask: none;
 }

@@ -78,6 +78,7 @@ const plugins: Record<string, Plugin> = {
     open: ["Run `:ThemeSpace`"],
     steps: [clone("vim-themespace", "~/.vim/pack/themes/start/vim-themespace")],
     needs: "Vim 9 or newer",
+    online: "Press [Ctrl] [O] and paste",
   },
   tmux: {
     repo: "tmux-themespace",
@@ -88,6 +89,7 @@ const plugins: Record<string, Plugin> = {
         code: "set -g @plugin 'themespace-app/tmux-themespace'",
       },
     ],
+    online: "Press [i] and paste",
   },
   kitty: {
     repo: "kitty-themespace",
@@ -100,6 +102,7 @@ const plugins: Record<string, Plugin> = {
       },
     ],
     needs: "kitty 0.38 or newer",
+    online: "Press [Ctrl] [O] and paste",
   },
   wezterm: {
     repo: "themespace.wezterm",
@@ -111,6 +114,7 @@ const plugins: Record<string, Plugin> = {
       },
     ],
     needs: "Linux and macOS",
+    online: "Choose **Import** and paste",
   },
   zellij: {
     repo: "zellij-themespace",
@@ -133,6 +137,7 @@ const plugins: Record<string, Plugin> = {
       },
     ],
     needs: "Zellij 0.46",
+    online: "Press [Ctrl] [O] and paste",
   },
   sublime: {
     repo: "sublime-themespace",
@@ -147,6 +152,7 @@ const plugins: Record<string, Plugin> = {
       },
     ],
     needs: "Sublime Text 4",
+    online: "Choose **Import…** and paste",
   },
   obsidian: {
     repo: "obsidian-themespace",
@@ -164,6 +170,7 @@ const plugins: Record<string, Plugin> = {
         ),
       },
     ],
+    online: "Click the import arrow beside the search and paste",
   },
   yazi: {
     repo: "themespace.yazi",
@@ -175,6 +182,8 @@ const plugins: Record<string, Plugin> = {
         code: '[[mgr.prepend_keymap]]\non = "T"\nrun = "plugin themespace"\ndesc = "ThemeSpace"',
       },
     ],
+    needs: "Yazi 25.12.29 or newer",
+    online: "Press [i] and paste",
   },
   rofi: {
     repo: "rofi-themespace",
@@ -188,6 +197,7 @@ const plugins: Record<string, Plugin> = {
       },
     ],
     needs: "Rofi 1.7 or newer",
+    online: "Press [Alt] [8] and paste",
   },
   lazygit: {
     repo: "lazygit-themespace",
@@ -199,11 +209,13 @@ const plugins: Record<string, Plugin> = {
         code: 'eval "$(~/.local/share/lazygit-themespace/themespace.sh init)"',
       },
     ],
+    online: "Press [i] and paste",
   },
   micro: {
     repo: "micro-themespace",
     open: ["Press [Ctrl] [E] and type `themespace`"],
     steps: [clone("micro-themespace", "~/.config/micro/plug/themespace")],
+    online: "Press [Ctrl] [O] and paste",
   },
   opencode: {
     repo: "opencode-themespace",
@@ -212,6 +224,7 @@ const plugins: Record<string, Plugin> = {
       { code: "opencode plugin add github:themespace-app/opencode-themespace" },
     ],
     needs: "OpenCode 2",
+    online: "Press [Ctrl] [O] and paste",
   },
   claude: {
     repo: "claude-code-themespace",
@@ -223,6 +236,7 @@ const plugins: Record<string, Plugin> = {
       },
     ],
     note: "Your first theme shows the next time Claude Code starts.",
+    online: "Press [Ctrl] [O] and paste",
   },
 };
 
@@ -302,7 +316,7 @@ export const ways: { id: Way; label: string; has: (app: App) => boolean }[] = [
 ];
 /** What the plugins and the hub have of a theme: all of it, or a code to find it online by. */
 export type Found = { builtIn: boolean; code?: string };
-/** The ways that can give someone one theme. Few plugins have more than the built-in ones. */
+/** The ways that can give someone one theme. VS Code's plugin only has the built-in ones. */
 export const waysFor = (app: App, { builtIn, code }: Found) =>
   ways.filter(
     (way) =>

@@ -204,10 +204,11 @@ Router.map(function () { this.route("settings"); });`,
     remove: ["src/components/notebook-app.tsx"],
   },
   tauri: {
-    files: ([, page]) => ({
+    files: (codes) => ({
       "index.html": html(
         `<script type="module" src="/src/main.js"></script>`,
-        page,
+        // The hub's steps come before it.
+        codes.at(-1)!,
       ),
     }),
     build: "npx vite build",
