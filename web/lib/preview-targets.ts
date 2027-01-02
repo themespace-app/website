@@ -64,7 +64,7 @@ export const previewProfiles: Record<
   waybar: { kind: "desktop", label: "Waybar", variant: "waybar" },
   rofi: { kind: "desktop", label: "Rofi", variant: "rofi" },
   jetbrains: { kind: "editor", label: "JetBrains IDEs" },
-  bat: { kind: "editor", label: "bat / TextMate" },
+  bat: { kind: "editor", label: "bat" },
   tmux: { kind: "cli", label: "tmux", variant: "tmux" },
   zellij: { kind: "cli", label: "Zellij", variant: "zellij" },
   starship: { kind: "cli", label: "Starship", variant: "starship" },

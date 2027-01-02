@@ -19,7 +19,7 @@ Design a theme once, see it on your apps, and take it home as files they can use
 | --- | --- |
 | Web | CSS custom properties, Sass/SCSS module, Tailwind CSS v4, shadcn/ui with Tailwind v4, DTCG 2025.10 tokens |
 | Terminals | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop |
-| Editors | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat / TextMate |
+| Editors | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat |
 | Workspace & Git | T3 Code, GitComet, SmartGit, Lazygit |
 | Chat and music | Spicetify, BetterDiscord, Vencord, Slack |
 | Browsers | Firefox, Chrome/Chromium, Vivaldi, Zen Browser, Stylus |
