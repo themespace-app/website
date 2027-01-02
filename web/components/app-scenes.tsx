@@ -55,7 +55,272 @@ const letter = [
   "Look west, just above the trees.",
 ];
 
+const shell = [
+  "[g|❯] [f|ls]",
+  "[a|src]  [a|themes]  README.md  sky.ts",
+  "[g|❯] [f|npm] test",
+  "[g|✓] the sky is dark after nine",
+  "[g|✓] the moon is up",
+  "[e|✗] the comet is up",
+  "[g|❯] ",
+];
+/** Windows side by side, in a window manager. */
+const tiles: Omit<Scene, "title"> = {
+  columns: [
+    [
+      {
+        title: "sky.ts",
+        on: true,
+        rows: [...code.slice(0, 3), ...code.slice(8)],
+      },
+    ],
+    [
+      { title: "terminal", rows: ["[g|❯] [f|npm] test", ...shell.slice(4)] },
+      { title: "notes", rows: ["Look west, just above", "the trees."] },
+    ],
+  ],
+  boxed: true,
+  foot: "[a|1]  2  3                 [m|21:04]",
+};
+
 const scenes: Record<string, Scene> = {
+  "notepad-plus-plus": {
+    title: "sky.ts - Notepad++",
+    columns: [[{ rows: ["[a|sky.ts]   [m|moon.ts]", "", ...numbered] }]],
+    foot: "[m|TypeScript file   length : 214   Ln : 1   Col : 1]",
+  },
+  xcode: {
+    title: "sky — Sky.swift",
+    columns: [
+      [
+        {
+          rows: ["sky", "  [a|Sky.swift]", "  Moon.swift", "  Assets", "Tests"],
+        },
+      ],
+      [
+        {
+          rows: [
+            "[m|// Colors for the evening]",
+            "[k|import] SwiftUI",
+            "",
+            "[k|struct] [n|Sky]: [n|View] {",
+            "  [k|let] hour: [n|Int]",
+            "",
+            "  [k|var] body: [k|some] [n|View] {",
+            '    [f|Text]([s|"Good evening"])',
+            "      .[f|opacity](hour > [n|20] ? [n|1] : [n|0])",
+            "  }",
+            "}",
+          ],
+        },
+      ],
+    ],
+  },
+  emacs: {
+    title: "sky.ts - GNU Emacs",
+    columns: [[{ rows: [...code, "", "", "", ""] }]],
+    foot: "-:--- [a|sky.ts]   All   L1   (TypeScript)",
+  },
+  codex: {
+    title: "codex",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|>_] OpenAI Codex",
+            "[m|directory: ~/projects/sky]",
+            "",
+            "[m|›] make the sky darker after nine",
+            "",
+            "[m|•] Edited sky.ts [g|(+1] [e|-1)]",
+            "[e|  5 -  if (hour > 20) return dusk;]",
+            "[g|  5 +  if (hour > 21) return night;]",
+            "",
+            "[m|•] The sky is darker after nine now.",
+          ],
+        },
+        { on: true, rows: ["› [m|Ask Codex to do anything]"] },
+      ],
+    ],
+  },
+  pi: {
+    title: "pi",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|pi]",
+            "",
+            "make the sky darker after nine",
+            "",
+            "edit [a|sky.ts]",
+            "[e|-5   if (hour > 20) return dusk;]",
+            "[g|+5   if (hour > 21) return night;]",
+            "",
+            "The sky is darker after nine now.",
+          ],
+        },
+        { on: true, rows: ["[a|▏]"] },
+      ],
+    ],
+    foot: "[m|~/projects/sky (main)]",
+  },
+  fzf: {
+    title: "~/projects/sky",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|❯] sky",
+            "[m|  4/18 ─────────────]",
+            "> src/[a|sky].ts",
+            "  src/night-[a|sky].ts",
+            "  tests/[a|sky].test.ts",
+            "  art/[a|sky].png",
+          ],
+        },
+      ],
+      [{ title: "src/sky.ts", rows: code }],
+    ],
+    boxed: true,
+  },
+  delta: {
+    title: "git diff",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|sky.ts]",
+            "[m|────────────────────────────────]",
+            "[m| 3 ⋮  3 │]",
+            "[m| 4 ⋮  4 │][k|export function] [f|paint](hour: [f|number]) {",
+            "[e| 5 ⋮    │  if (hour > 20) return dusk;]",
+            "[g|   ⋮  5 │  if (hour > 21) return night;]",
+            '[m| 6 ⋮  6 │]  [k|return] [s|"#fbf1c7"];',
+            "[m| 7 ⋮  7 │]}",
+            "",
+            "[a|moon.ts]",
+            "[m|────────────────────────────────]",
+            "[g|   ⋮  1 │export const moon = true;]",
+          ],
+        },
+      ],
+    ],
+  },
+  fish: {
+    title: "fish",
+    columns: [
+      [
+        {
+          rows: [
+            "[g|ada]@[a|home] [f|~/p/sky]> [f|ls] [n|-l] src",
+            "moon.ts  sky.ts  stars",
+            "[g|ada]@[a|home] [f|~/p/sky]> [k|if] [f|test] [n|-d] stars; [f|echo] [s|'clear']; [k|end]",
+            "clear",
+            "[g|ada]@[a|home] [f|~/p/sky]> [e|gti] status",
+            "[m|fish: Unknown command: gti]",
+            "[g|ada]@[a|home] [f|~/p/sky]> [f|git] com[m|mit -m 'Darker']",
+          ],
+        },
+      ],
+    ],
+  },
+  "xfce4-terminal": {
+    title: "Terminal - ~/projects/sky",
+    columns: [[{ rows: shell }]],
+  },
+  tilix: {
+    title: "Tilix: ~/projects/sky",
+    columns: [
+      [{ title: "1: sky", on: true, rows: shell }],
+      [
+        {
+          title: "2: web",
+          rows: ["[g|ready] on port 3000", "[m|GET /moon 404]"],
+        },
+        { title: "3: notes", rows: ["[g|❯] [f|cat] notes", "Look west."] },
+      ],
+    ],
+    boxed: true,
+  },
+  telegram: {
+    title: "Telegram",
+    columns: [
+      [
+        {
+          rows: [
+            "> Ada",
+            "Saved Messages",
+            "Sky watchers   [a|3]",
+            "Moon club",
+          ],
+        },
+      ],
+      [
+        {
+          rows: [
+            "[a|Ada]",
+            "Is the comet up yet?        [m|21:02]",
+            "",
+            "[m|You]",
+            "Yes, just above the trees   [m|21:04 ✓✓]",
+            "",
+            "[a|Ada]",
+            "Coming out now              [m|21:05]",
+          ],
+        },
+        { on: true, rows: ["[m|Write a message...]"] },
+      ],
+    ],
+  },
+  dunst: {
+    title: "Dunst",
+    columns: [
+      [
+        { title: "Volume", rows: ["[m|42%]"] },
+        {
+          title: "Ada",
+          rows: ["Dessert is on us, right?", "[m|Messages, now]"],
+        },
+        {
+          title: "Battery is low",
+          on: true,
+          rows: ["[e|5% left. Plug it in soon.]"],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  sway: { ...tiles, title: "Sway" },
+  i3: { ...tiles, title: "i3" },
+  zathura: {
+    title: "stars.pdf",
+    columns: [[{ rows: letter }]],
+    foot: "stars.pdf                    [m|3/48]",
+  },
+  qbittorrent: {
+    title: "qBittorrent",
+    columns: [
+      [
+        {
+          title: "Status",
+          rows: ["> All (4)", "Downloading (1)", "Seeding (2)", "Stopped (1)"],
+        },
+      ],
+      [
+        {
+          title: "Transfers",
+          rows: [
+            "> fedora-44.iso      62%  Downloading",
+            "[a|debian-13.iso     100%  Seeding]",
+            "[a|night-sky-maps    100%  Seeding]",
+            "[m|moon-photos        8%  Stopped]",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|DHT: 312 nodes     ↓ 4.2 MiB/s   ↑ 1.1 MiB/s]",
+  },
   vim: {
     title: "vim sky.ts",
     columns: [

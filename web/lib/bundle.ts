@@ -6,6 +6,7 @@ import catalogSource from "@core/font-catalog.ts?raw";
 import targetSource from "@core/targets.ts?raw";
 import installSource from "@core/install.ts?raw";
 import appFileSource from "@core/app-files.ts?raw";
+import moreAppSource from "@core/more-apps.ts?raw";
 import exporterSource from "@core/exporters.ts?raw";
 import fixtureSource from "@core/component-fixtures.ts?raw";
 import packageSource from "@core/package.ts?raw";
@@ -18,6 +19,7 @@ export function repositoryFiles(source: Theme, selected: string[]) {
     "targets.ts": targetSource,
     "install.ts": installSource,
     "app-files.ts": appFileSource,
+    "more-apps.ts": moreAppSource,
     "exporters.ts": exporterSource,
     "package.ts": packageSource,
     "component-fixtures.ts": fixtureSource,
