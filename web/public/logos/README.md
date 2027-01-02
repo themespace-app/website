@@ -60,11 +60,15 @@ Names and logos belong to their projects. Each is the project's own, in its own 
   [lnav](https://github.com/tstack/lnav) (BSD-2-Clause), [LXTerminal](https://github.com/lxde/lxterminal) (GPL-2.0), [MangoHud](https://github.com/flightlessmango/MangoHud) (MIT),
   [Oh My Posh](https://github.com/JanDeDobbeleer/oh-my-posh) (MIT), [Openbox](http://openbox.org) (GPL-2.0), [OpenSCAD](https://github.com/openscad/openscad) (GPL-2.0), [PowerShell](https://github.com/PowerShell/PowerShell) (MIT),
   [Process Compose](https://github.com/F1bonacc1/process-compose) (Apache-2.0), [sioyek](https://github.com/ahrm/sioyek) (GPL-3.0) and [Sniffnet](https://github.com/GyulyVGC/sniffnet) (MIT or Apache-2.0).
+- And from: [Blender](https://www.blender.org/about/logo/) (the Blender Foundation's), [cool-retro-term](https://github.com/Swordfish90/cool-retro-term) (GPL-3.0), [Fcitx 5](https://github.com/fcitx/fcitx5) (LGPL-2.1),
+  [FocusWriter](https://github.com/gottcode/focuswriter) (GPL-3.0), [GIMP](https://gitlab.gnome.org/GNOME/gimp) (GPL-3.0), [Guake](https://github.com/Guake/guake) (GPL-2.0), [KDiff3](https://github.com/KDE/kdiff3) (GPL-2.0),
+  [nnn](https://github.com/jarun/nnn) (BSD-2-Clause), [Spyder](https://github.com/spyder-ide/spyder) (MIT), [TeXstudio](https://github.com/texstudio-org/texstudio) (GPL-2.0) and [Zotero](https://github.com/zotero/zotero) (AGPL-3.0).
 - `alfred` and `typora` are from the apps themselves. `microsoft-edge` is Microsoft's, from [browser-logos](https://github.com/alrra/browser-logos).
 - `codex` is OpenAI's, as [T3 Code](https://github.com/pingdotgg/t3code) (MIT) shows it. `xcode` is Apple's, from the App Store.
 - VS Code's is Microsoft's.
 - Waybar, delta, Dunst, Fuzzel, mako, SwayNotificationCenter, LSD, spotify_player, Posting, Xed, Wofi,
-  swaylock, ls (dircolors), tig, Glow, presenterm, cmus, rmpc, imv and SwayOSD have no logo of their own. `waybar` is ours: the bar in its README, drawn small. So are
+  swaylock, ls (dircolors), tig, Glow, presenterm, cmus, rmpc, imv, SwayOSD, gitk,
+  hyprlock, rxvt-unicode, skim, man and grep have no logo of their own. `waybar` is ours: the bar in its README, drawn small. So are
   `delta`, a line out and a line in, `dunst`, two notifications, and the others: what each app
   shows, drawn small, and a fin for `mako`.
 

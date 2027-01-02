@@ -65,7 +65,7 @@ export function terminalScene(
   if (scene === "build")
     return (
       heading +
-      `${prompt} npm run build\r\n\r\n${esc}36m> themespace build${esc}0m\r\n${esc}90m  compiling theme adapters…${esc}0m\r\n${esc}32m✓${esc}0m 155 integrations generated\r\n${esc}32m✓${esc}0m theme.css                 4.8 kB\r\n${esc}33m!${esc}0m native fonts use the host configuration\r\n${esc}31m✕${esc}0m example validation error: missing title\r\n\r\n${esc}1;32mBuild complete.${esc}0m\r\n`
+      `${prompt} npm run build\r\n\r\n${esc}36m> themespace build${esc}0m\r\n${esc}90m  compiling theme adapters…${esc}0m\r\n${esc}32m✓${esc}0m 172 integrations generated\r\n${esc}32m✓${esc}0m theme.css                 4.8 kB\r\n${esc}33m!${esc}0m native fonts use the host configuration\r\n${esc}31m✕${esc}0m example validation error: missing title\r\n\r\n${esc}1;32mBuild complete.${esc}0m\r\n`
     );
   if (scene === "diff")
     return (

@@ -84,6 +84,337 @@ const tiles: Omit<Scene, "title"> = {
 };
 
 const scenes: Record<string, Scene> = {
+  blender: {
+    title: "lamp.blend - Blender",
+    columns: [
+      [
+        {
+          title: "Layout",
+          on: true,
+          rows: [
+            "[m|User Perspective]",
+            "",
+            "     [a|╱‾‾‾‾‾‾╱│]",
+            "    [a|┌──────┐ │]",
+            "    [a|│      │ │]",
+            "    [a|│      │╱]",
+            "    [a|└──────┘]",
+            "[e|──────────][g|──────────]",
+          ],
+        },
+      ],
+      [
+        { title: "Scene", rows: ["Camera", "> Cube", "Light"] },
+        { title: "Transform", rows: ["X  0 m", "Y  0 m", "Z  0 m"] },
+      ],
+    ],
+    boxed: true,
+    foot: "[a|▶]  Frame 1   [m|Start 1   End 250]",
+  },
+  gimp: {
+    title: "moon.png - GIMP",
+    columns: [
+      [
+        {
+          title: "Canvas",
+          on: true,
+          rows: [
+            "",
+            "   [w|✦]          [a|☾]",
+            "       [f|·]",
+            "            [w|✦]",
+            "    [f|·]",
+            "[g|▁▂▃▂▁▂▃▅▃▂▁▂▃▂▁]",
+          ],
+        },
+      ],
+      [
+        { title: "Layers", rows: ["> Moon", "Trees", "Sky"] },
+        {
+          title: "Paintbrush",
+          rows: ["Opacity  100", "Size      24", "[m|Hardness  75]"],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|px   100%   Moon (12.4 MB)]",
+  },
+  zotero: {
+    title: "Zotero",
+    columns: [
+      [{ rows: ["> My Library", "Comets", "Maps", "", "[m|Trash]"] }],
+      [
+        {
+          rows: [
+            "[m|Title               Creator]",
+            "> A year of moons     Ada",
+            "Finding comets      Kim",
+            "Maps of the sky     Lou",
+            "",
+            "[m|3 items]",
+          ],
+        },
+      ],
+    ],
+  },
+  texstudio: {
+    title: "sky.tex - TeXstudio",
+    columns: [
+      [
+        {
+          rows: [
+            "[k|\\documentclass]{article}",
+            "[k|\\begin]{[f|document]}",
+            "[a|\\section{The sky tonight}] [k|\\label]{[g|sky]}",
+            "Look west at [n|9], as [k|\\ref]{[g|sky]} says.",
+            "[m|% above the trees]",
+            "[a|\\[] [n|h = 12] [f|\\sin](t/3) [a|\\]]",
+            "[k|\\end]{[f|document]}",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|Line: 4   Column: 13   UTF-8   Ready]",
+  },
+  spyder: {
+    title: "sky.py - Spyder",
+    columns: [
+      [
+        {
+          title: "sky.py",
+          on: true,
+          rows: [
+            "[k|import] math",
+            "",
+            "[m|# after nine]",
+            "[k|def] [f|height](hour):",
+            "    [k|return] [n|12] * hour",
+            "",
+            "[f|print](height([n|2]))",
+          ],
+        },
+      ],
+      [
+        {
+          title: "Console",
+          rows: ["[g|In 1:] height([n|2])", "[e|Out 1:] 24", "", "[g|In 2:] "],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|Line 4, Col 1   UTF-8   LF]",
+  },
+  focuswriter: {
+    title: "walk.txt - FocusWriter",
+    columns: [
+      [
+        {
+          rows: [
+            "",
+            "    The river was loud that evening, and",
+            "    the moon had not yet come up over",
+            "    the trees.",
+            "",
+            "    Ada had drawn a map.",
+            "",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|21 words   84% of daily goal   21:04]",
+  },
+  kdiff3: {
+    title: "sky.ts - KDiff3",
+    columns: [
+      [
+        {
+          title: "A: sky.ts",
+          on: true,
+          rows: [
+            "[m|1]  const sky = 21",
+            "> 2  show([f|sky])",
+            "[m|3]  // west",
+            "[m|4]  end()",
+          ],
+        },
+      ],
+      [
+        {
+          title: "B: sky.ts",
+          rows: [
+            "[m|1]  const sky = 21",
+            "> 2  show([g|moon])",
+            "[m|3]  // west",
+            "[m|4]  end()",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|1 difference   Encoding: UTF-8]",
+  },
+  gitk: {
+    title: "sky: All files - gitk",
+    columns: [
+      [
+        {
+          rows: [
+            "> ●  main  Merge dark          Ada",
+            "[a|│╲] [g|dark]  Darker after nine   Kim",
+            "[a|●] [g|│]  Add the comet           Ada",
+            "[a|│╱]",
+            "[a|●] [w|v1]  Draw the moon          Ada",
+          ],
+        },
+        {
+          rows: [
+            "[m|--- sky.ts ---]",
+            "[e|-show(sky, 20);]",
+            "[g|+show(sky, 21);]",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|Row 1 / 4]",
+  },
+  hyprlock: {
+    title: "hyprlock",
+    columns: [
+      [
+        {
+          rows: [
+            "",
+            "",
+            "                 [a|21 : 04]",
+            "",
+            "        ╭──────────────────────╮",
+            "        │       ••••••••       │",
+            "        ╰──────────────────────╯",
+          ],
+        },
+      ],
+    ],
+  },
+  fcitx5: {
+    title: "Fcitx 5",
+    columns: [
+      [
+        {
+          rows: [
+            "Look west: [a|☾▏]",
+            "",
+            "moon",
+            "> 1. ☾  Last quarter moon",
+            "2. ☽  First quarter moon",
+            "3. ○  New moon",
+            "4. ●  Full moon",
+            "                          [m|‹ ›]",
+          ],
+        },
+      ],
+    ],
+  },
+  "cool-retro-term": {
+    title: "cool-retro-term",
+    columns: [
+      [
+        {
+          rows: [
+            "~/projects/sky $ ls",
+            "src  themes  README.md  sky.ts",
+            "~/projects/sky $ npm test",
+            "the sky is dark after nine  OK",
+            "the moon is up              OK",
+            "the comet is up             FAILED",
+            "~/projects/sky $ █",
+          ],
+        },
+      ],
+    ],
+  },
+  urxvt: { title: "urxvt", columns: [[{ rows: shell }]] },
+  guake: {
+    title: "Guake",
+    columns: [[{ rows: shell }]],
+    foot: "[a|ada@home: ~/projects/sky]   [m|+]",
+  },
+  skim: {
+    title: "sk",
+    columns: [
+      [
+        {
+          rows: [
+            "README.md",
+            "maps/[a|sky].json",
+            "> src/sky.ts",
+            "[g|>]src/[a|sky]line.ts",
+            "  [m|3/128                       1/0]",
+            "[a|>] sky",
+          ],
+        },
+      ],
+    ],
+  },
+  nnn: {
+    title: "nnn",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|1] [m|2 3 4]  ~/projects/sky",
+            "",
+            "[a|maps/]",
+            "[a|themes/]",
+            "> sky.ts",
+            "[g|backup.sh*]",
+            "[f|now@]",
+            "notes.txt",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|5/8  2027-01-02 21:02  -rw-r--r--  214B]",
+  },
+  man: {
+    title: "man sky",
+    columns: [
+      [
+        {
+          rows: [
+            "SKY(1)         User Commands        SKY(1)",
+            "",
+            "[a|NAME]",
+            "       sky - say what is up tonight",
+            "",
+            "[a|SYNOPSIS]",
+            "       [a|sky] [[a|-m] [g|hour]]",
+            "",
+            "[a|OPTIONS]",
+            "       [a|-m] [g|hour]",
+            "              Show the moon at that [g|hour].",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|Manual page sky(1) line 1]",
+  },
+  grep: {
+    title: "grep -rn sky",
+    columns: [
+      [
+        {
+          rows: [
+            "[g|❯] [f|grep] -rn sky",
+            "[k|src/sky.ts][m|:][g|3][m|:]const [a|sky] = paint(21);",
+            "[k|src/sky.ts][m|:][g|9][m|:]show([a|sky]);",
+            "[k|notes.txt][m|:][g|2][m|:]The [a|sky] is dark after nine",
+            '[k|maps/west.json][m|:][g|14][m|:]"[a|sky]"',
+            "[g|❯] ",
+          ],
+        },
+      ],
+    ],
+  },
   idle: {
     title: "sky.py - IDLE",
     columns: [
