@@ -34,7 +34,14 @@ Names and logos belong to their projects. Each is the project's own, in its own 
   [Devicon](https://github.com/devicons/devicon) (MIT). From the projects themselves: [egui](https://github.com/emilk/egui) (Apache-2.0 or MIT),
   [GPUI](https://gpui.rs), [Rsbuild](https://rsbuild.rs), [TanStack](https://tanstack.com) and [VitePress](https://vitepress.dev).
   SolidStart has Solid's, and SvelteKit has Svelte's.
+- Also from each project's source code: [Emacs](https://github.com/emacs-mirror/emacs) (GPL-3.0), [fish](https://github.com/fish-shell/fish-site) (GPL-2.0),
+  [fzf](https://github.com/junegunn/i) (without the words), [i3](https://github.com/i3/i3) (BSD-3-Clause), [Notepad++](https://github.com/notepad-plus-plus/notepad-plus-plus) (GPL-3.0),
+  [Pi](https://github.com/badlogic/pi-mono) (MIT), [qBittorrent](https://github.com/qbittorrent/qBittorrent) (GPL-2.0),
+  [Sway](https://github.com/swaywm/sway) (without the word), [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) (GPL-3.0),
+  [Tilix](https://github.com/gnunn1/tilix) (MPL-2.0), [Xfce Terminal](https://gitlab.xfce.org/apps/xfce4-terminal) (GPL-2.0) and [zathura](https://github.com/pwmt/zathura) (Zlib).
+- `codex` is OpenAI's, as [T3 Code](https://github.com/pingdotgg/t3code) (MIT) shows it. `xcode` is Apple's, from the App Store.
 - VS Code's is Microsoft's.
-- Waybar has no logo. `waybar` is ours: the bar in its README, drawn small.
+- Waybar, delta and Dunst have no logo. `waybar` is ours: the bar in its README, drawn small. So are
+  `delta`, a line out and a line in, and `dunst`, two notifications.
 
 Every app and framework needs one; a test checks.

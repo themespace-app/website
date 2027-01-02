@@ -250,18 +250,18 @@ const hub = new Set(
 const groups: [name: string, ids: string][] = [
   [
     "Code",
-    "neovim vscode vscodium cursor vim zed helix sublime micro jetbrains t3-code gnome-text-editor gedit claude opencode smartgit gitcomet",
+    "neovim vscode vscodium cursor vim zed helix sublime micro jetbrains notepad-plus-plus xcode emacs t3-code gnome-text-editor gedit claude codex opencode pi smartgit gitcomet",
   ],
   [
     "Terminal",
-    "ghostty kitty alacritty wezterm foot warp konsole gnome-terminal windows-terminal iterm2 termux xresources tmux zellij starship yazi bat btop lazygit gitui lazydocker k9s cava eza",
+    "ghostty kitty alacritty wezterm foot warp konsole gnome-terminal xfce4-terminal tilix windows-terminal iterm2 termux xresources tmux zellij fish starship yazi fzf bat delta btop lazygit gitui lazydocker k9s cava eza",
   ],
   [browsers, "firefox chromium vivaldi zen stylus"],
   [
     "Chat, music and notes",
-    "vesktop vencord betterdiscord spicetify slack obsidian",
+    "vesktop vencord betterdiscord telegram spicetify slack obsidian",
   ],
-  ["Desktop", "rofi gtk kde waybar hyprland"],
+  ["Desktop", "rofi gtk kde waybar dunst hyprland sway i3 zathura qbittorrent"],
 ];
 
 export const apps: App[] = groups.flatMap(([group, ids]) =>
