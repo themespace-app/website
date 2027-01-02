@@ -51,10 +51,15 @@ Names and logos belong to their projects. Each is the project's own, in its own 
   [Prism Launcher](https://github.com/PrismLauncher/PrismLauncher) (CC BY-SA 4.0), [PuTTY](https://www.chiark.greenend.org.uk/~sgtatham/putty/) (MIT), [QTerminal](https://github.com/lxqt/qterminal) (GPL-2.0),
   [Qt Creator](https://github.com/qt-creator/qt-creator) (GPL-3.0), [SumatraPDF](https://github.com/sumatrapdfreader/sumatrapdf) (GPL-3.0), [Tabby](https://github.com/Eugeny/tabby) (MIT)
   and [Terminator](https://github.com/gnome-terminator/terminator) (GPL-2.0).
+- And from: [aerc](https://git.sr.ht/~rjarry/aerc) (MIT), [bspwm](https://github.com/baskerville/bspwm) (BSD-2-Clause), [Kakoune](https://github.com/mawww/kakoune) (Unlicense),
+  [mpv](https://github.com/mpv-player/mpv) (GPL-2.0-or-later), [ncspot](https://github.com/hrkfdn/ncspot) (BSD-2-Clause), [Newsboat](https://github.com/newsboat/newsboat) (MIT),
+  [Polybar](https://github.com/polybar) (MIT), [qutebrowser](https://github.com/qutebrowser/qutebrowser) (GPL-3.0), [ranger](https://ranger.fm) (GPL-3.0),
+  [Taskwarrior](https://github.com/GothenburgBitFactory) (MIT) and [television](https://github.com/alexpasmantier/television) (MIT). `qt6ct` has Qt's, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Qt_logo_2016.svg).
 - `alfred` and `typora` are from the apps themselves. `microsoft-edge` is Microsoft's, from [browser-logos](https://github.com/alrra/browser-logos).
 - `codex` is OpenAI's, as [T3 Code](https://github.com/pingdotgg/t3code) (MIT) shows it. `xcode` is Apple's, from the App Store.
 - VS Code's is Microsoft's.
-- Waybar, delta, Dunst, Fuzzel, mako, SwayNotificationCenter, LSD, spotify_player, Posting and Xed have no logo of their own. `waybar` is ours: the bar in its README, drawn small. So are
+- Waybar, delta, Dunst, Fuzzel, mako, SwayNotificationCenter, LSD, spotify_player, Posting, Xed, Wofi,
+  swaylock, ls (dircolors), tig, Glow, presenterm, cmus and rmpc have no logo of their own. `waybar` is ours: the bar in its README, drawn small. So are
   `delta`, a line out and a line in, `dunst`, two notifications, and the others: what each app
   shows, drawn small, and a fin for `mako`.
 

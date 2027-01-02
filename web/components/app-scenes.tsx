@@ -71,12 +71,12 @@ const tiles: Omit<Scene, "title"> = {
       {
         title: "sky.ts",
         on: true,
-        rows: [...code.slice(0, 3), ...code.slice(8)],
+        rows: [code[0], "", ...code.slice(8)],
       },
     ],
     [
       { title: "terminal", rows: ["[g|❯] [f|npm] test", ...shell.slice(4)] },
-      { title: "notes", rows: ["Look west, just above", "the trees."] },
+      { title: "notes", rows: ["Look west, above", "the trees."] },
     ],
   ],
   boxed: true,
@@ -84,6 +84,352 @@ const tiles: Omit<Scene, "title"> = {
 };
 
 const scenes: Record<string, Scene> = {
+  kakoune: {
+    title: "kak sky.ts",
+    columns: [[{ rows: numbered }]],
+    foot: "sky.ts 1:1   [a|1 sel]   [m|client0@sky]",
+  },
+  qutebrowser: {
+    title: "Sky tonight - qutebrowser",
+    columns: [
+      [
+        {
+          rows: [
+            "1: Sky tonight   [m|2: Moon   3: Map]",
+            "",
+            ":open sky",
+            "> Sky guide     sky.example/guide",
+            "Sky tonight   sky.example/tonight",
+            "Skylines      lines.example",
+          ],
+        },
+      ],
+    ],
+    foot: "[g|https://sky.example/tonight]   [m|top  1/3]",
+  },
+  ranger: {
+    title: "ranger",
+    columns: [
+      [{ rows: ["> [a|projects]", "pictures", "music"] }],
+      [
+        {
+          rows: [
+            "[a|src]           2",
+            "[a|themes]        5",
+            "> sky.ts    214 B",
+            "[g|build.sh]   90 B",
+            "[w|moon.png]   48 K",
+          ],
+        },
+      ],
+    ],
+    foot: "[a|-rw-r--r--] ada  Jan  2 21:02   3/5",
+  },
+  television: {
+    title: "tv files",
+    columns: [
+      [
+        {
+          title: "Results",
+          on: true,
+          rows: [
+            "sky",
+            "",
+            "> src/[a|sky].ts",
+            "maps/[a|sky].json",
+            "[a|sky]line.md",
+          ],
+        },
+      ],
+      [{ title: "src/sky.ts", rows: [code[0], "", code[8], code[9]] }],
+    ],
+    boxed: true,
+    foot: "[a|files]   [m|3 / 128]",
+  },
+  tig: {
+    title: "tig",
+    columns: [
+      [
+        {
+          rows: [
+            "> 21:02 Ada  o (main) Darker after nine",
+            "[n|20:40] Kim  o [w|<v1.2>] Draw the moon",
+            "[n|19:12] Ada  o Add the comet",
+            "[n|18:30] Kim  o Start with the stars",
+          ],
+        },
+      ],
+    ],
+    foot: "[a|(main) 8f2c1d0 - commit 1 of 4     100%]",
+  },
+  dircolors: {
+    title: "ls -l",
+    columns: [
+      [
+        {
+          rows: [
+            "[g|❯] [f|ls] -l",
+            "drwxr-xr-x  ada  Jan  2  [a|maps]",
+            "lrwxrwxrwx  ada  Jan  2  [f|now] -> [a|maps]",
+            "-rwxr-xr-x  ada  Jan  2  [g|backup.sh]",
+            "-rw-r--r--  ada  Jan  1  notes.txt",
+            "-rw-r--r--  ada  Jan  1  [n|moon.png]",
+            "-rw-r--r--  ada  Dec 31  [e|photos.zip]",
+            "[g|❯] ",
+          ],
+        },
+      ],
+    ],
+  },
+  glow: {
+    title: "glow walk.md",
+    columns: [
+      [
+        {
+          rows: [
+            "> Evening walk",
+            "",
+            "Bring a coat, it gets cold by the river.",
+            "",
+            "[a|## What to bring]",
+            "",
+            "• Dessert, for Ada",
+            "• The telescope",
+            "",
+            "[m|│ Look west, above the trees.]",
+            "",
+            "See the [f|map] at [f|sky.example/map]",
+          ],
+        },
+      ],
+    ],
+  },
+  presenterm: {
+    title: "presenterm sky.md",
+    columns: [
+      [
+        {
+          rows: [
+            "",
+            "            [a|The sky tonight]",
+            "",
+            "[f|▓▓▓ What is up]",
+            "",
+            "• The comet, from half past nine",
+            "• The moon, until ten",
+            "",
+            "[m|▍ Look west, above the trees.]",
+          ],
+        },
+      ],
+    ],
+    foot: "                              [m|2 / 9]",
+  },
+  taskwarrior: {
+    title: "task next",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|ID  Due   Description             Urg]",
+            "> 2         Draw the moon           11.2",
+            "[e|1   -1d   Return the books        9.8]",
+            "[w|4   1d    Bring dessert           6.1]",
+            "3   5d    Charge the telescope    4.0",
+            "[m|5         Sort the photos         1.8]",
+            "",
+            "[m|5 tasks]",
+          ],
+        },
+      ],
+    ],
+  },
+  aerc: {
+    title: "aerc",
+    columns: [
+      [{ rows: ["> INBOX  2", "Archive", "Drafts", "Sent"] }],
+      [
+        {
+          rows: [
+            "> Ada       Dessert is on us",
+            "[a|Sky club  The comet tonight]",
+            "[m|Kim       Re: The bridge]",
+            "[w|Library   Two books are due]",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|home | INBOX  4 messages, 2 unread]",
+  },
+  newsboat: {
+    title: "newsboat",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|Newsboat - Articles in 'Sky club']",
+            "",
+            "> 1 N  Jan 02  The comet tonight",
+            "2 N  Jan 01  Where to look in January",
+            "[m|3    Dec 28  A year of moons]",
+            "[m|4    Dec 21  The longest night]",
+          ],
+        },
+      ],
+    ],
+    foot: "[a|q]:Quit  [a|ENTER]:Open  [a|s]:Save  [a|r]:Reload",
+  },
+  ncspot: {
+    title: "ncspot",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|Queue]   [m|Search   Library]",
+            "",
+            "> ▶ Night walk      The Lanterns  3:20",
+            "Half past six     The Lanterns  2:58",
+            "Dusk              Ada & Kim     4:11",
+          ],
+        },
+      ],
+    ],
+    foot: "[a|━━━━━━━━━━]──────────   Night walk   1:42",
+  },
+  rmpc: {
+    title: "rmpc",
+    columns: [
+      [
+        {
+          title: "Night walk",
+          rows: [
+            "The Lanterns - River songs",
+            "[a|━━━━━━━━━━]────────── 1:42/3:20",
+          ],
+        },
+        {
+          title: "Queue",
+          on: true,
+          rows: [
+            "> The Lanterns   Night walk      3:20",
+            "The Lanterns   Half past six   2:58",
+            "Ada & Kim      Dusk            4:11",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  cmus: {
+    title: "cmus",
+    columns: [
+      [
+        {
+          title: "Artist",
+          rows: ["> The Lanterns", "[f|River songs]", "Ada & Kim"],
+        },
+      ],
+      [
+        {
+          title: "Track",
+          on: true,
+          rows: [
+            "> 01 Night walk   03:20",
+            "02 Half past six 02:58",
+            "03 The bridge   02:41",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[a|>] 01:42 / 03:20 - 10:12   [m|artist from library]",
+  },
+  wofi: {
+    title: "Wofi",
+    columns: [
+      [
+        {
+          on: true,
+          rows: ["sky", "", "> Sky Guide", "Skylines", "Night Sky"],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  polybar: {
+    title: "Polybar",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|I]  II  [m|III]  [m|·]  sky.ts",
+            "",
+            "[a|RAM] 41%  [a|CPU] 7%  [m|·]  [a|us]  [m|·]  21:04",
+          ],
+        },
+      ],
+    ],
+  },
+  bspwm: { ...tiles, title: "bspwm" },
+  swaylock: {
+    title: "swaylock",
+    columns: [
+      [
+        {
+          rows: [
+            "",
+            "",
+            "",
+            "                 [a|╭────────╮]",
+            "                 [a|│]  21:04 [a|│]",
+            "                 [a|│]  ••••  [a|│]",
+            "                 [a|╰────────╯]",
+          ],
+        },
+      ],
+    ],
+  },
+  qt6ct: {
+    title: "Qt6 Settings",
+    columns: [
+      [
+        {
+          title: "Appearance",
+          on: true,
+          rows: [
+            "Style         Fusion",
+            "Color scheme  [a|This theme]",
+            "Dialogs       Default",
+            "",
+            "[m|Preview]",
+            "> Chosen row",
+            "A row",
+            "[m|A row that is off]",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[a|OK]   Cancel   Apply",
+  },
+  mpv: {
+    title: "comet.mkv - mpv",
+    columns: [
+      [
+        {
+          rows: [
+            "Look west",
+            "",
+            "",
+            "",
+            "",
+            "comet.mkv",
+            "[a|▶]  01:42  [a|━━━━━━━━]──────────  -03:20",
+          ],
+        },
+      ],
+    ],
+  },
   kate: {
     title: "sky.ts — Kate",
     columns: [[{ rows: numbered }]],
