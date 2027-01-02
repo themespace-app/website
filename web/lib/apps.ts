@@ -170,7 +170,7 @@ const plugins: Record<string, Plugin> = {
         ),
       },
     ],
-    online: "Click the import arrow beside the search and paste",
+    online: "Click the import arrow and paste",
   },
   yazi: {
     repo: "themespace.yazi",

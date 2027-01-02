@@ -40,9 +40,9 @@ const shared = (go: (view: View) => void): Question[] => [
     name: "Why isn\u2019t my theme in the plugin?",
     answer: (
       <p>
-        Plugins come with ThemeSpace&rsquo;s own themes. Look for others in the
-        Community tab, or import one by its code. In VS Code, use the hub or a
-        theme file.
+        Plugins come with ThemeSpace&rsquo;s own themes, and work offline. Look
+        for others in the Community tab, or import one by its code. In VS Code,
+        use the hub or a theme file.
       </p>
     ),
   },
