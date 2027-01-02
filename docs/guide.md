@@ -73,8 +73,9 @@ to the Studio. `/integrations` goes to `/apps`.
 
 ThemeSpace now has a working first version in [`web/`](../web/). The Studio edits
 light and dark palettes, typography, corners, spacing, shadows, semantic roles,
-syntax, charts, and all 16 ANSI colors. Every one of the 47 working integrations
-has a live preview. Native preview adapters read the actual generated theme files:
+syntax, charts, and all 16 ANSI colors. Every one of the 62 working integrations
+has a live preview. The ones below read the theme's real files; Claude Code, Vim,
+Yazi and the other apps in `app-scenes.tsx` are drawn from the theme's colors. The adapters read the actual generated theme files:
 Monaco for VS Code, Ghostty's WebAssembly terminal core, xterm.js for the other
 eleven terminals, and CodeMirror for the remaining editors (including JetBrains
 and bat/TextMate) and Obsidian. Spotify and Discord use adapted MIT-licensed
@@ -326,13 +327,13 @@ reconstructed application shells; they do not run complete desktop applications.
 
 ## Exports
 
-| Category        | Working exporters (47 total)                                                                                                                        |
+| Category        | Working exporters (62 total)                                                                                                                        |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web             | CSS custom properties, Sass/SCSS module, Tailwind CSS v4, shadcn/ui with Tailwind v4, DTCG 2025.10 tokens                                           |
-| Terminals       | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop |
-| Editors         | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat / TextMate                                                                           |
+| Terminals       | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop, Yazi, GitUI, lazydocker, k9s, cava, eza |
+| Editors         | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat / TextMate, Cursor, VSCodium, Vim, micro, GNOME Text Editor, gedit, Claude Code, OpenCode                                                                           |
 | Workspace & Git | T3 Code, GitComet, SmartGit, Lazygit                                                                                                                |
-| Chat and music  | Spicetify, BetterDiscord, Vencord, Slack                                                                                                            |
+| Chat and music  | Spicetify, BetterDiscord, Vencord, Vesktop, Slack                                                                                                            |
 | Browsers        | Firefox, Chrome/Chromium, Vivaldi, Zen Browser, Stylus                                                                                              |
 | Notes           | Obsidian                                                                                                                                            |
 | Desktop         | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi                                                                                                   |

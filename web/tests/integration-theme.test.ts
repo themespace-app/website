@@ -8,6 +8,7 @@ import {
 } from "../lib/integration-theme";
 import { previewProfiles } from "../lib/preview-targets";
 import { previewFidelity } from "../lib/preview-fidelity";
+import { isDrawnFromColors } from "../components/app-stage";
 import { tuiAnsi } from "../lib/tui-ansi";
 import { exportTargets } from "@core/targets";
 import { presets, resolve } from "@core/theme";
@@ -25,17 +26,13 @@ theme.modes.light!.overrides = {
   syntaxKeyword: "#123abc",
 };
 
-test("all 47 integrations parse their real export and disclose renderer coverage", () => {
-  assert.equal(exportTargets.length, 47);
-  assert.deepEqual(
-    Object.keys(previewFidelity).sort(),
-    exportTargets.map((target) => target.id).sort(),
-  );
-  assert.deepEqual(
-    Object.keys(previewProfiles).sort(),
-    exportTargets.map((target) => target.id).sort(),
-  );
-  for (const target of exportTargets)
+test("every integration with a renderer of its own parses its real export and discloses renderer coverage", () => {
+  const drawn = exportTargets.filter(({ id }) => !isDrawnFromColors(id));
+  assert.equal(drawn.length, 47);
+  const ids = drawn.map(({ id }) => id).sort();
+  assert.deepEqual(Object.keys(previewFidelity).sort(), ids);
+  assert.deepEqual(Object.keys(previewProfiles).sort(), ids);
+  for (const target of drawn)
     for (const mode of ["dark", "light"] as const) {
       const result = integrationTheme(theme, mode, target.id);
       const files = generateTarget(theme, target.id);
