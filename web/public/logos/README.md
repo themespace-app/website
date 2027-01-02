@@ -45,9 +45,16 @@ Names and logos belong to their projects. Each is the project's own, in its own 
   [NeoMutt](https://github.com/neomutt) (GPL-2.0), [Nushell](https://github.com/nushell/nushell.github.io) (MIT), [Rio](https://github.com/raphamorim/rio) (MIT),
   [superfile](https://github.com/yorukot/superfile) (MIT), [TextMate](https://github.com/textmate/textmate) (GPL-3.0) and, for `zsh-syntax-highlighting`,
   [Zsh](https://github.com/Zsh-art/logo).
+- And from: [CotEditor](https://github.com/coteditor/CotEditor) (Apache-2.0), [GNOME Builder](https://gitlab.gnome.org/GNOME/gnome-builder) (GPL-3.0),
+  [Godot](https://github.com/godotengine/godot) (CC BY 4.0), [Kate](https://invent.kde.org/utilities/kate) (LGPL-2.0-or-later), [calibre](https://github.com/kovidgoyal/calibre) (GPL-3.0),
+  [Mousepad](https://gitlab.xfce.org/apps/mousepad) (GPL-2.0), [Mutt](http://www.mutt.org) (GPL-2.0, without the words), [OBS Studio](https://github.com/obsproject/obs-studio) (GPL-2.0),
+  [Prism Launcher](https://github.com/PrismLauncher/PrismLauncher) (CC BY-SA 4.0), [PuTTY](https://www.chiark.greenend.org.uk/~sgtatham/putty/) (MIT), [QTerminal](https://github.com/lxqt/qterminal) (GPL-2.0),
+  [Qt Creator](https://github.com/qt-creator/qt-creator) (GPL-3.0), [SumatraPDF](https://github.com/sumatrapdfreader/sumatrapdf) (GPL-3.0), [Tabby](https://github.com/Eugeny/tabby) (MIT)
+  and [Terminator](https://github.com/gnome-terminator/terminator) (GPL-2.0).
+- `alfred` and `typora` are from the apps themselves. `microsoft-edge` is Microsoft's, from [browser-logos](https://github.com/alrra/browser-logos).
 - `codex` is OpenAI's, as [T3 Code](https://github.com/pingdotgg/t3code) (MIT) shows it. `xcode` is Apple's, from the App Store.
 - VS Code's is Microsoft's.
-- Waybar, delta, Dunst, Fuzzel, mako, SwayNotificationCenter, LSD, spotify_player and Posting have no logo. `waybar` is ours: the bar in its README, drawn small. So are
+- Waybar, delta, Dunst, Fuzzel, mako, SwayNotificationCenter, LSD, spotify_player, Posting and Xed have no logo of their own. `waybar` is ours: the bar in its README, drawn small. So are
   `delta`, a line out and a line in, `dunst`, two notifications, and the others: what each app
   shows, drawn small, and a fin for `mako`.
 

@@ -250,18 +250,18 @@ const hub = new Set(
 const groups: [name: string, ids: string][] = [
   [
     "Code",
-    "neovim vscode vscodium cursor vim zed helix sublime micro jetbrains notepad-plus-plus xcode textmate geany emacs t3-code gnome-text-editor gedit claude codex opencode pi smartgit gitcomet",
+    "neovim vscode vscodium cursor vim zed helix sublime micro jetbrains kate notepad-plus-plus xcode textmate coteditor geany emacs qtcreator godot t3-code gnome-text-editor gnome-builder gedit mousepad xed claude codex opencode pi smartgit gitcomet",
   ],
   [
     "Terminal",
-    "ghostty kitty alacritty wezterm foot warp konsole gnome-terminal xfce4-terminal tilix rio windows-terminal mintty iterm2 termux xresources tmux zellij fish nushell zsh-syntax-highlighting starship yazi superfile broot midnight-commander fzf atuin bat delta btop bottom lazygit gh-dash gitui lazydocker k9s cava eza lsd posting",
+    "ghostty kitty alacritty wezterm foot warp konsole qterminal gnome-terminal xfce4-terminal tilix terminator rio tabby windows-terminal putty mintty iterm2 termux xresources tmux zellij fish nushell zsh-syntax-highlighting starship yazi superfile broot midnight-commander fzf atuin bat delta btop bottom lazygit gh-dash gitui lazydocker k9s cava eza lsd posting",
   ],
-  [browsers, "firefox chromium vivaldi zen stylus"],
+  [browsers, "firefox chromium microsoft-edge vivaldi zen stylus"],
   [
     "Chat, music and notes",
-    "vesktop vencord betterdiscord telegram neomutt spicetify spotify-player slack obsidian",
+    "vesktop vencord betterdiscord telegram neomutt mutt spicetify spotify-player slack obsidian typora",
   ],
-  ["Desktop", "rofi fuzzel gtk kde waybar dunst mako swaync hyprland sway i3 zathura qbittorrent"],
+  ["Desktop", "rofi fuzzel alfred gtk kde waybar dunst mako swaync hyprland sway i3 zathura sumatra-pdf calibre qbittorrent obs prismlauncher"],
 ];
 
 export const apps: App[] = groups.flatMap(([group, ids]) =>

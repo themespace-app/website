@@ -306,7 +306,7 @@ export function tuiAnsi(
     const lines = [
       fit(`${fg(A)}${BOLD}~/git/themespace${RST} ${fg(M)}on${RST} ${fg(OK)}${BOLD}⎇ main${RST} ${fg(WARN)}[+4 ~2]${RST} ${fg(INFO)}via ⬢ v22.14.0${RST}`, W),
       fit(`${fg(A)}${BOLD}❯${RST} ${fg(F)}npm test${RST}`, W),
-      fit(`${fg(OK)}✔${RST} ${fg(F)}exporters: all 97 integrations match upstream specs ${fg(M)}(38ms)${RST}`, W),
+      fit(`${fg(OK)}✔${RST} ${fg(F)}exporters: all 116 integrations match upstream specs ${fg(M)}(38ms)${RST}`, W),
       fit(`${fg(OK)}✔${RST} ${fg(F)}importers: 11 formats round-trip cleanly ${fg(M)}(14ms)${RST}`, W),
       fit(`${fg(OK)}✔${RST} ${fg(F)}integration-theme: ${theme.name} (${mode}) verified ${fg(M)}(22ms)${RST}`, W),
       fit(`${fg(M)}ℹ tests 50 · pass 50 · fail 0 · duration 1.4s${RST}`, W),
@@ -474,7 +474,7 @@ export function tuiAnsi(
     ` ${fg(INFO)}GET${fg(F)} /integrations ${fg(OK)}200${fg(M)} 9ms`,
     ` ${fg(INFO)}GET${fg(F)} /studio       ${fg(OK)}200${fg(M)} 14ms`,
     ` ${fg(INFO)}GET${fg(F)} /api/health   ${fg(OK)}200${fg(M)} 2ms`,
-    ` ${fg(M)}97 exporters · 11 importers loaded`,
+    ` ${fg(M)}116 exporters · 11 importers loaded`,
   ];
   const gitLines = [
     ` ${fg(A)}❯${fg(F)} git log --oneline -n 4`,

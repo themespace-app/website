@@ -84,6 +84,283 @@ const tiles: Omit<Scene, "title"> = {
 };
 
 const scenes: Record<string, Scene> = {
+  kate: {
+    title: "sky.ts — Kate",
+    columns: [[{ rows: numbered }]],
+    foot: "[m|1:1   INSERT   Soft Tabs: 2   UTF-8]",
+  },
+  coteditor: {
+    title: "sky.ts",
+    columns: [[{ rows: numbered }]],
+    foot: "[m|Lines: 10   Characters: 214]",
+  },
+  qtcreator: {
+    title: "sky.ts - Qt Creator",
+    columns: [[{ rows: numbered }]],
+    foot: "[m|1 Issues   2 Search Results   3 Output]",
+  },
+  "gnome-builder": {
+    title: "Builder",
+    columns: [[{ rows: numbered }]],
+    foot: "[m|Ln 1, Col 1   Spaces: 2   TypeScript]",
+  },
+  mousepad: {
+    title: "sky.ts - Mousepad",
+    columns: [[{ rows: numbered }]],
+    foot: "[m|TypeScript   Line: 1 Column: 0]",
+  },
+  xed: {
+    title: "sky.ts",
+    columns: [[{ rows: numbered }]],
+    foot: "[m|TypeScript   Spaces: 2   Ln 1, Col 1]",
+  },
+  godot: {
+    title: "sky.gd - sky - Godot Engine",
+    columns: [
+      [{ rows: ["> sky.gd", "moon.gd", "", "[m|Methods]", "_ready", "paint"] }],
+      [
+        {
+          rows: [
+            "[m| 1]  [k|extends] [f|Node2D]",
+            "[m| 2]",
+            "[m| 3]  [a|@export] [k|var] hour := [n|21]",
+            "[m| 4]",
+            "[m| 5]  [k|func] [f|_ready]():",
+            "[m| 6]      [m|# Darker after nine]",
+            "[m| 7]      [k|if] hour > [n|20]:",
+            '[m| 8]          [f|print]([s|"Dusk"])',
+          ],
+        },
+      ],
+    ],
+    foot: "Output   Debugger   Audio   Animation",
+  },
+  terminator: {
+    title: "ada@home: ~/projects/sky",
+    columns: [
+      [
+        {
+          title: "~/projects/sky",
+          on: true,
+          rows: [
+            "[g|❯] [f|ls]",
+            "[a|src]  sky.ts",
+            "[g|❯] [f|npm] test",
+            "[g|✓] the moon is up",
+            "[e|✗] the comet is up",
+            "[g|❯]",
+          ],
+        },
+      ],
+      [
+        { title: "~/projects/web", rows: ["[g|ready] on 3000"] },
+        { title: "~", rows: ["[g|❯] [f|cat] notes", "Look west."] },
+      ],
+    ],
+    boxed: true,
+  },
+  qterminal: {
+    title: "QTerminal",
+    columns: [[{ rows: ["[a|Shell No. 1]   [m|Shell No. 2]", "", ...shell] }]],
+  },
+  tabby: {
+    title: "Tabby",
+    columns: [[{ rows: ["[a|1  sky]   [m|2  web]   [m|+]", "", ...shell] }]],
+  },
+  putty: {
+    title: "sky.example - PuTTY",
+    columns: [
+      [
+        {
+          rows: [
+            "login as: ada",
+            "ada@sky.example's password:",
+            "Last login: Sat Jan  2 21:02",
+            "[g|ada@sky]:[a|~]$ ls",
+            "[a|maps]  [a|photos]  notes.txt  [g|backup.sh]",
+            "[g|ada@sky]:[a|~]$ tail -2 notes.txt",
+            "The comet is up at half past nine.",
+            "Look west.",
+            "[g|ada@sky]:[a|~]$ ",
+          ],
+        },
+      ],
+    ],
+  },
+  "microsoft-edge": {
+    title: "Sky tonight",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|Sky tonight  ×]   [m|Moon  ×]   [m|+]",
+            "",
+            "←  →  ⟳   [m|sky.example/tonight]",
+            "",
+            "[m|Favorites:]  Sky   Moon   Weather",
+          ],
+        },
+        { rows: ["New tab", "", "[m|Search the web]"] },
+      ],
+    ],
+    boxed: true,
+  },
+  mutt: {
+    title: "mutt",
+    columns: [
+      [
+        {
+          rows: [
+            "> 1 N  Jan 02  Ada       Dessert is on us",
+            "[a|2 N  Jan 02  Sky club  The comet tonight]",
+            "3    Jan 01  Kim       Re: The bridge",
+            "[w|4 !  Dec 31  Library   Two books are due]",
+          ],
+        },
+      ],
+    ],
+    foot: "---Mutt: =inbox [Msgs:4 New:2]---",
+  },
+  typora: {
+    title: "walk.md - Typora",
+    columns: [
+      [{ rows: ["Files", "> walk.md", "stars.md", "recipes.md"] }],
+      [
+        {
+          rows: [
+            "[a|Evening walk]",
+            "",
+            "Bring a coat, it gets cold",
+            "by the river. See the [a|map].",
+            "",
+            "[m|▎ Look west, above the trees.]",
+            "",
+            "[g|☑] Ada brings dessert",
+            "☐ Kim brings the telescope",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|32 words]",
+  },
+  alfred: {
+    title: "Alfred",
+    columns: [
+      [
+        {
+          on: true,
+          rows: [
+            "sky",
+            "",
+            "> Sky Guide               ↩",
+            "sky.ts                  ⌘2",
+            "  [m|~/projects/sky]",
+            "Search for 'sky'        ⌘3",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  "sumatra-pdf": {
+    title: "stars.pdf - SumatraPDF",
+    columns: [
+      [
+        {
+          title: "Bookmarks",
+          rows: ["> Evening", "Planets", "Comets", "Maps"],
+        },
+      ],
+      [
+        {
+          title: "stars.pdf",
+          on: true,
+          rows: [
+            "Page: 3 / 48",
+            "",
+            ...letter.slice(0, 1),
+            "",
+            "The comet should be up",
+            "around half past nine.",
+            "Look west.",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  calibre: {
+    title: "calibre",
+    columns: [
+      [
+        {
+          rows: [
+            "Authors  [m|12]",
+            "Languages  [m|3]",
+            "Series  [m|5]",
+            "Tags  [m|21]",
+          ],
+        },
+      ],
+      [
+        {
+          rows: [
+            "[a|Title              Author]",
+            "> The Night Sky      A. Lind",
+            "Comets             K. Oduya",
+            "River Walks        M. Sato",
+            "Bread and Salt     T. Berg",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|4 books, 1 selected]",
+  },
+  obs: {
+    title: "OBS Studio",
+    columns: [
+      [
+        { title: "Scenes", rows: ["> Telescope", "Talking", "Be right back"] },
+        { title: "Sources", rows: ["Camera", "Star map", "Microphone"] },
+      ],
+      [
+        {
+          title: "Audio Mixer",
+          rows: [
+            "Microphone      [m|-12.4 dB]",
+            "[g|━━━━━━━━━━][w|━━━]────",
+            "Desktop         [m|-20.1 dB]",
+            "[g|━━━━━━━]──────────",
+          ],
+        },
+        {
+          title: "Controls",
+          rows: ["Start Streaming", "Start Recording", "Settings"],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|CPU: 1.2%   30.00 / 30.00 FPS]",
+  },
+  prismlauncher: {
+    title: "Prism Launcher",
+    columns: [
+      [
+        {
+          title: "Instances",
+          on: true,
+          rows: ["> Sky islands", "With friends", "Building", "[m|Old world]"],
+        },
+      ],
+      [
+        {
+          title: "Sky islands",
+          rows: ["Launch", "Edit", "Folder", "", "[m|Played 21 h]"],
+        },
+      ],
+    ],
+    boxed: true,
+  },
   textmate: {
     title: "sky.ts",
     columns: [
