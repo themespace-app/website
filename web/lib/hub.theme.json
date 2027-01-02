@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "themespace-hub",
+  "name": "ThemeSpace",
+  "author": "ThemeSpace",
+  "description": "ThemeSpace's own grays and violet, for the hub.",
+  "license": "CC0-1.0",
+  "defaultAppearance": "dark",
+  "fonts": {},
+  "modes": {
+    "dark": {
+      "accent": "#a9a5ee",
+      "background": "#1d1d24",
+      "error": "#ff9c90",
+      "foreground": "#f1f1f5",
+      "muted": "#b3b3c1",
+      "overrides": {
+        "info": "#7cc4f5"
+      },
+      "success": "#86c9a0",
+      "surface": "#131318",
+      "warning": "#dcb67a"
+    },
+    "light": {
+      "accent": "#6d69b8",
+      "background": "#ececf1",
+      "error": "#b3261e",
+      "foreground": "#262735",
+      "muted": "#61626f",
+      "overrides": {
+        "info": "#1f6cad"
+      },
+      "success": "#2f7a4f",
+      "surface": "#dddde6",
+      "warning": "#8a5a12"
+    }
+  },
+  "style": {
+    "codeSize": 14,
+    "contrast": 100,
+    "glass": 100,
+    "motion": 150,
+    "radius": 9,
+    "shadow": 0.2,
+    "size": 14,
+    "spacing": 4
+  },
+  "targets": [
+    "css"
+  ]
+}

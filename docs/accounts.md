@@ -10,11 +10,14 @@ not include an admin dashboard or connect to Better Auth's managed infrastructur
 
 ## Signed-in programs
 
-Desktop apps, the `themespace` command and the hub sign in with a code approved at
+Apps and websites with a theme panel, the `themespace` command and the hub sign in with a code approved at
 `/device`, each on its own. Their tokens open the account's themes and nothing else, with one
 exception: only the hub's (`themespace-hub`) can also add and change saved themes. That's
 marked on the session when it's made, so an earlier sign-in never gains it. No token can
 delete, publish or change the account.
+
+On a website the token is in the page's storage, where that site's other scripts can read it. `/open/<code>` is what
+panels on websites used before: it hands over one private theme and no token, and stays for those.
 
 ## Local setup
 

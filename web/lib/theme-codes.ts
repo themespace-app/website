@@ -233,3 +233,49 @@ export async function toPublished(
     });
   return out;
 }
+
+/** The newest version of each public theme, the newest first. Words look through names and authors. */
+export async function publicThemes(query?: string) {
+  const db = await database(),
+    listed = `SELECT ${publishedColumns} FROM published_themes p WHERE ${stillPublic} AND NOT EXISTS (SELECT 1 FROM published_themes n WHERE n.owner_id = p.owner_id AND n.source_id = p.source_id AND n.version > p.version)`;
+  const rows = await (
+    query
+      ? db
+          .prepare(
+            // Not LIKE: Workers refuse patterns over 50 bytes.
+            `${listed} AND (instr(lower(json_extract(p.body, '$.name')), lower(?)) OR instr(lower(json_extract(p.body, '$.author')), lower(?))) ORDER BY p.published_at DESC LIMIT 100`,
+          )
+          .bind(query, query)
+      : db.prepare(`${listed} ORDER BY p.published_at DESC LIMIT 100`)
+  ).all<PublishedRow>();
+  return toPublished(rows.results);
+}
+
+/**
+ * What a plugin finds online: the theme a code opens for anyone, public ones, and those
+ * ThemeSpace ships, which are more than an older plugin carries. Their ID is their code,
+ * since anyone may call a theme what they like.
+ */
+export async function themesForPlugins(query: string): Promise<Theme[]> {
+  // Words can look like a code too, so a wrong one only means there's none.
+  const coded = query && (await themeByCode(query).catch(() => null));
+  const word = query.toLowerCase(),
+    shipped = await shippedCodes();
+  const found = [
+    ...(coded ? [coded] : []),
+    ...(await publicThemes(query)),
+    // Without words it's what people shared: the plugin has most of these.
+    ...(word ? [...shipped] : [])
+      .map(([code, theme]) => ({ code, theme }))
+      .filter(({ theme: { name, author } }) =>
+        `${name}\n${author}`.toLowerCase().includes(word),
+      ),
+  ];
+  const themes = new Map(
+    found.map(({ code, theme }) => [
+      code,
+      shipped.get(code) ?? { ...theme, id: code },
+    ]),
+  );
+  return [...themes.values()].slice(0, 100);
+}

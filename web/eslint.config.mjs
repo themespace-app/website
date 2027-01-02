@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "vendor/**",
+    // Written by wasm-bindgen.
+    "public/panels/**",
   ]),
 ]);
 

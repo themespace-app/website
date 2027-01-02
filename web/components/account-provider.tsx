@@ -104,7 +104,7 @@ export function AccountProvider({
       <AuthProvider
         authClient={authClient}
         basePaths={{ auth: "/account" }}
-        redirectTo="/"
+        redirectTo="/studio"
         navigate={(options) => {
           if (
             ["/account/sign-in", "/account/sign-up"].includes(
@@ -128,7 +128,12 @@ export function AccountProvider({
           forgotPassword: false,
         }}
         localization={{
-          auth: { name: "Display name", signUp: "Create account" },
+          auth: {
+            name: "Display name",
+            signIn: "Sign in",
+            signOut: "Sign out",
+            signUp: "Create account",
+          },
         }}
       >
         <TooltipProvider>

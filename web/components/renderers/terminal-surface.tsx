@@ -43,8 +43,9 @@ export function TerminalSurface({
   const sizeRef = useRef({ cols: 80, rows: 20 });
   const session = useRef<ReturnType<typeof createTerminalSession> | null>(null);
   const transcript = useRef(createTerminalTranscript());
-  const context = useRef({ name: theme.name, windows });
+  const context = useRef({ name: theme.name, windows, rows: 0, cols: 80 });
   const restoreTerminalFocus = useRef(false);
+  const typed = useRef(false);
   const [scene, setScene] = useState<TerminalScene>("shell");
   const [state, setState] = useState("loading");
   const [size, setSize] = useState("");
@@ -121,25 +122,35 @@ export function TerminalSurface({
         instance.dispose();
         element!.replaceChildren();
       };
-      const previousFocus = document.activeElement;
       // Ghostty adds contenteditable and DOM listeners to its host. Give each
       // instance a fresh element so switching engines/palettes removes them all.
       const renderHost = document.createElement("div");
       renderHost.className = "engine-terminal-host";
+      // Ghostty focuses it as it opens and once more right after. That would close
+      // an open menu, take over what someone is typing in, and scroll the page.
+      let opening = !restoreTerminalFocus.current;
+      renderHost.focus = () => {
+        if (!opening)
+          HTMLElement.prototype.focus.call(renderHost, { preventScroll: true });
+      };
       element!.appendChild(renderHost);
       instance.open(renderHost);
-      // Ghostty's open() focuses its textarea automatically. Preserve the draft
-      // field being edited, including during a live palette change.
-      if (restoreTerminalFocus.current) instance.focus();
-      else if (engine === "ghostty-web") {
-        if (
-          previousFocus instanceof HTMLElement &&
-          previousFocus !== document.body &&
-          previousFocus.isConnected
-        )
-          previousFocus.focus({ preventScroll: true });
-        else instance.textarea?.blur();
+      setTimeout(() => {
+        opening = false;
+      }, 50);
+      if ("renderer" in instance) {
+        // Ghostty's drawing blanks the last columns for a scrollbar, even with
+        // nothing to scroll, which cut long lines short.
+        const drawing = instance.renderer as unknown as {
+          renderScrollbar(...args: number[]): void;
+        };
+        const draw = drawing.renderScrollbar.bind(drawing);
+        drawing.renderScrollbar = (at, history, ...rest) => {
+          if (history > 0) draw(at, history, ...rest);
+        };
       }
+      // After a live palette change, someone typing in it can go on.
+      if (restoreTerminalFocus.current) instance.focus();
       terminal.current = instance;
       let subscription: { dispose(): void } = { dispose() {} };
       if (latest.current.renderAnsi) {
@@ -156,7 +167,10 @@ export function TerminalSurface({
           session.current.start(latest.current.scene);
         } else instance.write(transcript.current.replay());
         const input = session.current;
-        subscription = instance.onData((data) => input.input(data));
+        subscription = instance.onData((data) => {
+          typed.current = true;
+          input.input(data);
+        });
       }
       const resize = () => {
         cancelAnimationFrame(frame);
@@ -166,8 +180,17 @@ export function TerminalSurface({
           fit.fit();
           sizeRef.current = { cols: instance.cols, rows: instance.rows };
           setSize(`${instance.cols} × ${instance.rows}`);
+          if (
+            context.current.rows !== instance.rows ||
+            context.current.cols !== instance.cols
+          ) {
+            context.current.rows = instance.rows;
+            context.current.cols = instance.cols;
+            if (!typed.current) session.current?.start(latest.current.scene);
+          }
           if (latest.current.renderAnsi) {
-            const hideCursor = target !== "starship" ? "\x1b[?25l" : "\x1b[?25h";
+            const hideCursor =
+              target !== "starship" ? "\x1b[?25l" : "\x1b[?25h";
             instance.write(
               `\x1b[2J\x1b[H${hideCursor}${latest.current.renderAnsi(instance.cols, instance.rows)}`,
             );
@@ -221,6 +244,10 @@ export function TerminalSurface({
       );
     }
   }, [renderAnsi, target]);
+  // The scene names the theme. Once someone has typed, it's theirs to keep.
+  useEffect(() => {
+    if (!typed.current) session.current?.start(latest.current.scene);
+  }, [theme.name]);
   const choose = (next: TerminalScene) => {
     setScene(next);
     session.current?.start(next);

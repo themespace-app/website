@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Sun, Moon, ArrowUpRight } from "lucide-react";
+import { Search } from "lucide-react";
 import { componentFixtures, componentDocument } from "@core/component-fixtures";
 import { cssOutput } from "@core/exporters";
 import { resolve, type Theme, type Appearance } from "@core/theme";
+import { LibraryBar } from "./library-bar";
 import { useSitePreferences } from "./site-preferences";
 import { fontVariable } from "@/lib/preferences";
 // Data URLs let the sandboxed component document use the app's loaded fonts
@@ -167,44 +168,28 @@ export function ComponentLibrary({
       className={`component-library ${compact ? "compact" : ""}`}
       aria-label="Component library"
     >
-      <div className="library-toolbar">
-        <label className="search-field">
-          <Search size={15} />
-          <input
-            placeholder="Find a component…"
-            aria-label="Search components"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <div className="appearance-toggle">
-          {(["light", "dark"] as const).map((m) => (
-            <button
-              key={m}
-              disabled={!theme.modes[m]}
-              aria-label={`${m} component preview`}
-              aria-pressed={appearance === m}
-              onClick={() => setChosenMode(m)}
-            >
-              {m === "light" ? <Sun size={13} /> : <Moon size={13} />}
-            </button>
-          ))}
-        </div>
-        <span className="small muted">
-          {filtered.length} / {fixtures.length} examples
-        </span>
-      </div>
-      <div className="library-categories">
-        {categories.map((c) => (
-          <button
-            key={c}
-            aria-pressed={c === category}
-            onClick={() => setCategory(c)}
+      <LibraryBar
+        query={query}
+        onQuery={setQuery}
+        kinds={categories}
+        kind={category}
+        onKind={setCategory}
+        theme={theme}
+        side={appearance}
+        onSide={setChosenMode}
+        count={filtered.length}
+      >
+        <span>
+          From ThemeSpace, Comfy and{" "}
+          <a
+            href="https://github.com/nexu-io/open-design/tree/main/design-systems"
+            target="_blank"
+            rel="noreferrer"
           >
-            {c}
-          </button>
-        ))}
-      </div>
+            Open Design
+          </a>
+        </span>
+      </LibraryBar>
       {filtered.length ? (
         <div
           className="fixture-frame-shell"
@@ -226,13 +211,14 @@ export function ComponentLibrary({
             title={`${theme.name} interactive component examples`}
             sandbox="allow-scripts"
             src={frameURL || undefined}
-            style={{ height }}
+            // On its own page it fills what the window has left.
+            style={compact ? { height } : undefined}
           />
         </div>
       ) : (
         <div className="empty-state">
           <Search size={24} />
-          <h3>No matching components.</h3>
+          <h3>No matching components</h3>
           <button
             className="text-button"
             onClick={() => {
@@ -240,23 +226,10 @@ export function ComponentLibrary({
               setCategory("All");
             }}
           >
-            Show all examples
+            Show all
           </button>
         </div>
       )}
-      <div className="library-provenance">
-        <span>
-          Includes all 20 Comfy cards, its 7 editor/terminal surfaces, and Open
-          Design component families.
-        </span>
-        <a
-          href="https://github.com/nexu-io/open-design/tree/main/design-systems"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Reference library <ArrowUpRight size={12} />
-        </a>
-      </div>
     </section>
   );
 }

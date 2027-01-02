@@ -9,13 +9,17 @@ import {
   textRequest,
   themeFromAnswer,
 } from "@/lib/describe";
-import type {
-  GeneratedPalettes,
-  PaletteTarget,
-} from "@core/palette-tools";
-import { resolve, type Appearance, type Theme } from "@core/theme";
+import type { GeneratedPalettes, PaletteTarget } from "@core/palette-tools";
+import { type Appearance, type Theme } from "@core/theme";
 import { ImagePalettePicker } from "./image-palette-picker";
-import { agentClient, connect, disconnect, explain, useAgent } from "./use-agent";
+import { ThemePreview } from "./theme-preview";
+import {
+  agentClient,
+  connect,
+  disconnect,
+  explain,
+  useAgent,
+} from "./use-agent";
 
 type Mode = "text" | "image";
 const MODEL = "themespace:agent-model";
@@ -69,7 +73,8 @@ function Connect({ error, busy }: { error: string; busy: boolean }) {
       {remember && (
         <p className="small muted">
           Anyone using this browser profile could use your AI through
-          ThemeSpace. Disconnecting here, or revoking it on your host, ends that.
+          ThemeSpace. Disconnecting here, or revoking it on your host, ends
+          that.
         </p>
       )}
       {error && (
@@ -105,36 +110,6 @@ agenticdriver pair --subject themespace`}</pre>
   );
 }
 
-function Swatches({ theme }: { theme: Theme }) {
-  return (
-    <div className="describe-modes">
-      {(["light", "dark"] as const).map((mode) => {
-        const c = resolve(theme, mode);
-        return (
-          <div
-            key={mode}
-            style={{ background: c.background, color: c.foreground }}
-          >
-            <b>{theme.name}</b>
-            <p style={{ color: c.muted }}>{theme.description}</p>
-            <div style={{ background: c.surface }}>
-              <span
-                style={{ background: c.accentFill, color: c.accentForeground }}
-              >
-                Button
-              </span>
-              <i style={{ color: c.accent }}>Link</i>
-              <i style={{ color: c.success }}>Done</i>
-              <i style={{ color: c.warning }}>Careful</i>
-              <i style={{ color: c.error }}>Failed</i>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Describe a theme: straight from words, or through a picture made from them. */
 export function DescribeTheme({
   theme,
@@ -142,8 +117,13 @@ export function DescribeTheme({
   onApply,
   onPalettes,
   onCancel,
+  onTry,
+  onTryPalettes,
 }: {
   theme: Theme;
+  /** Shows what it made somewhere bigger. */
+  onTry?: (theme: Theme | null) => void;
+  onTryPalettes?: (palettes: GeneratedPalettes, target: PaletteTarget) => void;
   appearance: Appearance;
   onApply: (theme: Theme) => void;
   onPalettes: (
@@ -165,9 +145,7 @@ export function DescribeTheme({
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
   if (agent.status !== "on")
-    return (
-      <Connect error={agent.error} busy={agent.status === "connecting"} />
-    );
+    return <Connect error={agent.error} busy={agent.status === "connecting"} />;
   const provider =
     agent.providers.find((p) => p.id === choice.provider) ?? agent.providers[0];
   if (!provider)
@@ -198,6 +176,7 @@ export function DescribeTheme({
     setError("");
     setMade(null);
     setPicture(null);
+    onTry?.(null);
     try {
       const client = await agentClient();
       if (mode === "image") {
@@ -210,7 +189,8 @@ export function DescribeTheme({
           },
           { signal: controller.signal },
         );
-        if (!images?.[0]) throw new Error("The model answered without a picture.");
+        if (!images?.[0])
+          throw new Error("The model answered without a picture.");
         setPicture(imageFile(images[0]));
       } else {
         const result = await client.run(
@@ -223,7 +203,9 @@ export function DescribeTheme({
           },
           { signal: controller.signal },
         );
-        setMade(themeFromAnswer(result.text, theme));
+        const answer = themeFromAnswer(result.text, theme);
+        setMade(answer);
+        onTry?.(answer);
       }
     } catch (cause) {
       if (!controller.signal.aborted) setError(explain(cause));
@@ -246,7 +228,11 @@ export function DescribeTheme({
           } else void generate();
         }}
       >
-        <div className="describe-kinds" role="group" aria-label="How to make it">
+        <div
+          className="describe-kinds"
+          role="group"
+          aria-label="How to make it"
+        >
           <button
             type="button"
             aria-pressed={mode === "text"}
@@ -364,7 +350,11 @@ export function DescribeTheme({
       </form>
       {made && (
         <>
-          <Swatches theme={made} />
+          <div className="describe-made">
+            {!onTry && <ThemePreview size="card" theme={made} />}
+            <strong>{made.name}</strong>
+            <p>{made.description}</p>
+          </div>
           <div className="describe-actions">
             <button className="primary-button" onClick={() => onApply(made)}>
               <Check size={14} />
@@ -381,6 +371,7 @@ export function DescribeTheme({
           key={picture.lastModified}
           initial={picture}
           appearance={appearance}
+          onTry={onTryPalettes}
           onApply={onPalettes}
           onCancel={onCancel}
         />

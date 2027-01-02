@@ -303,7 +303,7 @@ test("shadcn previews run real controls and keep exported tokens across portals 
 
     // The preview appearance is independent from the site's dark appearance.
     d.documentElement.dataset.siteMode = "dark";
-    await click('[aria-label="light shadcn preview"]');
+    await click('[aria-label="Show in"] button:first-child');
     await keyboard(trigger, "Enter");
     const lightPortal = query(
       '[data-slot="select-content"]',
@@ -317,9 +317,9 @@ test("shadcn previews run real controls and keep exported tokens across portals 
     await keyboard(query('[data-slot="select-content"]'), "Escape");
 
     // Search renders the actual chosen component and has a working empty state.
-    await setInput('[aria-label="Search shadcn components"]', "calendar");
+    await setInput('[aria-label="Find a component"]', "calendar");
     assert.equal(d.querySelectorAll("[data-preview-component]").length, 2);
-    await setInput('[aria-label="Search shadcn components"]', "does-not-exist");
+    await setInput('[aria-label="Find a component"]', "does-not-exist");
     assert.equal(d.querySelectorAll("[data-preview-component]").length, 0);
     assert.match(container.textContent!, /No components found/);
     await click(".shadcn-empty button");

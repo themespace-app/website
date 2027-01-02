@@ -111,25 +111,30 @@ export function HandOver({
                 `Send “${theme.name}”?`,
                 <div key="d">
                   <div className="hand-over-colors">
-                    {Object.entries(theme.modes).map(([mode, palette]) => (
-                      <div key={mode}>
-                        <small>{mode === "light" ? "Light" : "Dark"}</small>
-                        {(
-                          [
-                            "background",
-                            "surface",
-                            "foreground",
-                            "muted",
-                            "accent",
-                          ] as const
-                        ).map((role) => (
-                          <span
-                            key={role}
-                            style={{ background: palette[role] }}
-                          />
-                        ))}
-                      </div>
-                    ))}
+                    {(["light", "dark"] as const).map((mode) => {
+                      const palette = theme.modes[mode];
+                      return (
+                        palette && (
+                          <div key={mode}>
+                            <small>{mode === "light" ? "Light" : "Dark"}</small>
+                            {(
+                              [
+                                "background",
+                                "surface",
+                                "foreground",
+                                "muted",
+                                "accent",
+                              ] as const
+                            ).map((role) => (
+                              <span
+                                key={role}
+                                style={{ background: palette[role] }}
+                              />
+                            ))}
+                          </div>
+                        )
+                      );
+                    })}
                   </div>
                   <p>
                     <strong>{new URL(site).host}</strong> gets a copy of this

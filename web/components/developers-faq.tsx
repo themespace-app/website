@@ -1,0 +1,124 @@
+import { core } from "@/lib/frameworks";
+import { Out } from "./app-setup";
+import type { Question } from "./faq";
+
+const js = `${core}/tree/main/js`,
+  rust = `${core}/tree/main/rust`;
+
+/** Every question about the panel, answered once for all frameworks. */
+export const questions: Question[] = [
+  {
+    about: "The panel",
+    name: "How do my pages get the colors?",
+    answer: (
+      <p>
+        Use the theme&apos;s CSS variables, such as{" "}
+        <code>var(--background)</code> and <code>var(--primary)</code>. An app
+        made with shadcn/ui already does.
+      </p>
+    ),
+  },
+  {
+    about: "The panel",
+    name: "Can I choose the themes?",
+    answer: (
+      <p>
+        Yes. Offer your own, some of ours or all of them. See how for{" "}
+        <Out href={`${js}#choosing-the-themes`}>web pages</Out>,{" "}
+        <Out href={`${rust}/themespace-egui#readme`}>egui</Out> and{" "}
+        <Out href={`${rust}/themespace-gpui#readme`}>GPUI</Out>.
+      </p>
+    ),
+  },
+  {
+    about: "The panel",
+    name: "Can I leave parts out?",
+    answer: (
+      <p>
+        Yes, each has a switch: <code>modes</code> for light and dark,{" "}
+        <code>themes</code> for the cards, <code>library</code> for adding and
+        making themes, and <code>sliders</code> for text size and the rest.
+      </p>
+    ),
+  },
+  {
+    about: "The panel",
+    name: "What if I use another Rust UI?",
+    answer: (
+      <p>
+        Use the <Out href={`${rust}/themespace#readme`}>themespace crate</Out>{" "}
+        with a menu of your own. It has the themes and their colors.
+      </p>
+    ),
+  },
+  {
+    about: "Offline and online",
+    name: "Does it need the internet?",
+    answer: (
+      <p>
+        No. Offline, it never contacts ThemeSpace. Online, it does only when
+        someone opens something from ThemeSpace, and the rest works without it.
+      </p>
+    ),
+  },
+  {
+    about: "Offline and online",
+    name: "How do people bring in a theme?",
+    answer: <p>As a file or pasted JSON. Online, with a code or link too.</p>,
+  },
+  {
+    about: "Offline and online",
+    name: "How do people sign in?",
+    answer: (
+      <>
+        <p>
+          With a code they approve on ThemeSpace. Your app can then read their
+          saved themes, fonts and name, and change nothing. In a desktop app,
+          put your app&apos;s name where the steps say Notebook.
+        </p>
+        <p>
+          On a website, the sign-in stays in the page&apos;s storage, where your
+          other scripts can read it. In egui and GPUI, set{" "}
+          <code>login_file</code> to <code>None</code> to leave signing in out.
+        </p>
+      </>
+    ),
+  },
+  {
+    about: "Offline and online",
+    name: "What if I have a Content-Security-Policy?",
+    answer: (
+      <p>
+        Allow <code>https://themespace.app</code> in <code>connect-src</code>.{" "}
+        <Out href={`${js}#going-online`}>Going online</Out>
+      </p>
+    ),
+  },
+  {
+    about: "Desktop apps",
+    name: "Does it work with the hub?",
+    answer: (
+      <>
+        <p>
+          On Linux, yes, and offline too. People&apos;s themes are in their
+          other apps as well, and from the hub they can change your app&apos;s.
+          It&apos;s on until they turn it off in the panel.
+        </p>
+        <p>
+          To leave it out, skip that step in Electron or Tauri, or set{" "}
+          <code>hub</code> to <code>None</code> in egui or GPUI.
+        </p>
+      </>
+    ),
+  },
+  {
+    about: "Desktop apps",
+    name: "How does signing in open a browser?",
+    answer: (
+      <p>
+        In Tauri, with its own <code>openUrl</code>. In Electron, with a
+        function of yours: Electron&apos;s steps here have one.
+      </p>
+    ),
+  },
+];

@@ -40,6 +40,7 @@ import {
   type Theme,
 } from "@core/theme";
 import { fontVariable } from "@/lib/preferences";
+import { BackLink } from "./back-link";
 import { FontBrowser, fontLabel } from "./font-picker";
 import { CodeSpecimen } from "./code-specimen";
 import { addFonts, useOwnFonts } from "./use-own-fonts";
@@ -146,6 +147,7 @@ function Words({
 }
 
 export function FontPacksPage({
+  onBack,
   mine,
   community,
   error,
@@ -159,6 +161,7 @@ export function FontPacksPage({
   onAttach,
   onPublish,
 }: {
+  onBack: () => void;
   mine: FontPack[];
   community: PublishedFontPack[];
   error: string;
@@ -392,76 +395,108 @@ export function FontPacksPage({
       onDrop={dropped}
     >
       <h1 className="sr-only">Fonts</h1>
-      <section className="fit-stage" style={stage} aria-label="Fitting room">
-        <header className="fit-tools">
-          <span>In {theme.name}&apos;s colors. Click to rewrite.</span>
-          <label className="fit-size">
-            <span className="sr-only">Text size</span>
-            <input
-              type="range"
-              min={12}
-              max={26}
-              value={size}
-              onChange={(e) => setSize(+e.target.value)}
-            />
-            <output>{size}</output>
-          </label>
-          {theme.modes.dark && theme.modes.light && (
+      <header className="theme-head">
+        <div className="theme-back">
+          <BackLink to="Studio" onClick={onBack} />
+        </div>
+        <div>
+          <input
+            className="studio-name"
+            aria-label="Pack name"
+            maxLength={80}
+            value={pack.name}
+            onChange={(e) =>
+              setHistory((all) => [
+                ...all.slice(0, -1),
+                {
+                  ...(saved || pack.author === "You"
+                    ? pack
+                    : changed(pack.fonts)),
+                  name: e.target.value,
+                },
+              ])
+            }
+          />
+          <p>
+            {!unsaved
+              ? "Saved"
+              : pack.author === "You"
+                ? "Not saved"
+                : `By ${pack.author}`}
+          </p>
+        </div>
+        <div className="theme-actions">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Undo"
+            title="Undo"
+            disabled={history.length < 2}
+            onClick={undo}
+          >
+            <Undo2 size={16} />
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() =>
+              show(
+                changed(
+                  shuffleFonts({
+                    text: ofKind("sans", "serif"),
+                    heading: ofKind("sans", "serif", "display"),
+                    mono: ofKind("mono"),
+                  }),
+                ),
+              )
+            }
+          >
+            <Shuffle size={14} />
+            Shuffle
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            aria-pressed={onSite}
+            disabled={empty}
+            onClick={() => onUse(onSite ? null : pack)}
+          >
+            {onSite && <Check size={14} />}
+            {onSite ? "On this site" : "Use on this site"}
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            aria-pressed={onTheme}
+            disabled={empty}
+            onClick={() => onAttach(onTheme ? null : pack)}
+          >
+            {onTheme && <Check size={14} />}
+            {onTheme ? `On ${theme.name}` : `Attach to ${theme.name}`}
+          </button>
+          {saved && !unsaved ? (
             <button
               type="button"
-              aria-label={mode === "dark" ? "Show in light" : "Show in dark"}
-              onClick={() => setMode(mode === "dark" ? "light" : "dark")}
+              className="primary-button"
+              disabled={!signedIn}
+              title={signedIn ? undefined : "Sign in to publish"}
+              onClick={() => attempt(() => onPublish(saved))}
             >
-              {mode === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+              <Globe2 size={14} />
+              Publish
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="primary-button"
+              disabled={empty || !pack.name.trim()}
+              onClick={() => attempt(save)}
+            >
+              Save pack
             </button>
           )}
-        </header>
-        <div
-          className="fit-page"
-          data-script={script || undefined}
-          dir={sample.rtl ? "rtl" : undefined}
-        >
-          <div {...part("heading")}>
-            <Words
-              as="div"
-              className="fit-heading"
-              label="Headings"
-              text={sample.heading}
-              style={{ fontFamily: css(fonts.heading, "sans-serif") }}
-              onFocus={() => aim("heading")}
-            />
-          </div>
-          <div {...part("body")}>
-            <Words
-              as="p"
-              className="fit-body"
-              label="Body text"
-              text={sample.body}
-              onFocus={() => aim("body")}
-            />
-          </div>
-          <div
-            {...part("ui")}
-            className="fit-ui"
-            style={{ fontFamily: css(fonts.ui, "sans-serif") }}
-          >
-            <button type="button" onClick={() => aim("ui")}>
-              {sample.button}
-            </button>
-            <button type="button" className="plain" onClick={() => aim("ui")}>
-              0123456789
-            </button>
-            <span>Aa Bb Cc @ &amp; ?!</span>
-          </div>
-          <div {...part("mono")} dir="ltr">
-            <CodeSpecimen
-              style={{ fontFamily: css(fonts.mono, "ui-monospace, monospace") }}
-              onFocus={() => slot !== "mono" && aim("mono")}
-            />
-          </div>
         </div>
-      </section>
-
+      </header>
       <aside className="fit-shelf" aria-label="Font library">
         <div className="fit-slots" role="group" aria-label="Choose a font for">
           {slots.map((to) => {
@@ -598,98 +633,75 @@ export function FontPacksPage({
           </div>
         )}
       </aside>
-      <div className="fit-bar">
-        <input
-          className="fit-name"
-          aria-label="Pack name"
-          maxLength={80}
-          value={pack.name}
-          onChange={(e) =>
-            setHistory((all) => [
-              ...all.slice(0, -1),
-              {
-                ...(saved || pack.author === "You"
-                  ? pack
-                  : changed(pack.fonts)),
-                name: e.target.value,
-              },
-            ])
-          }
-        />
-        <div className="fit-bar-tools">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Undo"
-            title="Undo"
-            disabled={history.length < 2}
-            onClick={undo}
-          >
-            <Undo2 size={16} />
-          </button>
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() =>
-              show(
-                changed(
-                  shuffleFonts({
-                    text: ofKind("sans", "serif"),
-                    heading: ofKind("sans", "serif", "display"),
-                    mono: ofKind("mono"),
-                  }),
-                ),
-              )
-            }
-          >
-            <Shuffle size={14} />
-            Shuffle
-          </button>
-        </div>
-        <div className="fit-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            aria-pressed={onSite}
-            disabled={empty}
-            onClick={() => onUse(onSite ? null : pack)}
-          >
-            {onSite && <Check size={14} />}
-            {onSite ? "On this site" : "Use on this site"}
-          </button>
-          <button
-            type="button"
-            className="secondary-button"
-            aria-pressed={onTheme}
-            disabled={empty}
-            onClick={() => onAttach(onTheme ? null : pack)}
-          >
-            {onTheme && <Check size={14} />}
-            {onTheme ? `On ${theme.name}` : `Attach to ${theme.name}`}
-          </button>
-          {saved && !unsaved ? (
+      <section className="fit-stage" style={stage} aria-label="Fitting room">
+        <header className="fit-tools">
+          <span>In {theme.name}&apos;s colors. Click to rewrite.</span>
+          <label className="fit-size">
+            <span className="sr-only">Text size</span>
+            <input
+              type="range"
+              min={12}
+              max={26}
+              value={size}
+              onChange={(e) => setSize(+e.target.value)}
+            />
+            <output>{size}</output>
+          </label>
+          {theme.modes.dark && theme.modes.light && (
             <button
               type="button"
-              className="primary-button"
-              disabled={!signedIn}
-              title={signedIn ? undefined : "Sign in to publish"}
-              onClick={() => attempt(() => onPublish(saved))}
+              aria-label={mode === "dark" ? "Show in light" : "Show in dark"}
+              onClick={() => setMode(mode === "dark" ? "light" : "dark")}
             >
-              <Globe2 size={14} />
-              Publish
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="primary-button"
-              disabled={empty || !pack.name.trim()}
-              onClick={() => attempt(save)}
-            >
-              Save pack
+              {mode === "dark" ? <Sun size={15} /> : <Moon size={15} />}
             </button>
           )}
+        </header>
+        <div
+          className="fit-page"
+          data-script={script || undefined}
+          dir={sample.rtl ? "rtl" : undefined}
+        >
+          <div {...part("heading")}>
+            <Words
+              as="div"
+              className="fit-heading"
+              label="Headings"
+              text={sample.heading}
+              style={{ fontFamily: css(fonts.heading, "sans-serif") }}
+              onFocus={() => aim("heading")}
+            />
+          </div>
+          <div {...part("body")}>
+            <Words
+              as="p"
+              className="fit-body"
+              label="Body text"
+              text={sample.body}
+              onFocus={() => aim("body")}
+            />
+          </div>
+          <div
+            {...part("ui")}
+            className="fit-ui"
+            style={{ fontFamily: css(fonts.ui, "sans-serif") }}
+          >
+            <button type="button" onClick={() => aim("ui")}>
+              {sample.button}
+            </button>
+            <button type="button" className="plain" onClick={() => aim("ui")}>
+              0123456789
+            </button>
+            <span>Aa Bb Cc @ &amp; ?!</span>
+          </div>
+          <div {...part("mono")} dir="ltr">
+            <CodeSpecimen
+              style={{ fontFamily: css(fonts.mono, "ui-monospace, monospace") }}
+              onFocus={() => slot !== "mono" && aim("mono")}
+            />
+          </div>
         </div>
-      </div>
+      </section>
       <div className="fit-drop" aria-hidden>
         <p>Drop to wear it. Font files stay in this browser.</p>
       </div>

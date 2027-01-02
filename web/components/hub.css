@@ -1,0 +1,1054 @@
+/* The hub's page: a desktop to try it on, its apps, and how to get it. */
+.hub-page {
+  display: flex;
+  flex-direction: column;
+  gap: 72px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+:where(.hub-page) :is(h1, h2, h3, p, ul, ol) {
+  margin: 0;
+}
+:where(.hub-page) :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+:is(.hub-reach, .hub-get) h2 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.hub-top {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: -48px;
+}
+.hub-top h1 {
+  font: var(--title-welcome);
+  letter-spacing: -0.03em;
+}
+.hub-top p {
+  margin-top: 6px;
+  color: var(--app-muted);
+  font-size: 16px;
+}
+.hub-page .primary-button,
+.hub-page .secondary-button {
+  flex: none;
+  width: auto;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.hub-get :is(.primary-button, .secondary-button) {
+  min-height: 32px;
+}
+.hub-page .secondary-button {
+  color: var(--app-fg);
+}
+.hub-get .primary-button {
+  border: 1px solid var(--app-border);
+  background: var(--app-soft);
+  color: var(--app-fg);
+}
+.hub-get .primary-button:hover {
+  background: var(--app-hover);
+}
+.hub-download-soon {
+  flex: none;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.app-hub .hub-download-soon {
+  margin-left: auto;
+  padding-right: 12px;
+}
+
+/* The desktop */
+.hub-demo {
+  display: grid;
+  gap: 16px;
+}
+.hub-desk {
+  --line: color-mix(in srgb, #fff 14%, transparent);
+  /* What the system's bars take from the windows */
+  --top: 32px;
+  --bottom: 0px;
+  position: relative;
+  overflow: hidden;
+  height: 680px;
+  border: 1px solid var(--app-border);
+  border-radius: 16px;
+  isolation: isolate;
+  user-select: none;
+}
+
+/* Each system's wallpaper, bar and window buttons. Linux is the one for a system
+   nobody knows. */
+:root[data-system="Windows"] .hub-desk {
+  --top: 0px;
+  --bottom: 48px;
+}
+:root[data-system="macOS"] .hub-desk {
+  --top: 28px;
+  /* The dock's room, which a window can go behind. */
+  height: 720px;
+}
+.hub-wall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.hub-wall[data-for="Linux"] {
+  --from: #2c0f2b;
+  --by: #6a1f47;
+  --to: #c4512d;
+}
+[data-mode="light"] .hub-wall[data-for="Linux"] {
+  --from: #a87aa3;
+  --by: #dd97a6;
+  --to: #f3bf9c;
+}
+.hub-wall[data-for="Windows"] {
+  --from: #0a1737;
+  --to: #3d5f97;
+  --cloud: #7f9ac955;
+  --far: #1f4a45;
+  --hill: #2f6a3f;
+  --foot: #17402d;
+}
+[data-mode="light"] .hub-wall[data-for="Windows"] {
+  --from: #4f8ddc;
+  --to: #c3ddf6;
+  --cloud: #ffffffd9;
+  --far: #93b873;
+  --hill: #96c167;
+  --foot: #659a4c;
+}
+.hub-wall[data-for="macOS"] {
+  --from: #0b2a66;
+  --to: #061233;
+  --shine: #4f8fe0;
+}
+[data-mode="light"] .hub-wall[data-for="macOS"] {
+  --from: #3f86dc;
+  --to: #7fb8f2;
+  --shine: #fff;
+}
+:root:is([data-system="Windows"], [data-system="macOS"])
+  :is(.hub-wall[data-for="Linux"], .hub-spaces),
+:root:not([data-system="Windows"])
+  :is(.hub-wall[data-for="Windows"], .hub-dock > span),
+:root:not([data-system="macOS"]) :is(.hub-wall[data-for="macOS"], .hub-menus),
+:root:not([data-system="Windows"], [data-system="macOS"]) .hub-dock {
+  display: none;
+}
+
+.hub-desk-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 8px;
+  height: 32px;
+  padding: 0 4px 0 14px;
+  background: #15121f;
+  color: #e9e5f3;
+  font-size: 13px;
+  font-weight: 500;
+}
+[data-mode="light"] .hub-desk-bar {
+  background: #f7f5fb;
+  color: #2a2538;
+}
+.hub-desk .hub-desk-bar button.icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+  color: inherit;
+}
+.hub-desk-bar button {
+  width: 28px;
+  height: 28px;
+  color: inherit;
+}
+.hub-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hub-clock {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.hub-spaces {
+  display: flex;
+  gap: 6px;
+  margin-right: auto;
+}
+.hub-spaces i {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentcolor 45%, transparent);
+}
+.hub-spaces i:first-child {
+  width: 26px;
+  background: currentcolor;
+}
+
+.hub-dock {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+.hub-dock button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.hub-dock button::after {
+  position: absolute;
+  border-radius: 2px;
+  background: currentcolor;
+  content: "";
+}
+
+:root[data-system="Windows"] .hub-desk-bar {
+  inset: auto 0 0;
+  height: 48px;
+  background: #1c2333;
+  color: #f1f4fa;
+}
+:root[data-system="Windows"] [data-mode="light"] .hub-desk-bar {
+  background: #eaf1fa;
+  color: #1b2333;
+}
+[data-system="Windows"] .hub-clock {
+  position: static;
+  display: flex;
+  flex-direction: column-reverse;
+  order: 1;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  text-align: right;
+}
+[data-system="Windows"] .hub-flip {
+  order: 2;
+}
+[data-system="Windows"] .hub-dock {
+  bottom: 4px;
+  left: 50%;
+  gap: 4px;
+  color: #6fb4ff;
+  translate: -50%;
+}
+[data-system="Windows"] [data-mode="light"] .hub-dock {
+  color: #0067c0;
+}
+[data-system="Windows"] .hub-dock :is(button, span:first-child) {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+}
+[data-system="Windows"] .hub-dock > span svg {
+  width: 26px;
+}
+[data-system="Windows"] .hub-dock :is(button, button *) {
+  --size: 24px;
+}
+[data-system="Windows"] .hub-dock button:is(:hover, [data-front]) {
+  background: color-mix(in srgb, #8fb4e8 22%, transparent);
+}
+[data-system="Windows"] .hub-dock button::after {
+  bottom: 2px;
+  width: 6px;
+  height: 3px;
+  opacity: 0.5;
+}
+[data-system="Windows"] .hub-dock button[data-front]::after {
+  width: 16px;
+  opacity: 1;
+}
+
+[data-system="macOS"] .hub-desk-bar {
+  height: 28px;
+  padding-right: 14px;
+  background: #0b1a3ab3;
+  color: #fff;
+}
+[data-system="macOS"] [data-mode="light"] .hub-desk-bar {
+  background: #ffffffb3;
+  color: #14213a;
+}
+.hub-menus {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-right: auto;
+  font-weight: 400;
+}
+.hub-menus svg {
+  width: 14px;
+  height: 14px;
+}
+.hub-menus b {
+  font-weight: 700;
+}
+[data-system="macOS"] .hub-clock {
+  position: static;
+  order: 1;
+  font-weight: 400;
+}
+[data-system="macOS"] .hub-flip {
+  width: 24px;
+  height: 24px;
+}
+[data-system="macOS"] .hub-dock {
+  --size: 40px;
+  bottom: 8px;
+  left: 50%;
+  gap: 8px;
+  padding: 7px 10px 9px;
+  border-radius: 20px;
+  background: #ffffff33;
+  box-shadow: inset 0 0 0 1px #ffffff33;
+  color: #fff;
+  translate: -50%;
+}
+[data-system="macOS"] [data-mode="light"] .hub-dock {
+  background: #ffffff80;
+  color: #14213a;
+}
+[data-system="macOS"] .hub-dock button::after {
+  bottom: -6px;
+  width: 4px;
+  height: 4px;
+}
+.hub-dock .app-logo,
+.hub-dock .app-logo > * {
+  width: var(--size);
+  height: var(--size);
+}
+[data-system="macOS"] .hub-dock .app-logo {
+  transition: translate 0.15s;
+}
+[data-system="macOS"] .hub-dock button:hover .app-logo {
+  translate: 0 -4px;
+}
+
+/* A window */
+.hub-win {
+  --move: 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: absolute;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px #0000004d,
+    0 16px 40px #0000004d;
+  /* Not transform: that would shrink with it and leave the pointer. */
+  translate: var(--x, 0) var(--y, 0);
+  transition: translate var(--move);
+}
+[data-mode="light"] .hub-win {
+  box-shadow:
+    0 0 0 1px #2a25381f,
+    0 16px 40px #2a253833;
+}
+.hub-win[data-moving] {
+  transition: none;
+}
+.hub-win[data-aiming] {
+  opacity: 0.92;
+  scale: 0.45;
+  transition: scale var(--move);
+}
+.hub-win[data-app] {
+  overflow: visible;
+  color: var(--ts-foreground);
+  cursor: grab;
+}
+.hub-win-hub > header {
+  cursor: grab;
+}
+.hub-win[data-moving],
+.hub-win[data-moving] > header {
+  cursor: grabbing;
+}
+.hub-win[data-app="vesktop"] {
+  top: calc(var(--top) + 32px);
+  left: 2%;
+  width: 400px;
+  height: 260px;
+}
+.hub-win[data-app="btop"] {
+  top: calc(var(--top) + 20px);
+  left: 31%;
+  width: 350px;
+  height: 240px;
+}
+.hub-win[data-app="neovim"] {
+  top: calc(var(--top) + 244px);
+  left: 4.5%;
+  width: 430px;
+  height: 340px;
+}
+.hub-win[data-app="obsidian"] {
+  top: calc(var(--top) + 372px);
+  left: 36%;
+  width: 280px;
+  height: 220px;
+}
+.hub-win[data-app="ghostty"] {
+  top: calc(var(--top) + 140px);
+  left: 25.5%;
+  width: 360px;
+  height: 270px;
+}
+.hub-win-hub {
+  top: calc(var(--top) + 28px);
+  right: 2%;
+  display: flex;
+  flex-direction: column;
+  width: 51.5%;
+  height: 580px;
+  background: #15121f;
+  color: #e9e5f3;
+}
+.hub-win > header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  touch-action: none;
+}
+.hub-win-hub > header {
+  position: static;
+  flex: none;
+}
+[data-mode="light"] .hub-win-hub {
+  background: #f7f5fb;
+  color: #2a2538;
+}
+.hub-win > header .app-logo,
+.hub-win > header .app-logo > * {
+  width: 16px;
+  height: 16px;
+}
+.hub-win > header button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.hub-win > header button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.hub-win > header button:not(:disabled):is(:hover, [aria-expanded="true"]) {
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+/* The system's own buttons: one to close it, on Linux */
+.hub-win-keys {
+  display: flex;
+  margin-left: auto;
+}
+.hub-win-keys i {
+  display: none;
+}
+.hub-win-keys i:last-child {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+:root[data-system="Windows"] .hub-win,
+:root[data-system="Windows"] .hub-app {
+  border-radius: 8px;
+}
+[data-system="Windows"] .hub-win-keys {
+  align-self: stretch;
+  margin-right: -6px;
+}
+[data-system="Windows"] .hub-win-keys i,
+[data-system="Windows"] .hub-win-keys i:last-child {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: auto;
+  background: none;
+}
+[data-system="macOS"] .hub-win-keys {
+  gap: 8px;
+  order: -1;
+  margin: 0 4px 0 0;
+}
+[data-system="macOS"] .hub-win-keys i,
+[data-system="macOS"] .hub-win-keys i:last-child {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentcolor 24%, transparent);
+}
+[data-system="macOS"] .hub-win-keys svg {
+  display: none;
+}
+[data-system="macOS"] .hub-win > header .app-logo {
+  display: none;
+}
+/* Only the window in front has them in color, red first. */
+[data-system="macOS"] .hub-win[data-front] .hub-win-keys i:nth-child(1) {
+  background: #ff5f57;
+}
+[data-system="macOS"] .hub-win[data-front] .hub-win-keys i:nth-child(2) {
+  background: #febc2e;
+}
+[data-system="macOS"] .hub-win[data-front] .hub-win-keys i:last-child {
+  background: #28c840;
+}
+
+/* What's in it, in its own theme */
+.hub-app {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  padding-top: 36px;
+  border-radius: 12px;
+  background: var(--ts-background);
+  color: var(--ts-foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+.hub-app,
+.hub-app *,
+.hub-win > header {
+  transition:
+    background-color 0.4s,
+    border-color 0.4s,
+    color 0.4s;
+}
+.hub-app pre {
+  margin: 0;
+  padding: 8px 14px;
+  background: none;
+  color: inherit;
+  font: 12.5px/20px var(--app-mono);
+}
+.hub-app b {
+  font-weight: 400;
+}
+.hub-app [data-ink="keyword"] {
+  color: var(--ts-syntax-keyword);
+}
+.hub-app [data-ink="function"] {
+  color: var(--ts-syntax-function);
+}
+.hub-app [data-ink="string"] {
+  color: var(--ts-syntax-string);
+}
+.hub-app [data-ink="number"] {
+  color: var(--ts-syntax-number);
+}
+.hub-app [data-ink="comment"] {
+  color: var(--ts-syntax-comment);
+}
+.hub-app [data-ink="green"] {
+  color: var(--ts-success);
+}
+.hub-app [data-ink="accent"] {
+  color: var(--ts-accent);
+}
+.hub-app-line {
+  position: absolute;
+  inset: auto 0 0;
+  height: 24px;
+  background: var(--ts-surface);
+  color: var(--ts-muted);
+  font-size: 12px;
+  line-height: 24px;
+}
+.hub-app-line b {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 0 10px;
+  background: var(--ts-accent-fill);
+  color: var(--ts-accent-foreground);
+}
+.hub-app-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  background: var(--ts-accent);
+  vertical-align: middle;
+}
+.hub-app a {
+  color: var(--ts-accent);
+  text-decoration: none;
+}
+.hub-app-note {
+  display: grid;
+  gap: 8px;
+  padding: 8px 20px;
+}
+.hub-app-note strong {
+  margin-bottom: 4px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.hub-app-note span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hub-app-note i {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--ts-muted);
+  border-radius: 4px;
+}
+.hub-app-note i[data-done] {
+  border-color: var(--ts-accent-fill);
+  background: var(--ts-accent-fill);
+}
+.hub-app-chat {
+  display: flex;
+  height: 100%;
+}
+.hub-app-chat aside {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 10px;
+  background: var(--ts-surface);
+}
+.hub-app-chat aside i {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ts-muted) 40%, var(--ts-surface));
+}
+.hub-app-chat aside i[data-on] {
+  border-radius: 10px;
+  background: var(--ts-accent-fill);
+}
+.hub-app-chat > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 14px 14px;
+}
+.hub-app-chat p {
+  color: var(--ts-foreground);
+  font-size: 13px;
+  line-height: 18px;
+}
+.hub-app-chat p b {
+  display: block;
+  font-weight: 600;
+}
+.hub-app-chat div > span {
+  margin-top: auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--ts-elevated);
+  color: var(--ts-muted);
+}
+.hub-app-stats > div {
+  margin: 4px 14px 0;
+  color: var(--ts-muted);
+}
+.hub-app-stats small {
+  font: 12px var(--app-mono);
+}
+.hub-app-stats > div > div {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  height: 52px;
+}
+.hub-app-stats i {
+  flex: 1;
+  background: var(--ts-chart1);
+}
+
+/* A theme picker inside an app */
+.hub-inside {
+  position: absolute;
+  top: 38px;
+  left: 8px;
+  display: grid;
+  width: 180px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--app-panel);
+  box-shadow:
+    0 0 0 1px var(--app-border),
+    0 8px 24px #00000040;
+  color: var(--app-fg);
+}
+.hub-inside button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hub-inside button:is(:hover, [aria-pressed="true"]) {
+  background: var(--app-hover);
+}
+
+/* What it does, each a way into the desktop above */
+.hub-tour {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.hub-tour button {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--app-fg);
+  text-align: left;
+  cursor: pointer;
+}
+.hub-tour button:is(:hover, [aria-pressed="true"]) {
+  background: var(--app-hover);
+}
+.hub-tour strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.hub-tour span {
+  color: var(--app-muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* Its apps, sliding by */
+.hub-reach {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.hub-reach > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hub-reach .text-button {
+  padding-inline: 0;
+}
+.hub-slide {
+  overflow: hidden;
+  mask: linear-gradient(90deg, #0000, #000 64px calc(100% - 64px), #0000);
+}
+.hub-slide > div {
+  display: flex;
+  width: max-content;
+  animation: hub-slide 70s linear infinite;
+}
+.hub-slide[data-back] > div {
+  animation-direction: reverse;
+}
+.hub-slide:is(:hover, :focus-within) > div {
+  animation-play-state: paused;
+}
+@keyframes hub-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.hub-slide ul {
+  display: flex;
+}
+.hub-slide button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  margin-right: 12px;
+  padding: 0 20px 0 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  background: var(--app-panel);
+  color: var(--app-fg);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hub-slide button:hover {
+  background: var(--app-hover);
+}
+.hub-slide .app-logo,
+.hub-slide .app-logo > * {
+  width: 32px;
+  height: 32px;
+}
+/* Standing still, all of them have to be in sight */
+:root[data-motion="reduced"] .hub-slide {
+  mask: none;
+}
+:root[data-motion="reduced"] .hub-slide > div {
+  width: auto;
+  animation: none;
+}
+:root[data-motion="reduced"] .hub-slide ul {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+:root[data-motion="reduced"] .hub-slide ul[inert] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hub-slide {
+    mask: none;
+  }
+  .hub-slide > div {
+    width: auto;
+    animation: none;
+  }
+  .hub-slide ul {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  .hub-slide ul[inert] {
+    display: none;
+  }
+}
+
+/* Getting it */
+.hub-get {
+  display: grid;
+  gap: 16px;
+}
+.hub-get > ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.hub-get h3 {
+  margin-top: 16px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.hub-get li p,
+.hub-soon {
+  margin-top: 4px;
+  color: var(--app-muted);
+  font-size: 14px;
+}
+.hub-get-picture {
+  display: grid;
+  align-content: center;
+  height: 248px;
+  padding: 12px 24px;
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  background: var(--app-panel);
+}
+.hub-get-picture > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+}
+.hub-get-picture > div + div {
+  border-top: 1px solid var(--app-border);
+}
+.hub-get-picture strong {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 500;
+}
+.hub-get-picture > div > span:first-child:not(.app-logo) {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.hub-get-picture :is(img, svg):not(a *) {
+  max-width: 28px;
+  max-height: 28px;
+}
+.hub-get-picture .app-logo,
+.hub-get-picture .app-logo > * {
+  width: 28px;
+  height: 28px;
+}
+.hub-get-picture > div > svg:last-child {
+  color: var(--app-primary);
+}
+.hub-get-theme {
+  align-content: stretch;
+  padding: 16px;
+}
+
+@media (max-width: 1200px) {
+  .hub-tour {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+/* No room to lay windows over each other: they sit in rows, the hub under them */
+/* Less room: narrower windows, so a part of each stays in sight. */
+@media (max-width: 1280px) {
+  .hub-win[data-app="vesktop"] {
+    width: 27%;
+  }
+  .hub-win[data-app="btop"] {
+    left: 28%;
+    width: 26%;
+  }
+  .hub-win[data-app="neovim"] {
+    left: 3%;
+    width: 29%;
+  }
+  .hub-win[data-app="obsidian"] {
+    left: 31.5%;
+    width: 24%;
+  }
+  .hub-win[data-app="ghostty"] {
+    left: 21%;
+    width: 29%;
+  }
+}
+@media (max-width: 1000px) {
+  .hub-page {
+    gap: 56px;
+  }
+  .hub-top {
+    flex-direction: column;
+    align-items: start;
+    margin-bottom: -36px;
+  }
+  /* Windows stay put here, so nothing says to drag one */
+  .hub-top p span {
+    display: none;
+  }
+  .hub-desk {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    height: auto;
+    padding: calc(var(--top) + 12px) 10px calc(var(--bottom) + 10px);
+  }
+  :root[data-system="macOS"] .hub-desk {
+    height: auto;
+  }
+  /* A phone or tablet has no room for it, and nothing to bring to the front. */
+  :root[data-system="macOS"] .hub-dock {
+    display: none;
+  }
+  .hub-win,
+  .hub-win[data-app] {
+    position: relative;
+    inset: auto;
+    width: auto;
+    height: 170px;
+    cursor: default;
+  }
+  .hub-win > header {
+    touch-action: auto;
+  }
+  .hub-win[data-app="vesktop"] {
+    display: none;
+  }
+  .hub-win.hub-win-hub {
+    grid-column: 1 / -1;
+    height: 580px;
+  }
+  .hub-get > ol {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+@media (max-width: 640px) {
+  /* To the edges: the hub needs 344px, which is its smallest window. */
+  .hub-desk {
+    gap: 6px;
+    margin-inline: -16px;
+    padding: calc(var(--top) + 8px) 6px calc(var(--bottom) + 6px);
+    border-inline: 0;
+    border-radius: 0;
+  }
+  [data-system="macOS"] .hub-win[data-app] > header .app-logo {
+    display: grid;
+  }
+  .hub-menus span,
+  .hub-win[data-app] .hub-win-keys,
+  :root[data-system="Windows"] .hub-status {
+    display: none;
+  }
+  [data-system="Windows"] .hub-dock {
+    left: 6px;
+    gap: 0;
+    translate: none;
+  }
+  [data-system="Windows"] .hub-dock :is(button, span:first-child) {
+    width: 36px;
+  }
+  /* All of it at once, so what a theme does is in sight */
+  .hub-win[data-app] {
+    height: 116px;
+  }
+  .hub-win.hub-win-hub {
+    height: 560px;
+  }
+  .hub-inside {
+    left: 0;
+    width: 100%;
+  }
+  .hub-app,
+  .hub-app pre {
+    font-size: 11px;
+    line-height: 17px;
+  }
+  .hub-app pre {
+    padding: 4px 12px;
+  }
+  .hub-tour {
+    grid-template-columns: 1fr;
+  }
+  .hub-slide button {
+    height: 56px;
+  }
+}

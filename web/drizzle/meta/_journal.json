@@ -50,6 +50,13 @@
       "when": 1797990282518,
       "tag": "0006_hub_saves",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798585141298,
+      "tag": "0007_favorites",
+      "breakpoints": true
     }
   ]
 }

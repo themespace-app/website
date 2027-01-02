@@ -53,6 +53,12 @@ author. The MIT license is in `../core/data/catalog-LICENSE`.
 
 Source: https://github.com/tinted-theming/schemes
 
+## Other free themes
+
+`../core/data/catalog.json` also holds 175 themes from the other projects in
+`../core/data/collections.json`, all MIT. The full texts are in
+`../core/data/free-themes-LICENSES`.
+
 ## Better Auth UI
 
 `components/auth/` and `lib/auth/` use the Better Auth UI shadcn registry,

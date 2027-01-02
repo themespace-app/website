@@ -4,19 +4,18 @@ export { zipFiles } from "./archive";
 import themeSource from "@core/theme.ts?raw";
 import catalogSource from "@core/font-catalog.ts?raw";
 import targetSource from "@core/targets.ts?raw";
+import installSource from "@core/install.ts?raw";
 import exporterSource from "@core/exporters.ts?raw";
 import fixtureSource from "@core/component-fixtures.ts?raw";
 import packageSource from "@core/package.ts?raw";
 
-export function bundleFiles(
-  source: Theme,
-  selected: string[],
-  repository = false,
-) {
-  return generatePackage(source, selected, repository, {
+/** The files of `appFiles` with the theme's source, a generator and the design system. */
+export function repositoryFiles(source: Theme, selected: string[]) {
+  return generatePackage(source, selected, true, {
     "theme.ts": themeSource,
     "font-catalog.ts": catalogSource,
     "targets.ts": targetSource,
+    "install.ts": installSource,
     "exporters.ts": exporterSource,
     "package.ts": packageSource,
     "component-fixtures.ts": fixtureSource,

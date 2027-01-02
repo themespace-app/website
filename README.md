@@ -2,7 +2,7 @@
 
 <p>
   <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/license-dark.svg"><img src="docs/readme/license-light.svg" height="22" alt="license: MIT"></picture></a>
-  <a href="https://themespace.app/explore"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/themes-dark.svg"><img src="docs/readme/themes-light.svg" height="22" alt="themes: 425"></picture></a>
+  <a href="https://themespace.app/explore"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/themes-dark.svg"><img src="docs/readme/themes-light.svg" height="22" alt="themes: 661"></picture></a>
   <a href="#exports"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/exports-dark.svg"><img src="docs/readme/exports-light.svg" height="22" alt="export formats: 47"></picture></a>
 </p>
 
@@ -44,7 +44,7 @@ cd .. && ./dev.sh
 | --- | --- |
 | [web](web/) | The site |
 | [extension](https://github.com/themespace-app/browser-extension) | The browser extension, which the site offers as a download |
-| [core](https://github.com/themespace-app/core) | The theme format, the themes, and theme panels for React, egui and GPUI |
+| [core](https://github.com/themespace-app/core) | The theme format, the themes, and theme panels for web frameworks, egui and GPUI |
 
 The last two are submodules: they have repositories of their own. So have [the hub](https://github.com/themespace-app/hub), one theme for all your apps, and
 [the VS Code extension](https://github.com/themespace-app/vscode).

@@ -29,10 +29,13 @@ export function createTerminalTranscript(limit = 200000) {
 }
 export const terminalText = (text: string) =>
   text.replace(/[\x00-\x1f\x7f-\x9f]/g, "");
+/** A window with rows to spare has more commands in it. */
 export function terminalScene(
   scene: TerminalScene,
   name: string,
   windows = false,
+  rows = 0,
+  cols = 80,
 ) {
   const theme = terminalText(name);
   const prompt = windows
@@ -82,18 +85,42 @@ export function terminalScene(
     { length: 8 },
     (_, i) => `${esc}${100 + i}m   ${esc}0m`,
   ).join("");
-  return (
+  const shell =
     heading +
     `${esc}32m✓${esc}0m Your palette is loaded. Try ${esc}36mhelp${esc}0m, ${esc}36mcolors${esc}0m, ${esc}36mls${esc}0m, or ${esc}36mdiff${esc}0m.\r\n\r\n` +
     `${swatchNormal}  ${esc}34mapps/${esc}0m  ${esc}32m+4${esc}0m ${esc}33m~2${esc}0m ${esc}31m-1${esc}0m\r\n` +
-    `${swatchBright}  ${esc}90mmain · 16 ANSI colors${esc}0m\r\n`
-  );
+    `${swatchBright}  ${esc}90mmain · 16 ANSI colors${esc}0m\r\n\r\n` +
+    `${esc}36m❯${esc}0m ls\r\n${esc}34mapps/${esc}0m  ${esc}34mthemes/${esc}0m  ${esc}32mbuild.sh${esc}0m  README.md  theme.json\r\n\r\n` +
+    `${esc}36m❯${esc}0m git status --short\r\n${esc}31m M${esc}0m theme.json\r\n${esc}32mA ${esc}0m themes/evening.json\r\n\r\n` +
+    `${esc}36m❯${esc}0m npm test\r\n${esc}32m✓${esc}0m colors ${esc}90m12ms${esc}0m\r\n${esc}32m✓${esc}0m contrast ${esc}90m8ms${esc}0m\r\n${esc}33m!${esc}0m fonts skipped\r\n${esc}1;32m2 passed${esc}0m\r\n`;
+  const more = [
+    `git diff theme.json\r\n${esc}36m@@ -1,4 +1,5 @@${esc}0m\r\n {\r\n${esc}31m-  "name": "Untitled",${esc}0m\r\n${esc}32m+  "name": ${JSON.stringify(theme)},${esc}0m\r\n${esc}32m+  "radius": 10,${esc}0m\r\n   "modes": ["light", "dark"]\r\n }`,
+    `git log --oneline -3\r\n${esc}33m8a31f0c${esc}0m ${esc}36m(${esc}1;32mmain${esc}0;36m)${esc}0m Softer evening colors\r\n${esc}33m64b0589${esc}0m Check contrast in tests\r\n${esc}33m4df4d4a${esc}0m Add the first theme`,
+    `./build.sh\r\n${esc}90mreading theme.json${esc}0m\r\n${esc}32m✓${esc}0m apps/editor.json\r\n${esc}32m✓${esc}0m apps/terminal.conf\r\n${esc}35mdone${esc}0m in ${esc}33m0.4s${esc}0m`,
+    `cat theme.json\r\n{\r\n  ${esc}34m"name"${esc}0m: ${esc}32m${JSON.stringify(theme)}${esc}0m,\r\n  ${esc}34m"radius"${esc}0m: ${esc}33m10${esc}0m\r\n}`,
+  ];
+  let text = shell;
+  // The prompt comes after an empty line.
+  const height = (value: string) =>
+    value
+      .replace(/\x1b\[[\d;]*m/g, "")
+      .split("\r\n")
+      .reduce(
+        (sum, line) => sum + Math.max(1, Math.ceil(line.length / cols)),
+        1,
+      );
+  for (const command of more) {
+    const next = `${text}\r\n${esc}36m❯${esc}0m ${command}\r\n`;
+    if (height(next) > rows) break;
+    text = next;
+  }
+  return text;
 }
 
 /** A bounded local demo, connected to terminal input events, with no process or network access. */
 export function createTerminalSession(
   write: (text: string) => void,
-  context: { name: string; windows: boolean },
+  context: { name: string; windows: boolean; rows?: number; cols?: number },
 ) {
   let line = "",
     position = 0,
@@ -148,7 +175,7 @@ export function createTerminalSession(
       line = "";
       position = 0;
       write(
-        `${esc}2J${esc}H${terminalScene(scene, context.name, context.windows)}\r\n${prompt()}`,
+        `${esc}2J${esc}H${terminalScene(scene, context.name, context.windows, context.rows, context.cols)}\r\n${prompt()}`,
       );
     },
     input(data: string) {

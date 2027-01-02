@@ -26,7 +26,6 @@ export type Preferences = {
   density: "comfortable" | "compact";
   motion: "system" | "reduced";
   rememberDraft: boolean;
-  exportFormat: "bundle" | "repository";
 };
 export const defaultPreferences: Preferences = {
   version: 1,
@@ -36,7 +35,6 @@ export const defaultPreferences: Preferences = {
   density: "comfortable",
   motion: "system",
   rememberDraft: true,
-  exportFormat: "bundle",
 };
 export function parsePreferences(raw: unknown): Preferences {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
@@ -70,7 +68,6 @@ export function parsePreferences(raw: unknown): Preferences {
     density: p.density === "compact" ? "compact" : "comfortable",
     motion: p.motion === "reduced" ? "reduced" : "system",
     rememberDraft: p.rememberDraft !== false,
-    exportFormat: p.exportFormat === "repository" ? "repository" : "bundle",
   };
 }
 export function readPreferences(
@@ -113,38 +110,57 @@ export function siteAppearance(settings: Preferences, system: Appearance) {
   const theme = appliedSiteTheme(settings);
   return theme && !theme.modes[chosen] ? theme.defaultAppearance : chosen;
 }
+const codeParts = [
+  "Keyword",
+  "String",
+  "Number",
+  "Function",
+  "Type",
+  "Comment",
+];
+/** The site's own look: the hub's grays and violet. `globals.css` has them too, for the first paint. */
+const siteColors = {
+  dark: {
+    bg: "#16161b",
+    panel: "#1d1d24",
+    soft: "#2a2a33",
+    board: "#101014",
+    fg: "#f1f1f5",
+    muted: "#a9a9b8",
+    border: "#30303b",
+    primary: "#a9a5ee",
+    primaryFg: "#1c1a33",
+    input: "#131318",
+    code: ["#a9a5ee", "#e3a5c5", "#f0a58f", "#7cc4f5", "#8fd0cf", "#8b8b9a"],
+  },
+  light: {
+    bg: "#f5f5f8",
+    panel: "#ffffff",
+    soft: "#ececf1",
+    board: "#e8e8ee",
+    fg: "#262735",
+    muted: "#61626f",
+    border: "#dcdce4",
+    primary: "#6d69b8",
+    primaryFg: "#ffffff",
+    input: "#fbfbfd",
+    code: ["#6d69b8", "#a8437a", "#b0532f", "#1f6cad", "#22757a", "#7a7b88"],
+  },
+};
+/** Both halves of it, to show beside the themes. */
+export const siteHalves = [siteColors.light, siteColors.dark].map((c) => ({
+  background: c.panel,
+  foreground: c.fg,
+  muted: c.muted,
+  accentFill: c.primary,
+}));
 export function siteVariables(
   settings: Preferences,
   system: Appearance,
 ): Record<string, string> {
   const appearance = siteAppearance(settings, system),
     theme = appliedSiteTheme(settings);
-  const defaults =
-    appearance === "dark"
-      ? {
-          bg: "#181923",
-          panel: "#20222f",
-          soft: "#282b3b",
-          board: "#12141e",
-          fg: "#e4e2ee",
-          muted: "#a3a1b6",
-          border: "#363849",
-          primary: "#aaa0e8",
-          primaryFg: "#201a39",
-          input: "#191c28",
-        }
-      : {
-          bg: "#f8f8fa",
-          panel: "#ffffff",
-          soft: "#f1eef6",
-          board: "#eeebf3",
-          fg: "#2c2938",
-          muted: "#756b81",
-          border: "#e5dfed",
-          primary: "#7166aa",
-          primaryFg: "#ffffff",
-          input: "#fdfcfe",
-        };
+  const defaults = siteColors[appearance];
   const fonts = resolveFonts(settings.fonts, theme);
   const sans = (name?: string) =>
     `${fontVariable(name ?? "Geist")},system-ui,sans-serif`;
@@ -167,6 +183,12 @@ export function siteVariables(
     "--app-warning":
       c?.warning || (appearance === "dark" ? "#d8bb86" : "#8e682e"),
     "--app-error": c?.error || (appearance === "dark" ? "#de939e" : "#b14e60"),
+    ...Object.fromEntries(
+      codeParts.map((part, i) => [
+        `--code-${part.toLowerCase()}`,
+        c?.[`syntax${part}`] || defaults.code[i],
+      ]),
+    ),
     "--app-overlay": "rgb(7 8 17 / 0.65)",
     "--app-contrast": c?.accentFill || defaults.primary,
     "--app-contrast-fg": c?.accentForeground || defaults.primaryFg,
@@ -184,8 +206,8 @@ export function siteVariables(
       settings.motion === "reduced" ? "0ms" : `${theme?.style.motion ?? 150}ms`,
   };
 }
-// Base appearance is applied before hydration. Stored palette values are applied by the provider.
-export const appearanceBootstrap = `try{var p=JSON.parse(localStorage.getItem('${SETTINGS_KEY}')||'{}');var a=p.version===1&&['light','dark'].includes(p.appearance)?p.appearance:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.siteMode=a}catch{}`;
+// Base appearance is applied before hydration, in a function so its names stay out of other scripts. Stored palette values are applied by the provider.
+export const appearanceBootstrap = `(()=>{try{var p=JSON.parse(localStorage.getItem('${SETTINGS_KEY}')||'{}');var a=p.version===1&&['light','dark'].includes(p.appearance)?p.appearance:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.siteMode=a}catch{}})()`;
 
 export function createPreferenceStore(
   storage: () => Pick<Storage, "getItem" | "setItem">,

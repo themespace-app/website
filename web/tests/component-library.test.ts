@@ -128,7 +128,7 @@ test("component frames keep tall galleries in a bounded themed viewport, validat
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>(
-          '[aria-label="light component preview"]',
+          '[aria-label="Show in"] button:first-child',
         )!
         .click(),
     );

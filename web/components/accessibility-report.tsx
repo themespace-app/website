@@ -1,6 +1,5 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Wand2 } from "lucide-react";
 import {
   auditColorBlind,
   auditContrast,
@@ -10,6 +9,7 @@ import {
   type Level,
 } from "@core/accessibility";
 import type { Appearance, Theme } from "@core/theme";
+import { Choice } from "./ui/choice";
 
 /** Who can read this theme, and one step to let everyone. */
 export function AccessibilityReport({
@@ -37,104 +37,85 @@ export function AccessibilityReport({
       .map((c) => `${c.a} and ${c.b}`)
       .join(", "),
   }));
+  const fix = (label: string, run: () => void) => (
+    <button
+      type="button"
+      className="secondary-button"
+      aria-label={label}
+      onClick={run}
+    >
+      Fix
+    </button>
+  );
   return (
-    <section className="contrast-summary" aria-label="Accessibility">
-      <div className="contrast-head">
-        <span role="status">
+    <section className="readable" aria-label="Readability">
+      <header>
+        <h2>Readability</h2>
+        <Choice
+          label="Standard"
+          value={level}
+          options={[
+            ["AA", "AA"],
+            ["AAA", "AAA"],
+          ]}
+          onChange={setLevel}
+        />
+      </header>
+      <div>
+        <p role="status">
           {failing.length
             ? `${failing.length} of ${checks.length} hard to read`
-            : `All ${checks.length} readable`}
-        </span>
-        <span className="contrast-levels" role="group" aria-label="Standard">
-          {(["AA", "AAA"] as const).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={level === name}
-              title={
-                name === "AA"
-                  ? "WCAG AA: text at 4.5:1 or more"
-                  : "WCAG AAA: text at 7:1 or more"
-              }
-              onClick={() => setLevel(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </span>
-        {failing.length > 0 && (
-          <button
-            type="button"
-            className="contrast-fix-btn"
-            onClick={() =>
-              onChange(
-                fixContrast(theme, mode, level),
-                `Every ${mode} color reads at ${level} now. Undo brings the old ones back.`,
-              )
-            }
-          >
-            <Wand2 size={11} />
-            Fix contrast
-          </button>
-        )}
+            : `All ${checks.length} can be read`}
+        </p>
+        {failing.length > 0 &&
+          fix("Fix what's hard to read", () =>
+            onChange(
+              fixContrast(theme, mode, level),
+              `Every ${mode} color reads at ${level} now. Undo brings the old ones back.`,
+            ),
+          )}
       </div>
       {shown.length > 0 && (
-        <div className="contrast-grid">
+        <ul>
           {shown.map((check) => (
-            <div
+            <li
               key={check.id}
-              className="contrast-pair"
-              title={`${check.label}: ${check.ratio.toFixed(2)}:1, needs ${check.target}:1`}
+              title={`${check.ratio.toFixed(2)}:1, needs ${check.target}:1`}
             >
-              <span
-                className="contrast-sample"
-                style={{ background: check.bg, color: check.fg }}
-              >
-                Aa
-              </span>
-              <span className="contrast-pair-label">{check.label}</span>
-              <b className={check.pass ? "contrast-good" : "contrast-warn"}>
-                {check.ratio.toFixed(1)}
-              </b>
-            </div>
+              <span style={{ background: check.bg, color: check.fg }}>Aa</span>
+              {check.label}
+              <b data-pass={check.pass}>{check.ratio.toFixed(1)}</b>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       <button
         type="button"
-        className="contrast-more"
+        className="text-button"
         aria-expanded={all}
         onClick={() => setAll(!all)}
       >
         {all ? "Show problems only" : "Show every check"}
       </button>
-      <div className="contrast-head contrast-vision">
-        <span role="status">
+      <div>
+        <p role="status">
           {confused.length
             ? "Some status colors look alike to color-blind people"
-            : "Status colors stay apart for color-blind people"}
-        </span>
-        {confused.length > 0 && (
-          <button
-            type="button"
-            className="contrast-fix-btn"
-            onClick={() =>
-              onChange(
-                makeAccessible(theme, mode, level),
-                "Success, warning, and error are easy to tell apart now.",
-              )
-            }
-          >
-            <Wand2 size={11} />
-            Tell apart
-          </button>
-        )}
-      </div>
-      {seen.map(({ vision, pairs }) => (
-        <p className="contrast-note" key={vision}>
-          {visions[vision].label}: {pairs}
+            : "Color-blind people can tell status colors apart"}
+          {seen.map(({ vision, pairs }) => (
+            <small key={vision}>
+              {visions[vision].label}: {pairs}
+            </small>
+          ))}
         </p>
-      ))}
+        {confused.length > 0 &&
+          fix("Fix the ones that look alike", () =>
+            onChange(
+              makeAccessible(theme, mode, level),
+              "Success, warning, and error are easy to tell apart now.",
+            ),
+          )}
+      </div>
     </section>
   );
 }

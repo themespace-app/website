@@ -64,7 +64,6 @@ import { getTarget } from "@core/targets";
 import { previewProfiles, previewStyle } from "@/lib/preview-targets";
 import { ComponentLibrary } from "./component-library";
 import { ShadcnPreviewLoader } from "./shadcn-preview-loader";
-import { ThemedSelect } from "./ui/select";
 const Dots = () => (
   <span className="native-dots">
     <i />
@@ -76,10 +75,12 @@ function Editor({
   theme,
   mode,
   target,
+  name,
 }: {
   theme: Theme;
   mode: Appearance;
   target: string;
+  name?: string;
 }) {
   const profile = previewProfiles[target],
     [file, setFile] = useState("theme.ts"),
@@ -178,7 +179,7 @@ function Editor({
                 ? `hx — ~/git/themespace/${file}`
                 : isZed
                   ? `Zed — themespace · main`
-                  : profile.label}
+                  : (name ?? profile.label)}
           </span>
           {target === "vscode" && (
             <label className="native-command-search">
@@ -2475,10 +2476,13 @@ export function IntegrationPreview({
   theme,
   mode,
   target,
+  name,
 }: {
   theme: Theme;
   mode: Appearance;
   target: string;
+  /** For an app built on the target's, such as VSCodium on VS Code. */
+  name?: string;
 }) {
   const profile = previewProfiles[target],
     targetInfo = getTarget(target);
@@ -2545,7 +2549,7 @@ export function IntegrationPreview({
         style={style}
       >
         {profile.kind === "editor" ? (
-          <Editor theme={theme} mode={mode} target={target} />
+          <Editor theme={theme} mode={mode} target={target} name={name} />
         ) : profile.kind === "terminal" ? (
           <TerminalWindow theme={theme} mode={mode} target={target} />
         ) : profile.kind === "music" ? (
@@ -2587,24 +2591,5 @@ export function IntegrationPreview({
         </a>
       </details>
     </div>
-  );
-}
-export function IntegrationPicker({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <ThemedSelect
-      label="Integration to preview"
-      value={value}
-      onValueChange={onChange}
-      options={Object.entries(previewProfiles).map(([value, p]) => ({
-        value,
-        label: p.label,
-      }))}
-    />
   );
 }

@@ -38,8 +38,11 @@ export function ImagePalettePicker({
   initial,
   onApply,
   onCancel,
+  onTry,
 }: {
   appearance: Appearance;
+  /** Shows what it would make somewhere bigger, instead of a preview here. */
+  onTry?: (palettes: GeneratedPalettes, target: PaletteTarget) => void;
   /** A picture to start with, instead of asking for one. */
   initial?: File;
   onApply: (
@@ -98,12 +101,19 @@ export function ImagePalettePicker({
   const start = useRef(initial);
   useEffect(() => {
     // Opening the picture is what this was shown for.
-    // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
     if (start.current) void choose(start.current);
   }, []);
   const palettes =
     image && assignments ? palettesFromImage(image.colors, assignments) : null;
   const palette = palettes?.[editingMode];
+  const target = both ? "both" : editingMode,
+    tried = useRef("");
+  useEffect(() => {
+    const key = JSON.stringify([palettes, target]);
+    if (!onTry || !palettes || tried.current === key) return;
+    tried.current = key;
+    onTry(palettes, target);
+  });
   const roles = assignments?.[editingMode];
   const setRoles = (next: ImageColorRoles) =>
     setAssignments((current) =>
@@ -167,12 +177,12 @@ export function ImagePalettePicker({
               ? "Finding your colors…"
               : image
                 ? image.name
-                : "Start with a picture you love"}
+                : "Drop a picture here"}
           </strong>
           <span>
             {image
-              ? "A foundation and accents, drawn from your image."
-              : "Drop an image here. PNG, JPG, WebP, AVIF or GIF · up to 12 MB"}
+              ? "Its colors, light and dark."
+              : "PNG, JPG, WebP, AVIF or GIF, up to 12 MB"}
           </span>
           <button
             type="button"
@@ -185,7 +195,9 @@ export function ImagePalettePicker({
         </div>
       </div>
       {!initial && (
-        <p className="image-palette-privacy">Your image stays on this device.</p>
+        <p className="image-palette-privacy">
+          Your image stays on this device.
+        </p>
       )}
       <div role="status" className="sr-only">
         {busy
@@ -203,8 +215,8 @@ export function ImagePalettePicker({
         <>
           <div className="image-palette-editor-toolbar">
             <div>
-              <h3>Your color story</h3>
-              <p>Light and dark keep their own color combinations.</p>
+              <h3>Colors</h3>
+              <p>Light and dark each keep their own.</p>
             </div>
             <div
               className="image-palette-modes"
@@ -301,78 +313,80 @@ export function ImagePalettePicker({
                 and supporting accents for charts, highlights, and code.
               </p>
             </div>
-            <div>
-              <div className="image-palette-section-heading">
-                <h3>
-                  {editingMode === "light" ? "Light preview" : "Dark preview"}
-                </h3>
-              </div>
-              <div
-                className="image-palette-preview"
-                style={{
-                  background: palette.background,
-                  color: palette.foreground,
-                }}
-              >
+            {!onTry && (
+              <div>
+                <div className="image-palette-section-heading">
+                  <h3>
+                    {editingMode === "light" ? "Light preview" : "Dark preview"}
+                  </h3>
+                </div>
                 <div
-                  className="image-palette-preview-card"
-                  style={{ background: palette.surface }}
+                  className="image-palette-preview"
+                  style={{
+                    background: palette.background,
+                    color: palette.foreground,
+                  }}
                 >
-                  <span
-                    className="image-palette-preview-eyebrow"
-                    style={{ color: palette.accent }}
-                  >
-                    Made from your world
-                  </span>
-                  <strong>A space of your own.</strong>
-                  <p style={{ color: palette.muted }}>
-                    Familiar colors. A fresh start.
-                  </p>
-                  <span
-                    className="image-palette-preview-accent"
-                    style={{
-                      background: palette.overrides.accentFill,
-                      color: palette.overrides.accentForeground,
-                    }}
-                  >
-                    Start creating <Check size={13} />
-                  </span>
-                  <div className="image-palette-preview-supporting">
-                    <span style={{ color: palette.overrides.accent2 }}>
-                      ● Accent 2
-                    </span>
-                    <span style={{ color: palette.overrides.accent3 }}>
-                      ● Accent 3
-                    </span>
-                  </div>
                   <div
-                    className="image-palette-preview-chart"
-                    aria-label="Accent colors in a sample chart"
+                    className="image-palette-preview-card"
+                    style={{ background: palette.surface }}
                   >
-                    {[
-                      palette.overrides.chart1,
-                      palette.overrides.accent2,
-                      palette.overrides.accent3,
-                      palette.overrides.accent2,
-                      palette.overrides.chart1,
-                      palette.overrides.accent3,
-                    ].map((color, i) => (
-                      <i
-                        key={i}
-                        style={{
-                          background: color,
-                          height: `${[60, 85, 45, 70, 95, 65][i]}%`,
-                        }}
-                      />
-                    ))}
+                    <span
+                      className="image-palette-preview-eyebrow"
+                      style={{ color: palette.accent }}
+                    >
+                      Made from your world
+                    </span>
+                    <strong>A space of your own.</strong>
+                    <p style={{ color: palette.muted }}>
+                      Familiar colors. A fresh start.
+                    </p>
+                    <span
+                      className="image-palette-preview-accent"
+                      style={{
+                        background: palette.overrides.accentFill,
+                        color: palette.overrides.accentForeground,
+                      }}
+                    >
+                      Start creating <Check size={13} />
+                    </span>
+                    <div className="image-palette-preview-supporting">
+                      <span style={{ color: palette.overrides.accent2 }}>
+                        ● Accent 2
+                      </span>
+                      <span style={{ color: palette.overrides.accent3 }}>
+                        ● Accent 3
+                      </span>
+                    </div>
+                    <div
+                      className="image-palette-preview-chart"
+                      aria-label="Accent colors in a sample chart"
+                    >
+                      {[
+                        palette.overrides.chart1,
+                        palette.overrides.accent2,
+                        palette.overrides.accent3,
+                        palette.overrides.accent2,
+                        palette.overrides.chart1,
+                        palette.overrides.accent3,
+                      ].map((color, i) => (
+                        <i
+                          key={i}
+                          style={{
+                            background: color,
+                            height: `${[60, 85, 45, 70, 95, 65][i]}%`,
+                          }}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
+                <p className="image-palette-hint">
+                  Button fills keep the image color. Text and supporting accents
+                  adapt for readability in each appearance.
+                </p>
               </div>
-              <p className="image-palette-hint">
-                Button fills keep the image color. Text and supporting accents
-                adapt for readability in each appearance.
-              </p>
-            </div>
+            )}
           </div>
           <label className="image-palette-both">
             <input
@@ -401,11 +415,7 @@ export function ImagePalettePicker({
           disabled={!palettes || busy}
           onClick={() => {
             if (palettes && image)
-              onApply(
-                palettes,
-                both ? "both" : editingMode,
-                imageAppearance(image.colors),
-              );
+              onApply(palettes, target, imageAppearance(image.colors));
           }}
         >
           <Check size={14} />

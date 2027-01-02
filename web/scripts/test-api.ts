@@ -315,6 +315,26 @@ try {
     ).themes.length;
   assert.equal(await search(source.name.toUpperCase()), 1);
   assert.equal(await search("%"), 0, "Wildcards are plain text");
+  // Plugins find it too, by its name or its code, and by what ThemeSpace calls its own.
+  const forPlugins = async (q: string) => {
+    const r = await fetch(
+      origin + "/api/plugins/neovim/themes?q=" + encodeURIComponent(q),
+    );
+    assert.equal(r.status, 200);
+    return ((await json(r)).themes as { id: string; name: string }[]).map(
+      ({ id }) => id,
+    );
+  };
+  assert.deepEqual(await forPlugins(source.name), [listed.code]);
+  assert.deepEqual(await forPlugins(spaced), [listed.code]);
+  assert.ok((await forPlugins("nord")).includes("nord"));
+  const recent = await forPlugins("");
+  assert.ok(recent.includes(listed.code) && !recent.includes("nord"));
+  assert.equal(
+    (await fetch(origin + "/api/plugins/nope/themes")).status,
+    404,
+    "An app without a plugin",
+  );
   // Font packs publish like themes: versioned, and never changed afterwards.
   const pack = starterPacks[0];
   for (const [init, status] of [
@@ -458,6 +478,32 @@ try {
     body: "{}",
   });
   assert.notEqual(response.status, 200);
+  // Favorites: the account's own, and only what every device could show.
+  const star = (id: string, method = "PUT", with_: HeadersInit = headers) =>
+    fetch(`${origin}/api/favorites/${id}`, { method, headers: with_ });
+  const starred = async (with_: HeadersInit = headers) =>
+    (await json(await fetch(origin + "/api/favorites", { headers: with_ })))
+      .favorites;
+  assert.equal((await fetch(origin + "/api/favorites")).status, 401);
+  assert.equal((await star("preset-nord", "PUT", {})).status, 401);
+  assert.equal(
+    (
+      await star("preset-nord", "PUT", {
+        ...headers,
+        Origin: "https://unrelated.example",
+      })
+    ).status,
+    403,
+  );
+  assert.equal((await star("own-mine")).status, 404);
+  for (const id of ["preset-nord", "KQMXHTZR", "preset-nord"]) {
+    assert.equal((await star(id)).status, 200);
+    // They're ordered by the clock.
+    await new Promise((done) => setTimeout(done, 5));
+  }
+  assert.deepEqual(await starred(), ["KQMXHTZR", "preset-nord"]);
+  assert.equal((await star("KQMXHTZR", "DELETE")).status, 200);
+  assert.deepEqual(await starred(), ["preset-nord"]);
   response = await fetch(origin + "/api/themes/absent-theme");
   assert.equal(response.status, 404);
   response = await authRequest(
@@ -479,6 +525,7 @@ try {
     headers: { Cookie: otherCookie },
   });
   assert.deepEqual((await json(response)).items, [], "Libraries are private");
+  assert.deepEqual(await starred({ Cookie: otherCookie }), []);
 
   // Signing a device in with a code: the CLI asks, a person approves here.
   type Code = { device_code: string; user_code: string };
@@ -876,6 +923,9 @@ try {
     await refusal("BBBBB"),
     "A private code looks like one nobody has",
   );
+  // Plugins sign nobody in, so even its owner's finds nothing there.
+  for (const q of [mine.name, myCode])
+    assert.deepEqual(await forPlugins(q), [], "A private theme in a plugin");
   // Only the owner, from the site, can change it.
   assert.equal((await setAccess("public", {})).status, 401);
   assert.equal((await setAccess("public", device)).status, 401);
@@ -896,6 +946,8 @@ try {
   });
   assert.equal(await opened(), "One");
   assert.equal(await search(mine.name), 0);
+  assert.deepEqual(await forPlugins(mine.name), []);
+  assert.deepEqual(await forPlugins(myCode), [myCode]);
   await saveMine("Two");
   assert.equal(await opened(), "One");
   assert.equal((await sharing()).changed, true);
@@ -913,6 +965,7 @@ try {
   assert.equal(await pageStatus("/api/themes/" + publicId.id), 200);
   await setAccess("private");
   assert.equal(await search(mine.name), 0);
+  assert.deepEqual(await forPlugins(mine.name), []);
   for (const path of ["/api/themes/", "/themes/"])
     assert.equal(await pageStatus(path + publicId.id), 404, path);
   assert.equal(await opened(), 404);
@@ -1102,7 +1155,16 @@ try {
   }
   for (const path of [
     "/explore",
-    "/integrations",
+    "/studio",
+    "/fonts",
+    "/apps",
+    "/apps/neovim",
+    "/hub",
+    "/developers",
+    "/developers/next",
+    "/developers/faq",
+    "/panel",
+    "/logos/neovim.svg",
     "/settings",
     "/components",
     "/privacy",
@@ -1113,7 +1175,18 @@ try {
     "/favicon.png",
   ])
     assert.equal((await fetch(origin + path)).status, 200, path);
-  assert.equal((await fetch(origin + "/account/forgot-password")).status, 404);
+  response = await fetch(origin + "/integrations", { redirect: "manual" });
+  assert.equal(response.status, 308);
+  assert.equal(
+    new URL(response.headers.get("location")!, origin).pathname,
+    "/apps",
+  );
+  for (const path of [
+    "/apps/nothing",
+    "/developers/nothing",
+    "/account/forgot-password",
+  ])
+    assert.equal((await fetch(origin + path)).status, 404, path);
   console.log(
     "API checks passed: Better Auth sign-up/sign-in, cookie sessions, profile/password changes, revocation, rate limits, account isolation, draft ownership, publication, and page metadata.",
   );

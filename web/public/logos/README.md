@@ -1,0 +1,40 @@
+# Logos
+
+Names and logos belong to their projects. Each is the project's own, in its own colors, made small.
+
+- `bat`, `gitui`, `micro`, `starship`, `tmux`, `zellij` and `opencode` are the hub's, whose
+  [list](https://github.com/themespace-app/hub/blob/main/logos/README.md) has their licenses.
+- `themespace` is ours.
+- `../linux.webp` is [Tux](https://commons.wikimedia.org/wiki/File:Tux.svg), by Larry
+  Ewing <lewing@isc.tamu.edu> and The GIMP.
+- From each project's source code: [Alacritty](https://github.com/alacritty/alacritty) (Apache-2.0), [btop](https://github.com/aristocratos/btop) (Apache-2.0),
+  [cava](https://github.com/karlstav/cava) (MIT), [CSS](https://github.com/CSS-Next/logo.css) (CC0-1.0), [foot](https://codeberg.org/dnkl/foot) (MIT),
+  [Ghostty](https://github.com/ghostty-org/ghostty) (MIT), [GitComet](https://github.com/Auto-Explore/GitComet) (AGPL-3.0),
+  [GNOME Terminal](https://gitlab.gnome.org/GNOME/gnome-terminal) (GPL-3.0), [GNOME Text Editor](https://github.com/GNOME/gnome-text-editor) (GPL-3.0),
+  [GTK](https://github.com/GNOME/gtk) (LGPL-2.0-or-later), [Helix](https://github.com/helix-editor/helix) (MPL-2.0), [Hyprland](https://github.com/hyprwm/hyprland-wiki) (BSD-3-Clause),
+  [iTerm2](https://github.com/gnachman/iTerm2) (GPL-2.0), [k9s](https://github.com/derailed/k9s) (Apache-2.0), [kitty](https://github.com/kovidgoyal/kitty) (GPL-3.0),
+  [Konsole](https://invent.kde.org/utilities/konsole) (GPL-2.0-or-later), [Neovim](https://github.com/neovim/neovim.github.io) (MIT),
+  [Rofi](https://github.com/davatorium/rofi) (MIT), [Sass](https://github.com/sass/sass-site) (MIT),
+  [shadcn/ui](https://github.com/shadcn-ui/ui) (MIT), [Spicetify](https://github.com/spicetify/spicetify-docs) (LGPL-2.1),
+  [Stylus](https://github.com/openstyles/stylus) (GPL-3.0), [T3 Code](https://github.com/pingdotgg/t3code) (MIT),
+  [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss.com), [Termux](https://github.com/termux/termux-app) (GPL-3.0),
+  [Vencord](https://github.com/Vendicated/Vencord) (GPL-3.0), [Vesktop](https://github.com/Vencord/Vesktop) (GPL-3.0), [Vim](https://github.com/vim/vim) (Vim),
+  [Warp](https://github.com/warpdotdev/Warp) (AGPL-3.0), [WezTerm](https://github.com/wezterm/wezterm) (MIT),
+  [Windows Terminal](https://github.com/microsoft/terminal) (MIT), [Yazi](https://github.com/sxyazi/yazi) (MIT),
+  [Zed](https://github.com/zed-industries/zed) (GPL-3.0) and [Zen](https://github.com/zen-browser/desktop) (MPL-2.0).
+- The picture at the top of its README, without the words: [lazygit](https://github.com/jesseduffield/lazygit) (MIT) and
+  [lazydocker](https://github.com/jesseduffield/lazydocker) (MIT).
+- `claude` is the one [T3 Code](https://github.com/pingdotgg/t3code) (MIT) shows for Claude Code.
+- From each project's website: [BetterDiscord](https://betterdiscord.app), [Cursor](https://cursor.com/brand), [eza](https://eza.rocks),
+  [JetBrains](https://www.jetbrains.com/company/brand/) (without the word), [KDE](https://kde.org/stuff/clipart/) and
+  design tokens, the [community group](https://www.designtokens.org/press-kit/)'s (without the letters).
+- From the app's page on [Flathub](https://flathub.org): Chromium, Firefox, gedit, Obsidian, Slack, SmartGit, Sublime Text, Vivaldi and VSCodium.
+- `xresources` is the [X.Org logo](https://commons.wikimedia.org/wiki/File:X.Org_Logo.svg) (CC BY-SA 3.0).
+- Frameworks: most are from [gilbarbara/logos](https://github.com/gilbarbara/logos) (CC0-1.0). Ember's and Waku's are from
+  [Devicon](https://github.com/devicons/devicon) (MIT). From the projects themselves: [egui](https://github.com/emilk/egui) (Apache-2.0 or MIT),
+  [GPUI](https://gpui.rs), [Rsbuild](https://rsbuild.rs), [TanStack](https://tanstack.com) and [VitePress](https://vitepress.dev).
+  SolidStart has Solid's, and SvelteKit has Svelte's.
+- VS Code's is Microsoft's.
+- Waybar has no logo. `waybar` is ours: the bar in its README, drawn small.
+
+Every app and framework needs one; a test checks.

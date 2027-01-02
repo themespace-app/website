@@ -22,6 +22,7 @@ export async function database() {
       "CREATE TABLE IF NOT EXISTS theme_sharing (code TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, item_id TEXT NOT NULL, access TEXT NOT NULL, body TEXT)",
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_sharing_owner_item ON theme_sharing(owner_id, item_id)",
       "CREATE TABLE IF NOT EXISTS library_items (owner_id TEXT NOT NULL, kind TEXT NOT NULL, item_id TEXT NOT NULL, body TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (owner_id, kind, item_id))",
+      "CREATE TABLE IF NOT EXISTS theme_favorites (owner_id TEXT NOT NULL, theme TEXT NOT NULL, added_at TEXT NOT NULL, PRIMARY KEY (owner_id, theme))",
       "CREATE TABLE IF NOT EXISTS published_fonts (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, source_id TEXT NOT NULL, body TEXT NOT NULL, version INTEGER NOT NULL, published_at TEXT NOT NULL)",
       "CREATE INDEX IF NOT EXISTS idx_fonts_published_at ON published_fonts(published_at)",
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_fonts_owner_source_version ON published_fonts(owner_id, source_id, version)",
