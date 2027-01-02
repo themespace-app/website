@@ -55,11 +55,16 @@ Names and logos belong to their projects. Each is the project's own, in its own 
   [mpv](https://github.com/mpv-player/mpv) (GPL-2.0-or-later), [ncspot](https://github.com/hrkfdn/ncspot) (BSD-2-Clause), [Newsboat](https://github.com/newsboat/newsboat) (MIT),
   [Polybar](https://github.com/polybar) (MIT), [qutebrowser](https://github.com/qutebrowser/qutebrowser) (GPL-3.0), [ranger](https://ranger.fm) (GPL-3.0),
   [Taskwarrior](https://github.com/GothenburgBitFactory) (MIT) and [television](https://github.com/alexpasmantier/television) (MIT). `qt6ct` has Qt's, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Qt_logo_2016.svg).
+- And from: [CopyQ](https://github.com/hluk/CopyQ) (GPL-3.0), [Foliate](https://github.com/johnfactotum/foliate) (GPL-3.0), [ghostwriter](https://github.com/KDE/ghostwriter) (GPL-3.0),
+  [Halloy](https://github.com/squidowl/halloy) (GPL-3.0), IDLE, from [Python](https://github.com/python/cpython) (PSF-2.0), [KiCad](https://gitlab.com/kicad/code/kicad) (GPL-3.0), [Krita](https://github.com/KDE/krita) (GPL-3.0),
+  [lnav](https://github.com/tstack/lnav) (BSD-2-Clause), [LXTerminal](https://github.com/lxde/lxterminal) (GPL-2.0), [MangoHud](https://github.com/flightlessmango/MangoHud) (MIT),
+  [Oh My Posh](https://github.com/JanDeDobbeleer/oh-my-posh) (MIT), [Openbox](http://openbox.org) (GPL-2.0), [OpenSCAD](https://github.com/openscad/openscad) (GPL-2.0), [PowerShell](https://github.com/PowerShell/PowerShell) (MIT),
+  [Process Compose](https://github.com/F1bonacc1/process-compose) (Apache-2.0), [sioyek](https://github.com/ahrm/sioyek) (GPL-3.0) and [Sniffnet](https://github.com/GyulyVGC/sniffnet) (MIT or Apache-2.0).
 - `alfred` and `typora` are from the apps themselves. `microsoft-edge` is Microsoft's, from [browser-logos](https://github.com/alrra/browser-logos).
 - `codex` is OpenAI's, as [T3 Code](https://github.com/pingdotgg/t3code) (MIT) shows it. `xcode` is Apple's, from the App Store.
 - VS Code's is Microsoft's.
 - Waybar, delta, Dunst, Fuzzel, mako, SwayNotificationCenter, LSD, spotify_player, Posting, Xed, Wofi,
-  swaylock, ls (dircolors), tig, Glow, presenterm, cmus and rmpc have no logo of their own. `waybar` is ours: the bar in its README, drawn small. So are
+  swaylock, ls (dircolors), tig, Glow, presenterm, cmus, rmpc, imv and SwayOSD have no logo of their own. `waybar` is ours: the bar in its README, drawn small. So are
   `delta`, a line out and a line in, `dunst`, two notifications, and the others: what each app
   shows, drawn small, and a fin for `mako`.
 

@@ -7,6 +7,7 @@ import targetSource from "@core/targets.ts?raw";
 import installSource from "@core/install.ts?raw";
 import appFileSource from "@core/app-files.ts?raw";
 import appKitSource from "@core/app-kit.ts?raw";
+import desktopAppSource from "@core/desktop-apps.ts?raw";
 import linuxAppSource from "@core/linux-apps.ts?raw";
 import moreAppSource from "@core/more-apps.ts?raw";
 import exporterSource from "@core/exporters.ts?raw";
@@ -22,6 +23,7 @@ export function repositoryFiles(source: Theme, selected: string[]) {
     "install.ts": installSource,
     "app-files.ts": appFileSource,
     "app-kit.ts": appKitSource,
+    "desktop-apps.ts": desktopAppSource,
     "linux-apps.ts": linuxAppSource,
     "more-apps.ts": moreAppSource,
     "exporters.ts": exporterSource,

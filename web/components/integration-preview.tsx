@@ -1367,7 +1367,7 @@ function GitClient({
       hunk: "@@ -1,3 +1,5 @@ # ThemeSpace",
       lines: [
         { n1: "1", n2: "1", kind: "ctx", text: "# ThemeSpace" },
-        { n1: "", n2: "2", kind: "add", text: "Design once. Export native themes for 136 apps." },
+        { n1: "", n2: "2", kind: "add", text: "Design once. Export native themes for 155 apps." },
       ],
     },
   ];

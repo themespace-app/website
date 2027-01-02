@@ -84,6 +84,434 @@ const tiles: Omit<Scene, "title"> = {
 };
 
 const scenes: Record<string, Scene> = {
+  idle: {
+    title: "sky.py - IDLE",
+    columns: [
+      [
+        {
+          rows: [
+            "[k|import] math",
+            "",
+            "[m|# How high the comet is]",
+            "[k|class] [f|Comet]:",
+            "    [k|def] [f|height](self, hour):",
+            '        [s|"""In degrees, after nine."""]',
+            "        [k|return] [n|12] * math.sin(hour / [n|3])",
+            "",
+            "[k|print](Comet().height([n|21]))",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|Ln: 7  Col: 0]",
+  },
+  ghostwriter: {
+    title: "walk.md - ghostwriter",
+    columns: [
+      [
+        {
+          title: "walk.md",
+          on: true,
+          rows: [
+            "[a|# Evening walk]",
+            "",
+            "Bring a [n|**coat**], it",
+            "gets cold.",
+            "",
+            "[m|-] Dessert, for Ada",
+            "[m|-] The [s|`telescope`]",
+            "",
+            "[m|>] [s|Look west.]",
+          ],
+        },
+      ],
+      [
+        {
+          title: "Preview",
+          rows: [
+            "[a|Evening walk]",
+            "",
+            "Bring a coat, it",
+            "gets cold.",
+            "",
+            "• Dessert, for Ada",
+            "• The [s|telescope]",
+            "",
+            "[m|│] [s|Look west.]",
+          ],
+        },
+      ],
+    ],
+    foot: "[m|18 words]",
+  },
+  halloy: {
+    title: "Halloy",
+    columns: [
+      [{ rows: ["[a|sky.example]", "> #sky", "#maps", "ada"] }],
+      [
+        {
+          title: "#sky",
+          on: true,
+          rows: [
+            "[m|Tonight: the comet]",
+            "",
+            "[m|21:02] [a|ada]  Look west",
+            "[m|21:03] [n|kim]  Coats on",
+            "[m|21:03] [w|lou]  [f|sky.example]",
+            "[m|21:04 ⟶ sam joined]",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|Send message...]",
+  },
+  powershell: {
+    title: "pwsh",
+    columns: [
+      [
+        {
+          rows: [
+            "PS ~/sky> [f|Get-ChildItem] [m|-File]",
+            "",
+            "[a|UnixMode     LastWriteTime   Size Name]",
+            "[a|--------     -------------   ---- ----]",
+            "-rw-r--r--  1/2/2027 21:02    214 sky.ts",
+            "-rwxr-xr-x  1/2/2027 20:40     90 [g|backup.sh]",
+            "",
+            "PS ~/sky> [k|if] ([w|$late]) { [f|Write-Host] [s|'Look west'] }",
+            "Look west",
+            "PS ~/sky> [f|git] [m|status]",
+          ],
+        },
+      ],
+    ],
+  },
+  "oh-my-posh": {
+    title: "zsh",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|~/projects/sky] [w|main*]",
+            "[g|❯] npm test",
+            "[g|✓] the moon is up",
+            "[e|✗] the comet is up",
+            "",
+            "[a|~/projects/sky] [w|main*]",
+            "[e|❯] cd maps",
+            "",
+            "[a|~/projects/sky/maps] [w|main*]",
+            "[g|❯] ",
+          ],
+        },
+      ],
+    ],
+  },
+  lnav: {
+    title: "lnav sky.log",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|sky.log]   [m|LOG   3 of 6]",
+            "21:02:11 [f|INFO]  Looking west",
+            "21:02:40 [f|INFO]  Moon found at [n|31] degrees",
+            "> 21:03:05 WARN  Clouds from [s|the sea]",
+            "[e|21:03:52 ERROR Comet lost]",
+            "21:04:10 [f|INFO]  Trying again in [n|5] s",
+            "21:04:15 [f|INFO]  Comet found",
+          ],
+        },
+      ],
+    ],
+    foot: "[a|L3]  50%   [e|1 error]  [w|1 warning]   [m|?:View Help]",
+  },
+  "process-compose": {
+    title: "process-compose",
+    columns: [
+      [
+        {
+          title: "Processes",
+          on: true,
+          rows: [
+            "[a|PID    NAME      STATUS     AGE]",
+            "> 4102   web       Running    12m",
+            "4108   worker    Running    12m",
+            "[g|4090   migrate   Completed  12m]",
+            "[m|-      mail      Pending    -]",
+          ],
+        },
+        {
+          title: "web",
+          rows: [
+            "[m|21:04] [f|GET] /tonight [g|200]",
+            "[m|21:04] [f|GET] /map [g|200]",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[a|F4] Full  [a|F7] Start  [a|F9] Stop  [a|F10] Quit",
+  },
+  lxterminal: {
+    title: "ada@home: ~/projects/sky",
+    columns: [[{ rows: ["[m|File   Edit   Tabs   Help]", "", ...shell] }]],
+  },
+  openscad: {
+    title: "lamp.scad - OpenSCAD",
+    columns: [
+      [
+        {
+          title: "Editor",
+          on: true,
+          rows: [
+            "[k|difference]() {",
+            "  [f|cube]([n|20]);",
+            "  [f|translate]([[n|3], [n|3], [n|3]])",
+            "    [f|cube]([[n|14], [n|20], [n|14]]);",
+            "}",
+            "[m|// a box for the lamp]",
+          ],
+        },
+      ],
+      [
+        {
+          title: "3D view",
+          rows: [
+            "",
+            "   [a|╱‾‾‾‾‾‾╱│]",
+            "  [a|┌──────┐ │]",
+            "  [a|│] [n|┌──┐] [a|│ │]",
+            "  [a|│] [n|└──┘] [a|│╱]",
+            "  [a|└──────┘]",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|Viewport: distance = 140.00]",
+  },
+  kicad: {
+    title: "moon-lamp - KiCad",
+    columns: [
+      [
+        {
+          title: "Board",
+          on: true,
+          rows: [
+            "[w|┌──────────────────┐]",
+            "[w|│] [e|●━━━━━━┓]   ┌────┐[w|│]",
+            "[w|│]        [e|┗━━●]│ U1 │[w|│]",
+            "[w|│] [f|●━━━━━━━━━●]│    │[w|│]",
+            "[w|│]   R1  [g|▪▪]  └────┘[w|│]",
+            "[w|└──────────────────┘]",
+          ],
+        },
+      ],
+      [
+        {
+          title: "Layers",
+          rows: [
+            "[e|■] F.Cu",
+            "[f|■] B.Cu",
+            "> ■ F.Silkscreen",
+            "[g|■] F.Mask",
+            "[w|■] Edge.Cuts",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|Pads 24   Vias 3   Nets 9   Unrouted 0]",
+  },
+  krita: {
+    title: "moon.kra - Krita",
+    columns: [
+      [
+        {
+          rows: [
+            "[m|File  Edit  Layer]",
+            "",
+            "  [w|✦]        [a|☾]",
+            "      [f|·]",
+            "           [w|✦]",
+            "   [f|·]",
+            "[g|▁▂▃▂▁▂▃▅▃▂▁▂▃]",
+          ],
+        },
+      ],
+      [
+        {
+          title: "Layers",
+          on: true,
+          rows: ["> Moon      100%", "Trees      100%", "Sky        100%"],
+        },
+        { title: "Brushes", rows: ["Ink", "Pencil", "Wet paint"] },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|2048 x 1536   RGB/Alpha   100%]",
+  },
+  copyq: {
+    title: "CopyQ",
+    columns: [
+      [
+        {
+          rows: [
+            "[m|File  Edit  Item  Tabs  Help]",
+            "",
+            "> 1  Look west, above the trees",
+            "[m|2]  sky.example/tonight",
+            "[m|3]  Half past nine, by the river",
+            "[m|4]  const sky = paint(21);",
+            "[m|5]  Return the books",
+          ],
+        },
+      ],
+    ],
+    foot: "[a|comet]   [m|Find]",
+  },
+  foliate: {
+    title: "River songs - Foliate",
+    columns: [
+      [{ rows: ["The bridge", "> Night walk", "Half past six", "Dusk"] }],
+      [
+        {
+          rows: [
+            "Night walk",
+            "",
+            "The river was loud that",
+            "evening, and the moon had",
+            "not yet come up over the",
+            "trees. Ada had drawn [f|a map].",
+            "",
+            "[m|Loc. 42 of 310]",
+          ],
+        },
+      ],
+    ],
+  },
+  sioyek: {
+    title: "sioyek - sky-guide.pdf",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|2. Finding the comet]",
+            "",
+            "Wait until the last light is gone, then",
+            "look west, above the trees. It moves a",
+            "little every night, as [f|figure 3] shows.",
+            "",
+            "> look west",
+            "[m|Search: 2 results]",
+          ],
+        },
+      ],
+    ],
+    foot: "Page 12 / 48   [m|Finding the comet]",
+  },
+  imv: {
+    title: "imv - [1/3] moon.png",
+    columns: [
+      [
+        {
+          rows: [
+            "",
+            "     [w|✦]               [f|·]",
+            "                [a|☾]",
+            "  [f|·]                       [w|✦]",
+            "           [w|✦]",
+            "                    [f|·]",
+            "[g|▁▂▃▂▁▁▂▃▅▃▂▁▁▂▃▂▁▂▃▅▆▅▃▂▁▂▃▂▁▁▂▃▂▁]",
+          ],
+        },
+      ],
+    ],
+    foot: "[1/3] [1920x1080] [100%] moon.png",
+  },
+  mangohud: {
+    title: "MangoHud",
+    columns: [
+      [
+        {
+          rows: [
+            "[g|GPU]      41%   58°C",
+            "[f|CPU]      23%   61°C",
+            "[n|VRAM]    3.1 GiB",
+            "[w|RAM]     8.4 GiB",
+            "[a|Vulkan]  [g|144] FPS   6.9 ms",
+            "",
+            "Frametime",
+            "[g|▁▁▂▁▁▁▂▁▁▃▁▁▁▂▁▁▁▂▁▁]",
+          ],
+        },
+      ],
+    ],
+  },
+  swayosd: {
+    title: "SwayOSD",
+    columns: [
+      [
+        {
+          rows: [
+            "",
+            "",
+            "  ♪   [a|━━━━━━━━━━━━]────────   60%",
+            "",
+            "",
+            "  ☀   [a|━━━━━━━━━━━━━━━━]────   80%",
+          ],
+        },
+      ],
+    ],
+  },
+  openbox: {
+    title: "sky.ts",
+    columns: [
+      [{ title: "sky.ts", on: true, rows: [code[0], "", ...code.slice(8)] }],
+      [
+        {
+          title: "Openbox",
+          rows: ["> Terminal", "Files", "Web browser", "", "[m|Log out]"],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  sniffnet: {
+    title: "Sniffnet",
+    columns: [
+      [
+        {
+          title: "Traffic rate",
+          on: true,
+          rows: [
+            "[a|▁▂▄▆█▇▅▃▂▃▅▆▄▂]",
+            "[n|▁▁▂▃▃▂▂▁▁▂▂▃▂▁]",
+            "",
+            "[a|■] Incoming  42 MB",
+            "[n|■] Outgoing   6 MB",
+          ],
+        },
+      ],
+      [
+        {
+          title: "Hosts",
+          rows: [
+            "> sky.example",
+            "maps.example",
+            "[w|★] music.example",
+            "",
+            "[m|3 of 18]",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[m|enp2s0   no filters   21:04]",
+  },
   kakoune: {
     title: "kak sky.ts",
     columns: [[{ rows: numbered }]],
