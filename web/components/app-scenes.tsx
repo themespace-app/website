@@ -84,6 +84,390 @@ const tiles: Omit<Scene, "title"> = {
 };
 
 const scenes: Record<string, Scene> = {
+  textmate: {
+    title: "sky.ts",
+    columns: [
+      [{ rows: ["sky", "> sky.ts", "moon.ts", "README.md"] }],
+      [{ rows: numbered }],
+    ],
+    foot: "[m|Line: 1   TypeScript   Soft Tabs: 2]",
+  },
+  geany: {
+    title: "sky.ts - Geany",
+    columns: [
+      [
+        {
+          title: "Symbols",
+          rows: ["Functions", "  [a|paint]", "Variables", "  [a|sky]"],
+        },
+      ],
+      [{ title: "sky.ts", on: true, rows: numbered }],
+    ],
+    foot: "[m|line: 1 / 10   col: 0   INS   SP   UTF-8   TypeScript]",
+  },
+  rio: {
+    title: "~/projects/sky",
+    columns: [[{ rows: ["[a|1 sky]   [m|2 web]", "", ...shell] }]],
+  },
+  mintty: {
+    title: "~/projects/sky",
+    columns: [
+      [
+        {
+          rows: [
+            "[g|ada@home] [n|MINGW64] [w|~/projects/sky] [a|(main)]",
+            "$ ls",
+            "[a|src/]  [a|themes/]  README.md  sky.ts",
+            "",
+            "[g|ada@home] [n|MINGW64] [w|~/projects/sky] [a|(main)]",
+            "$ git status -s",
+            " [e|M] sky.ts",
+            "",
+            "[g|ada@home] [n|MINGW64] [w|~/projects/sky] [a|(main)]",
+            "$ ",
+          ],
+        },
+      ],
+    ],
+  },
+  nushell: {
+    title: "nu",
+    columns: [
+      [
+        {
+          rows: [
+            "[g|~/projects/sky]> [f|ls] [a||] [f|where] size [a|>] [n|1kb]",
+            "[m|╭───┬───────────┬──────┬─────────╮]",
+            "[m|│] # [m|│]   [g|name]    [m|│] [g|type] [m|│]  [g|size]   [m|│]",
+            "[m|├───┼───────────┼──────┼─────────┤]",
+            "[m|│] 0 [m|│] README.md [m|│] file [m|│] [n|2.1 kB]  [m|│]",
+            "[m|│] 1 [m|│] sky.ts    [m|│] file [m|│] [n|4.8 kB]  [m|│]",
+            "[m|╰───┴───────────┴──────┴─────────╯]",
+            "[g|~/projects/sky]> [f|echo] [s|'clear']",
+            "clear",
+          ],
+        },
+      ],
+    ],
+  },
+  "zsh-syntax-highlighting": {
+    title: "zsh",
+    columns: [
+      [
+        {
+          rows: [
+            "% [f|ls] [n|-l] src",
+            "moon.ts  sky.ts  stars",
+            "% [k|if] [f|test] [n|-d] stars; [k|then] [f|echo] [s|'clear']; [k|fi]",
+            "clear",
+            "% [e|gti] status",
+            "zsh: command not found: gti",
+            '% [f|git] commit [n|-m] [s|"Darker after nine"]',
+          ],
+        },
+      ],
+    ],
+  },
+  superfile: {
+    title: "superfile",
+    columns: [
+      [{ title: "Places", rows: ["Home", "[a|Projects]", "Music"] }],
+      [
+        {
+          title: "sky",
+          on: true,
+          rows: ["[a|src]", "[a|themes]", "> sky.ts", "moon.ts", "README.md"],
+        },
+        {
+          title: "Metadata",
+          rows: ["Name  sky.ts", "Size  [n|4.8 kB]", "Date  Sat 21:02"],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  broot: {
+    title: "broot",
+    columns: [
+      [
+        {
+          rows: [
+            "~/projects/sky",
+            "[m|├──][a|src]",
+            "[m|│  ├──]moon.ts",
+            "[m|│  └──]sky.ts",
+            "[m|├──][a|tests]",
+            "[m|│  └──]sky.test.ts",
+            "[m|├──][a|themes]",
+            "[m|│  └──4 unlisted]",
+            "> └──README.md",
+          ],
+        },
+      ],
+    ],
+    foot: "Hit [a|enter] to open, [a|?] for help",
+  },
+  "midnight-commander": {
+    title: "mc [ada@home]:~/projects/sky",
+    columns: [
+      [
+        {
+          title: "~/projects/sky",
+          on: true,
+          rows: [
+            "/..",
+            "[a|/src]",
+            "[a|/themes]",
+            "> sky.ts",
+            "moon.ts",
+            "README.md",
+          ],
+        },
+      ],
+      [
+        {
+          title: "~/Pictures",
+          rows: ["/..", "[a|/comet]", "[a|/moon]", "night.png", "dusk.png"],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "1[a|Help]  3[a|View]  4[a|Edit]  5[a|Copy]  6[a|Move]  8[a|Delete]  10[a|Quit]",
+  },
+  atuin: {
+    title: "atuin",
+    columns: [
+      [
+        {
+          rows: [
+            "[a|Atuin]                 [m|<esc>: exit, <tab>: edit]",
+            "",
+            "[g|12ms]   [m|4d ago]  npm run build",
+            "[g|48s]    [m|2d ago]  npm test",
+            "[e|3ms]    [m|1d ago]  gti status",
+            "[g|9ms]    [m|3h ago]  git status",
+            "> 21ms   2m ago  git commit -m Darker",
+          ],
+        },
+        { on: true, rows: ["[ GLOBAL ] git"] },
+      ],
+    ],
+    boxed: true,
+  },
+  bottom: {
+    title: "btm",
+    columns: [
+      [
+        {
+          title: "CPU",
+          on: true,
+          rows: [
+            "[a|      ╭╮    ╭─╮]",
+            "[a|  ╭───╯╰────╯ ╰──]",
+            "[n|──╯]",
+            "AVG  [a|18%]",
+          ],
+        },
+        {
+          title: "Network",
+          rows: ["RX: [g|4.2 MB/s]", "TX: [a|310 KB/s]"],
+        },
+      ],
+      [
+        {
+          title: "Memory",
+          rows: ["RAM: [a|42%]  6.6/15.5 GB", "SWP: [w|3%]   0.1/4.0 GB"],
+        },
+        {
+          title: "Processes",
+          rows: [
+            "[a|PID    Name      CPU%]",
+            "> 2114   node       9.1",
+            "1873   firefox    4.0",
+            "1101   zsh        0.1",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  "gh-dash": {
+    title: "gh dash",
+    columns: [
+      [
+        {
+          title: "My pull requests",
+          on: true,
+          rows: [
+            "> #42  Darker after nine      ✓",
+            "#40  Show the comet         [g|✓]",
+            "#38  Count the stars        [e|✗]",
+            "[m|#31  Draft: a moon map      -]",
+          ],
+        },
+        {
+          title: "#42  Darker after nine",
+          rows: [
+            "[g|Open]  [m|main ← darker]   [g|+12] [e|-4]",
+            "",
+            "The sky stayed at dusk until midnight.",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  lsd: {
+    title: "lsd -l --tree",
+    columns: [
+      [
+        {
+          rows: [
+            "[g|r][w|w][e|x]  [w|ada]  [m|staff]     [m|-]   [g|21:04]  [a|sky]",
+            "[g|r][w|w][e|x]  [w|ada]  [m|staff]     [m|-]   [g|21:04]  [m|├──] [a|src]",
+            "[g|r][w|w][m|-]  [w|ada]  [m|staff]  [n|4.8 KB]  [g|21:02]  [m|│  ├──] sky.ts",
+            "[g|r][w|w][m|-]  [w|ada]  [m|staff]  [n|1.2 KB]  [a|Fri]    [m|│  └──] moon.ts",
+            "[g|r][w|w][e|x]  [w|ada]  [m|staff]  [w|82 KB]   [a|Thu]    [m|├──] build.sh",
+            "[g|r][w|w][m|-]  [w|ada]  [m|staff]  [n|2.1 KB]  [m|2 May]  [m|└──] README.md",
+          ],
+        },
+      ],
+    ],
+  },
+  posting: {
+    title: "Posting",
+    columns: [
+      [
+        {
+          title: "Collection",
+          rows: [
+            "sky",
+            "> GET  tonight",
+            "GET  moon",
+            "[w|POST] watch",
+            "[e|DEL]  watch",
+          ],
+        },
+      ],
+      [
+        { title: "Request", rows: ["[g|GET] https://sky.example/tonight"] },
+        {
+          title: "Response  200 OK",
+          on: true,
+          rows: [
+            "{",
+            '  [a|"dusk"]: [s|"20:41"],',
+            '  [a|"comet"]: [k|true],',
+            '  [a|"stars"]: [n|4812]',
+            "}",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+    foot: "[a|^j] Send  [a|^s] Save  [a|^p] Commands",
+  },
+  neomutt: {
+    title: "neomutt",
+    columns: [
+      [
+        {
+          rows: [
+            "> 1 N  Sat  Ada       Dessert is on us",
+            "[a|2 N  Sat  Sky club  The comet tonight]",
+            "3    Fri  Kim       Re: The bridge",
+            "[w|4 !  Thu  Library   Two books are due]",
+            "",
+            "",
+            "[m|From:] [a|Ada]",
+            "[m|Subject:] [a|Dessert is on us]",
+            "",
+            ...letter.slice(7),
+          ],
+        },
+      ],
+    ],
+    foot: "---NeoMutt: Inbox [Msgs:14 New:2]---",
+  },
+  "spotify-player": {
+    title: "spotify_player",
+    columns: [
+      [
+        {
+          title: "Playback",
+          rows: [
+            "[a|▶ Night walk]",
+            "The Lanterns",
+            "[m|River songs]",
+            "[a|━━━━━━━━━━]────────── 1:42/3:20",
+          ],
+        },
+        {
+          title: "Library",
+          on: true,
+          rows: [
+            "> Night walk     The Lanterns   3:20",
+            "Half past six   The Lanterns   2:58",
+            "Dusk            Ada & Kim      4:11",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  fuzzel: {
+    title: "Fuzzel",
+    columns: [
+      [
+        {
+          on: true,
+          rows: [
+            "[a|>] fi",
+            "",
+            "> Firefox",
+            "[a|Fi]les",
+            "[a|Fi]sh",
+            "Con[a|fi]guration",
+          ],
+        },
+      ],
+    ],
+    boxed: true,
+  },
+  mako: {
+    title: "mako",
+    columns: [
+      [
+        {
+          title: "Battery is low",
+          on: true,
+          rows: ["[e|5% left. Plug it in soon.]"],
+        },
+        { title: "Ada", rows: ["Dessert is on us, right?"] },
+        { title: "Volume", rows: ["[m|42%]"] },
+      ],
+    ],
+    boxed: true,
+  },
+  swaync: {
+    title: "Notifications",
+    columns: [
+      [
+        {
+          rows: [
+            "Notifications          [a|Clear All]",
+            "Do Not Disturb               [m|off]",
+          ],
+        },
+        { title: "Ada", rows: ["Dessert is on us, right?", "[m|2 min ago]"] },
+        {
+          title: "Battery is low",
+          rows: ["5% left. Plug it in soon.", "[m|Now]"],
+        },
+      ],
+    ],
+    boxed: true,
+  },
   "notepad-plus-plus": {
     title: "sky.ts - Notepad++",
     columns: [[{ rows: ["[a|sky.ts]   [m|moon.ts]", "", ...numbered] }]],

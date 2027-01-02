@@ -39,9 +39,16 @@ Names and logos belong to their projects. Each is the project's own, in its own 
   [Pi](https://github.com/badlogic/pi-mono) (MIT), [qBittorrent](https://github.com/qbittorrent/qBittorrent) (GPL-2.0),
   [Sway](https://github.com/swaywm/sway) (without the word), [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) (GPL-3.0),
   [Tilix](https://github.com/gnunn1/tilix) (MPL-2.0), [Xfce Terminal](https://gitlab.xfce.org/apps/xfce4-terminal) (GPL-2.0) and [zathura](https://github.com/pwmt/zathura) (Zlib).
+- And from: [Atuin](https://github.com/atuinsh/atuin) (MIT, without the word), [bottom](https://github.com/ClementTsang/bottom) (MIT),
+  [broot](https://github.com/Canop/broot) (MIT), [Geany](https://github.com/geany/geany) (GPL-2.0), [gh-dash](https://github.com/dlvhdr/gh-dash) (MIT),
+  [Midnight Commander](https://midnight-commander.org) (GPL-3.0), [mintty](https://github.com/mintty/mintty) (GPL-3.0),
+  [NeoMutt](https://github.com/neomutt) (GPL-2.0), [Nushell](https://github.com/nushell/nushell.github.io) (MIT), [Rio](https://github.com/raphamorim/rio) (MIT),
+  [superfile](https://github.com/yorukot/superfile) (MIT), [TextMate](https://github.com/textmate/textmate) (GPL-3.0) and, for `zsh-syntax-highlighting`,
+  [Zsh](https://github.com/Zsh-art/logo).
 - `codex` is OpenAI's, as [T3 Code](https://github.com/pingdotgg/t3code) (MIT) shows it. `xcode` is Apple's, from the App Store.
 - VS Code's is Microsoft's.
-- Waybar, delta and Dunst have no logo. `waybar` is ours: the bar in its README, drawn small. So are
-  `delta`, a line out and a line in, and `dunst`, two notifications.
+- Waybar, delta, Dunst, Fuzzel, mako, SwayNotificationCenter, LSD, spotify_player and Posting have no logo. `waybar` is ours: the bar in its README, drawn small. So are
+  `delta`, a line out and a line in, `dunst`, two notifications, and the others: what each app
+  shows, drawn small, and a fin for `mako`.
 
 Every app and framework needs one; a test checks.

@@ -73,7 +73,7 @@ to the Studio. `/integrations` goes to `/apps`.
 
 ThemeSpace now has a working first version in [`web/`](../web/). The Studio edits
 light and dark palettes, typography, corners, spacing, shadows, semantic roles,
-syntax, charts, and all 16 ANSI colors. Every one of the 78 working integrations
+syntax, charts, and all 16 ANSI colors. Every one of the 97 working integrations
 has a live preview. The ones below read the theme's real files; Claude Code, Vim,
 Yazi and the other apps in `app-scenes.tsx` are drawn from the theme's colors. The adapters read the actual generated theme files:
 Monaco for VS Code, Ghostty's WebAssembly terminal core, xterm.js for the other
@@ -327,16 +327,16 @@ reconstructed application shells; they do not run complete desktop applications.
 
 ## Exports
 
-| Category        | Working exporters (78 total)                                                                                                                        |
+| Category        | Working exporters (97 total)                                                                                                                        |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web             | CSS custom properties, Sass/SCSS module, Tailwind CSS v4, shadcn/ui with Tailwind v4, DTCG 2025.10 tokens                                           |
-| Terminals       | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop, Yazi, GitUI, lazydocker, k9s, cava, eza, fzf, delta, fish, Xfce Terminal, Tilix |
-| Editors         | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat / TextMate, Cursor, VSCodium, Vim, micro, GNOME Text Editor, gedit, Claude Code, OpenCode, Notepad++, Xcode, Emacs, Codex, Pi                                                                           |
+| Terminals       | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop, Yazi, GitUI, lazydocker, k9s, cava, eza, fzf, Atuin, delta, fish, Xfce Terminal, Tilix, Rio, mintty, Nushell, zsh-syntax-highlighting, superfile, broot, Midnight Commander, bottom, gh-dash, LSD, Posting |
+| Editors         | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat, Cursor, VSCodium, Vim, micro, GNOME Text Editor, gedit, Claude Code, OpenCode, Notepad++, Xcode, Emacs, TextMate, Geany, Codex, Pi                                                                           |
 | Workspace & Git | T3 Code, GitComet, SmartGit, Lazygit                                                                                                                |
-| Chat and music  | Spicetify, BetterDiscord, Vencord, Vesktop, Slack, Telegram Desktop                                                                                                            |
+| Chat and music  | Spicetify, BetterDiscord, Vencord, Vesktop, Slack, Telegram Desktop, NeoMutt, spotify_player                                                                                                            |
 | Browsers        | Firefox, Chrome/Chromium, Vivaldi, Zen Browser, Stylus                                                                                              |
 | Notes           | Obsidian                                                                                                                                            |
-| Desktop         | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi, Dunst, Sway, i3, Zathura, qBittorrent                                                                                                   |
+| Desktop         | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi, Fuzzel, Dunst, mako, SwayNotificationCenter, Sway, i3, Zathura, qBittorrent                                                                                                   |
 
 An app's page downloads one file or a ZIP of that app's files. Several apps at once
 make one ZIP with a folder for each, as [Getting a theme](#getting-a-theme) says.
