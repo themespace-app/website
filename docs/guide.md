@@ -73,14 +73,14 @@ to the Studio. `/integrations` goes to `/apps`.
 
 ThemeSpace now has a working first version in [`web/`](../web/). The Studio edits
 light and dark palettes, typography, corners, spacing, shadows, semantic roles,
-syntax, charts, and all 16 ANSI colors. Every one of the 155 working integrations
+syntax, charts, and all 16 ANSI colors. Every one of the 172 working integrations
 has a live preview. The ones below read the theme's real files; Claude Code, Vim,
 Yazi and the other apps in `app-scenes.tsx` are drawn from the theme's colors. The adapters read the actual generated theme files:
 Monaco for VS Code, Ghostty's WebAssembly terminal core, xterm.js for the other
 eleven terminals, and CodeMirror for the remaining editors (including JetBrains
 and bat/TextMate) and Obsidian. Spotify and Discord use adapted MIT-licensed
 community frontends with local interactions, while T3 Code, Git clients (GitComet,
-SmartGit, Lazygit), Slack, browser chrome, CLI multiplexers/monitors (tmux,
+SmartGit, Lazygit, KDiff3, gitk), Slack, browser chrome, CLI multiplexers/monitors (tmux,
 Zellij, Starship, btop), and Linux desktop/Hyprland/Waybar/Rofi surfaces
 reconstruct their UIs directly from the generated files. Each native preview
 lists its renderer, source files and limits under **About this preview**. See the
@@ -327,16 +327,16 @@ reconstructed application shells; they do not run complete desktop applications.
 
 ## Exports
 
-| Category        | Working exporters (155 total)                                                                                                                        |
+| Category        | Working exporters (172 total)                                                                                                                        |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web             | CSS custom properties, Sass/SCSS module, Tailwind CSS v4, shadcn/ui with Tailwind v4, DTCG 2025.10 tokens                                           |
-| Terminals       | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop, Yazi, GitUI, lazydocker, k9s, cava, eza, fzf, Atuin, delta, fish, Xfce Terminal, Tilix, Rio, mintty, PuTTY, QTerminal, Terminator, LXTerminal, Tabby, Nushell, PowerShell, Oh My Posh, lnav, Process Compose, zsh-syntax-highlighting, superfile, broot, Midnight Commander, bottom, gh-dash, LSD, Posting, ranger, television, tig, ls (dircolors), Glow, presenterm, Taskwarrior |
-| Editors         | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat, Cursor, VSCodium, Vim, micro, GNOME Text Editor, gedit, Claude Code, OpenCode, Notepad++, Xcode, Emacs, TextMate, Geany, Codex, Pi, Kate, CotEditor, Qt Creator, Godot, GNOME Builder, Mousepad, Xed, Kakoune, IDLE                                                                           |
-| Workspace & Git | T3 Code, GitComet, SmartGit, Lazygit                                                                                                                |
+| Terminals       | Ghostty, kitty, Alacritty, WezTerm, Windows Terminal, iTerm2, Warp, foot, Termux, Xresources, Konsole, GNOME Terminal, tmux, Zellij, Starship, btop, Yazi, GitUI, lazydocker, k9s, cava, eza, fzf, Atuin, delta, fish, Xfce Terminal, Tilix, Rio, mintty, PuTTY, QTerminal, Terminator, LXTerminal, Guake, rxvt-unicode, cool-retro-term, Tabby, Nushell, PowerShell, Oh My Posh, lnav, Process Compose, skim, nnn, man, grep, zsh-syntax-highlighting, superfile, broot, Midnight Commander, bottom, gh-dash, LSD, Posting, ranger, television, tig, ls (dircolors), Glow, presenterm, Taskwarrior |
+| Editors         | VS Code, Zed, Neovim, Helix, Sublime Text, JetBrains IDEs, bat, Cursor, VSCodium, Vim, micro, GNOME Text Editor, gedit, Claude Code, OpenCode, Notepad++, Xcode, Emacs, TextMate, Geany, Codex, Pi, Kate, CotEditor, Qt Creator, Godot, GNOME Builder, Mousepad, Xed, Kakoune, IDLE, Spyder, TeXstudio                                                                           |
+| Workspace & Git | T3 Code, GitComet, SmartGit, Lazygit, KDiff3, gitk                                                                                                                |
 | Chat and music  | Spicetify, BetterDiscord, Vencord, Vesktop, Slack, Telegram Desktop, Halloy, NeoMutt, Mutt, aerc, Newsboat, ncspot, rmpc, cmus, spotify_player                                                                                                            |
 | Browsers        | Firefox, Chrome/Chromium, Microsoft Edge, qutebrowser, Vivaldi, Zen Browser, Stylus                                                                                              |
-| Notes           | Obsidian, Typora, ghostwriter                                                                                                                                            |
-| Desktop         | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi, Fuzzel, Wofi, Alfred, Qt apps (qt5ct and qt6ct), Polybar, bspwm, swaylock, Openbox, mpv, imv, Dunst, mako, SwayNotificationCenter, SwayOSD, Sway, i3, Zathura, sioyek, SumatraPDF, Foliate, calibre, CopyQ, qBittorrent, OBS Studio, Krita, OpenSCAD, KiCad, Sniffnet, MangoHud, Prism Launcher                                                                                                   |
+| Notes           | Obsidian, Typora, ghostwriter, FocusWriter, Zotero                                                                                                                                            |
+| Desktop         | GTK 3 / GTK 4, KDE Plasma, Hyprland, Waybar, Rofi, Fuzzel, Wofi, Alfred, Qt apps (qt5ct and qt6ct), Polybar, bspwm, swaylock, hyprlock, Openbox, mpv, imv, Dunst, mako, SwayNotificationCenter, SwayOSD, Sway, i3, Zathura, sioyek, SumatraPDF, Foliate, calibre, CopyQ, Fcitx 5, qBittorrent, OBS Studio, Blender, GIMP, Krita, OpenSCAD, KiCad, Sniffnet, MangoHud, Prism Launcher                                                                                                   |
 
 An app's page downloads one file or a ZIP of that app's files. Several apps at once
 make one ZIP with a folder for each, as [Getting a theme](#getting-a-theme) says.

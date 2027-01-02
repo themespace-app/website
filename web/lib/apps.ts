@@ -250,20 +250,20 @@ const hub = new Set(
 const groups: [name: string, ids: string][] = [
   [
     "Code",
-    "neovim vscode vscodium cursor vim zed helix kakoune sublime micro jetbrains kate notepad-plus-plus xcode textmate coteditor geany emacs qtcreator godot t3-code gnome-text-editor gnome-builder idle gedit mousepad xed claude codex opencode pi smartgit gitcomet",
+    "neovim vscode vscodium cursor vim zed helix kakoune sublime micro jetbrains kate notepad-plus-plus xcode textmate coteditor geany emacs qtcreator godot t3-code gnome-text-editor gnome-builder spyder idle texstudio gedit mousepad xed claude codex opencode pi smartgit gitcomet kdiff3 gitk",
   ],
   [
     "Terminal",
-    "ghostty kitty alacritty wezterm foot warp konsole qterminal gnome-terminal xfce4-terminal tilix terminator lxterminal rio tabby windows-terminal putty mintty iterm2 termux xresources tmux zellij fish nushell powershell zsh-syntax-highlighting starship oh-my-posh yazi superfile broot ranger midnight-commander fzf television atuin bat delta btop bottom lazygit gh-dash gitui tig lazydocker k9s process-compose lnav cava eza lsd dircolors glow presenterm taskwarrior posting",
+    "ghostty kitty alacritty wezterm foot warp konsole qterminal gnome-terminal xfce4-terminal tilix terminator lxterminal guake urxvt cool-retro-term rio tabby windows-terminal putty mintty iterm2 termux xresources tmux zellij fish nushell powershell zsh-syntax-highlighting starship oh-my-posh yazi superfile broot ranger nnn midnight-commander fzf skim television atuin bat delta btop bottom lazygit gh-dash gitui tig lazydocker k9s process-compose lnav cava eza lsd dircolors grep man glow presenterm taskwarrior posting",
   ],
   [browsers, "firefox chromium microsoft-edge vivaldi zen qutebrowser stylus"],
   [
     "Chat, music and notes",
-    "vesktop vencord betterdiscord telegram halloy neomutt mutt aerc newsboat spicetify spotify-player ncspot rmpc cmus slack obsidian typora ghostwriter",
+    "vesktop vencord betterdiscord telegram halloy neomutt mutt aerc newsboat spicetify spotify-player ncspot rmpc cmus slack obsidian typora ghostwriter focuswriter zotero",
   ],
   [
     "Desktop",
-    "rofi fuzzel wofi alfred gtk kde qt6ct waybar polybar dunst mako swaync swayosd hyprland sway swaylock i3 bspwm openbox mpv imv zathura sioyek sumatra-pdf foliate calibre copyq qbittorrent obs krita openscad kicad sniffnet mangohud prismlauncher",
+    "rofi fuzzel wofi alfred gtk kde qt6ct waybar polybar dunst mako swaync swayosd hyprland sway hyprlock swaylock i3 bspwm openbox mpv imv zathura sioyek sumatra-pdf foliate calibre copyq fcitx5 qbittorrent obs blender gimp krita openscad kicad sniffnet mangohud prismlauncher",
   ],
 ];
 
